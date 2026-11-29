@@ -858,6 +858,7 @@ paths:
     post:
       tags: [Kho]
       summary: Xuất hủy — ghi LichSuKho 'XuatHuy'
+      description: Trừ tồn bằng một câu UPDATE có điều kiện (tồn sau khi trừ ≥ 0) nên hai máy xuất cùng lúc không làm tồn âm. Không đủ tồn → **422 KHONG_DU_TON**.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -868,7 +869,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn tồn kho', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /lich-su-kho:
     get:

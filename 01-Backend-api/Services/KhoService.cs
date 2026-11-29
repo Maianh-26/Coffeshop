@@ -38,16 +38,55 @@ public class KhoService(AppDbContext db)
     public async Task<NguyenLieuDto> Mot(int id) =>
         (await DanhSach(null, null)).FirstOrDefault(n => n.MaNguyenLieu == id) ?? throw ApiException.NotFound("Nguyên liệu");
 
-    /// <summary>Nhập hàng (+) hoặc xuất hủy (-), luôn ghi LichSuKho.</summary>
+    /// <summary>
+    /// Chủ quán chốt P7: không cho ngừng sử dụng nguyên liệu còn nằm trong công thức của món-size đang bán
+    /// hoặc topping chưa ngừng bán (kho vẫn bị trừ theo dòng đó) → 409, câu báo nêu tên để sửa công thức trước.
+    /// </summary>
+    public async Task KiemTraCoTheNgungDung(int id)
+    {
+        var monSize = await (
+            from ct in db.CongThucMons
+            join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
+            join m in db.Mons on c.MaTenMon equals m.MaTenMon
+            where ct.MaNguyenLieu == id && c.DangApDung && !m.NgungBan
+            orderby m.TenMon, c.MaKichThuoc
+            select m.TenMon + " – " + c.MaKichThuoc).ToListAsync();
+        var toppings = await (
+            from ct in db.CongThucMons
+            join t in db.Toppings on ct.MaTopping equals t.MaTopping
+            where ct.MaNguyenLieu == id && !t.NgungBan
+            orderby t.TenTopping
+            select "topping " + t.TenTopping).ToListAsync();
+
+        var dangDung = monSize.Concat(toppings).ToList();
+        if (dangDung.Count > 0)
+            throw ApiException.Conflict(
+                $"Nguyên liệu đang có trong công thức: {string.Join(", ", dangDung)}. " +
+                "Sửa công thức (thay hoặc bỏ nguyên liệu này) trước khi ngừng sử dụng.");
+    }
+
+    /// <summary>
+    /// Nhập hàng (+) hoặc xuất hủy (-), luôn ghi LichSuKho. Cộng / trừ tồn bằng MỘT câu UPDATE có điều kiện
+    /// "tồn sau khi đổi ≥ 0": hai máy xuất hủy cùng lúc thì câu thứ hai thấy tồn đã giảm và không khớp điều kiện,
+    /// nên tồn không bao giờ âm (trước đây đọc tồn rồi mới ghi → cả hai cùng qua kiểm tra).
+    /// Không đủ tồn → 422 KHONG_DU_TON.
+    /// </summary>
     public async Task<NguyenLieuDto> GiaoDich(int id, string loai, decimal soLuong, string? ghiChu, int? maNguoiDung)
     {
-        var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
         var thayDoi = loai == LoaiGiaoDichs.NhapHang ? soLuong : -soLuong;
-        if (nl.SoLuongTon + thayDoi < 0)
-            throw ApiException.Conflict($"Chỉ còn {nl.SoLuongTon} {nl.DonViTinh}, không thể xuất hủy {soLuong}");
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        nl.SoLuongTon += thayDoi;
+        var soDong = await db.NguyenLieus
+            .Where(n => n.MaNguyenLieu == id && n.SoLuongTon + thayDoi >= 0)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon + thayDoi));
+        if (soDong == 0)
+        {
+            var nl = await db.NguyenLieus.AsNoTracking().FirstOrDefaultAsync(n => n.MaNguyenLieu == id)
+                     ?? throw ApiException.NotFound("Nguyên liệu");
+            throw ApiException.Unprocessable("KHONG_DU_TON",
+                $"Chỉ còn {nl.SoLuongTon:0.##} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {soLuong:0.##}");
+        }
+
         db.LichSuKhos.Add(new LichSuKho
         {
             MaNguyenLieu = id, MaNguoiDung = maNguoiDung, LoaiGiaoDich = loai,
