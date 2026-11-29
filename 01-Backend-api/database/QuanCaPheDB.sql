@@ -191,9 +191,13 @@ CREATE TABLE CongThucMon (
     CONSTRAINT CK_CongThuc_DoiTuong CHECK (
         (MaChiTietMon IS NOT NULL AND MaTopping IS NULL) OR 
         (MaChiTietMon IS NULL AND MaTopping IS NOT NULL)
-    ),
-    CONSTRAINT UQ_CongThuc_ChiTietMon UNIQUE (MaChiTietMon, MaNguyenLieu),
+    )
 );
+-- Một nguyên liệu chỉ xuất hiện một lần trong công thức của một món-size / một topping.
+-- Dùng chỉ mục LỌC NULL (không dùng UNIQUE constraint): UNIQUE coi NULL = NULL nên hai món-size
+-- (MaTopping NULL) hoặc hai topping (MaChiTietMon NULL) sẽ không được dùng chung một nguyên liệu.
+CREATE UNIQUE NONCLUSTERED INDEX UQ_CongThuc_ChiTietMon ON CongThucMon (MaChiTietMon, MaNguyenLieu) WHERE MaChiTietMon IS NOT NULL;
+CREATE UNIQUE NONCLUSTERED INDEX UQ_CongThuc_Topping ON CongThucMon (MaTopping, MaNguyenLieu) WHERE MaTopping IS NOT NULL;
 
 CREATE TABLE LichSuKho (
     MaLichSu INT IDENTITY(1,1) PRIMARY KEY,
