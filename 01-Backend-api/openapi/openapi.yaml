@@ -1100,6 +1100,7 @@ components:
         giaSauGiam: { type: number, example: 28800 }
         dangApDung: { type: boolean }
         duNguyenLieu: { type: boolean }
+        coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu. false = món cũ chưa có công thức, bán ra không trừ kho' }
     GiaSizeRequest:
       type: object
       required: [maKichThuoc, giaBan]
@@ -1156,6 +1157,7 @@ components:
         conHang: { type: boolean }
         ngungBan: { type: boolean }
         duNguyenLieu: { type: boolean }
+        coCongThuc: { type: boolean, description: 'Topping đã có định lượng nguyên liệu (không bắt buộc)' }
     ToppingRequest:
       type: object
       required: [tenTopping, giaThem]

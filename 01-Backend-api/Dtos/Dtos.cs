@@ -120,9 +120,10 @@ public class KhuyenMaiRequest
 // ================================================================== MÓN
 public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung, string? GioBatDau, string? GioKetThuc);
 
+/// CoCongThuc = size đã có ít nhất 1 dòng định mức (chưa có thì bán ra không trừ kho)
 public record GiaTheoSizeDto(
     int MaChiTietMon, string MaKichThuoc, string TenKichThuoc, decimal GiaBan, decimal GiaSauGiam,
-    bool DangApDung, bool DuNguyenLieu);
+    bool DangApDung, bool DuNguyenLieu, bool CoCongThuc);
 
 public record MonDto(
     int MaTenMon, int MaDanhMuc, string TenDanhMuc, string TenMon, string? HinhAnh,
@@ -176,7 +177,8 @@ public class ConHangRequest
 }
 
 // ================================================================== TOPPING
-public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool ConHang, bool NgungBan, bool DuNguyenLieu);
+/// CoCongThuc = topping đã có định lượng nguyên liệu (không bắt buộc với topping)
+public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool ConHang, bool NgungBan, bool DuNguyenLieu, bool CoCongThuc);
 
 public class ToppingRequest
 {
