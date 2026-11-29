@@ -450,6 +450,8 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDongRequest' } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   # ================================================================ KHUYẾN MÃI
