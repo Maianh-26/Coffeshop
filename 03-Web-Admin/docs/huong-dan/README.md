@@ -11,7 +11,7 @@ Bộ tài liệu này giúp trả lời nhanh câu hỏi kiểu **"Nút này em 
 | 1 | [01-dang-nhap.md](01-dang-nhap.md) | Đăng nhập, Đăng xuất, phân quyền | ✅ |
 | 2 | [02-tong-quan.md](02-tong-quan.md) | Tổng quan (bộ lọc ngày, doanh thu thuần, biểu đồ, xuất Excel) | ✅ |
 | 3 | [03-don-hang.md](03-don-hang.md) | Đơn hàng (lọc, chi tiết, tiếp nhận, thanh toán, tạo/sửa/hủy, Tablet) | ✅ |
-| 4 | [04-mon.md](04-mon.md) | Món (Món / Danh mục / Topping & Size, ảnh, công thức) | ✅ |
+| 4 | [04-mon.md](04-mon.md) | Món (Món / Danh mục / Topping, giá + công thức theo size) | ✅ |
 | 5–11 | *(sẽ viết tiếp)* | Kho nguyên liệu, Khuyến mãi, Tài khoản, Khung trang (sidebar/header), CSS & giao diện | ⏳ |
 
 ---
