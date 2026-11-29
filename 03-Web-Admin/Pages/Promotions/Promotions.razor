@@ -228,24 +228,48 @@
 
                 </div>
 
-                <fieldset class="field">
-                    <legend>Món áp dụng (@model.MaTenMons.Count)</legend>
+                @* Danh sách một cột, nhóm theo danh mục: bấm cả dòng để chọn, dòng đã chọn có nền nhấn (chủ quán 29/11, việc 4.8) *@
+                <fieldset class="field promo-picker">
+                    <legend>Món áp dụng</legend>
 
-                    @if (products.Count == 0)
+                    @if (productsError is not null)
                     {
-                        <p class="form-note">@(productsError ?? "Chưa có món nào.")</p>
+                        <p class="alert error" role="alert">@productsError</p>
+                    }
+                    else if (products.Count == 0)
+                    {
+                        <p class="form-note">@(productsLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
                     }
                     else
                     {
-                        <div class="toppings-picker-grid">
-                            @foreach (var mon in products)
+                        <p class="promo-picker-count" aria-live="polite">
+                            Đã chọn <strong>@model.MaTenMons.Count</strong> / @products.Count món
+                        </p>
+
+                        <div class="promo-picker-list">
+                            @foreach (var group in products.GroupBy(m => m.MaDanhMuc))
                             {
-                                <label class="topping-checkbox-item">
-                                    <input type="checkbox"
-                                           checked="@model.MaTenMons.Contains(mon.MaTenMon)"
-                                           @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
-                                    <span>@mon.TenMon</span>
-                                </label>
+                                string title = GroupTitle(group.First());
+
+                                <div class="promo-picker-group" role="group" aria-label="@title">
+                                    <p class="promo-picker-group-title" aria-hidden="true">
+                                        <span>@title</span>
+                                        <span>@group.Count(m => model.MaTenMons.Contains(m.MaTenMon))/@group.Count()</span>
+                                    </p>
+
+                                    @foreach (var mon in group)
+                                    {
+                                        bool chosen = model.MaTenMons.Contains(mon.MaTenMon);
+
+                                        <label class="promo-picker-row @(chosen ? "selected" : "")">
+                                            <input type="checkbox"
+                                                   checked="@chosen"
+                                                   @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
+                                            <span class="promo-picker-name">@mon.TenMon</span>
+                                            <span class="promo-picker-price">@PriceRange(mon)</span>
+                                        </label>
+                                    }
+                                </div>
                             }
                         </div>
                     }
@@ -429,7 +453,7 @@
         {
             var all = await ProductApi.GetAllAsync(pageCts.Token);
 
-            products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenMon).ToList();
+            products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
             stoppedProductIds = all
                 .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
@@ -523,6 +547,21 @@
         dialog = "form";
 
         await LoadProducts(source.MaTenMons);
+    }
+
+    private static string GroupTitle(Mon mon) =>
+        string.IsNullOrWhiteSpace(mon.TenDanhMuc) ? "Chưa có danh mục" : mon.TenDanhMuc;
+
+    /// <summary>Giá gốc các size đang bán, ví dụ "29.000 – 42.000 đ" (giúp phân biệt món khi chọn).</summary>
+    private static string PriceRange(Mon mon)
+    {
+        var prices = mon.KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).ToList();
+        if (prices.Count == 0) return "";
+
+        decimal min = prices.Min(), max = prices.Max();
+        return min == max
+            ? $"{min.ToString("N0", Vi)} đ"
+            : $"{min.ToString("N0", Vi)} – {max.ToString("N0", Vi)} đ";
     }
 
     private void ToggleProduct(int id, ChangeEventArgs e)
