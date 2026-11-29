@@ -74,8 +74,6 @@ public class KhuyenMaiNgan
     public string Code { get; set; } = "";
     public decimal PhanTramGiam { get; set; }
     public bool DangApDung { get; set; }
-    public string? GioBatDau { get; set; }
-    public string? GioKetThuc { get; set; }
 }
 
 /// <summary>Giá + công thức của một size (backend bắt buộc công thức ≥ 1 dòng).</summary>

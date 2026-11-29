@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace CoffeeShop.Admin.Models;
 
 // ==========================================================
-// Khuyến mãi — api/v1/khuyen-mai (giảm % theo món, có thể giới hạn khung giờ vàng)
+// Khuyến mãi — api/v1/khuyen-mai (giảm % cho các món đã chọn, theo khoảng ngày, áp cả ngày)
 // ==========================================================
 
 public class KhuyenMai
@@ -14,11 +14,7 @@ public class KhuyenMai
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
 
-    /// <summary>"HH:mm" hoặc null (cả ngày).</summary>
-    public string? GioBatDau { get; set; }
-    public string? GioKetThuc { get; set; }
-
-    /// <summary>Đang có hiệu lực ngay lúc này (backend tính theo ngày + khung giờ).</summary>
+    /// <summary>Hôm nay nằm trong khoảng ngày (backend tính theo giờ Việt Nam).</summary>
     public bool DangApDung { get; set; }
 
     public int SoMonApDung { get; set; }
@@ -30,9 +26,6 @@ public class KhuyenMai
 /// <summary>
 /// Trạng thái hiển thị của khuyến mãi (một chỗ duy nhất cho chữ và màu), tính theo khoảng ngày:
 /// Chưa bắt đầu → Đang áp dụng (trong khoảng ngày) → Đã kết thúc.
-/// Trước đây có thêm "Ngoài khung giờ" (trong khoảng ngày nhưng lúc này ngoài giờ vàng) — đã bỏ (chủ quán 25/11/2026):
-/// đó chỉ là trạng thái tạm thời đổi qua lại nhiều lần trong ngày, khuyến mãi vẫn còn hiệu lực và tự áp lại khi tới giờ vàng,
-/// nên lọc theo nó không có ích và dễ nhầm với "Đã kết thúc". Lúc ngoài giờ vàng chỉ ghi chú nhỏ ở cột Giờ vàng (<see cref="OutsideGoldenHours"/>).
 /// </summary>
 public static class TrangThaiKhuyenMai
 {
@@ -48,10 +41,6 @@ public static class TrangThaiKhuyenMai
         : now > p.NgayKetThuc ? DaKetThuc
         : now < p.NgayBatDau ? ChuaBatDau
         : DangApDung;
-
-    /// <summary>Trong khoảng ngày nhưng lúc này ngoài khung giờ vàng (giảm giá sẽ tự áp lại khi tới giờ).</summary>
-    public static bool OutsideGoldenHours(KhuyenMai p, DateTime now) =>
-        !p.DangApDung && p.GioBatDau is not null && Of(p, now) == DangApDung;
 
     public static string Color(string status) => status switch
     {
@@ -70,8 +59,6 @@ public class KhuyenMaiRequest
     public decimal? PhanTramGiam { get; set; }
     public DateTime? NgayBatDau { get; set; }
     public DateTime? NgayKetThuc { get; set; }
-    public string? GioBatDau { get; set; }
-    public string? GioKetThuc { get; set; }
     public List<int>? MaTenMons { get; set; }
 }
 
@@ -97,10 +84,6 @@ public class KhuyenMaiForm : IValidatableObject
     [Required(ErrorMessage = "Chọn ngày kết thúc.")]
     public DateTime? NgayKetThuc { get; set; }
 
-    /// <summary>Khung giờ vàng (tùy chọn) — nhập đủ cả hai hoặc bỏ trống cả hai.</summary>
-    public TimeOnly? GioBatDau { get; set; }
-    public TimeOnly? GioKetThuc { get; set; }
-
     public HashSet<int> MaTenMons { get; set; } = [];
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
@@ -110,17 +93,6 @@ public class KhuyenMaiForm : IValidatableObject
         {
             yield return new ValidationResult(
                 "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", [nameof(NgayKetThuc)]);
-        }
-
-        if (GioBatDau.HasValue != GioKetThuc.HasValue)
-        {
-            yield return new ValidationResult(
-                "Nhập đủ giờ bắt đầu và giờ kết thúc (hoặc bỏ trống cả hai).", [nameof(GioKetThuc)]);
-        }
-        else if (GioBatDau.HasValue && GioKetThuc.HasValue && GioKetThuc.Value <= GioBatDau.Value)
-        {
-            yield return new ValidationResult(
-                "Giờ kết thúc phải sau giờ bắt đầu.", [nameof(GioKetThuc)]);
         }
     }
 }

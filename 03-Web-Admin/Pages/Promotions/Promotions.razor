@@ -92,7 +92,6 @@
                         <SortHeader Sort="sort" Key="@SortDiscount" Label="Giảm giá" Name="mức giảm" OnSort="ToggleSort" />
                         <SortHeader Sort="sort" Key="@SortStart" Label="Bắt đầu" Name="ngày bắt đầu" OnSort="ToggleSort" />
                         <SortHeader Sort="sort" Key="@SortEnd" Label="Kết thúc" Name="ngày kết thúc" OnSort="ToggleSort" />
-                        <th>Giờ vàng</th>
                         <th>Số món</th>
                         <th>Trạng thái</th>
                     </tr>
@@ -104,7 +103,6 @@
                     @foreach (var item in VisiblePromotions)
                     {
                         string status = TrangThaiKhuyenMai.Of(item, now);
-                        string hours = item.GioBatDau is null ? "Cả ngày" : $"{item.GioBatDau} – {item.GioKetThuc}";
 
                         <tr @key="item.MaKhuyenMai"
                             class="selectable @(selected == item.MaKhuyenMai ? "selected" : "")"
@@ -114,20 +112,13 @@
 
                             <td>
                                 <strong>@item.Code</strong>
-                                @* Màn hình hẹp: cột ngày / giờ vàng / số món bị ẩn → hiện gọn dưới mã *@
+                                @* Màn hình hẹp: cột ngày / số món bị ẩn → hiện gọn dưới mã *@
                                 <span class="stock-sub sub-dates">@item.NgayBatDau.ToString("dd/MM") – @item.NgayKetThuc.ToString("dd/MM/yyyy")</span>
-                                <span class="stock-sub sub-hours">@hours@(TrangThaiKhuyenMai.OutsideGoldenHours(item, now) ? " (ngoài giờ vàng lúc này)" : "") · @item.SoMonApDung món</span>
+                                <span class="stock-sub sub-count">@item.SoMonApDung món</span>
                             </td>
                             <td>@item.PhanTramGiam.ToString("0.##", Vi)%</td>
                             <td>@item.NgayBatDau.ToString("dd/MM/yyyy")</td>
                             <td>@item.NgayKetThuc.ToString("dd/MM/yyyy")</td>
-                            <td>
-                                @hours
-                                @if (TrangThaiKhuyenMai.OutsideGoldenHours(item, now))
-                                {
-                                    <span class="muted promo-off-hours">Ngoài giờ vàng lúc này</span>
-                                }
-                            </td>
                             <td>@item.SoMonApDung</td>
 
                             <td>
@@ -141,7 +132,7 @@
 
                     @if (VisiblePromotions.Count == 0)
                     {
-                        <EmptyRow Columns="7"
+                        <EmptyRow Columns="6"
                                   IconName="tag"
                                   Text="@EmptyText"
                                   ShowClear="@(!loading && FiltersActive)"
@@ -207,7 +198,7 @@
                         <label for="pm-code">Mã khuyến mãi *</label>
                         <InputText id="pm-code"
                                    @bind-Value="model.Code"
-                                   placeholder="ví dụ: GIOVANG20" />
+                                   placeholder="ví dụ: SALE2010" />
                         <ValidationMessage For="@(() => model.Code)" />
                     </div>
 
@@ -233,21 +224,6 @@
                         <InputDate id="pm-end"
                                    @bind-Value="model.NgayKetThuc" />
                         <ValidationMessage For="@(() => model.NgayKetThuc)" />
-                    </div>
-
-                    <div class="field">
-                        <label for="pm-from">Giờ vàng từ</label>
-                        <InputDate id="pm-from"
-                                   Type="InputDateType.Time"
-                                   @bind-Value="model.GioBatDau" />
-                    </div>
-
-                    <div class="field">
-                        <label for="pm-to">Đến</label>
-                        <InputDate id="pm-to"
-                                   Type="InputDateType.Time"
-                                   @bind-Value="model.GioKetThuc" />
-                        <ValidationMessage For="@(() => model.GioKetThuc)" />
                     </div>
 
                 </div>
@@ -542,17 +518,12 @@
             Code = source.Code,
             PhanTramGiam = source.PhanTramGiam,
             NgayBatDau = source.NgayBatDau.Date,
-            NgayKetThuc = source.NgayKetThuc.Date,
-            GioBatDau = ParseTime(source.GioBatDau),
-            GioKetThuc = ParseTime(source.GioKetThuc)
+            NgayKetThuc = source.NgayKetThuc.Date
         };
         dialog = "form";
 
         await LoadProducts(source.MaTenMons);
     }
-
-    private static TimeOnly? ParseTime(string? hhmm) =>
-        TimeOnly.TryParseExact(hhmm, "HH:mm", out var t) ? t : null;
 
     private void ToggleProduct(int id, ChangeEventArgs e)
     {
@@ -593,8 +564,6 @@
             PhanTramGiam = model.PhanTramGiam,
             NgayBatDau = Plain(model.NgayBatDau!.Value.Date),
             NgayKetThuc = Plain(model.NgayKetThuc!.Value.Date.AddDays(1).AddSeconds(-1)),
-            GioBatDau = model.GioBatDau?.ToString("HH:mm"),
-            GioKetThuc = model.GioKetThuc?.ToString("HH:mm"),
             // Chưa tải được danh sách món → gửi null = giữ nguyên món áp dụng (không gỡ hết).
             // Có danh sách → món đã chọn + món ngừng bán đang gắn khuyến mãi này (không để mất).
             MaTenMons = productsReady ? model.MaTenMons.Concat(stoppedProductIds).Distinct().ToList() : null

@@ -4456,15 +4456,13 @@ fieldset.field {
         padding-right: 8px;
     }
 
-    /* Khuyến mãi: bỏ Giờ vàng, Số món → hiện dưới mã */
+    /* Khuyến mãi: bỏ cột Số món → hiện dưới mã */
     .promo-table th:nth-child(5),
-    .promo-table td:nth-child(5),
-    .promo-table th:nth-child(6),
-    .promo-table td:nth-child(6) {
+    .promo-table td:nth-child(5) {
         display: none;
     }
 
-    .promo-table .sub-hours {
+    .promo-table .sub-count {
         display: block;
     }
 
@@ -4529,12 +4527,6 @@ fieldset.field {
             height: auto;
             white-space: normal;
         }
-}
-
-/* Khuyến mãi: ghi chú "Ngoài giờ vàng lúc này" xuống dòng dưới khung giờ (thay cho trạng thái "Ngoài khung giờ" đã bỏ) */
-.promo-off-hours {
-    display: block;
-    line-height: 1.4;
 }
 
 /* Cảnh báo phiên đăng nhập sắp hết hạn (đầu mọi trang) */
