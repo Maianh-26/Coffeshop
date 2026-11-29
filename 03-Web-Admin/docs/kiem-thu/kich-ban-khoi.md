@@ -56,6 +56,7 @@ sqlcmd -S . -E -C -d QuanCaPheDB_KiemThu -W -Q "SELECT TrangThaiThanhToan, Trang
 - [ ] **Hủy đơn:** hủy một đơn chờ thu kèm lý do → trạng thái "Đã hủy", thanh toán "Không thu".
 - [ ] **Thực đơn:** thêm một món có công thức → món hiện trong hộp tạo đơn tại quầy với đúng giá (kể cả khuyến mãi nếu món thuộc khuyến mãi đang chạy).
 - [ ] **Kho:** nguyên liệu của món ở bước "Luồng một đơn" giảm đúng định mức; lịch sử kho có dòng tương ứng.
+- [ ] **Đối soát kho:** chạy `sqlcmd -S . -E -C -I -f 65001 -d QuanCaPheDB_KiemThu -i tests\du-lieu-mau\doi-soat-kho.sql` (từ `03-Web-Admin`) → dòng cuối "KHỚP" (tồn kho mỗi nguyên liệu = tổng lịch sử kho).
 - [ ] **Tổng quan:** "Hôm nay" — doanh thu = tổng các đơn đã thu hôm nay (so với SQL dưới); "Xuất Excel" tải được file, mở được bằng Excel, 4 sheet.
 - [ ] **Màn hình:** mở trang Đơn hàng ở 375px, 768px, máy tính — không vỡ bố cục; console trình duyệt không có lỗi đỏ.
 
