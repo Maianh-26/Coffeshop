@@ -3023,9 +3023,19 @@ fieldset.field {
     margin: 8px 0 0;
 }
 
-/* Hai nhãn trong cột Trạng thái (trạng thái + "Chưa có công thức") */
-.badge + .badge {
-    margin-left: 4px;
+/* Cột Trạng thái: nhãn trạng thái + nhãn cảnh báo "Chưa có công thức"; màn hẹp tự xuống dòng, không tràn bảng */
+.badge-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+/* Nhãn cảnh báo (không phải trạng thái bán): viền vàng nền trắng, để khác nhãn "Tạm hết" nền vàng */
+.badge.badge-note {
+    border: 1px solid var(--warning);
+    background: var(--surface);
+    color: var(--warning);
+    white-space: normal;   /* cột hẹp (điện thoại): chữ xuống dòng thay vì làm bảng tràn ngang */
 }
 
 /* Điện thoại: mỗi dòng công thức thành 2 hàng (nguyên liệu | định lượng · đơn vị · xóa), không tràn ngang hộp thoại */

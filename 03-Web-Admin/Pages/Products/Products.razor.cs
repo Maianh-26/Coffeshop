@@ -567,9 +567,9 @@ public partial class Products : IDisposable
             return;
         }
 
-        if (prices.Any(p => p.GiaBan is null or < 0))
+        if (prices.FirstOrDefault(p => p.GiaBan is null or < 0) is { } badPrice)
         {
-            error = "Nhập giá bán (không âm) cho mọi kích thước đã chọn.";
+            error = $"Nhập giá bán (không âm) cho size {badPrice.MaKichThuoc}.";
             return;
         }
 

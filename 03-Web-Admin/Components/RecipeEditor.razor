@@ -18,7 +18,11 @@
 
                 <tr @key="row" class="@(stopped ? "recipe-row-invalid" : "")">
                     <td>
-                        <select aria-label="@($"Nguyên liệu {Label}")" disabled="@Disabled" @bind="row.MaNguyenLieu">
+                        <select aria-label="@($"Nguyên liệu {Label}")"
+                                aria-invalid="@(stopped ? "true" : null)"
+                                aria-describedby="@(stopped ? ErrorId(row) : null)"
+                                disabled="@Disabled"
+                                @bind="row.MaNguyenLieu">
                             <option value="0">Chọn nguyên liệu</option>
                             @* Nguyên liệu ngừng dùng chỉ hiện ở dòng đang chọn nó (để thấy và thay) *@
                             @foreach (var ingredient in Ingredients.Where(i => i.DangSuDung || i.MaNguyenLieu == row.MaNguyenLieu))
@@ -28,12 +32,13 @@
                         </select>
                         @if (stopped)
                         {
-                            <span class="recipe-row-error">Đã ngừng sử dụng — chọn nguyên liệu khác</span>
+                            <span class="recipe-row-error" id="@ErrorId(row)">Đã ngừng sử dụng — chọn nguyên liệu khác</span>
                         }
                     </td>
                     <td>
                         <input type="number"
                                aria-label="@($"Định lượng {Label}")"
+                               placeholder="Định lượng"
                                disabled="@Disabled"
                                @bind="row.LuongSuDung"
                                min="0.01"
@@ -58,7 +63,7 @@
     </table>
 </div>
 
-<button type="button" class="btn outline" disabled="@Disabled" @onclick="AddRow">
+<button type="button" class="btn outline" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
     <Icon Name="plus" Size="16" />
     Thêm nguyên liệu
 </button>
@@ -82,6 +87,10 @@
     /// <summary>Báo trang cha vẽ lại sau khi thêm / xóa dòng (thông báo phụ thuộc số dòng nằm ở trang cha).</summary>
     [Parameter]
     public EventCallback RowsChanged { get; set; }
+
+    // Mã phần tử của câu báo lỗi dòng (cho aria-describedby) — duy nhất theo bảng và theo dòng
+    private readonly string idPrefix = "recipe-" + Guid.NewGuid().ToString("N")[..8];
+    private string ErrorId(RecipeRow row) => $"{idPrefix}-{Rows.IndexOf(row)}";
 
     private Task AddRow()
     {
