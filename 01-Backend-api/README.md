@@ -15,7 +15,7 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 │   ├── DongBoWebAdmin_20261118.sql ← Chạy cho DB đã tạo trước 18/11/2026 (số nhận món, trạng thái phục vụ…)
 │   ├── GioVietNam_20261128.sql   ← Chạy cho DB đã tạo trước 28/11/2026, SAU DongBoWebAdmin (mọi mốc giờ = giờ Việt Nam)
 │   ├── KhuyenMaiMon_20261129.sql ← Chạy cho DB đã tạo trước 29/11/2026 (bảng nối khuyến mãi – món, bỏ cột TenMon.MaKhuyenMai)
-│   └── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng (khuyến mãi chỉ còn theo ngày)
+│   └── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng, chuẩn hóa khoảng ngày 00:00 → 23:59:59
 ├── Data/                         ← Entity ánh xạ 1-1 với các bảng + DbContext + dữ liệu mẫu
 ├── Dtos/                         ← JSON đầu vào / đầu ra (khớp openapi.yaml)
 ├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, gợi ý

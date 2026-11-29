@@ -1000,7 +1000,7 @@ components:
     KhuyenMaiConflict:
       description: |
         - `CONFLICT`: trùng mã khuyến mãi.
-        - `KHUYEN_MAI_TRUNG_NGAY`: khoảng ngày chồng lên khuyến mãi khác (mỗi ngày tối đa 1 khuyến mãi); `details` = các khuyến mãi bị trùng `[{ maKhuyenMai, code, ngayBatDau, ngayKetThuc }]`.
+        - `KHUYEN_MAI_TRUNG_NGAY`: khoảng ngày chồng lên khuyến mãi khác (mỗi ngày tối đa 1 khuyến mãi; khi sửa chỉ kiểm nếu đổi ngày bắt đầu / kết thúc); `details` = các khuyến mãi bị trùng `[{ maKhuyenMai, code, ngayBatDau, ngayKetThuc }]`.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:

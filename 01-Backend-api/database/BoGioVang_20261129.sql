@@ -7,6 +7,8 @@
 -- GioKetThuc) bị XÓA theo yêu cầu của chủ quán (để không tự thành giảm giá cả ngày): dòng nối món tự xóa theo
 -- (ON DELETE CASCADE), món về giá gốc; đơn cũ không đổi vì giá đã lưu cố định trong ChiTietDonHang.
 -- Cột GioBatDau / GioKetThuc vẫn giữ (luôn NULL) để code backend cũ không lỗi.
+-- Kèm (P12): chuẩn hóa khoảng ngày của khuyến mãi cũ về dạng web lưu — bắt đầu 00:00 ngày đầu, kết thúc 23:59:59 ngày cuối
+-- (khuyến mãi cũ kết thúc lúc 00:00 được tính tới hết ngày đó, đúng ngày web vẫn hiển thị).
 -- ============================================================================
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -35,6 +37,21 @@ BEGIN
 END
 ELSE
     PRINT N'Không còn khuyến mãi theo giờ vàng — không cần xóa.';
+GO
+
+DECLARE @doi TABLE (MaKhuyenMai INT, Code VARCHAR(20), NgayBatDau DATETIME, NgayKetThuc DATETIME);
+
+UPDATE KhuyenMai
+SET NgayBatDau = CAST(CAST(NgayBatDau AS DATE) AS DATETIME),
+    NgayKetThuc = DATEADD(SECOND, -1, CAST(DATEADD(DAY, 1, CAST(NgayKetThuc AS DATE)) AS DATETIME))
+OUTPUT inserted.MaKhuyenMai, inserted.Code, inserted.NgayBatDau, inserted.NgayKetThuc INTO @doi
+WHERE CAST(NgayBatDau AS TIME) <> '00:00:00' OR CAST(NgayKetThuc AS TIME) <> '23:59:59';
+
+IF EXISTS (SELECT 1 FROM @doi)
+BEGIN
+    PRINT N'Đã chuẩn hóa khoảng ngày (00:00 ngày đầu → 23:59:59 ngày cuối):';
+    SELECT MaKhuyenMai, Code, NgayBatDau, NgayKetThuc FROM @doi;
+END
 GO
 
 SET NOEXEC OFF;

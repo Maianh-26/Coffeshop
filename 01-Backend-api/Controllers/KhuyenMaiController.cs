@@ -68,7 +68,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     {
         KiemTra(req);
         var code = req.Code.ToUpperInvariant();
-        if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
+        if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
         await KiemTraTrungNgay(req, 0);
         var k = new KhuyenMai
         {
@@ -88,8 +88,9 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         var k = await Tim(id);
         KiemTra(req);
         var code = req.Code.ToUpperInvariant();
-        if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
-        await KiemTraTrungNgay(req, id);
+        if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
+        // Chỉ kiểm trùng khi đổi ngày (chủ quán 29/11, P12): khuyến mãi cũ lỡ trùng ngày từ trước luật 4.2 vẫn sửa được % / món
+        if (req.NgayBatDau != k.NgayBatDau || req.NgayKetThuc != k.NgayKetThuc) await KiemTraTrungNgay(req, id);
         (k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc) =
             (code, req.PhanTramGiam!.Value, req.NgayBatDau!.Value, req.NgayKetThuc!.Value);
         await GanMon(k, req.MaTenMons);
