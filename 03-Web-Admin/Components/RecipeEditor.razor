@@ -1,0 +1,100 @@
+@* Bảng nhập công thức (định mức nguyên liệu) — dùng trong form Thêm / Sửa món (mỗi size một bảng)
+   và hộp định lượng topping. Sửa trực tiếp danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
+
+<div class="table-wrap recipe-table">
+    <table>
+        <thead>
+            <tr>
+                <th>Nguyên liệu</th>
+                <th>Định lượng</th>
+                <th>Đơn vị</th>
+                <th><span class="sr-only">Xóa dòng</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in Rows)
+            {
+                bool stopped = RecipeRules.IsStopped(row, Ingredients);
+
+                <tr @key="row" class="@(stopped ? "recipe-row-invalid" : "")">
+                    <td>
+                        <select aria-label="@($"Nguyên liệu {Label}")" disabled="@Disabled" @bind="row.MaNguyenLieu">
+                            <option value="0">Chọn nguyên liệu</option>
+                            @* Nguyên liệu ngừng dùng chỉ hiện ở dòng đang chọn nó (để thấy và thay) *@
+                            @foreach (var ingredient in Ingredients.Where(i => i.DangSuDung || i.MaNguyenLieu == row.MaNguyenLieu))
+                            {
+                                <option value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
+                            }
+                        </select>
+                        @if (stopped)
+                        {
+                            <span class="recipe-row-error">Đã ngừng sử dụng — chọn nguyên liệu khác</span>
+                        }
+                    </td>
+                    <td>
+                        <input type="number"
+                               aria-label="@($"Định lượng {Label}")"
+                               disabled="@Disabled"
+                               @bind="row.LuongSuDung"
+                               min="0.01"
+                               step="0.01" />
+                    </td>
+                    <td>@UnitOf(row.MaNguyenLieu)</td>
+                    <td>
+                        <button type="button" class="icon-button" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
+                            <Icon Name="close" Size="16" />
+                        </button>
+                    </td>
+                </tr>
+            }
+
+            @if (Rows.Count == 0)
+            {
+                <tr>
+                    <td colspan="4" class="empty-cell">Chưa có nguyên liệu.</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<button type="button" class="btn outline" disabled="@Disabled" @onclick="AddRow">
+    <Icon Name="plus" Size="16" />
+    Thêm nguyên liệu
+</button>
+
+@code {
+    /// <summary>Các dòng đang nhập — component thêm / xóa dòng trực tiếp trên danh sách này.</summary>
+    [Parameter, EditorRequired]
+    public List<RecipeRow> Rows { get; set; } = [];
+
+    /// <summary>Danh sách nguyên liệu (cả đang dùng và đã ngừng, để hiện đúng dòng cũ).</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<NguyenLieu> Ingredients { get; set; } = [];
+
+    /// <summary>Phần đuôi nhãn đọc màn hình, ví dụ "size M".</summary>
+    [Parameter]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Báo trang cha vẽ lại sau khi thêm / xóa dòng (thông báo phụ thuộc số dòng nằm ở trang cha).</summary>
+    [Parameter]
+    public EventCallback RowsChanged { get; set; }
+
+    private Task AddRow()
+    {
+        Rows.Add(new());
+        return RowsChanged.InvokeAsync();
+    }
+
+    private Task RemoveRow(RecipeRow row)
+    {
+        Rows.Remove(row);
+        return RowsChanged.InvokeAsync();
+    }
+
+    private string UnitOf(int maNguyenLieu) =>
+        Ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViTinh ?? "";
+}

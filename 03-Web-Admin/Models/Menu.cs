@@ -78,11 +78,13 @@ public class KhuyenMaiNgan
     public string? GioKetThuc { get; set; }
 }
 
+/// <summary>Giá + công thức của một size (backend bắt buộc công thức ≥ 1 dòng).</summary>
 public class GiaSizeRequest
 {
     public string MaKichThuoc { get; set; } = "";
     public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
+    public List<CongThucDongRequest> CongThuc { get; set; } = [];
 }
 
 /// <summary>POST api/v1/mon</summary>
@@ -95,7 +97,10 @@ public class MonTaoRequest
     public List<GiaSizeRequest> KichThuoc { get; set; } = [];
 }
 
-/// <summary>PATCH api/v1/mon/{id}: trường null = giữ nguyên; MaKhuyenMai = 0 để gỡ khuyến mãi.</summary>
+/// <summary>
+/// PATCH api/v1/mon/{id}: trường null = giữ nguyên; MaKhuyenMai = 0 để gỡ khuyến mãi.
+/// Gửi KichThuoc → lưu giá + công thức từng size cùng các trường khác trong một lần (size không gửi bị tắt).
+/// </summary>
 public class MonCapNhatRequest
 {
     public int? MaDanhMuc { get; set; }
@@ -103,12 +108,8 @@ public class MonCapNhatRequest
     public string? HinhAnh { get; set; }
     public int? MaKhuyenMai { get; set; }
     public bool? NgungBan { get; set; }
-}
-
-/// <summary>PATCH api/v1/mon/{id}/con-hang và topping/{id}/con-hang</summary>
-public class ConHangRequest
-{
     public bool? ConHang { get; set; }
+    public List<GiaSizeRequest>? KichThuoc { get; set; }
 }
 
 public class Topping
@@ -145,6 +146,13 @@ public class CongThucDong
 public class CongThucDongRequest
 {
     public int? MaNguyenLieu { get; set; }
+    public decimal? LuongSuDung { get; set; }
+}
+
+/// <summary>Một dòng nguyên liệu đang nhập trong form (MaNguyenLieu = 0: chưa chọn).</summary>
+public class RecipeRow
+{
+    public int MaNguyenLieu { get; set; }
     public decimal? LuongSuDung { get; set; }
 }
 

@@ -25,28 +25,15 @@ public class ProductService
     public Task<Mon> CreateAsync(MonTaoRequest request, CancellationToken ct = default) =>
         _api.PostAsync<Mon>("api/v1/mon", request, ct);
 
+    /// <summary>Sửa món — thông tin, trạng thái, giá + công thức từng size — trong một lần lưu.</summary>
     public Task<Mon> UpdateAsync(int id, MonCapNhatRequest request, CancellationToken ct = default) =>
         _api.PatchAsync<Mon>($"api/v1/mon/{id}", request, ct);
-
-    /// <summary>Thay bảng giá theo size; size không gửi lên bị tắt (không xóa vì đơn cũ tham chiếu).</summary>
-    public Task<Mon> SetPricesAsync(int id, List<GiaSizeRequest> prices, CancellationToken ct = default) =>
-        _api.PutAsync<Mon>($"api/v1/mon/{id}/kich-thuoc", prices, ct);
-
-    /// <summary>Báo tạm hết / có hàng lại trong ngày.</summary>
-    public Task<Mon> SetAvailableAsync(int id, bool conHang, CancellationToken ct = default) =>
-        _api.PatchAsync<Mon>($"api/v1/mon/{id}/con-hang", new ConHangRequest { ConHang = conHang }, ct);
 
     /// <summary>Xóa mềm: món chuyển sang "Ngừng bán".</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/mon/{id}", ct);
 
-    /// <summary>Định mức nguyên liệu của một món-size.</summary>
+    /// <summary>Định mức nguyên liệu của một món-size (chỉ đọc — công thức món được lưu cùng form Thêm / Sửa món).</summary>
     public Task<List<CongThucDong>> GetRecipeAsync(int maChiTietMon, CancellationToken ct = default) =>
         _api.GetAsync<List<CongThucDong>>($"api/v1/chi-tiet-mon/{maChiTietMon}/cong-thuc", ct);
-
-    public Task<List<CongThucDong>> SaveRecipeAsync(
-        int maChiTietMon,
-        List<CongThucDongRequest> lines,
-        CancellationToken ct = default) =>
-        _api.PutAsync<List<CongThucDong>>($"api/v1/chi-tiet-mon/{maChiTietMon}/cong-thuc", lines, ct);
 }
