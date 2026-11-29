@@ -304,7 +304,7 @@ paths:
     patch:
       tags: [Món]
       summary: Sửa món / gắn khuyến mãi / ngừng bán / còn hàng / giá + công thức từng size
-      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần.
+      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody:
         required: true
         content:
@@ -416,10 +416,12 @@ paths:
     put:
       tags: [Topping]
       summary: Sửa topping
+      description: Mở bán lại (`ngungBan` true → false) khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Topping]
       summary: Ngừng bán topping
