@@ -444,8 +444,8 @@ public partial class Inventory : IDisposable
             MaNguyenLieu = source.MaNguyenLieu,
             TenNguyenLieu = source.TenNguyenLieu,
             DonViTinh = source.DonViTinh,
-            SoLuongTon = source.SoLuongTon,
-            MucCanhBaoToiThieu = source.MucCanhBaoToiThieu,
+            SoLuongTon = SoGon.Gon(source.SoLuongTon),
+            MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung
         };
         dialog = "ingredient";

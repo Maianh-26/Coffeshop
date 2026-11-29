@@ -44,7 +44,7 @@ public static class RecipeRules
         rows.Select(r => new CongThucDongRequest { MaNguyenLieu = r.MaNguyenLieu, LuongSuDung = r.LuongSuDung }).ToList();
 
     public static List<RecipeRow> FromLines(IEnumerable<CongThucDong> lines) =>
-        lines.Select(l => new RecipeRow { MaNguyenLieu = l.MaNguyenLieu, LuongSuDung = l.LuongSuDung }).ToList();
+        lines.Select(l => new RecipeRow { MaNguyenLieu = l.MaNguyenLieu, LuongSuDung = SoGon.Gon(l.LuongSuDung) }).ToList();
 
     private static List<string> StoppedNames(IEnumerable<RecipeRow> rows, IReadOnlyCollection<NguyenLieu> ingredients) =>
         rows.Where(r => IsStopped(r, ingredients))
