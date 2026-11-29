@@ -113,9 +113,9 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 |---|---|---|---|---|---|
 | 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | **XONG** — PR #19 đã gộp vào `main` (28/11); chưa thử bước Thêm món, Xuất Excel của kịch bản khói | PR #19 |
 | 1 | Đăng nhập & Tài khoản | 0 | S | **XONG** — PR #19 đã gộp vào `main` (28/11) | PR #19 |
-| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; **chờ PR** | commit cuối `a406647` |
-| 3 | Kho nguyên liệu | 2 | S | **XONG** việc 3.1, 3.3–3.8 (29/11; 3.2 chuyển sang 5C.7 theo P6): kịch bản tay + đối soát đã chạy, code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; **chờ PR** | commit cuối (xem git log) |
-| 4 | Khuyến mãi | 2 | S | CHƯA LÀM | |
+| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; PR #20 đã gộp vào `main` (29/11) | PR #20 |
+| 3 | Kho nguyên liệu | 2 | S | **XONG** việc 3.1, 3.3–3.8 (29/11; 3.2 chuyển sang 5C.7 theo P6): kịch bản tay + đối soát đã chạy, code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #21 đã gộp vào `main` (29/11) | PR #21 |
+| 4 | Khuyến mãi | 2 | S | **ĐANG LÀM** (mở 29/11, sau khi gộp `main`; câu trả lời P9, P10 ở mục 4.2) | |
 | 5 | Đơn hàng | 2, 3, 4 | L | CHƯA LÀM | |
 | 6 | Tổng quan & Báo cáo | 5 | M | CHƯA LÀM | |
 | 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM | |
@@ -184,6 +184,8 @@ Thực đơn ──► Kho ──┐
 | P6 | Thêm `CHECK (SoLuongTon >= 0)` ngay ở Module 3 thì đơn thiếu nguyên liệu không thu tiền được (kho đang trừ lúc thu tiền, thủ tục không kiểm tra) — làm ngay hay để Module 5? | 3.2 | Để Module 5 | **29/11: để sang Module 5**, làm cùng 5C.4 / 5C.7 |
 | P7 | Ngừng sử dụng nguyên liệu đang nằm trong công thức món / topping còn bán: chặn, cảnh báo hay giữ nguyên? | 3.7 | Chặn, nêu món đang dùng | **29/11: chặn**, câu báo nêu món – size / topping đang dùng |
 | P8 | Ngừng bán món → ngừng dùng nguyên liệu → mở bán lại món / topping: công thức còn nguyên liệu ngừng dùng, có chặn không? | 3.7 | Chặn | **29/11: chặn** — mở bán lại khi công thức còn nguyên liệu ngừng dùng → 422 `NGUYEN_LIEU_NGUNG_DUNG` |
+| P9 | Sau 4.7, trường `maKhuyenMai` của `POST mon` / `PATCH mon/{id}` (gắn / gỡ khuyến mãi ngay trên món) không còn rõ nghĩa khi một món nằm được trong nhiều khuyến mãi; web và tablet không dùng | 4.7 | Bỏ trường | **29/11: bỏ trường** — chọn món chỉ ở form Khuyến mãi; gửi trường này → 400 |
+| P10 | Sau 4.7, `MonDto.khuyenMai` chỉ là khuyến mãi đang áp dụng hôm nay → form Sửa khuyến mãi chưa tới ngày không biết món nào đã chọn | 4.7 | Thêm `maTenMons` vào `KhuyenMaiDto` | **29/11: thêm `maTenMons`** vào `KhuyenMaiDto` (không thêm route) |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
 
