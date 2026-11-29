@@ -269,11 +269,6 @@
                                            checked="@model.MaTenMons.Contains(mon.MaTenMon)"
                                            @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
                                     <span>@mon.TenMon</span>
-                                    @* Dữ liệu (không phải câu giải thích): món đang thuộc khuyến mãi khác → tích sẽ chuyển món sang khuyến mãi này *@
-                                    @if (mon.KhuyenMai is { } km && km.MaKhuyenMai != model.MaKhuyenMai)
-                                    {
-                                        <span class="badge gray" title="Đang thuộc khuyến mãi @km.Code">@km.Code</span>
-                                    }
                                 </label>
                             }
                         </div>
@@ -442,8 +437,11 @@
         }
     }
 
-    /// <summary>Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form để thấy khuyến mãi hiện tại của món).</summary>
-    private async Task LoadProducts()
+    /// <summary>
+    /// Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form), đánh dấu sẵn các món <paramref name="chosen"/>
+    /// của khuyến mãi đang sửa. Một món nằm được trong nhiều khuyến mãi khác ngày nên không cần biết khuyến mãi khác của món.
+    /// </summary>
+    private async Task LoadProducts(IReadOnlyCollection<int> chosen)
     {
         productsError = null;
         productsReady = false;
@@ -457,9 +455,13 @@
 
             products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenMon).ToList();
             stoppedProductIds = all
-                .Where(m => m.NgungBan && m.KhuyenMai is { } km && km.MaKhuyenMai == model.MaKhuyenMai && model.MaKhuyenMai != 0)
+                .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToList();
+            model.MaTenMons = products
+                .Where(m => chosen.Contains(m.MaTenMon))
+                .Select(m => m.MaTenMon)
+                .ToHashSet();
             productsReady = true;
         }
         catch (ApiException ex)
@@ -524,7 +526,7 @@
         message = null;
         model = new KhuyenMaiForm { NgayBatDau = GioViet.Today, NgayKetThuc = GioViet.Today.AddDays(7) };
         dialog = "form";
-        await LoadProducts();
+        await LoadProducts([]);
     }
 
     private async Task Edit()
@@ -546,11 +548,7 @@
         };
         dialog = "form";
 
-        await LoadProducts();
-        model.MaTenMons = products
-            .Where(m => m.KhuyenMai?.MaKhuyenMai == source.MaKhuyenMai)
-            .Select(m => m.MaTenMon)
-            .ToHashSet();
+        await LoadProducts(source.MaTenMons);
     }
 
     private static TimeOnly? ParseTime(string? hhmm) =>

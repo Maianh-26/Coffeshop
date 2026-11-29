@@ -22,6 +22,9 @@ public class KhuyenMai
     public bool DangApDung { get; set; }
 
     public int SoMonApDung { get; set; }
+
+    /// <summary>Mã các món đã chọn vào khuyến mãi (kể cả món đã ngừng bán).</summary>
+    public List<int> MaTenMons { get; set; } = [];
 }
 
 /// <summary>
