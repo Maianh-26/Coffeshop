@@ -154,33 +154,11 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MaxLength(50)] List<CongThucDongRequest> req)
     {
-        if (!await db.ChiTietMons.AnyAsync(c => c.MaChiTietMon == maChiTietMon)) throw ApiException.NotFound("Chi tiết món");
-        await CongThucHelper.ThayThe(db, req, maChiTietMon, null);
+        var ct = await db.ChiTietMons.Include(c => c.CongThucs).FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)
+                 ?? throw ApiException.NotFound("Chi tiết món");
+        await menu.KiemTraCongThuc([req]);
+        menu.GhiCongThuc(ct.CongThucs, req);
+        await db.SaveChangesAsync();
         return await CongThuc(maChiTietMon);
-    }
-}
-
-public static class CongThucHelper
-{
-    /// <summary>Xóa định mức cũ và ghi định mức mới (cho ChiTietMon HOẶC Topping).</summary>
-    public static async Task ThayThe(AppDbContext db, List<CongThucDongRequest> req, int? maChiTietMon, int? maTopping)
-    {
-        var ids = req.Select(r => r.MaNguyenLieu!.Value).ToList();
-        if (ids.Distinct().Count() != ids.Count) throw ApiException.BadRequest("Mỗi nguyên liệu chỉ xuất hiện một lần trong công thức");
-        var coSan = await db.NguyenLieus.Where(n => ids.Contains(n.MaNguyenLieu)).Select(n => n.MaNguyenLieu).ToListAsync();
-        var thieu = ids.Except(coSan).ToList();
-        if (thieu.Count > 0) throw ApiException.NotFound($"Nguyên liệu #{string.Join(", #", thieu)}");
-
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var cu = await db.CongThucMons.Where(c => c.MaChiTietMon == maChiTietMon && c.MaTopping == maTopping).ToListAsync();
-        db.CongThucMons.RemoveRange(cu);
-        await db.SaveChangesAsync();
-        db.CongThucMons.AddRange(req.Select(r => new CongThucMon
-        {
-            MaChiTietMon = maChiTietMon, MaTopping = maTopping, MaNguyenLieu = r.MaNguyenLieu!.Value, LuongSuDung = r.LuongSuDung!.Value,
-        }));
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        db.ChangeTracker.Clear();
     }
 }

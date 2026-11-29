@@ -361,6 +361,7 @@ paths:
     put:
       tags: [Món]
       summary: Thay toàn bộ định mức của 1 món-size
+      description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG** (`details` = các nguyên liệu bị từ chối).
       requestBody:
         required: true
         content:
@@ -371,6 +372,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   # ================================================================ TOPPING
   /topping:
@@ -437,9 +439,11 @@ paths:
     put:
       tags: [Topping]
       summary: Thay toàn bộ định mức topping
+      description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDongRequest' } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   # ================================================================ KHUYẾN MÃI
   /khuyen-mai:
@@ -975,6 +979,7 @@ components:
     Unauthorized: { description: 'Chưa đăng nhập / token sai / hết hạn, hoặc tài khoản của token đã bị xóa, bị khóa, đổi vai trò hay đổi / đặt lại mật khẩu (phải đăng nhập lại)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Forbidden: { description: Không đủ quyền, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Conflict: { description: Xung đột trạng thái / trùng dữ liệu, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   schemas:
