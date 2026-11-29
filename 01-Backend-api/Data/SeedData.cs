@@ -37,8 +37,16 @@ public static class SeedData
         var dao = NL("Đào ngâm", "gram", 3000, 300);
         var tranChau = NL("Trân châu", "gram", 2000, 300);
         var kem = NL("Kem cheese", "ml", 1500, 200);
-        var tiramisu = NL("Bánh tiramisu", "mieng", 3, 5); // dưới mức cảnh báo → demo "sắp hết"
-        db.NguyenLieus.AddRange(hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, tiramisu);
+        var tiramisu = NL("Bánh tiramisu", "miếng", 3, 5); // dưới mức cảnh báo → demo "sắp hết"
+        NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, tiramisu];
+        db.NguyenLieus.AddRange(nguyenLieus);
+        // Tồn ban đầu kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,
+        // để tồn kho luôn bằng tổng lịch sử kho (đối soát kho)
+        db.LichSuKhos.AddRange(nguyenLieus.Select(nl => new LichSuKho
+        {
+            NguyenLieu = nl, LoaiGiaoDich = LoaiGiaoDichs.NhapHang, SoLuongThayDoi = nl.SoLuongTon,
+            ThoiGian = GioViet.Now, GhiChu = "Tồn kho ban đầu",
+        }));
 
         // Khung giờ vàng 14:00-16:00 giảm 20% cho trà
         var gioVang = new KhuyenMai
