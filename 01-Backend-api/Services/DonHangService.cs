@@ -24,7 +24,7 @@ public class DonHangService(AppDbContext db)
     /// <summary>
     /// Tạo đơn PENDING. Hệ thống tự:
     ///  - kiểm tra món/size/topping còn bán,
-    ///  - áp khuyến mãi của món (kể cả khung giờ vàng) → lưu vào DonGiaBan,
+    ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ khi thanh toán bằng sp_ThanhToanVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
     /// </summary>

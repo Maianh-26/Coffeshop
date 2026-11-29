@@ -48,18 +48,17 @@ public static class SeedData
             ThoiGian = GioViet.Now, GhiChu = "Tồn kho ban đầu",
         }));
 
-        // Khung giờ vàng 14:00-16:00 giảm 20% cho trà
-        var gioVang = new KhuyenMai
+        // Giảm 20% cho trà một tuần ngay sau khuyến mãi khai trương (mỗi ngày tối đa 1 khuyến mãi)
+        var tra20 = new KhuyenMai
         {
-            Code = "GIOVANG20", PhanTramGiam = 20, NgayBatDau = GioViet.Today.AddDays(-1), NgayKetThuc = GioViet.Today.AddMonths(3),
-            GioBatDau = new TimeSpan(14, 0, 0), GioKetThuc = new TimeSpan(16, 0, 0),
+            Code = "TRA20", PhanTramGiam = 20, NgayBatDau = GioViet.Today.AddMonths(1).AddDays(1), NgayKetThuc = GioViet.Today.AddMonths(1).AddDays(8).AddSeconds(-1),
         };
         // Giảm 10% cả ngày cho bạc xỉu
         var khaiTruong = new KhuyenMai
         {
-            Code = "KHAITRUONG10", PhanTramGiam = 10, NgayBatDau = GioViet.Today.AddDays(-1), NgayKetThuc = GioViet.Today.AddMonths(1),
+            Code = "KHAITRUONG10", PhanTramGiam = 10, NgayBatDau = GioViet.Today.AddDays(-1), NgayKetThuc = GioViet.Today.AddMonths(1).AddDays(1).AddSeconds(-1),
         };
-        db.KhuyenMais.AddRange(gioVang, khaiTruong);
+        db.KhuyenMais.AddRange(tra20, khaiTruong);
 
         // Món + giá từng size + định mức từng size (size lớn dùng nhiều nguyên liệu hơn)
         ChiTietMon Size(string ma, decimal gia, double heSo, params (NguyenLieu nl, decimal luong)[] ct) => new()
@@ -79,8 +78,8 @@ public static class SeedData
             Mon(caPhe, "Cà phê sữa đá", null, Size("S", 25000, 0.8, cfsd), Size("M", 29000, 1, cfsd), Size("L", 35000, 1.3, cfsd)),
             Mon(caPhe, "Cà phê đen", null, Size("M", 25000, 1, (hat, 20)), Size("L", 30000, 1.3, (hat, 20))),
             Mon(caPhe, "Bạc xỉu", khaiTruong, Size("M", 32000, 1, bacXiu), Size("L", 38000, 1.3, bacXiu)),
-            Mon(tra, "Trà đào cam sả", gioVang, Size("M", 45000, 1, traDao), Size("L", 52000, 1.3, traDao)),
-            Mon(tra, "Trà sữa", gioVang, Size("M", 39000, 1, traSua), Size("L", 45000, 1.3, traSua)),
+            Mon(tra, "Trà đào cam sả", tra20, Size("M", 45000, 1, traDao), Size("L", 52000, 1.3, traDao)),
+            Mon(tra, "Trà sữa", tra20, Size("M", 39000, 1, traSua), Size("L", 45000, 1.3, traSua)),
             Mon(banh, "Tiramisu", null, Size("M", 45000, 1, (tiramisu, 1))));
 
         db.Toppings.AddRange(

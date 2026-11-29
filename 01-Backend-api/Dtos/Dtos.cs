@@ -102,7 +102,7 @@ public class KichThuocRequest
 // ================================================================== KHUYẾN MÃI
 public record KhuyenMaiDto(
     int MaKhuyenMai, string Code, decimal PhanTramGiam, DateTime NgayBatDau, DateTime NgayKetThuc,
-    string? GioBatDau, string? GioKetThuc, bool DangApDung, int SoMonApDung,
+    bool DangApDung, int SoMonApDung,
     /// Mã các món đã chọn vào khuyến mãi (bảng nối KhuyenMai_Mon), tăng dần
     IReadOnlyList<int> MaTenMons);
 
@@ -112,15 +112,12 @@ public class KhuyenMaiRequest
     [Required, Range(0.01, 100)] public decimal? PhanTramGiam { get; set; }
     [Required] public DateTime? NgayBatDau { get; set; }
     [Required] public DateTime? NgayKetThuc { get; set; }
-    /// <summary>Giờ vàng bắt đầu, dạng "HH:mm" (bỏ trống = cả ngày)</summary>
-    [RegularExpression("^([01][0-9]|2[0-3]):[0-5][0-9]$")] public string? GioBatDau { get; set; }
-    [RegularExpression("^([01][0-9]|2[0-3]):[0-5][0-9]$")] public string? GioKetThuc { get; set; }
     /// <summary>Danh sách món áp dụng (bảng nối KhuyenMai_Mon); null = giữ nguyên</summary>
     public List<int>? MaTenMons { get; set; }
 }
 
 // ================================================================== MÓN
-public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung, string? GioBatDau, string? GioKetThuc);
+public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung);
 
 /// CoCongThuc = size đã có ít nhất 1 dòng định mức (chưa có thì bán ra không trừ kho)
 public record GiaTheoSizeDto(

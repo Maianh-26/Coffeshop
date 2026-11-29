@@ -30,22 +30,12 @@ public class KhuyenMai
     public decimal PhanTramGiam { get; set; }
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
-    public TimeSpan? GioBatDau { get; set; }             // Khung giờ vàng (null = cả ngày)
-    public TimeSpan? GioKetThuc { get; set; }
 
     /// <summary>Các món được giảm (bảng nối KhuyenMai_Mon).</summary>
     public List<Mon> Mons { get; set; } = new();
 
-    /// <summary>Khuyến mãi có hiệu lực tại thời điểm <paramref name="now"/> không (ngày + khung giờ vàng).</summary>
-    public bool DangApDung(DateTime now)
-    {
-        if (!TrongKhoangNgay(now)) return false;
-        if (GioBatDau is { } from && GioKetThuc is { } to) return now.TimeOfDay >= from && now.TimeOfDay <= to;
-        return true;
-    }
-
-    /// <summary>Khoảng ngày của khuyến mãi chứa <paramref name="now"/> (chưa xét khung giờ vàng).</summary>
-    public bool TrongKhoangNgay(DateTime now) => now >= NgayBatDau && now <= NgayKetThuc;
+    /// <summary>Khuyến mãi có hiệu lực tại <paramref name="now"/> không — chỉ theo khoảng ngày, áp cả ngày (đã bỏ giờ vàng).</summary>
+    public bool DangApDung(DateTime now) => now >= NgayBatDau && now <= NgayKetThuc;
 }
 
 /// <summary>Bảng TenMon (C# không cho class trùng tên thuộc tính nên đặt tên class là Mon).</summary>
@@ -66,7 +56,7 @@ public class Mon
     /// <summary>Khuyến mãi của món có khoảng ngày chứa <paramref name="now"/> (cần Include KhuyenMais).
     /// Mỗi ngày tối đa 1 khuyến mãi; sắp xếp để dữ liệu cũ lỡ trùng ngày vẫn luôn ra cùng một khuyến mãi.</summary>
     public KhuyenMai? KhuyenMaiTai(DateTime now) => KhuyenMais
-        .Where(k => k.TrongKhoangNgay(now))
+        .Where(k => k.DangApDung(now))
         .OrderByDescending(k => k.NgayBatDau).ThenByDescending(k => k.MaKhuyenMai)
         .FirstOrDefault();
 }

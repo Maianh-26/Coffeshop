@@ -14,7 +14,8 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 │   ├── FixCongThucUnique.sql     ← Chỉ dùng nếu DB đã tạo từ bản script gốc
 │   ├── DongBoWebAdmin_20261118.sql ← Chạy cho DB đã tạo trước 18/11/2026 (số nhận món, trạng thái phục vụ…)
 │   ├── GioVietNam_20261128.sql   ← Chạy cho DB đã tạo trước 28/11/2026, SAU DongBoWebAdmin (mọi mốc giờ = giờ Việt Nam)
-│   └── KhuyenMaiMon_20261129.sql ← Chạy cho DB đã tạo trước 29/11/2026 (bảng nối khuyến mãi – món, bỏ cột TenMon.MaKhuyenMai)
+│   ├── KhuyenMaiMon_20261129.sql ← Chạy cho DB đã tạo trước 29/11/2026 (bảng nối khuyến mãi – món, bỏ cột TenMon.MaKhuyenMai)
+│   └── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng (khuyến mãi chỉ còn theo ngày)
 ├── Data/                         ← Entity ánh xạ 1-1 với các bảng + DbContext + dữ liệu mẫu
 ├── Dtos/                         ← JSON đầu vào / đầu ra (khớp openapi.yaml)
 ├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, gợi ý
@@ -51,6 +52,9 @@ sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\QuanCaPheDB.sql
 >
 > Rồi (bảng nối khuyến mãi – món: một món nằm được trong nhiều khuyến mãi khác ngày; thiếu bước này API món / khuyến mãi / đặt đơn lỗi 500):
 > `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\KhuyenMaiMon_20261129.sql`
+>
+> Rồi (bỏ giờ vàng: khuyến mãi theo giờ bị xóa, món về giá gốc; đơn cũ giữ giá đã lưu):
+> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\BoGioVang_20261129.sql`
 >
 > ⚠️ Bảng `DonHang` có **index lọc**: mọi lệnh SQL tay ghi vào `DonHang` (UPDATE/INSERT/DELETE) phải chạy với
 > `SET QUOTED_IDENTIFIER ON`. `sqlcmd` mặc định là OFF → luôn thêm `-I`; SSMS mặc định ON nên không cần.
@@ -171,8 +175,7 @@ JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví 
 { "data": [ {
     "maTenMon": 3, "maDanhMuc": 1, "tenDanhMuc": "Cà phê", "tenMon": "Bạc xỉu", "hinhAnh": null,
     "conHang": true, "ngungBan": false, "coTheBan": true,
-    "khuyenMai": { "maKhuyenMai": 2, "code": "KHAITRUONG10", "phanTramGiam": 10, "dangApDung": true,
-                   "gioBatDau": null, "gioKetThuc": null },
+    "khuyenMai": { "maKhuyenMai": 2, "code": "KHAITRUONG10", "phanTramGiam": 10, "dangApDung": true },
     "kichThuoc": [
       { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Vừa", "giaBan": 32000, "giaSauGiam": 28800,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true },
@@ -223,7 +226,7 @@ JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví 
 
 | Tính năng | Cách hoạt động |
 |---|---|
-| **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món **và** giờ hiện tại nằm trong `GioBatDau–GioKetThuc` (nếu có) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
+| **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
 | **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
 | **Thanh toán tự trừ kho** | API gọi `EXEC sp_ThanhToanVaTruKho` → PAID + trừ kho + ghi `LichSuKho (TieuHaoTheoDon)`; trả về cảnh báo nguyên liệu dưới mức tối thiểu. |

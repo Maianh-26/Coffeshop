@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CoffeeShop.Api.Controllers;
 
-/// <summary>Bảng KhuyenMai + bảng nối KhuyenMai_Mon (một món nằm được trong nhiều khuyến mãi khác ngày), hỗ trợ khung giờ vàng</summary>
+/// <summary>Bảng KhuyenMai + bảng nối KhuyenMai_Mon (một món nằm được trong nhiều khuyến mãi khác ngày); áp cả ngày theo khoảng ngày</summary>
 [ApiController]
 [Route("api/v1/khuyen-mai")]
 public class KhuyenMaiController(AppDbContext db) : ControllerBase
@@ -17,7 +17,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         await db.KhuyenMais.Include(k => k.Mons).FirstOrDefaultAsync(k => k.MaKhuyenMai == id)
         ?? throw ApiException.NotFound("Khuyến mãi");
 
-    /// <summary>?dangApDung=true → chỉ khuyến mãi đang có hiệu lực ngay lúc này</summary>
+    /// <summary>?dangApDung=true → chỉ khuyến mãi có khoảng ngày chứa hôm nay</summary>
     [HttpGet, AllowAnonymous]
     public async Task<List<KhuyenMaiDto>> DanhSach([FromQuery] bool? dangApDung)
     {
@@ -31,14 +31,9 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     [HttpGet("{id:int}"), AllowAnonymous]
     public async Task<KhuyenMaiDto> ChiTiet(int id) => (await Tim(id)).ToDto(GioViet.Now);
 
-    private static (TimeSpan?, TimeSpan?) KiemTra(KhuyenMaiRequest r)
+    private static void KiemTra(KhuyenMaiRequest r)
     {
         if (r.NgayBatDau >= r.NgayKetThuc) throw ApiException.BadRequest("ngayBatDau phải trước ngayKetThuc");
-        if ((r.GioBatDau is null) != (r.GioKetThuc is null)) throw ApiException.BadRequest("Phải nhập đủ cả gioBatDau và gioKetThuc (hoặc bỏ trống cả hai)");
-        TimeSpan? tu = r.GioBatDau is null ? null : TimeSpan.Parse(r.GioBatDau);
-        TimeSpan? den = r.GioKetThuc is null ? null : TimeSpan.Parse(r.GioKetThuc);
-        if (tu >= den) throw ApiException.BadRequest("gioBatDau phải trước gioKetThuc");
-        return (tu, den);
     }
 
     /// <summary>Thay danh sách món của khuyến mãi (cần Include Mons); null = giữ nguyên. Chưa SaveChanges.</summary>
@@ -57,13 +52,13 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(KhuyenMaiRequest req)
     {
-        var (tu, den) = KiemTra(req);
+        KiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
         var k = new KhuyenMai
         {
             Code = code, PhanTramGiam = req.PhanTramGiam!.Value, NgayBatDau = req.NgayBatDau!.Value,
-            NgayKetThuc = req.NgayKetThuc!.Value, GioBatDau = tu, GioKetThuc = den,
+            NgayKetThuc = req.NgayKetThuc!.Value,
         };
         await GanMon(k, req.MaTenMons);
         db.KhuyenMais.Add(k);
@@ -76,11 +71,11 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     public async Task<KhuyenMaiDto> Sua(int id, KhuyenMaiRequest req)
     {
         var k = await Tim(id);
-        var (tu, den) = KiemTra(req);
+        KiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
-        (k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc, k.GioBatDau, k.GioKetThuc) =
-            (code, req.PhanTramGiam!.Value, req.NgayBatDau!.Value, req.NgayKetThuc!.Value, tu, den);
+        (k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc) =
+            (code, req.PhanTramGiam!.Value, req.NgayBatDau!.Value, req.NgayKetThuc!.Value);
         await GanMon(k, req.MaTenMons);
         await db.SaveChangesAsync();
         return k.ToDto(GioViet.Now);

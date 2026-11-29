@@ -62,7 +62,7 @@ CREATE TABLE KhuyenMai (
     PhanTramGiam DECIMAL(5,2) NOT NULL CHECK (PhanTramGiam > 0 AND PhanTramGiam <= 100),
     NgayBatDau DATETIME NOT NULL,
     NgayKetThuc DATETIME NOT NULL,
-    GioBatDau TIME NULL, -- Khung giờ vàng (NULL = cả ngày)[cite: 6]
+    GioBatDau TIME NULL, -- Không dùng nữa (bỏ giờ vàng 29/11/2026, luôn NULL) — giữ cột để code backend cũ không lỗi
     GioKetThuc TIME NULL
 );
 

@@ -11,12 +11,10 @@ public static class Mapping
 
     public static KichThuocDto ToDto(this KichThuoc k) => new(k.MaKichThuoc, k.TenKichThuoc);
 
-    public static string? Hhmm(TimeSpan? t) => t?.ToString(@"hh\:mm");
-
     /// <summary>Cần Include: Mons.</summary>
     public static KhuyenMaiDto ToDto(this KhuyenMai k, DateTime now) =>
         new(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc,
-            Hhmm(k.GioBatDau), Hhmm(k.GioKetThuc), k.DangApDung(now), k.Mons.Count,
+            k.DangApDung(now), k.Mons.Count,
             k.Mons.Select(m => m.MaTenMon).Order().ToList());
 
     /// <summary>Giá sau khuyến mãi (làm tròn đến đồng).</summary>
@@ -39,7 +37,7 @@ public static class Mapping
             .ToList();
         var coTheBan = m.ConHang && !m.NgungBan && sizes.Any(s => s.DangApDung && s.DuNguyenLieu);
         var km = khuyenMai is { } k
-            ? new KhuyenMaiNgan(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.DangApDung(now), Hhmm(k.GioBatDau), Hhmm(k.GioKetThuc))
+            ? new KhuyenMaiNgan(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.DangApDung(now))
             : null;
         return new MonDto(m.MaTenMon, m.MaDanhMuc, m.DanhMuc?.TenDanhMuc ?? "", m.TenMon, m.HinhAnh,
             m.ConHang, m.NgungBan, coTheBan, km, sizes);
