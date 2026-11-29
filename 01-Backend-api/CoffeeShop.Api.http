@@ -134,7 +134,7 @@ GET {{host}}/mon?tuKhoa=cà phê&maDanhMuc=1
 ### Chi tiết món — lấy "maChiTietMon" của size muốn đặt
 GET {{host}}/mon/1
 
-### Thêm món + giá theo size (QuanLy)
+### Thêm món + giá + công thức theo size (QuanLy) — mỗi size bắt buộc ≥ 1 dòng công thức
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -144,8 +144,8 @@ Content-Type: application/json
   "tenMon": "Cà phê muối",
   "hinhAnh": "/images/ca-phe-muoi.jpg",
   "kichThuoc": [
-    { "maKichThuoc": "M", "giaBan": 35000 },
-    { "maKichThuoc": "L", "giaBan": 42000 }
+    { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }, { "maNguyenLieu": 3, "luongSuDung": 30 }] },
+    { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }, { "maNguyenLieu": 3, "luongSuDung": 40 }] }
   ]
 }
 
@@ -159,15 +159,27 @@ Content-Type: application/json
   "maKhuyenMai": 2
 }
 
-### Cập nhật bảng giá size (size không gửi lên sẽ bị tắt)
+### Sửa món kèm giá + công thức từng size, còn hàng — một lần lưu
+PATCH {{host}}/mon/7
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "tenMon": "Cà phê muối",
+  "conHang": true,
+  "kichThuoc": [
+    { "maKichThuoc": "M", "giaBan": 36000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] }
+  ]
+}
+
+### Cập nhật giá + công thức từng size (size không gửi lên sẽ bị tắt)
 PUT {{host}}/mon/7/kich-thuoc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 [
-  { "maKichThuoc": "S", "giaBan": 30000 },
-  { "maKichThuoc": "M", "giaBan": 35000 },
-  { "maKichThuoc": "L", "giaBan": 42000 }
+  { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] },
+  { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
 ]
 
 ### Nhân viên báo món tạm hết trong ngày

@@ -53,8 +53,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public Task<MonDto> ChiTiet(int id) => menu.LayMonDto(id);
 
     // ============================================================ GHI (QuanLy)
-    private async Task KiemTraThamChieu(int? maDanhMuc, int? maKhuyenMai, IEnumerable<string>? sizes)
+    private async Task KiemTraThamChieu(int? maDanhMuc, int? maKhuyenMai, List<GiaSizeRequest>? kichThuoc)
     {
+        var sizes = kichThuoc?.Select(k => k.MaKichThuoc);
         if (maDanhMuc is { } dm && !await db.DanhMucs.AnyAsync(d => d.MaDanhMuc == dm)) throw ApiException.NotFound("Danh mục");
         if (maKhuyenMai is { } km and > 0 && !await db.KhuyenMais.AnyAsync(k => k.MaKhuyenMai == km)) throw ApiException.NotFound("Khuyến mãi");
         if (sizes is not null)
@@ -64,38 +65,36 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
             var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
             var thieu = list.Except(coSan).ToList();
             if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");
+            await menu.KiemTraCongThuc(kichThuoc!.Select(k => k.CongThuc!));
         }
     }
 
-    /// <summary>POST /mon — tạo món kèm bảng giá theo size</summary>
+    /// <summary>POST /mon — tạo món kèm giá và công thức từng size (một lần lưu, không có món thiếu công thức)</summary>
     [HttpPost("mon"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(MonTaoRequest req)
     {
-        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc.Select(k => k.MaKichThuoc));
-        var mon = new Mon
-        {
-            MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh, MaKhuyenMai = req.MaKhuyenMai,
-            ChiTietMons = req.KichThuoc.Select(k => new ChiTietMon
-            {
-                MaKichThuoc = k.MaKichThuoc.ToUpperInvariant(), GiaBan = k.GiaBan!.Value, DangApDung = k.DangApDung,
-            }).ToList(),
-        };
+        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc);
+        var mon = new Mon { MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh, MaKhuyenMai = req.MaKhuyenMai };
+        menu.GhiKichThuoc(mon, req.KichThuoc);
         db.Mons.Add(mon);
         await db.SaveChangesAsync();
         return StatusCode(201, await menu.LayMonDto(mon.MaTenMon));
     }
 
-    /// <summary>PATCH /mon/{id} — sửa thông tin, gắn/gỡ khuyến mãi (maKhuyenMai = 0 để gỡ), ngừng/mở bán</summary>
+    /// <summary>PATCH /mon/{id} — sửa thông tin, gắn/gỡ khuyến mãi (maKhuyenMai = 0 để gỡ), ngừng/mở bán, còn hàng,
+    /// giá + công thức từng size — tất cả trong một lần lưu</summary>
     [HttpPatch("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<MonDto> Sua(int id, MonCapNhatRequest req)
     {
-        var m = await db.Mons.FindAsync(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, null);
+        var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
+        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc);
         m.MaDanhMuc = req.MaDanhMuc ?? m.MaDanhMuc;
         m.TenMon = req.TenMon ?? m.TenMon;
         m.HinhAnh = req.HinhAnh ?? m.HinhAnh;
         if (req.MaKhuyenMai is { } km) m.MaKhuyenMai = km == 0 ? null : km;
         m.NgungBan = req.NgungBan ?? m.NgungBan;
+        m.ConHang = req.ConHang ?? m.ConHang;
+        if (req.KichThuoc is not null) menu.GhiKichThuoc(m, req.KichThuoc);
         await db.SaveChangesAsync();
         return await menu.LayMonDto(id);
     }
@@ -121,22 +120,14 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     }
 
     // ============================================================ GIÁ THEO SIZE (ChiTietMon)
-    /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá từng size. Size không gửi lên sẽ bị tắt (DangApDung = 0),
+    /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size. Size không gửi lên sẽ bị tắt (DangApDung = 0),
     /// không xóa vật lý vì ChiTietDonHang tham chiếu tới.</summary>
     [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
     {
-        var m = await db.Mons.Include(x => x.ChiTietMons).FirstOrDefaultAsync(x => x.MaTenMon == id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(null, null, req.Select(r => r.MaKichThuoc));
-        foreach (var r in req)
-        {
-            var ma = r.MaKichThuoc.ToUpperInvariant();
-            var ct = m.ChiTietMons.FirstOrDefault(c => c.MaKichThuoc == ma);
-            if (ct is null) m.ChiTietMons.Add(new ChiTietMon { MaKichThuoc = ma, GiaBan = r.GiaBan!.Value, DangApDung = r.DangApDung });
-            else (ct.GiaBan, ct.DangApDung) = (r.GiaBan!.Value, r.DangApDung);
-        }
-        var giu = req.Select(r => r.MaKichThuoc.ToUpperInvariant()).ToHashSet();
-        foreach (var ct in m.ChiTietMons.Where(c => !giu.Contains(c.MaKichThuoc))) ct.DangApDung = false;
+        var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
+        await KiemTraThamChieu(null, null, req);
+        menu.GhiKichThuoc(m, req);
         await db.SaveChangesAsync();
         return await menu.LayMonDto(id);
     }
@@ -152,7 +143,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>PUT /chi-tiet-mon/{id}/cong-thuc — thay toàn bộ định mức của 1 món-size</summary>
     [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MaxLength(50)] List<CongThucDongRequest> req)
+    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50)] List<CongThucDongRequest> req)
     {
         var ct = await db.ChiTietMons.Include(c => c.CongThucs).FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)
                  ?? throw ApiException.NotFound("Chi tiết món");

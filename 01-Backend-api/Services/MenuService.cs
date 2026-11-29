@@ -20,6 +20,35 @@ public class MenuService(AppDbContext db)
 
     public async Task<MonDto> LayMonDto(int id) => (await TimMon(id)).ToDto(GioViet.Now);
 
+    /// <summary>Truy vấn món kèm giá từng size và công thức đang có — dùng khi ghi (GhiKichThuoc).</summary>
+    public Task<Mon?> TimMonDeGhi(int id) => db.Mons
+        .Include(m => m.ChiTietMons).ThenInclude(c => c.CongThucs)
+        .FirstOrDefaultAsync(m => m.MaTenMon == id);
+
+    /// <summary>
+    /// Ghi giá + công thức từng size (đã kiểm tra bằng KiemTraCongThuc): size gửi lên → thêm hoặc sửa giá và thay công thức;
+    /// size không gửi → tắt (DangApDung = 0, không xóa vì đơn cũ tham chiếu). Cần ChiTietMons.CongThucs đã Include.
+    /// Chưa SaveChanges.
+    /// </summary>
+    public void GhiKichThuoc(Mon m, List<GiaSizeRequest> req)
+    {
+        foreach (var r in req)
+        {
+            var ma = r.MaKichThuoc.ToUpperInvariant();
+            var ct = m.ChiTietMons.FirstOrDefault(c => c.MaKichThuoc == ma);
+            if (ct is null)
+            {
+                ct = new ChiTietMon { MaKichThuoc = ma };
+                m.ChiTietMons.Add(ct);
+            }
+            (ct.GiaBan, ct.DangApDung) = (r.GiaBan!.Value, r.DangApDung);
+            GhiCongThuc(ct.CongThucs, r.CongThuc!);
+        }
+
+        var giu = req.Select(r => r.MaKichThuoc.ToUpperInvariant()).ToHashSet();
+        foreach (var ct in m.ChiTietMons.Where(c => !giu.Contains(c.MaKichThuoc))) ct.DangApDung = false;
+    }
+
     /// <summary>
     /// Kiểm tra các công thức gửi lên (một hoặc nhiều — ví dụ mỗi size một công thức):
     /// không trùng nguyên liệu trong một công thức, nguyên liệu phải tồn tại và còn đang sử dụng

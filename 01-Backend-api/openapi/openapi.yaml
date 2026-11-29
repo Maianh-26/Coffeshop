@@ -272,7 +272,8 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
     post:
       tags: [Món]
-      summary: Thêm món kèm bảng giá theo size — ghi TenMon + ChiTietMon
+      summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
+      description: Mỗi size bắt buộc có công thức (≥ 1 dòng nguyên liệu). Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody:
         required: true
         content:
@@ -283,12 +284,13 @@ paths:
               tenMon: 'Cà phê muối'
               hinhAnh: '/images/ca-phe-muoi.jpg'
               kichThuoc:
-                - { maKichThuoc: M, giaBan: 35000 }
-                - { maKichThuoc: L, giaBan: 42000 }
+                - { maKichThuoc: M, giaBan: 35000, congThuc: [{ maNguyenLieu: 1, luongSuDung: 20 }, { maNguyenLieu: 3, luongSuDung: 30 }] }
+                - { maKichThuoc: L, giaBan: 42000, congThuc: [{ maNguyenLieu: 1, luongSuDung: 25 }, { maNguyenLieu: 3, luongSuDung: 40 }] }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   /mon/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -301,7 +303,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Món]
-      summary: Sửa món / gắn khuyến mãi / ngừng bán
+      summary: Sửa món / gắn khuyến mãi / ngừng bán / còn hàng / giá + công thức từng size
+      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần.
       requestBody:
         required: true
         content:
@@ -310,7 +313,9 @@ paths:
             example: { tenMon: 'Cà phê muối Huế', maKhuyenMai: 2 }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Món]
       summary: Ngừng kinh doanh món
@@ -336,18 +341,20 @@ paths:
   /mon/{id}/kich-thuoc:
     put:
       tags: [Món]
-      summary: Cập nhật bảng giá theo size
-      description: Size có trong danh sách → thêm mới hoặc sửa giá. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu).
+      summary: Cập nhật giá + công thức theo size
+      description: Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức (bắt buộc ≥ 1 dòng). Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
             schema: { type: array, items: { $ref: '#/components/schemas/GiaSizeRequest' } }
-            example: [{ maKichThuoc: S, giaBan: 26000 }, { maKichThuoc: M, giaBan: 30000 }, { maKichThuoc: L, giaBan: 36000 }]
+            example: [{ maKichThuoc: M, giaBan: 30000, congThuc: [{ maNguyenLieu: 1, luongSuDung: 20 }] }, { maKichThuoc: L, giaBan: 36000, congThuc: [{ maNguyenLieu: 1, luongSuDung: 25 }] }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   /chi-tiet-mon/{maChiTietMon}/cong-thuc:
     parameters:
@@ -360,7 +367,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Món]
-      summary: Thay toàn bộ định mức của 1 món-size
+      summary: Thay toàn bộ định mức của 1 món-size (bắt buộc ≥ 1 dòng)
       description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG** (`details` = các nguyên liệu bị từ chối).
       requestBody:
         required: true
@@ -1108,11 +1115,12 @@ components:
         coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu. false = món cũ chưa có công thức, bán ra không trừ kho' }
     GiaSizeRequest:
       type: object
-      required: [maKichThuoc, giaBan]
+      required: [maKichThuoc, giaBan, congThuc]
       properties:
         maKichThuoc: { type: string }
         giaBan: { type: number, minimum: 0 }
         dangApDung: { type: boolean, default: true }
+        congThuc: { type: array, minItems: 1, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
     MonTaoRequest:
       type: object
       required: [maDanhMuc, tenMon, kichThuoc]
@@ -1130,6 +1138,8 @@ components:
         hinhAnh: { type: string }
         maKhuyenMai: { type: integer, description: '0 = gỡ khuyến mãi' }
         ngungBan: { type: boolean }
+        conHang: { type: boolean, description: 'false = tạm hết (như PATCH /mon/{id}/con-hang)' }
+        kichThuoc: { type: array, minItems: 1, maxItems: 10, description: 'Giá + công thức từng size, như PUT /mon/{id}/kich-thuoc', items: { $ref: '#/components/schemas/GiaSizeRequest' } }
     ConHangRequest:
       type: object
       required: [conHang]
