@@ -186,6 +186,7 @@ Thực đơn ──► Kho ──┐
 | P8 | Ngừng bán món → ngừng dùng nguyên liệu → mở bán lại món / topping: công thức còn nguyên liệu ngừng dùng, có chặn không? | 3.7 | Chặn | **29/11: chặn** — mở bán lại khi công thức còn nguyên liệu ngừng dùng → 422 `NGUYEN_LIEU_NGUNG_DUNG` |
 | P9 | Sau 4.7, trường `maKhuyenMai` của `POST mon` / `PATCH mon/{id}` (gắn / gỡ khuyến mãi ngay trên món) không còn rõ nghĩa khi một món nằm được trong nhiều khuyến mãi; web và tablet không dùng | 4.7 | Bỏ trường | **29/11: bỏ trường** — chọn món chỉ ở form Khuyến mãi; gửi trường này → 400 |
 | P10 | Sau 4.7, `MonDto.khuyenMai` chỉ là khuyến mãi đang áp dụng hôm nay → form Sửa khuyến mãi chưa tới ngày không biết món nào đã chọn | 4.7 | Thêm `maTenMons` vào `KhuyenMaiDto` | **29/11: thêm `maTenMons`** vào `KhuyenMaiDto` (không thêm route) |
+| P11 | Bỏ giờ vàng (4.1): DB thật có `GIOVANG20` (20%, 14:00–16:00, tới 10/02/2027) — xóa giờ thì thành giảm cả ngày | 4.1 | Script chỉ xóa giờ, chủ quán tự sửa | **29/11:** bỏ mục giờ vàng trong form, khuyến mãi chỉ theo ngày; **dữ liệu khuyến mãi theo giờ thì xóa** (script `BoGioVang_20261129.sql`). Kèm yêu cầu sửa ô chọn món thành dạng danh sách → việc 4.8 |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
 
@@ -258,13 +259,14 @@ Thực đơn ──► Kho ──┐
 
 | Mã | Việc | Phía | Ghi chú |
 |---|---|---|---|
-| 4.1 | Theo Q2: **bỏ giờ vàng** — web bỏ 2 ô giờ trong form, cột Giờ vàng, `OutsideGoldenHours`, ghi chú "Ngoài giờ vàng lúc này"; backend bỏ kiểm tra / áp khung giờ trong `GiaSauGiam`, không nhận `gioBatDau` / `gioKetThuc` nữa (cập nhật `openapi.yaml`), script vá đặt các giờ đang có về NULL | API + Web + script SQL | Báo nhóm tablet nếu tablet đọc 2 trường giờ |
+| 4.1 | Theo Q2: **bỏ giờ vàng** — web bỏ 2 ô giờ trong form, cột Giờ vàng, `OutsideGoldenHours`, ghi chú "Ngoài giờ vàng lúc này"; backend bỏ kiểm tra / áp khung giờ trong `GiaSauGiam`, không nhận `gioBatDau` / `gioKetThuc` nữa (cập nhật `openapi.yaml`); theo P11 script vá **xóa** các khuyến mãi theo giờ (cột giờ giữ lại, luôn NULL) | API + Web + script SQL | Tablet đọc 2 trường giờ dạng có thể null → không lỗi khi trường biến mất |
 | 4.2 | Theo Q2: **1 ngày tối đa 1 khuyến mãi** — backend chặn khoảng ngày chồng lên khuyến mãi khác (409, câu nói rõ trùng với mã nào); web hiện lỗi ngay ở ô ngày | API + Web | |
 | 4.3 | Backend kiểm tra hợp lệ giống web: mã trùng, % ngoài 0,01–100, ngày kết thúc trước ngày bắt đầu | API | Web đã chặn; backend phải chặn khi gọi thẳng API |
 | 4.4 | Xóa khuyến mãi đang áp dụng: câu hỏi xác nhận nói rõ các món về giá gốc ngay | Web | Sửa câu của hộp xác nhận đang có |
 | 4.5 | Test tự động: `TrangThaiKhuyenMai.Of`, `KhuyenMaiForm.Validate` (ngày kết thúc trước ngày bắt đầu) | Web | |
 | 4.6 | **Rà soát code của module:** logic "đang áp dụng" có ở cả web (`TrangThaiKhuyenMai`) lẫn backend (`DangApDung`) → web dùng `dangApDung` của backend làm chuẩn nếu được, tránh 2 nơi tính lệch nhau | Web + API | |
 | 4.7 | **P2 (b):** bảng nối `KhuyenMai_Mon (MaKhuyenMai, MaTenMon)` thay cột `TenMon.MaKhuyenMai` để một món nằm được trong nhiều khuyến mãi khác ngày; giá sau giảm lấy khuyến mãi **đang áp dụng hôm nay** của món (luôn ≤ 1 nhờ 4.2); script vá chuyển liên kết cũ sang bảng nối rồi bỏ cột cũ; `MonDto.khuyenMai` giữ nguyên dạng (khuyến mãi đang áp dụng) để tablet không phải sửa; form khuyến mãi bỏ nhãn "đang thuộc khuyến mãi khác" | API + script SQL + Web | Làm trước 4.1–4.2 |
+| 4.8 | **P11 (chủ quán 29/11):** ô **Món áp dụng** trong form Thêm / Sửa khuyến mãi đang dàn hàng lưới, rối mắt, dễ tích nhầm → đổi sang **dạng danh sách** một cột, nhóm theo danh mục, mỗi dòng: ô tích + tên món + giá, bấm cả dòng, dòng đã chọn có nền nhấn, đầu khung ghi số món đã chọn | Web | Chỉ đổi giao diện ô chọn đang có (gọi `ui-ux-pro-max` trước, `ui-ux-reviewer` sau) |
 
 **Kịch bản kiểm thử tay:** KM 20% món A hôm nay → đặt đơn A đúng 80% (cả giờ nào trong ngày); KM hết hạn → giá gốc; tạo KM thứ hai trùng ngày → bị chặn; đơn đặt trước khi sửa KM giữ giá cũ; gọi thẳng API với dữ liệu sai → 400.
 
