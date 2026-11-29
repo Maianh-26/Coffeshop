@@ -314,6 +314,14 @@
         {
             <p>Xóa khuyến mãi <strong>@target.Code</strong>?</p>
 
+            @if (target.DangApDung && target.SoMonApDung > 0)
+            {
+                <p class="alert warning">
+                    Khuyến mãi đang áp dụng: <strong>@target.SoMonApDung món</strong> của khuyến mãi về giá gốc ngay sau khi xóa.
+                    Đơn đã đặt giữ nguyên giá.
+                </p>
+            }
+
             @if (error is not null)
             {
                 <p class="alert error" role="alert">@error</p>
