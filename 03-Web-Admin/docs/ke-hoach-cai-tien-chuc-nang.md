@@ -111,9 +111,9 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 
 | Thứ tự | Module | Phụ thuộc | Cỡ | Trạng thái | Commit cuối / PR |
 |---|---|---|---|---|---|
-| 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | XONG việc 0.1–0.6 (28/11); kịch bản khói trên giao diện đã chạy (chưa thử bước Thêm món, Xuất Excel); **chờ PR** (đã gộp 5 commit "cap nhat" của `main`) | commit cuối `86dc272` |
-| 1 | Đăng nhập & Tài khoản | 0 | S | XONG việc 1.1–1.4 (28/11), kịch bản tay đã chạy; **chờ PR** cùng Giai đoạn 0 | commit cuối `995b31e` |
-| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | CHƯA LÀM | |
+| 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | **XONG** — PR #19 đã gộp vào `main` (28/11); chưa thử bước Thêm món, Xuất Excel của kịch bản khói | PR #19 |
+| 1 | Đăng nhập & Tài khoản | 0 | S | **XONG** — PR #19 đã gộp vào `main` (28/11) | PR #19 |
+| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | ĐANG LÀM (từ 29/11) | |
 | 3 | Kho nguyên liệu | 2 | S | CHƯA LÀM | |
 | 4 | Khuyến mãi | 2 | S | CHƯA LÀM | |
 | 5 | Đơn hàng | 2, 3, 4 | L | CHƯA LÀM | |
@@ -179,6 +179,7 @@ Thực đơn ──► Kho ──┐
 | P1 | Topping cũng bắt buộc nhập công thức trong form Thêm / Sửa topping và nút Công thức chỉ xem — giống món? | 2.8, 2.9 | Có, để cùng một luật (topping cũng trừ kho) | **28/11: Không.** Topping là nguyên liệu mua sẵn / nhập ngoài: chỉ quản lý **định lượng** (mỗi phần topping thêm vào món dùng bao nhiêu nguyên liệu) như hiện tại ở nút Công thức của tab Topping (vẫn thêm / sửa được); form Thêm / Sửa topping không có phần công thức |
 | P2 | CSDL hiện gắn khuyến mãi **ngay trên món** (`TenMon.MaKhuyenMai`, mỗi món 1 ô) → món chỉ nằm trong **một** khuyến mãi tại một thời điểm. Tạo trước KM 11/11 có Cà phê sữa thì Cà phê sữa bị rút khỏi KM 20/10 chưa diễn ra. Chọn: (a) giữ CSDL, chặn thêm món đang thuộc KM **chưa kết thúc** khác; (b) đổi sang bảng nối khuyến mãi – món (một món nằm được trong nhiều KM khác ngày) | 4.2 | (b) đúng với cách quán dùng KM theo ngày; (a) ít sửa hơn nhưng phải tạo KM lần lượt | **28/11: chọn (b)** — bảng nối khuyến mãi – món (việc 4.7) |
 | P3 | Xác nhận chuyển khoản: tự động qua ngân hàng hay nhân viên bấm tay? (phân tích ở mục 4.3) | 5C.9 | Bấm tay có hộp xác nhận; tự động để đợt sau | **28/11:** nhân viên bấm xác nhận cho **cả hai** hình thức (có hộp hỏi lại); **thiết kế lại** khối nút xác nhận thanh toán (hiện xấu, màu nhấn bị nhòe, lẫn với khung chi tiết; các nút xanh đậm không cân đối) — gọi skill thiết kế (việc 5C.13) |
+| P4 | Món **cũ** chưa có công thức: bấm Sửa chỉ để đổi tên / giá thì có bắt buộc nhập công thức không? | 2.3, 2.8 | Bắt buộc — một luật cho cả Thêm và Sửa | **29/11: bắt buộc.** Lưu món (Thêm hoặc Sửa) phải có công thức cho **mọi size đang bán**; backend chặn cả `POST mon`, `PATCH mon` và `PUT mon/{id}/kich-thuoc` |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
 
