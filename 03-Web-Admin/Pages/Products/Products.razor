@@ -183,7 +183,13 @@
                                 <td><strong>@item.MaTopping</strong></td>
                                 <td>@item.TenTopping</td>
                                 <td><strong class="text-accent">+@Money(item.GiaThem)</strong></td>
-                                <td><span class="badge @TrangThaiMon.Color(status)">@status</span></td>
+                                <td>
+                                    <span class="badge @TrangThaiMon.Color(status)">@status</span>
+                                    @if (TrangThaiMon.MissingRecipe(item))
+                                    {
+                                        <span class="badge yellow" title="Bán ra không trừ kho nguyên liệu — nhập ở nút Công thức">@TrangThaiMon.ChuaCoDinhLuong</span>
+                                    }
+                                </td>
 
                             </tr>
                         }
@@ -258,7 +264,16 @@
                                     </div>
                                 </td>
 
-                                <td><span class="badge @TrangThaiMon.Color(status)">@status</span></td>
+                                <td>
+                                    <span class="badge @TrangThaiMon.Color(status)">@status</span>
+                                    @if (TrangThaiMon.SizesWithoutRecipe(item) is { Count: > 0 } missing)
+                                    {
+                                        <span class="badge yellow"
+                                              title="@($"Size {string.Join(", ", missing.Select(s => s.MaKichThuoc))} chưa có công thức: bán ra không trừ kho — nhập ở nút Sửa")">
+                                            @TrangThaiMon.ChuaCoCongThuc
+                                        </span>
+                                    }
+                                </td>
 
                             </tr>
                         }

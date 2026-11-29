@@ -63,6 +63,9 @@ public class GiaTheoSize
     public decimal GiaSauGiam { get; set; }
     public bool DangApDung { get; set; } = true;
     public bool DuNguyenLieu { get; set; } = true;
+
+    /// <summary>Size đã có công thức (≥ 1 dòng). false = món cũ chưa nhập, bán ra không trừ kho.</summary>
+    public bool CoCongThuc { get; set; } = true;
 }
 
 public class KhuyenMaiNgan
@@ -116,6 +119,9 @@ public class Topping
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
     public bool DuNguyenLieu { get; set; } = true;
+
+    /// <summary>Đã có định lượng nguyên liệu (không bắt buộc với topping).</summary>
+    public bool CoCongThuc { get; set; } = true;
 }
 
 public class ToppingRequest
@@ -151,6 +157,17 @@ public static class TrangThaiMon
     public const string TamHet = "Tạm hết";
     public const string HetNguyenLieu = "Hết nguyên liệu";
     public const string NgungBan = "Ngừng bán";
+
+    /// <summary>Nhãn phụ (cạnh trạng thái): món còn size đang bán chưa có công thức / topping chưa có định lượng.</summary>
+    public const string ChuaCoCongThuc = "Chưa có công thức";
+    public const string ChuaCoDinhLuong = "Chưa có định lượng";
+
+    /// <summary>Các size đang bán chưa có công thức (món ngừng bán thì không nhắc).</summary>
+    public static List<GiaTheoSize> SizesWithoutRecipe(Mon m) =>
+        m.NgungBan ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
+
+    /// <summary>Topping đang dùng nhưng chưa có định lượng.</summary>
+    public static bool MissingRecipe(Topping t) => !t.NgungBan && !t.CoCongThuc;
 
     /// <summary>Lựa chọn của ô lọc trạng thái (sau "Tất cả trạng thái").</summary>
     public static readonly string[] Options = [DangBan, TamHet, HetNguyenLieu, NgungBan];
