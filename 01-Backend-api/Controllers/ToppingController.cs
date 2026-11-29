@@ -44,6 +44,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     public async Task<ToppingDto> Sua(int id, ToppingRequest req)
     {
         var t = await Tim(id);
+        if (!req.NgungBan && t.NgungBan) await menu.KiemTraMoBanLai(null, id);   // P8: mở bán lại
         (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
         await db.SaveChangesAsync();
         return t.ToDto();

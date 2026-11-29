@@ -304,7 +304,7 @@ paths:
     patch:
       tags: [Món]
       summary: Sửa món / gắn khuyến mãi / ngừng bán / còn hàng / giá + công thức từng size
-      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần.
+      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody:
         required: true
         content:
@@ -416,10 +416,12 @@ paths:
     put:
       tags: [Topping]
       summary: Sửa topping
+      description: Mở bán lại (`ngungBan` true → false) khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Topping]
       summary: Ngừng bán topping
@@ -823,6 +825,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping.
       requestBody:
         required: true
         content:
@@ -831,13 +834,17 @@ paths:
             example: { mucCanhBaoToiThieu: 800 }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Kho]
       summary: Ngừng sử dụng nguyên liệu
+      description: Còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409** (như PATCH).
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /nguyen-lieu/{id}/nhap-kho:
     post:
@@ -858,6 +865,7 @@ paths:
     post:
       tags: [Kho]
       summary: Xuất hủy — ghi LichSuKho 'XuatHuy'
+      description: Trừ tồn bằng một câu UPDATE có điều kiện (tồn sau khi trừ ≥ 0) nên hai máy xuất cùng lúc không làm tồn âm. Không đủ tồn → **422 KHONG_DU_TON**.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -868,7 +876,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn tồn kho', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /lich-su-kho:
     get:

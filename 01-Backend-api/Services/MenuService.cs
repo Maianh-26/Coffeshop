@@ -75,6 +75,29 @@ public class MenuService(AppDbContext db)
     }
 
     /// <summary>
+    /// Chủ quán chốt P8: mở bán lại món (các size đang bán) / topping mà công thức còn nguyên liệu đã ngừng sử dụng
+    /// → 422 NGUYEN_LIEU_NGUNG_DUNG (cùng mã với khi lưu công thức), phải thay nguyên liệu trong công thức trước.
+    /// Đi cùng P7 (không cho ngừng dùng nguyên liệu còn trong công thức đang bán), chặn đường vòng
+    /// "ngừng bán món → ngừng dùng nguyên liệu → mở bán lại".
+    /// </summary>
+    public async Task KiemTraMoBanLai(int? maTenMon, int? maTopping)
+    {
+        var ngung = await db.CongThucMons
+            .Where(ct => maTenMon != null
+                ? db.ChiTietMons.Any(c => c.MaChiTietMon == ct.MaChiTietMon && c.MaTenMon == maTenMon && c.DangApDung)
+                : ct.MaTopping == maTopping)
+            .Where(ct => !ct.NguyenLieu!.DangSuDung)
+            .Select(ct => new { ct.MaNguyenLieu, ct.NguyenLieu!.TenNguyenLieu })
+            .Distinct().ToListAsync();
+
+        if (ngung.Count > 0)
+            throw ApiException.Unprocessable("NGUYEN_LIEU_NGUNG_DUNG",
+                $"Công thức còn nguyên liệu đã ngừng sử dụng: {string.Join(", ", ngung.Select(n => n.TenNguyenLieu))}. " +
+                "Thay trong công thức trước khi mở bán lại.",
+                ngung);
+    }
+
+    /// <summary>
     /// Đưa công thức đang có (đã Include, đang được theo dõi) về đúng danh sách gửi lên: sửa định lượng dòng cũ,
     /// thêm dòng mới, xóa dòng không còn. Sửa tại chỗ nên không vướng chỉ mục duy nhất (nguyên liệu) khi lưu.
     /// Chưa SaveChanges — người gọi lưu một lần cùng các thay đổi khác.

@@ -88,6 +88,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
         await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc);
+        // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
+        // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
+        if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
         m.MaDanhMuc = req.MaDanhMuc ?? m.MaDanhMuc;
         m.TenMon = req.TenMon ?? m.TenMon;
         m.HinhAnh = req.HinhAnh ?? m.HinhAnh;

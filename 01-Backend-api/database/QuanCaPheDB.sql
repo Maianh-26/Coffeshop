@@ -173,7 +173,7 @@ CREATE TABLE ChiTietDonHang_Topping (
 CREATE TABLE NguyenLieu (
     MaNguyenLieu INT IDENTITY(1,1) PRIMARY KEY,
     TenNguyenLieu NVARCHAR(100) NOT NULL,
-    DonViTinh NVARCHAR(20) NOT NULL, -- gram, ml, mieng, hop,...[cite: 6]
+    DonViTinh NVARCHAR(20) NOT NULL, -- gram, ml, miếng, hộp,...
     SoLuongTon DECIMAL(12, 2) NOT NULL DEFAULT 0,
     MucCanhBaoToiThieu DECIMAL(12, 2) NOT NULL DEFAULT 10,
     DangSuDung BIT NOT NULL DEFAULT 1 --[cite: 6]
