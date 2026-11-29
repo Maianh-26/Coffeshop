@@ -823,6 +823,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping.
       requestBody:
         required: true
         content:
@@ -831,13 +832,17 @@ paths:
             example: { mucCanhBaoToiThieu: 800 }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Kho]
       summary: Ngừng sử dụng nguyên liệu
+      description: Còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409** (như PATCH).
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /nguyen-lieu/{id}/nhap-kho:
     post:

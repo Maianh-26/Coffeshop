@@ -51,6 +51,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     public async Task<NguyenLieuDto> Sua(int id, NguyenLieuCapNhatRequest req)
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
+        if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
         nl.TenNguyenLieu = req.TenNguyenLieu ?? nl.TenNguyenLieu;
         nl.DonViTinh = req.DonViTinh ?? nl.DonViTinh;
         nl.MucCanhBaoToiThieu = req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu;
@@ -59,11 +60,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         return await kho.Mot(id);
     }
 
-    /// <summary>Xóa mềm: DangSuDung = 0</summary>
+    /// <summary>Xóa mềm: DangSuDung = 0 (không được nếu còn trong công thức đang bán — P7)</summary>
     [HttpDelete("nguyen-lieu/{id:int}")]
     public async Task<IActionResult> Xoa(int id)
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
+        if (nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
         nl.DangSuDung = false;
         await db.SaveChangesAsync();
         return NoContent();
