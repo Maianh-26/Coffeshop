@@ -113,7 +113,7 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 |---|---|---|---|---|---|
 | 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | **XONG** — PR #19 đã gộp vào `main` (28/11); chưa thử bước Thêm món, Xuất Excel của kịch bản khói | PR #19 |
 | 1 | Đăng nhập & Tài khoản | 0 | S | **XONG** — PR #19 đã gộp vào `main` (28/11) | PR #19 |
-| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | ĐANG LÀM (từ 29/11) | |
+| 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; **chờ PR** | commit cuối `a406647` |
 | 3 | Kho nguyên liệu | 2 | S | CHƯA LÀM | |
 | 4 | Khuyến mãi | 2 | S | CHƯA LÀM | |
 | 5 | Đơn hàng | 2, 3, 4 | L | CHƯA LÀM | |
