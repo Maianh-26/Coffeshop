@@ -149,14 +149,13 @@ Content-Type: application/json
   ]
 }
 
-### Sửa món / gắn khuyến mãi (maKhuyenMai = 0 để gỡ)
+### Sửa tên món (chọn món vào khuyến mãi ở /khuyen-mai)
 PATCH {{host}}/mon/7
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
-  "tenMon": "Cà phê muối Huế",
-  "maKhuyenMai": 2
+  "tenMon": "Cà phê muối Huế"
 }
 
 ### Sửa món kèm giá + công thức từng size, còn hàng — một lần lưu

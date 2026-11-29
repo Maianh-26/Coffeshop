@@ -52,7 +52,7 @@ sqlcmd -S . -E -C -I -f 65001 -i database\QuanCaPheDB.sql
 **Error contract.** Every error response is `{ "error": { "code", "message", "details" } }`. Throw `ApiException` (factory helpers: `BadRequest`, `NotFound`, `Conflict`, `Unprocessable(code, …)`) from services; `ErrorHandlingMiddleware` serializes it. It also maps unique-constraint `DbUpdateException` → 409, model validation → 400 `VALIDATION_ERROR`, JWT challenge/forbid → 401/403, unknown routes → 404. Unknown JSON properties in request bodies are rejected (`UnmappedMemberHandling.Disallow`) to mirror `additionalProperties: false`.
 
 **Key business rules** (see README §5 for full table):
-- Promo price: applied when the dish's `KhuyenMai` is active by date range *and* optional time-of-day window; the discounted unit price is snapshotted into `ChiTietDonHang` at order time.
+- Promo price: dishes are picked into promotions via the join table `KhuyenMai_Mon` (a dish can be in several promotions on different dates; `Mon.KhuyenMaiTai(now)` = the one whose date range contains now); applied when that promotion is active by date range *and* optional time-of-day window; the discounted unit price is snapshotted into `ChiTietDonHang` at order time.
 - Ordering checks recipe (`CongThucMon`) quantities for dish-size + toppings × qty against `NguyenLieu.SoLuongTon`; shortage → 422 `HET_NGUYEN_LIEU` with details.
 - Payment calls `EXEC sp_ThanhToanVaTruKho` (marks PAID, deducts stock, writes `LichSuKho` rows of type `TieuHaoTheoDon`); the API then returns low-stock warnings.
 - Deletes are soft: dishes/toppings set `NgungBan = 1`, ingredients set `DangSuDung = 0`.

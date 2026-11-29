@@ -68,7 +68,7 @@ public static class SeedData
             CongThucs = ct.Select(c => new CongThucMon { NguyenLieu = c.nl, LuongSuDung = Math.Round(c.luong * (decimal)heSo, 2) }).ToList(),
         };
         Mon Mon(DanhMuc dm, string ten, KhuyenMai? km, params ChiTietMon[] sizes) =>
-            new() { DanhMuc = dm, TenMon = ten, KhuyenMai = km, ChiTietMons = sizes.ToList() };
+            new() { DanhMuc = dm, TenMon = ten, KhuyenMais = km is null ? new() : new() { km }, ChiTietMons = sizes.ToList() };
 
         (NguyenLieu, decimal)[] cfsd = { (hat, 20), (suaDac, 30), (da, 150) };
         (NguyenLieu, decimal)[] bacXiu = { (hat, 10), (suaTuoi, 80), (suaDac, 20), (da, 150) };

@@ -13,9 +13,11 @@ public static class Mapping
 
     public static string? Hhmm(TimeSpan? t) => t?.ToString(@"hh\:mm");
 
-    public static KhuyenMaiDto ToDto(this KhuyenMai k, int soMon, DateTime now) =>
+    /// <summary>Cần Include: Mons.</summary>
+    public static KhuyenMaiDto ToDto(this KhuyenMai k, DateTime now) =>
         new(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc,
-            Hhmm(k.GioBatDau), Hhmm(k.GioKetThuc), k.DangApDung(now), soMon);
+            Hhmm(k.GioBatDau), Hhmm(k.GioKetThuc), k.DangApDung(now), k.Mons.Count,
+            k.Mons.Select(m => m.MaTenMon).Order().ToList());
 
     /// <summary>Giá sau khuyến mãi (làm tròn đến đồng).</summary>
     public static decimal GiaSauGiam(decimal giaBan, KhuyenMai? km, DateTime now) =>
@@ -25,17 +27,18 @@ public static class Mapping
     public static bool DuNguyenLieu(IEnumerable<CongThucMon> congThuc) =>
         congThuc.All(c => c.NguyenLieu is { } nl && nl.SoLuongTon >= c.LuongSuDung);
 
-    /// <summary>Cần Include: DanhMuc, KhuyenMai, ChiTietMons.KichThuoc, ChiTietMons.CongThucs.NguyenLieu.</summary>
+    /// <summary>Cần Include: DanhMuc, KhuyenMais, ChiTietMons.KichThuoc, ChiTietMons.CongThucs.NguyenLieu.</summary>
     public static MonDto ToDto(this Mon m, DateTime now)
     {
+        var khuyenMai = m.KhuyenMaiTai(now);
         var sizes = m.ChiTietMons
             .OrderBy(c => c.GiaBan)
             .Select(c => new GiaTheoSizeDto(
                 c.MaChiTietMon, c.MaKichThuoc, c.KichThuoc?.TenKichThuoc ?? c.MaKichThuoc,
-                c.GiaBan, GiaSauGiam(c.GiaBan, m.KhuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs), c.CongThucs.Count > 0))
+                c.GiaBan, GiaSauGiam(c.GiaBan, khuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs), c.CongThucs.Count > 0))
             .ToList();
         var coTheBan = m.ConHang && !m.NgungBan && sizes.Any(s => s.DangApDung && s.DuNguyenLieu);
-        var km = m.KhuyenMai is { } k
+        var km = khuyenMai is { } k
             ? new KhuyenMaiNgan(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.DangApDung(now), Hhmm(k.GioBatDau), Hhmm(k.GioKetThuc))
             : null;
         return new MonDto(m.MaTenMon, m.MaDanhMuc, m.DanhMuc?.TenDanhMuc ?? "", m.TenMon, m.HinhAnh,

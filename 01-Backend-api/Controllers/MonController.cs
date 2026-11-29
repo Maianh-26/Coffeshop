@@ -53,11 +53,10 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public Task<MonDto> ChiTiet(int id) => menu.LayMonDto(id);
 
     // ============================================================ GHI (QuanLy)
-    private async Task KiemTraThamChieu(int? maDanhMuc, int? maKhuyenMai, List<GiaSizeRequest>? kichThuoc)
+    private async Task KiemTraThamChieu(int? maDanhMuc, List<GiaSizeRequest>? kichThuoc)
     {
         var sizes = kichThuoc?.Select(k => k.MaKichThuoc);
         if (maDanhMuc is { } dm && !await db.DanhMucs.AnyAsync(d => d.MaDanhMuc == dm)) throw ApiException.NotFound("Danh mục");
-        if (maKhuyenMai is { } km and > 0 && !await db.KhuyenMais.AnyAsync(k => k.MaKhuyenMai == km)) throw ApiException.NotFound("Khuyến mãi");
         if (sizes is not null)
         {
             var list = sizes.Select(s => s.ToUpperInvariant()).ToList();
@@ -73,28 +72,27 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     [HttpPost("mon"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(MonTaoRequest req)
     {
-        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc);
-        var mon = new Mon { MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh, MaKhuyenMai = req.MaKhuyenMai };
+        await KiemTraThamChieu(req.MaDanhMuc, req.KichThuoc);
+        var mon = new Mon { MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh };
         menu.GhiKichThuoc(mon, req.KichThuoc);
         db.Mons.Add(mon);
         await db.SaveChangesAsync();
         return StatusCode(201, await menu.LayMonDto(mon.MaTenMon));
     }
 
-    /// <summary>PATCH /mon/{id} — sửa thông tin, gắn/gỡ khuyến mãi (maKhuyenMai = 0 để gỡ), ngừng/mở bán, còn hàng,
+    /// <summary>PATCH /mon/{id} — sửa thông tin, ngừng/mở bán, còn hàng,
     /// giá + công thức từng size — tất cả trong một lần lưu</summary>
     [HttpPatch("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<MonDto> Sua(int id, MonCapNhatRequest req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(req.MaDanhMuc, req.MaKhuyenMai, req.KichThuoc);
+        await KiemTraThamChieu(req.MaDanhMuc, req.KichThuoc);
         // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
         // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
         if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
         m.MaDanhMuc = req.MaDanhMuc ?? m.MaDanhMuc;
         m.TenMon = req.TenMon ?? m.TenMon;
         m.HinhAnh = req.HinhAnh ?? m.HinhAnh;
-        if (req.MaKhuyenMai is { } km) m.MaKhuyenMai = km == 0 ? null : km;
         m.NgungBan = req.NgungBan ?? m.NgungBan;
         m.ConHang = req.ConHang ?? m.ConHang;
         if (req.KichThuoc is not null) menu.GhiKichThuoc(m, req.KichThuoc);
@@ -129,7 +127,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(null, null, req);
+        await KiemTraThamChieu(null, req);
         menu.GhiKichThuoc(m, req);
         await db.SaveChangesAsync();
         return await menu.LayMonDto(id);

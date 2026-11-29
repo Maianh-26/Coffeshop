@@ -303,14 +303,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Món]
-      summary: Sửa món / gắn khuyến mãi / ngừng bán / còn hàng / giá + công thức từng size
-      description: Trường không gửi thì giữ nguyên. Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
+      summary: Sửa món / ngừng bán / còn hàng / giá + công thức từng size
+      description: Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, size không gửi bị tắt). Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/MonCapNhatRequest' }
-            example: { tenMon: 'Cà phê muối Huế', maKhuyenMai: 2 }
+            example: { tenMon: 'Cà phê muối Huế' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1102,6 +1102,7 @@ components:
         khuyenMai:
           nullable: true
           type: object
+          description: 'Khuyến mãi của món có khoảng ngày chứa hôm nay (mỗi ngày tối đa 1). null = hôm nay món không có khuyến mãi'
           properties:
             maKhuyenMai: { type: integer }
             code: { type: string, example: KHAITRUONG10 }
@@ -1138,7 +1139,6 @@ components:
         maDanhMuc: { type: integer }
         tenMon: { type: string, maxLength: 150 }
         hinhAnh: { type: string, maxLength: 255 }
-        maKhuyenMai: { type: integer, nullable: true }
         kichThuoc: { type: array, minItems: 1, items: { $ref: '#/components/schemas/GiaSizeRequest' } }
     MonCapNhatRequest:
       type: object
@@ -1146,7 +1146,6 @@ components:
         maDanhMuc: { type: integer }
         tenMon: { type: string }
         hinhAnh: { type: string }
-        maKhuyenMai: { type: integer, description: '0 = gỡ khuyến mãi' }
         ngungBan: { type: boolean }
         conHang: { type: boolean, description: 'false = tạm hết (như PATCH /mon/{id}/con-hang)' }
         kichThuoc: { type: array, minItems: 1, maxItems: 10, description: 'Giá + công thức từng size, như PUT /mon/{id}/kich-thuoc', items: { $ref: '#/components/schemas/GiaSizeRequest' } }
@@ -1204,7 +1203,8 @@ components:
         gioBatDau: { type: string, nullable: true, example: '14:00' }
         gioKetThuc: { type: string, nullable: true, example: '16:00' }
         dangApDung: { type: boolean, description: Có hiệu lực ngay lúc gọi API không }
-        soMonApDung: { type: integer }
+        soMonApDung: { type: integer, description: Số món đã chọn (kể cả món đã ngừng bán) }
+        maTenMons: { type: array, items: { type: integer }, example: [4, 5], description: Mã các món đã chọn vào khuyến mãi này (tăng dần) }
     KhuyenMaiRequest:
       type: object
       required: [code, phanTramGiam, ngayBatDau, ngayKetThuc]
@@ -1215,7 +1215,7 @@ components:
         ngayKetThuc: { type: string, format: date-time }
         gioBatDau: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'HH:mm — bỏ trống = cả ngày' }
         gioKetThuc: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
-        maTenMons: { type: array, items: { type: integer }, description: Danh sách món áp dụng (ghi TenMon.MaKhuyenMai) }
+        maTenMons: { type: array, items: { type: integer }, description: 'Danh sách món áp dụng (bảng nối KhuyenMai_Mon); một món nằm được trong nhiều khuyến mãi khác ngày. Không gửi = giữ nguyên' }
 
     # ---------------------------------------------------------- DonHang
     DatMonRequest:

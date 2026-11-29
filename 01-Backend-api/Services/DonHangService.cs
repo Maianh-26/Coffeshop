@@ -62,7 +62,7 @@ public class DonHangService(AppDbContext db)
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
 
         var ctms = await db.ChiTietMons
-            .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMai)
+            .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMais)
             .Include(c => c.KichThuoc)
             .Include(c => c.CongThucs)
             .Where(c => maCtms.Contains(c.MaChiTietMon))
@@ -96,7 +96,7 @@ public class DonHangService(AppDbContext db)
             {
                 MaChiTietMon = ctm.MaChiTietMon,
                 TenMonLuu = $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
-                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMai, thoiDiemGia),
+                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
