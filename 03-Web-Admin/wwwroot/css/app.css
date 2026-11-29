@@ -2956,6 +2956,7 @@ fieldset.field {
 
 .size-price-editor {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);   /* bảng công thức bên trong không kéo rộng hộp thoại */
     gap: 6px;
 }
 
@@ -2970,6 +2971,110 @@ fieldset.field {
     .size-price-row {
         grid-template-columns: 1fr;
         gap: 0;
+    }
+}
+
+/* Form món: mỗi size một khối (giá + công thức); size đang bán có viền để tách các bảng công thức */
+.size-block.is-on {
+    padding: 10px 12px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-warm);
+}
+
+.size-recipe {
+    margin-top: 8px;
+}
+
+    .size-recipe .recipe-table {
+        margin: 4px 0 8px;
+    }
+
+.size-recipe-title {
+    margin: 0;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ink-soft);
+}
+
+/* Dòng công thức dùng nguyên liệu đã ngừng sử dụng: báo ngay cạnh dòng */
+.recipe-row-invalid select {
+    border-color: var(--danger);
+}
+
+.recipe-row-error {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--fs-xs);
+    color: var(--danger);
+}
+
+/* Hộp Công thức của món (chỉ xem): mỗi size một mục */
+.recipe-view + .recipe-view {
+    margin-top: 16px;
+}
+
+.recipe-view h3 {
+    margin: 0;
+    font-size: var(--fs-md);
+}
+
+.recipe-view .recipe-table {
+    margin: 8px 0 0;
+}
+
+/* Cột Trạng thái: nhãn trạng thái + nhãn cảnh báo "Chưa có công thức"; màn hẹp tự xuống dòng, không tràn bảng */
+.badge-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+/* Nhãn cảnh báo (không phải trạng thái bán): viền vàng nền trắng, để khác nhãn "Tạm hết" nền vàng */
+.badge.badge-note {
+    border: 1px solid var(--warning);
+    background: var(--surface);
+    color: var(--warning);
+    white-space: normal;   /* cột hẹp (điện thoại): chữ xuống dòng thay vì làm bảng tràn ngang */
+}
+
+/* Điện thoại: mỗi dòng công thức thành 2 hàng (nguyên liệu | định lượng · đơn vị · xóa), không tràn ngang hộp thoại */
+@media (max-width: 480px) {
+    .size-block.is-on {
+        padding: 8px;
+    }
+
+    .recipe-table thead {
+        display: none;
+    }
+
+    .table-wrap.recipe-table table {
+        min-width: 0;
+    }
+
+    .recipe-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 4px 8px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .recipe-table td {
+        padding: 0;
+        border: 0;
+    }
+
+        .recipe-table td:first-child,
+        .recipe-table td.empty-cell {
+            grid-column: 1 / -1;
+        }
+
+    .recipe-table select,
+    .recipe-table input {
+        width: 100%;
+        min-width: 0;
     }
 }
 

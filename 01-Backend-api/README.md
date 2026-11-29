@@ -171,9 +171,9 @@ JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví 
                    "gioBatDau": null, "gioKetThuc": null },
     "kichThuoc": [
       { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Vừa", "giaBan": 32000, "giaSauGiam": 28800,
-        "dangApDung": true, "duNguyenLieu": true },
+        "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true },
       { "maChiTietMon": 7, "maKichThuoc": "L", "tenKichThuoc": "Lớn", "giaBan": 38000, "giaSauGiam": 34200,
-        "dangApDung": true, "duNguyenLieu": true } ] } ],
+        "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true } ] } ],
   "meta": { "page": 1, "limit": 20, "total": 6, "totalPages": 1 } }
 ```
 

@@ -120,9 +120,10 @@ public class KhuyenMaiRequest
 // ================================================================== MÓN
 public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung, string? GioBatDau, string? GioKetThuc);
 
+/// CoCongThuc = size đã có ít nhất 1 dòng định mức (chưa có thì bán ra không trừ kho)
 public record GiaTheoSizeDto(
     int MaChiTietMon, string MaKichThuoc, string TenKichThuoc, decimal GiaBan, decimal GiaSauGiam,
-    bool DangApDung, bool DuNguyenLieu);
+    bool DangApDung, bool DuNguyenLieu, bool CoCongThuc);
 
 public record MonDto(
     int MaTenMon, int MaDanhMuc, string TenDanhMuc, string TenMon, string? HinhAnh,
@@ -143,11 +144,14 @@ public class MonQuery : PageQuery
     [AllowedValues("ten", "gia_tang", "gia_giam", "ban_chay")] public string SapXep { get; set; } = "ten";
 }
 
+/// <summary>Giá + công thức của một size. Món bắt buộc có công thức (≥ 1 dòng) cho mỗi size gửi lên.</summary>
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
     [Required, Range(0, 1_000_000_000)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
+    /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
+    [Required, MinLength(1), MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 public class MonTaoRequest
@@ -168,6 +172,10 @@ public class MonCapNhatRequest
     /// <summary>Gắn khuyến mãi; gửi 0 để gỡ khuyến mãi</summary>
     [Range(0, int.MaxValue)] public int? MaKhuyenMai { get; set; }
     public bool? NgungBan { get; set; }
+    /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
+    public bool? ConHang { get; set; }
+    /// <summary>Giá + công thức từng size, như PUT mon/{id}/kich-thuoc; lưu cùng các trường trên trong một lần</summary>
+    [MinLength(1), MaxLength(10)] public List<GiaSizeRequest>? KichThuoc { get; set; }
 }
 
 public class ConHangRequest
@@ -176,7 +184,8 @@ public class ConHangRequest
 }
 
 // ================================================================== TOPPING
-public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool ConHang, bool NgungBan, bool DuNguyenLieu);
+/// CoCongThuc = topping đã có định lượng nguyên liệu (không bắt buộc với topping)
+public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool ConHang, bool NgungBan, bool DuNguyenLieu, bool CoCongThuc);
 
 public class ToppingRequest
 {

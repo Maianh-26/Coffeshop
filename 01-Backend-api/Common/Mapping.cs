@@ -32,7 +32,7 @@ public static class Mapping
             .OrderBy(c => c.GiaBan)
             .Select(c => new GiaTheoSizeDto(
                 c.MaChiTietMon, c.MaKichThuoc, c.KichThuoc?.TenKichThuoc ?? c.MaKichThuoc,
-                c.GiaBan, GiaSauGiam(c.GiaBan, m.KhuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs)))
+                c.GiaBan, GiaSauGiam(c.GiaBan, m.KhuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs), c.CongThucs.Count > 0))
             .ToList();
         var coTheBan = m.ConHang && !m.NgungBan && sizes.Any(s => s.DangApDung && s.DuNguyenLieu);
         var km = m.KhuyenMai is { } k
@@ -42,8 +42,9 @@ public static class Mapping
             m.ConHang, m.NgungBan, coTheBan, km, sizes);
     }
 
+    /// <summary>Cần Include: CongThucs.NguyenLieu.</summary>
     public static ToppingDto ToDto(this Topping t) =>
-        new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs));
+        new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs), t.CongThucs.Count > 0);
 
     public static CongThucDongDto ToDto(this CongThucMon c) =>
         new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViTinh ?? "", c.LuongSuDung);

@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
+using CoffeeShop.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace CoffeeShop.Api.Controllers;
 /// <summary>Bảng Topping + CongThucMon của topping</summary>
 [ApiController]
 [Route("api/v1/topping")]
-public class ToppingController(AppDbContext db) : ControllerBase
+public class ToppingController(AppDbContext db, MenuService menu) : ControllerBase
 {
     private IQueryable<Topping> DayDu() => db.Toppings.Include(t => t.CongThucs).ThenInclude(c => c.NguyenLieu);
 
@@ -75,9 +76,10 @@ public class ToppingController(AppDbContext db) : ControllerBase
     [HttpPut("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50)] List<CongThucDongRequest> req)
     {
-        await Tim(id);
-        db.ChangeTracker.Clear();
-        await CongThucHelper.ThayThe(db, req, null, id);
+        var t = await Tim(id);
+        await menu.KiemTraCongThuc([req]);
+        menu.GhiCongThuc(t.CongThucs, req);
+        await db.SaveChangesAsync();
         return await CongThuc(id);
     }
 }

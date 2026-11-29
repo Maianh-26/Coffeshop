@@ -38,7 +38,7 @@ Chuỗi mới hoặc gõ khác → báo lỗi.
 - Cập nhật UI từ timer/luồng nền phải qua `InvokeAsync(StateHasChanged)`.
 - Nút gửi form bị khóa khi đang lưu (chống bấm hai lần).
 - Không `async void` (trừ event handler bắt buộc); không `.Result` / `.Wait()`.
-- Sửa model qua bản sao (`Utilities/ModelCopy`) rồi mới ghi lại khi lưu.
+- Form sửa trên một đối tượng `*Form` riêng, chỉ gửi request DTO khi lưu (không sửa thẳng model đang hiện trong bảng).
 
 ### D. Quy ước dự án
 - Chữ hiển thị và comment bằng tiếng Việt.

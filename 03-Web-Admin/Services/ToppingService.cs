@@ -25,9 +25,6 @@ public class ToppingService
     public Task<Topping> UpdateAsync(int id, ToppingRequest request, CancellationToken ct = default) =>
         _api.PutAsync<Topping>($"api/v1/topping/{id}", request, ct);
 
-    public Task<Topping> SetAvailableAsync(int id, bool conHang, CancellationToken ct = default) =>
-        _api.PatchAsync<Topping>($"api/v1/topping/{id}/con-hang", new ConHangRequest { ConHang = conHang }, ct);
-
     /// <summary>Xóa mềm: topping chuyển sang "Ngừng bán".</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/topping/{id}", ct);

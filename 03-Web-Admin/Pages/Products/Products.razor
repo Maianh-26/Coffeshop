@@ -103,7 +103,11 @@
                  OnDelete="AskDelete">
         @if (ProductTab || ToppingTab)
         {
-            <button type="button" class="btn outline" @onclick="OpenRecipe">
+            @* Tab Món: phải chọn món trước (hộp chỉ xem công thức của món đó); tab Topping chọn topping ngay trong hộp *@
+            <button type="button" class="btn outline"
+                    disabled="@(ProductTab && SelectedProduct is null)"
+                    title="@(ProductTab && SelectedProduct is null ? "Chọn một món trong bảng để xem công thức" : null)"
+                    @onclick="OpenRecipe">
                 <Icon Name="recipe" />
                 Công thức
             </button>
@@ -183,7 +187,15 @@
                                 <td><strong>@item.MaTopping</strong></td>
                                 <td>@item.TenTopping</td>
                                 <td><strong class="text-accent">+@Money(item.GiaThem)</strong></td>
-                                <td><span class="badge @TrangThaiMon.Color(status)">@status</span></td>
+                                <td>
+                                    <div class="badge-stack">
+                                        <span class="badge @TrangThaiMon.Color(status)">@status</span>
+                                        @if (TrangThaiMon.MissingRecipe(item))
+                                        {
+                                            <span class="badge badge-note" title="Bán ra không trừ kho nguyên liệu — nhập ở nút Công thức">@TrangThaiMon.ChuaCoDinhLuong</span>
+                                        }
+                                    </div>
+                                </td>
 
                             </tr>
                         }
@@ -258,7 +270,18 @@
                                     </div>
                                 </td>
 
-                                <td><span class="badge @TrangThaiMon.Color(status)">@status</span></td>
+                                <td>
+                                    <div class="badge-stack">
+                                        <span class="badge @TrangThaiMon.Color(status)">@status</span>
+                                        @if (TrangThaiMon.SizesWithoutRecipe(item) is { Count: > 0 } missing)
+                                        {
+                                            <span class="badge badge-note"
+                                                  title="@($"Size {string.Join(", ", missing.Select(s => s.MaKichThuoc))} chưa có công thức: bán ra không trừ kho — nhập ở nút Sửa")">
+                                                @TrangThaiMon.ChuaCoCongThuc
+                                            </span>
+                                        }
+                                    </div>
+                                </td>
 
                             </tr>
                         }
@@ -372,23 +395,39 @@
                 </div>
 
                 <fieldset class="field">
-                    <legend>Giá bán (giá gốc) theo kích thước *</legend>
+                    <legend>Giá bán (giá gốc) và công thức theo kích thước *</legend>
+
+                    @if (formLoading)
+                    {
+                        <p class="muted">Đang tải nguyên liệu và công thức…</p>
+                    }
 
                     <div class="size-price-editor">
                         @foreach (var price in productModel.Prices)
                         {
-                            <div class="size-price-row">
-                                <label class="checkbox-line">
-                                    <InputCheckbox @bind-Value="price.Ban" />
-                                    @price.MaKichThuoc – @price.TenKichThuoc
-                                </label>
+                            <div class="size-block @(price.Ban ? "is-on" : "")">
+                                <div class="size-price-row">
+                                    <label class="checkbox-line">
+                                        <InputCheckbox @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)" />
+                                        @price.MaKichThuoc – @price.TenKichThuoc
+                                    </label>
 
-                                <InputNumber @bind-Value="price.GiaBan"
-                                             disabled="@(!price.Ban)"
-                                             min="0"
-                                             step="1000"
-                                             placeholder="Giá (đ)"
-                                             aria-label="@($"Giá size {price.MaKichThuoc}")" />
+                                    <InputNumber @bind-Value="price.GiaBan"
+                                                 disabled="@(!price.Ban)"
+                                                 min="0"
+                                                 step="1000"
+                                                 placeholder="Giá (đ)"
+                                                 aria-label="@($"Giá size {price.MaKichThuoc}")" />
+                                </div>
+
+                                @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
+                                @if (price.Ban && !formLoading)
+                                {
+                                    <div class="size-recipe">
+                                        <p class="size-recipe-title">Công thức size @price.MaKichThuoc</p>
+                                        <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
+                                    </div>
+                                }
                             </div>
                         }
 
@@ -421,7 +460,7 @@
 
                 <div class="modal-footer">
                     <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="submit" class="btn primary" disabled="@(saving || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
                 </div>
@@ -537,18 +576,80 @@
             </div>
         }
 
-        @if (dialog == "recipe")
+        @if (dialog == "recipe" && !ToppingTab)
         {
+            @* Món: chỉ xem công thức mọi size đang bán — thêm / sửa trong form Sửa món (Q1) *@
+            @if (recipeLoading)
+            {
+                <p class="muted">Đang tải công thức…</p>
+            }
+            else
+            {
+                @foreach (var (size, lines) in recipeView)
+                {
+                    <section class="recipe-view">
+                        <h3>@size.MaKichThuoc – @size.TenKichThuoc · @Money(size.GiaBan)</h3>
+
+                        @if (lines.Count == 0)
+                        {
+                            <p class="alert yellow" role="status">
+                                Size này <strong>chưa có công thức</strong>: bán ra sẽ không trừ kho. Nhập công thức ở nút <strong>Sửa</strong>.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="table-wrap recipe-table">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Nguyên liệu</th>
+                                            <th>Định lượng</th>
+                                            <th>Đơn vị</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var line in lines)
+                                        {
+                                            <tr>
+                                                <td>@line.TenNguyenLieu</td>
+                                                <td>@line.LuongSuDung.ToString("0.##", Vi)</td>
+                                                <td>@line.DonViTinh</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </section>
+                }
+
+                @if (recipeView.Count == 0 && error is null)
+                {
+                    <p class="muted">Món chưa có size nào đang bán.</p>
+                }
+            }
+
+            @if (error is not null)
+            {
+                <p class="alert error" role="alert">@error</p>
+            }
+
+            <div class="modal-footer">
+                <button class="btn primary" @onclick="Close">Đóng</button>
+            </div>
+        }
+
+        @if (dialog == "recipe" && ToppingTab)
+        {
+            @* Topping: thêm / sửa định lượng (không bắt buộc — P1) *@
             <div class="field">
-                <label for="recipe-target">
-                    @(ToppingTab ? "Topping" : "Món – size")
-                </label>
+                <label for="recipe-target">Topping</label>
 
                 <select id="recipe-target"
                         value="@recipeOwner"
                         disabled="@(saving || recipeLoading)"
                         @onchange="PickRecipe">
-                    <option value="0">Chọn @(ToppingTab ? "topping" : "món – size")</option>
+                    <option value="0">Chọn topping</option>
                     @foreach (var (id, label) in RecipeTargets)
                     {
                         <option value="@id">@label</option>
@@ -558,81 +659,20 @@
 
             @if (recipeLoading)
             {
-                <p class="muted">Đang tải công thức…</p>
+                <p class="muted">Đang tải định lượng…</p>
             }
             else if (recipeOwner != 0)
             {
-                <div class="table-wrap recipe-table">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Nguyên liệu</th>
-                                <th>Định lượng</th>
-                                <th>Đơn vị</th>
-                                <th><span class="sr-only">Xóa dòng</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var line in recipe)
-                            {
-                                <tr @key="line">
-                                    <td>
-                                        <select aria-label="Nguyên liệu" @bind="line.MaNguyenLieu">
-                                            <option value="0">Chọn nguyên liệu</option>
-                                            @foreach (var ingredient in ingredients.Where(i => i.DangSuDung || i.MaNguyenLieu == line.MaNguyenLieu))
-                                            {
-                                                <option value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
-                                            }
-                                        </select>
-                                    </td>
-                                    <td>
-                                        <input type="number"
-                                               aria-label="Định lượng"
-                                               @bind="line.LuongSuDung"
-                                               min="0.01"
-                                               step="0.01" />
-                                    </td>
-                                    <td>@UnitOf(line.MaNguyenLieu)</td>
-                                    <td>
-                                        <button type="button" class="icon-button" aria-label="Xóa dòng" @onclick="() => recipe.Remove(line)">
-                                            <Icon Name="close" Size="16" />
-                                        </button>
-                                    </td>
-                                </tr>
-                            }
+                <RecipeEditor Rows="recipe" Ingredients="ingredients" Label="topping" Disabled="saving" RowsChanged="StateHasChanged" />
 
-                            @if (recipe.Count == 0)
-                            {
-                                <tr>
-                                    <td colspan="4" class="empty-cell">Chưa có định mức.</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-
-                @* Công thức trống: món vẫn bán được (backend coi là đủ nguyên liệu) nhưng thu tiền KHÔNG trừ kho gì *@
-                @if (error is null && !recipe.Any(r => r.MaNguyenLieu > 0))
+                @* Chưa có định lượng: topping vẫn bán được nhưng không trừ kho nguyên liệu *@
+                @if (error is null && recipe.Count == 0)
                 {
                     <p class="alert yellow" role="status">
-                        @(ToppingTab ? "Topping" : "Món – size") này <strong>chưa có định mức</strong>: vẫn bán được nhưng khi thu tiền
-                        sẽ <strong>không trừ kho</strong>. Thêm nguyên liệu để tồn kho đúng thực tế.
+                        Topping này <strong>chưa có định lượng</strong>: vẫn bán được nhưng khi bán sẽ
+                        <strong>không trừ kho</strong>. Thêm nguyên liệu nếu muốn theo dõi tồn kho.
                     </p>
                 }
-
-                @* Nguyên liệu đã ngừng sử dụng vẫn bị trừ kho theo công thức → nhắc thay bằng nguyên liệu đang dùng *@
-                @if (StoppedInRecipe is { Count: > 0 } stopped)
-                {
-                    <p class="alert yellow" role="status">
-                        Công thức đang dùng nguyên liệu đã <strong>ngừng sử dụng</strong>: @string.Join(", ", stopped).
-                        Kho vẫn bị trừ theo các dòng này — hãy thay bằng nguyên liệu đang dùng hoặc bỏ dòng.
-                    </p>
-                }
-
-                <button type="button" class="btn outline" @onclick="() => recipe.Add(new())">
-                    <Icon Name="plus" Size="16" />
-                    Thêm dòng
-                </button>
             }
 
             @if (error is not null)
@@ -643,7 +683,7 @@
             <div class="modal-footer">
                 <button class="btn outline" disabled="@saving" @onclick="Close">Đóng</button>
                 <button class="btn primary" disabled="@(saving || recipeLoading || recipeOwner == 0)" @onclick="SaveRecipe">
-                    @(saving ? "Đang lưu…" : "Lưu công thức")
+                    @(saving ? "Đang lưu…" : "Lưu định lượng")
                 </button>
             </div>
         }
