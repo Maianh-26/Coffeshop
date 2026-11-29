@@ -62,23 +62,16 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 ### 1.6. Quy tắc commit
 
 - **Mỗi đầu việc (một dòng trong bảng) = ít nhất một commit**, làm xong, build sạch, đúng yêu cầu thì **commit và push ngay** (đã được duyệt, không hỏi lại). Không gom nhiều đầu việc vào một commit; không trộn web và backend trong một commit.
-- Mẫu:
+- Mẫu (người dùng chốt 29/11/2026): **một dòng ngắn gọn, dễ hiểu** — không cần thân liệt kê Mục đích / Thay đổi / Kiểm tra. Chi tiết (file đổi gì, đã kiểm tra gì) xem bằng `git show`, và ghi trong bảng của module nếu cần.
 
   ```
-  <module>(<web|api>): <động từ> <việc cụ thể>        ← dòng tiêu đề ≤ 72 ký tự
-
-  Mục đích: <vì sao cần sửa — lỗi gì / thiếu gì, hậu quả cho quán>
-  Thay đổi:
-  - <file/lớp/hàm>: <thêm / sửa / xóa gì, khai báo gì mới>
-  - ...
-  Kiểm tra: <build sạch; kịch bản / test đã chạy>
-  Mã việc: <ví dụ 5C.1, B4>
+  <module>(<web|api>): <làm gì, ở đâu>          ← ≤ 72 ký tự, có thể kèm mã việc ở cuối
 
   Co-Authored-By: ...
   ```
 
 - Tên module dùng trong tiêu đề: `nen-tang`, `tai-khoan`, `thuc-don`, `kho`, `khuyen-mai`, `don-hang`, `bao-cao`; việc chung nhiều module: `giao-dien` (chỉ `app.css` / `index.html`), `tai-lieu` (chỉ tài liệu).
-- Ví dụ tốt: `don-hang(api): chặn thu tiền 2 lần trong sp_ThanhToanVaTruKho bằng UPDATE có điều kiện`.
+- Ví dụ tốt: `don-hang(api): chặn thu tiền 2 lần (5C.1)`, `thuc-don(web): hiện nhãn "Chưa có công thức" trên bảng món (2.2)`.
 - **Cấm** tiêu đề mơ hồ: "cập nhật", "sửa lỗi", "fix", "update code", "chỉnh sửa", "hoàn thiện", "tối ưu" đứng một mình không nói sửa gì, ở đâu.
 - **Push sau mỗi đầu việc** lên `web-admin` (`git push origin web-admin`), không hỏi lại. **Không bao giờ** push lên `main` / `API-HIHI`, không `--force`, không bỏ qua hook.
 - Mở PR `web-admin` → `main` **khi đóng module** (đạt 1.7), mô tả có mục "Thay đổi backend". Không tự merge PR.
@@ -118,7 +111,7 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 
 | Thứ tự | Module | Phụ thuộc | Cỡ | Trạng thái | Commit cuối / PR |
 |---|---|---|---|---|---|
-| 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | XONG việc 0.1–0.6 (28/11); kịch bản khói trên giao diện đã chạy (chưa thử bước Thêm món, Xuất Excel); **chờ PR** (vướng 5 commit "cap nhat" của `main` — Sổ việc phát sinh) | commit cuối `e638e83` |
+| 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | XONG việc 0.1–0.6 (28/11); kịch bản khói trên giao diện đã chạy (chưa thử bước Thêm món, Xuất Excel); **chờ PR** (đã gộp 5 commit "cap nhat" của `main`) | commit cuối `86dc272` |
 | 1 | Đăng nhập & Tài khoản | 0 | S | XONG việc 1.1–1.4 (28/11), kịch bản tay đã chạy; **chờ PR** cùng Giai đoạn 0 | commit cuối `995b31e` |
 | 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | CHƯA LÀM | |
 | 3 | Kho nguyên liệu | 2 | S | CHƯA LÀM | |
@@ -159,7 +152,7 @@ Thực đơn ──► Kho ──┐
 
 | Mã | Việc | Phía | Ghi chú |
 |---|---|---|---|
-| 0.1 | Rà ~30 file đang thay đổi chưa commit, build, chạy thử, **commit theo từng nhóm ý nghĩa** (phiên đăng nhập, Excel, tài liệu…) theo mẫu 1.6 | Web | Xong 28/11: 9 commit `aeb7bbe`…`e8c4a44` + gộp phần `main` đã qua PR (`788bc8d`). 5 commit "cap nhat" của `main` chưa gộp — xem Sổ việc phát sinh |
+| 0.1 | Rà ~30 file đang thay đổi chưa commit, build, chạy thử, **commit theo từng nhóm ý nghĩa** (phiên đăng nhập, Excel, tài liệu…) theo mẫu 1.6 | Web | Xong 28/11: 9 commit `aeb7bbe`…`e8c4a44` + gộp phần `main` đã qua PR (`788bc8d`). 5 commit "cap nhat" của `main` đã gộp ở `86dc272` — xem Sổ việc phát sinh |
 | 0.2 | Tạo project `CoffeeShop.Admin.Tests` cho logic thuần đang có: `DatePresets`, `SearchText`, `ColumnSort`, `DocSoTien`, `TokenClaims`, các lớp trạng thái, `XlsxWriter` | Web | Xong 28/11: `tests/CoffeeShop.Admin.Tests`, 84 test, `f17a565` |
 | 0.3 | Viết **kịch bản khói** (mục 11) + script SQL **dữ liệu mẫu** cố định (món, topping, công thức, nguyên liệu, khuyến mãi, ~30 đơn đủ trạng thái), chạy trên DB bản sao | Web | Xong 28/11: `tests/du-lieu-mau/*.ps1` + `docs/kiem-thu/kich-ban-khoi.md` (đã chạy: 30 đơn đúng 8 nhóm) |
 | 0.4 | Hỏi chủ quán **một lần** các câu ở 4.1, ghi câu trả lời vào bảng | Chủ quán | Xong 28/11 (mục 4.1); còn P1–P3 ở mục 4.2 — cần trước Module 2, 4, 5 |
