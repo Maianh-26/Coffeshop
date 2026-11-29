@@ -1,3 +1,4 @@
+using System.Globalization;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
@@ -8,6 +9,9 @@ namespace CoffeeShop.Api.Services;
 public class KhoService(AppDbContext db)
 {
     private const int SoNgayThongKe = 7;
+
+    /// <summary>Số theo kiểu Việt Nam như web hiện (1.942,4) — không phụ thuộc ngôn ngữ của máy chủ.</summary>
+    private static string SoVn(decimal so) => so.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"));
     private const decimal NguongNgayConLai = 2; // còn ≤ 2 ngày dùng → coi như sắp hết
 
     /// <summary>Danh sách nguyên liệu kèm dự báo số ngày còn dùng được (dựa trên LichSuKho 7 ngày gần nhất).</summary>
@@ -49,8 +53,11 @@ public class KhoService(AppDbContext db)
             join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
             join m in db.Mons on c.MaTenMon equals m.MaTenMon
             where ct.MaNguyenLieu == id && c.DangApDung && !m.NgungBan
-            orderby m.TenMon, c.MaKichThuoc
-            select m.TenMon + " – " + c.MaKichThuoc).ToListAsync();
+            orderby m.TenMon, c.GiaBan   // size nhỏ (rẻ) trước: S, M, L
+            select new { m.TenMon, c.MaKichThuoc }).ToListAsync();
+        // Gom size theo món cho câu báo ngắn: "Bạc xỉu (M, L)"
+        var mons = monSize.GroupBy(x => x.TenMon)
+            .Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.MaKichThuoc))})");
         var toppings = await (
             from ct in db.CongThucMons
             join t in db.Toppings on ct.MaTopping equals t.MaTopping
@@ -58,7 +65,7 @@ public class KhoService(AppDbContext db)
             orderby t.TenTopping
             select "topping " + t.TenTopping).ToListAsync();
 
-        var dangDung = monSize.Concat(toppings).ToList();
+        var dangDung = mons.Concat(toppings).ToList();
         if (dangDung.Count > 0)
             throw ApiException.Conflict(
                 $"Nguyên liệu đang có trong công thức: {string.Join(", ", dangDung)}. " +
@@ -84,7 +91,7 @@ public class KhoService(AppDbContext db)
             var nl = await db.NguyenLieus.AsNoTracking().FirstOrDefaultAsync(n => n.MaNguyenLieu == id)
                      ?? throw ApiException.NotFound("Nguyên liệu");
             throw ApiException.Unprocessable("KHONG_DU_TON",
-                $"Chỉ còn {nl.SoLuongTon:0.##} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {soLuong:0.##}");
+                $"Chỉ còn {SoVn(nl.SoLuongTon)} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {SoVn(soLuong)} {nl.DonViTinh}");
         }
 
         db.LichSuKhos.Add(new LichSuKho
