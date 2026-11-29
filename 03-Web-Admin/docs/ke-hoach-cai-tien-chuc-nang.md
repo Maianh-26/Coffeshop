@@ -114,7 +114,7 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 | 0 | Nền tảng: dọn việc dở, test, chốt câu hỏi, múi giờ | — | M | **XONG** — PR #19 đã gộp vào `main` (28/11); chưa thử bước Thêm món, Xuất Excel của kịch bản khói | PR #19 |
 | 1 | Đăng nhập & Tài khoản | 0 | S | **XONG** — PR #19 đã gộp vào `main` (28/11) | PR #19 |
 | 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; **chờ PR** | commit cuối `a406647` |
-| 3 | Kho nguyên liệu | 2 | S | CHƯA LÀM | |
+| 3 | Kho nguyên liệu | 2 | S | ĐANG LÀM (từ 29/11) | |
 | 4 | Khuyến mãi | 2 | S | CHƯA LÀM | |
 | 5 | Đơn hàng | 2, 3, 4 | L | CHƯA LÀM | |
 | 6 | Tổng quan & Báo cáo | 5 | M | CHƯA LÀM | |
@@ -181,6 +181,8 @@ Thực đơn ──► Kho ──┐
 | P3 | Xác nhận chuyển khoản: tự động qua ngân hàng hay nhân viên bấm tay? (phân tích ở mục 4.3) | 5C.9 | Bấm tay có hộp xác nhận; tự động để đợt sau | **28/11:** nhân viên bấm xác nhận cho **cả hai** hình thức (có hộp hỏi lại); **thiết kế lại** khối nút xác nhận thanh toán (hiện xấu, màu nhấn bị nhòe, lẫn với khung chi tiết; các nút xanh đậm không cân đối) — gọi skill thiết kế (việc 5C.13) |
 | P4 | Món **cũ** chưa có công thức: bấm Sửa chỉ để đổi tên / giá thì có bắt buộc nhập công thức không? | 2.3, 2.8 | Bắt buộc — một luật cho cả Thêm và Sửa | **29/11: bắt buộc.** Lưu món (Thêm hoặc Sửa) phải có công thức cho **mọi size đang bán**; backend chặn cả `POST mon`, `PATCH mon` và `PUT mon/{id}/kich-thuoc` |
 | P5 | Xóa món / topping đang nằm trong đơn chưa xong: chặn hay giữ như hiện tại (xóa mềm = Ngừng bán, đơn đang chờ vẫn thu tiền, phục vụ được)? | 2.5 | Giữ như hiện tại | **29/11: giữ như hiện tại**, không thêm luật chặn |
+| P6 | Thêm `CHECK (SoLuongTon >= 0)` ngay ở Module 3 thì đơn thiếu nguyên liệu không thu tiền được (kho đang trừ lúc thu tiền, thủ tục không kiểm tra) — làm ngay hay để Module 5? | 3.2 | Để Module 5 | **29/11: để sang Module 5**, làm cùng 5C.4 / 5C.7 |
+| P7 | Ngừng sử dụng nguyên liệu đang nằm trong công thức món / topping còn bán: chặn, cảnh báo hay giữ nguyên? | 3.7 | Chặn, nêu món đang dùng | **29/11: chặn**, câu báo nêu món – size / topping đang dùng |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
 
@@ -235,11 +237,13 @@ Thực đơn ──► Kho ──┐
 | Mã | Việc | Phía | Ghi chú |
 |---|---|---|---|
 | 3.1 | **B13:** `xuat-huy` kiểm tra tồn rồi mới ghi, không khóa dòng → đổi thành cập nhật có điều kiện `SoLuongTon >= @soLuong`, không đủ → 422 | API | |
-| 3.2 | **B3 (phần kho):** chặn tồn âm ở CSDL (`CHECK (SoLuongTon >= 0)` + script vá; trước khi thêm CHECK, báo các dòng đang âm để chủ quán nhập kho bù) | API + script SQL | Phần "đặt món khi giờ đông" làm ở 5C.7 |
+| 3.2 | ~~**B3 (phần kho):** chặn tồn âm ở CSDL~~ → **chuyển sang Module 5 (P6)**: `CHECK (SoLuongTon >= 0)` thêm cùng lúc với 5C.4 / 5C.7 (trừ kho lúc bắt đầu pha, thiếu thì báo từng nguyên liệu). Module 3 chỉ giữ: xuất hủy không làm âm (3.1), web báo nguyên liệu đang âm (đã có, `TinhTrangKho.Am`) | API + script SQL | Làm ở Module 5 |
 | 3.3 | Sửa / thêm nguyên liệu: backend kiểm tra mức cảnh báo, tồn ban đầu không âm (web đã chặn, backend phải chặn được khi gọi thẳng API) | API | |
 | 3.4 | Đối soát: script SQL so `SoLuongTon` với tổng `LichSuKho` từng nguyên liệu (phải khớp) → đưa vào kịch bản khói | Web (script kiểm thử) | Công cụ kiểm thử, không phải chức năng |
 | 3.5 | Test tự động: `TinhTrangKho.Of`, `CanNhap`, validate form nhập / xuất | Web | |
 | 3.6 | **Rà soát code của module:** `Inventory.razor` (1.159 dòng, nguyên liệu + lịch sử + hộp nhập/xuất trong một file) → tách ra `.razor.cs` / component nếu khó đọc; xem `KhoService` phần dự báo cạn kho có ai dùng không | Web + API | |
+| 3.7 | **P7:** không cho **ngừng sử dụng** (Sửa → Ngừng sử dụng, hoặc Xóa) nguyên liệu còn nằm trong công thức của món-size đang bán / topping chưa ngừng bán; câu báo liệt kê món – size / topping để sửa công thức trước | API + Web | Luật mới đã được chủ quán duyệt 29/11 |
+| 3.8 | Dữ liệu mẫu: đơn vị "mieng" → "miếng"; nguyên liệu mẫu ghi dòng lịch sử "Tồn kho ban đầu" như khi thêm qua API (để đối soát 3.4 khớp) | API (`SeedData`) | Từ Sổ việc phát sinh |
 
 **Kịch bản kiểm thử tay:** nhập 1000 → tồn +1000, có dòng lịch sử; xuất hủy quá tồn → bị chặn (kể cả 2 máy bấm cùng lúc); tồn dưới mức cảnh báo → nhãn "Sắp hết"; ngừng dùng → vẫn hiện, không chọn được trong công thức mới; **đối soát SQL khớp 100%**.
 
@@ -390,8 +394,8 @@ Ghi mọi lỗi / ý tưởng **ngoài phạm vi module đang làm**. Chỉ xử
 | Ngày | Phát hiện khi làm | Thuộc module | Mô tả | Loại (sửa lỗi / chức năng mới / luồng mới) | Mức (chặn / thường) | Câu hỏi đã đặt → trả lời | Xử lý |
 |---|---|---|---|---|---|---|---|
 | 28/11/2026 | 0.1 | Đơn hàng | 5 commit "cap nhat" (82e2e34, 3969bf5, 2afbdc4, 63393eb, e1a87d7) push thẳng lên `main`, không qua PR: sửa hóa đơn in trong `Orders.razor` bằng `style="..."` viết trong thẻ (trái quy tắc dùng `app.css`), đánh số dòng món, `@inject AppState` không dùng; bỏ `UQ_CongThuc_Topping` trong `QuanCaPheDB.sql`; thêm `03-Web-Admin/package-lock.json` rỗng | Sửa lỗi / giao diện | Thường (xung đột với phần hóa đơn của web-admin) | Gộp, lấy cách đánh số món và giãn dòng nhưng chuyển vào CSS in (`app.js`), bỏ `@inject AppState` và `package-lock.json`; ràng buộc công thức sửa đủ ở Module 2 | Đã gộp (commit gộp main 28/11) |
-| 28/11/2026 | Kịch bản khói | Kho / dữ liệu mẫu backend | `Data/SeedData.cs` ghi đơn vị nguyên liệu không dấu ("mieng") — hiện trong cảnh báo kho "Bánh tiramisu chỉ còn 3 mieng" | Sửa lỗi (dữ liệu mẫu) | Thường | — | Làm ở Module 3 |
+| 28/11/2026 | Kịch bản khói | Kho / dữ liệu mẫu backend | `Data/SeedData.cs` ghi đơn vị nguyên liệu không dấu ("mieng") — hiện trong cảnh báo kho "Bánh tiramisu chỉ còn 3 mieng" | Sửa lỗi (dữ liệu mẫu) | Thường | — | Việc 3.8 |
 | 28/11/2026 | 1.2 | Tài khoản | Sau 1.2, chủ quán tự đặt lại mật khẩu của chính mình ở trang Tài khoản thì phiên hiện tại hết hiệu lực ngay, lần gọi API kế tiếp bị đăng xuất (đúng luật bảo mật). Xem review Module 1 về cách trang xử lý | Sửa lỗi / trải nghiệm | Thường | — | Đã xử lý ở 1.1 (`995b31e`): lưu mật khẩu mới của chính mình thì đăng xuất gọn, ô mật khẩu có title báo trước |
 | 28/11/2026 | Rà commit "cap nhat" | Đơn hàng | Commit `a558fe6` (phần việc dở của phiên trước) đã thêm lại "PHIẾU TẠM TÍNH" / "TỔNG CỘNG" cho đơn chưa thu và nút "In phiếu tạm tính" — trái quyết định của chủ quán ghi ở `tien-do-quan-ly-don-hang.md` (tiêu đề luôn là "HÓA ĐƠN THANH TOÁN") | Sửa lỗi (lệch quyết định) | Thường | Chủ quán xác nhận: bỏ phiếu tạm tính | Đã trả về "HÓA ĐƠN THANH TOÁN" cho mọi đơn, sửa kịch bản khói |
-| 29/11/2026 | 2.4, 2.5 | Kho | Nguyên liệu bị **ngừng sử dụng** khi đang nằm trong công thức món / topping: kho vẫn trừ theo dòng đó, và công thức không lưu lại được cho tới khi thay nguyên liệu (2.4). Có nên chặn / cảnh báo lúc ngừng dùng nguyên liệu ở trang Kho không? | Sửa lỗi / luật | Thường | Hỏi ở Module 3 | Làm ở Module 3 |
+| 29/11/2026 | 2.4, 2.5 | Kho | Nguyên liệu bị **ngừng sử dụng** khi đang nằm trong công thức món / topping: kho vẫn trừ theo dòng đó, và công thức không lưu lại được cho tới khi thay nguyên liệu (2.4). Có nên chặn / cảnh báo lúc ngừng dùng nguyên liệu ở trang Kho không? | Sửa lỗi / luật | Thường | P7: chặn | Việc 3.7 |
 | | | | | | | | |
