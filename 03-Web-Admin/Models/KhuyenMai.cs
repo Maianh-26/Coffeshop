@@ -35,12 +35,13 @@ public static class TrangThaiKhuyenMai
 
     public static readonly string[] Options = [DangApDung, ChuaBatDau, DaKetThuc];
 
-    // Backend tính DangApDung bằng giờ máy chủ: nếu nó báo đang hiệu lực thì tin nó (lệch giờ máy khách không làm sai)
+    // "Đang áp dụng" lấy đúng dangApDung của backend (giờ máy chủ — cùng chỗ tính giá đơn), web không tự tính lại.
+    // Không áp dụng thì chỉ còn chưa bắt đầu / đã kết thúc: so với điểm giữa khoảng ngày để máy khách lệch giờ
+    // vài phút quanh mốc bắt đầu / kết thúc vẫn ra đúng.
     public static string Of(KhuyenMai p, DateTime now) =>
         p.DangApDung ? DangApDung
-        : now > p.NgayKetThuc ? DaKetThuc
-        : now < p.NgayBatDau ? ChuaBatDau
-        : DangApDung;
+        : now < p.NgayBatDau + (p.NgayKetThuc - p.NgayBatDau) / 2 ? ChuaBatDau
+        : DaKetThuc;
 
     public static string Color(string status) => status switch
     {

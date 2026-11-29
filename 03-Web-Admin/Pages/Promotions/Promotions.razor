@@ -580,7 +580,7 @@
         {
             MaKhuyenMai = source.MaKhuyenMai,
             Code = source.Code,
-            PhanTramGiam = source.PhanTramGiam,
+            PhanTramGiam = SoGon.Gon(source.PhanTramGiam),   // 15.00 → 15 trong ô số
             NgayBatDau = source.NgayBatDau.Date,
             NgayKetThuc = source.NgayKetThuc.Date
         };
