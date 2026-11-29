@@ -226,7 +226,7 @@ JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví 
 
 | Tính năng | Cách hoạt động |
 |---|---|
-| **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
+| **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng; mỗi ngày tối đa 1 khuyến mãi — tạo / sửa trùng ngày → 409 `KHUYEN_MAI_TRUNG_NGAY`) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
 | **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
 | **Thanh toán tự trừ kho** | API gọi `EXEC sp_ThanhToanVaTruKho` → PAID + trừ kho + ghi `LichSuKho (TieuHaoTheoDon)`; trả về cảnh báo nguyên liệu dưới mức tối thiểu. |

@@ -36,6 +36,20 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         if (r.NgayBatDau >= r.NgayKetThuc) throw ApiException.BadRequest("ngayBatDau phải trước ngayKetThuc");
     }
 
+    /// <summary>Mỗi ngày tối đa 1 khuyến mãi (chủ quán, Q2): khoảng ngày chồng lên khuyến mãi khác → 409 KHUYEN_MAI_TRUNG_NGAY.
+    /// <paramref name="boQua"/> = khuyến mãi đang sửa (0 khi tạo mới).</summary>
+    private async Task KiemTraTrungNgay(KhuyenMaiRequest r, int boQua)
+    {
+        var trung = await db.KhuyenMais
+            .Where(k => k.MaKhuyenMai != boQua && k.NgayBatDau <= r.NgayKetThuc && k.NgayKetThuc >= r.NgayBatDau)
+            .OrderBy(k => k.NgayBatDau)
+            .Select(k => new { k.MaKhuyenMai, k.Code, k.NgayBatDau, k.NgayKetThuc })
+            .ToListAsync();
+        if (trung.Count == 0) return;
+        var ds = string.Join(", ", trung.Select(k => $"{k.Code} ({k.NgayBatDau:dd/MM/yyyy} – {k.NgayKetThuc:dd/MM/yyyy})"));
+        throw new ApiException(409, "KHUYEN_MAI_TRUNG_NGAY", $"Mỗi ngày chỉ có một khuyến mãi — khoảng ngày này trùng với {ds}", trung);
+    }
+
     /// <summary>Thay danh sách món của khuyến mãi (cần Include Mons); null = giữ nguyên. Chưa SaveChanges.</summary>
     private async Task GanMon(KhuyenMai k, List<int>? maTenMons)
     {
@@ -55,6 +69,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         KiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
+        await KiemTraTrungNgay(req, 0);
         var k = new KhuyenMai
         {
             Code = code, PhanTramGiam = req.PhanTramGiam!.Value, NgayBatDau = req.NgayBatDau!.Value,
@@ -74,6 +89,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         KiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Code khuyến mãi đã tồn tại");
+        await KiemTraTrungNgay(req, id);
         (k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc) =
             (code, req.PhanTramGiam!.Value, req.NgayBatDau!.Value, req.NgayKetThuc!.Value);
         await GanMon(k, req.MaTenMons);

@@ -483,7 +483,7 @@ paths:
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/KhuyenMai' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/KhuyenMaiConflict' }
 
   /khuyen-mai/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -502,6 +502,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/KhuyenMai' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/KhuyenMaiConflict' }
     delete:
       tags: [Khuyến mãi]
       summary: Xóa khuyến mãi — tự gỡ khỏi các món
@@ -996,6 +997,11 @@ components:
     NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Conflict: { description: Xung đột trạng thái / trùng dữ liệu, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    KhuyenMaiConflict:
+      description: |
+        - `CONFLICT`: trùng mã khuyến mãi.
+        - `KHUYEN_MAI_TRUNG_NGAY`: khoảng ngày chồng lên khuyến mãi khác (mỗi ngày tối đa 1 khuyến mãi); `details` = các khuyến mãi bị trùng `[{ maKhuyenMai, code, ngayBatDau, ngayKetThuc }]`.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
   schemas:
     Error:

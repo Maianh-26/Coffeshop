@@ -256,6 +256,18 @@ Content-Type: application/json
   "maTenMons": [4, 5]
 }
 
+### Trùng ngày với khuyến mãi khác → 409 KHUYEN_MAI_TRUNG_NGAY (mỗi ngày tối đa 1 khuyến mãi)
+POST {{host}}/khuyen-mai
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "code": "SALE2010B",
+  "phanTramGiam": 10,
+  "ngayBatDau": "2026-10-20T00:00:00",
+  "ngayKetThuc": "2026-10-21T23:59:59"
+}
+
 ### ============================================================ 8. ĐẶT MÓN → THANH TOÁN
 ### 8.1 Khách tự order trên tablet (KHÔNG cần token) — maChiTietMon lấy từ GET /mon
 POST {{host}}/don-hang
