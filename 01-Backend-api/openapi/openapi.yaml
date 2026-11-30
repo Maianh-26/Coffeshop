@@ -720,7 +720,8 @@ paths:
       description: |
         Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
         Cập nhật có điều kiện theo trạng thái thanh toán vừa đọc: đơn vừa được thu tiền / hủy ở máy khác giữa chừng → **409**
-        "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**.
+        "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**. Đơn đã phục vụ (SERVED) → **409**
+        "Đơn đã phục vụ, không hủy được" (chủ quán Q5).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -773,7 +774,7 @@ paths:
       summary: Chuyển trạng thái phục vụ (NhanVien, QuanLy)
       description: |
         Chỉ cho đúng bước kế tiếp: **WAITING → PREPARING → SERVED** (không bỏ bước, không lùi).
-        Độc lập với thanh toán: không bắt buộc thu tiền trước khi phục vụ. Đơn đã hủy → 409.
+        **SERVED chỉ khi đơn đã thu tiền (PAID)** — chưa thu → 409 "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ" (chủ quán Q5). Đơn đã hủy → 409.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
