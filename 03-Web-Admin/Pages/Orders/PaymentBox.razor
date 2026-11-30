@@ -27,16 +27,39 @@
         }
     </fieldset>
 
+    @* Bấm nút chỉ mở hộp hỏi lại (chủ quán Q6 / P3); tiền chỉ được ghi khi xác nhận trong hộp *@
     <button type="button"
             class="btn btn-act-pay btn-large"
             disabled="@Paying"
-            @onclick="Pay">
-        <Icon Name="@(payMethod == PhuongThucThanhToans.Cash ? "coins" : "check")" Size="18" />
-        @(Paying
-            ? "Đang xác nhận…"
-            : payMethod == PhuongThucThanhToans.Cash ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
+            @ref="payButtonRef"
+            @onclick="OpenConfirm">
+        <Icon Name="@(LaTienMat ? "coins" : "check")" Size="18" />
+        @(Paying ? "Đang xác nhận…" : LaTienMat ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
     </button>
 </div>
+
+@if (confirming)
+{
+    <Modal Title="@(LaTienMat ? "Xác nhận thu tiền mặt" : "Xác nhận nhận chuyển khoản")" OnClose="CloseConfirm" Busy="@Paying">
+        <p class="pay-confirm-question">
+            @if (LaTienMat)
+            {
+                <span>Xác nhận đã thu <strong>@OrderFormat.Money(Order.TongTien)</strong> tiền mặt cho đơn <strong>#@Order.MaDonHang</strong>?</span>
+            }
+            else
+            {
+                <span>Đã kiểm tra tài khoản nhận được <strong>@OrderFormat.Money(Order.TongTien)</strong> cho đơn <strong>#@Order.MaDonHang</strong>?</span>
+            }
+        </p>
+
+        <div class="modal-footer">
+            <button type="button" class="btn outline" disabled="@Paying" @onclick="CloseConfirm">Quay lại</button>
+            <button type="button" class="btn btn-act-pay" disabled="@Paying" @onclick="Pay">
+                @(Paying ? "Đang xác nhận…" : LaTienMat ? "Đã thu tiền mặt" : "Đã nhận chuyển khoản")
+            </button>
+        </div>
+    </Modal>
+}
 
 @if (payError is not null)
 {
@@ -47,6 +70,9 @@
     private static readonly string[] PayMethods = [PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer];
 
     private string payMethod = PhuongThucThanhToans.Cash;
+    private bool confirming;          // hộp hỏi lại trước khi ghi thu tiền đang mở
+    private bool focusPayButton;      // đóng hộp hỏi lại → đưa focus về nút thu tiền
+    private ElementReference payButtonRef;
     private string? payError;
     private int? shownOrderId;
 
@@ -73,6 +99,7 @@
         shownOrderId = Order.MaDonHang;
         payMethod = Order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;   // khách chưa chọn → gợi ý tiền mặt
         payError = null;
+        confirming = false;
     }
 
     /// <summary>Đặt lại hình thức đang chọn (sau khi sửa đơn đổi hình thức).</summary>
@@ -80,6 +107,29 @@
     {
         payMethod = method;
         StateHasChanged();
+    }
+
+    private bool LaTienMat => payMethod == PhuongThucThanhToans.Cash;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusPayButton) return;
+        focusPayButton = false;
+        await payButtonRef.FocusSafelyAsync();
+    }
+
+    private void OpenConfirm()
+    {
+        payError = null;
+        confirming = true;
+    }
+
+    /// <summary>Quay lại (hoặc Escape / bấm nền): không ghi gì, focus về nút thu tiền.</summary>
+    private void CloseConfirm()
+    {
+        if (Paying) return;
+        confirming = false;
+        focusPayButton = true;
     }
 
     /// <summary>Chọn hình thức thanh toán sẽ ghi vào đơn khi xác nhận (chưa lưu gì cho tới lúc bấm xác nhận).</summary>
@@ -108,11 +158,14 @@
         }
         catch (ApiException ex) when (ex.Status == 409)
         {
+            confirming = false;
             await OnConflict.InvokeAsync(Order.MaDonHang);
         }
         catch (ApiException ex)
         {
+            confirming = false;
             payError = ex.Message;
+            focusPayButton = true;
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {
