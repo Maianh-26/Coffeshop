@@ -521,7 +521,7 @@ paths:
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
         3. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) → thiếu thì trả **422 HET_NGUYEN_LIEU**.
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"), `tenToppingLuu`, `donGiaTopping`.
-        5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho).
+        5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
       security:
         - {}
@@ -600,11 +600,11 @@ paths:
       summary: Sửa món của đơn chưa thanh toán, chưa phục vụ (NhanVien, QuanLy)
       description: |
         Body **giống hệt** `POST /don-hang`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
-        - Chỉ khi đơn `PENDING` và `trangThaiPhucVu` khác `SERVED`, ngược lại **409**.
+        - Chỉ khi đơn `PENDING` và `trangThaiPhucVu = WAITING` (chưa bắt đầu pha — đơn đã pha đã bị trừ kho theo món cũ), ngược lại **409**.
         - Kiểm tra món / size / topping / tồn kho **giống lúc đặt món**, cùng mã lỗi (404, 422).
         - Giá khuyến mãi áp theo **giờ tạo đơn** (`thoiGianTao`), không theo giờ sửa.
-        - Không trừ kho (kho chỉ trừ khi thanh toán). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
-        - Sửa và thanh toán cùng lúc: thanh toán chờ sửa xong rồi trừ kho theo món mới.
+        - Không trừ kho (kho trừ lúc bắt đầu pha). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
+        - Sửa và bắt đầu pha cùng lúc: bắt đầu pha chờ sửa xong rồi trừ kho theo món mới.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -633,13 +633,13 @@ paths:
   /don-hang/{id}/thanh-toan:
     post:
       tags: [Đơn hàng]
-      summary: Thanh toán (NhanVien, QuanLy) — gọi sp_ThanhToanVaTruKho
+      summary: Thanh toán (NhanVien, QuanLy) — gọi sp_ThanhToan
       description: |
-        `EXEC sp_ThanhToanVaTruKho @MaDonHang, @MaNguoiThu, @PhuongThucThanhToan`: đơn còn PENDING → **PAID**
-        (cập nhật có điều kiện — hai lần thu cùng lúc chỉ một lần thành công, lần kia **409**, kho không bị trừ 2 lần),
-        ghi `phuongThucThanhToan` = hình thức thực thu, `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập,
-        trừ NguyenLieu theo CongThucMon (món + topping), ghi LichSuKho `TieuHaoTheoDon` — tất cả trong một transaction.
-        Response kèm `canhBaoKho` = các nguyên liệu đang dưới mức cảnh báo sau khi trừ.
+        `EXEC sp_ThanhToan @MaDonHang, @MaNguoiThu, @PhuongThucThanhToan`: đơn còn PENDING → **PAID**
+        (cập nhật có điều kiện — hai lần thu cùng lúc chỉ một lần thành công, lần kia **409**),
+        ghi `phuongThucThanhToan` = hình thức thực thu, `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập.
+        **Không trừ kho** (chủ quán Q3: kho trừ lúc bắt đầu pha — `PUT /trang-thai-phuc-vu` → PREPARING).
+        Response kèm `canhBaoKho` = các nguyên liệu đang ở / dưới mức cảnh báo.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -658,7 +658,7 @@ paths:
       tags: [Đơn hàng]
       summary: Xác nhận khách đã trả tiền mặt (NhanVien, QuanLy) — nút trên web admin
       description: |
-        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền + trừ kho).
+        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền; không trừ kho).
         Body không bắt buộc. Tablet đang chờ sẽ thấy `PAID` + `CASH` qua `GET /trang-thai`
         và hiện "Đã thanh toán bằng tiền mặt".
       parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -775,6 +775,9 @@ paths:
       summary: Chuyển trạng thái phục vụ (NhanVien, QuanLy)
       description: |
         Chỉ cho đúng bước kế tiếp: **WAITING → PREPARING → SERVED** (không bỏ bước, không lùi).
+        **PREPARING = bắt đầu pha: trừ kho** theo công thức món + topping (`sp_BatDauPhaVaTruKho`, cùng transaction với đổi trạng thái,
+        ghi LichSuKho `TieuHaoTheoDon`; đơn đã bị trừ theo luật cũ thì không trừ lần hai). Thiếu nguyên liệu → **422 HET_NGUYEN_LIEU**
+        (`details` = từng nguyên liệu thiếu như khi đặt món), đơn giữ nguyên Chờ phục vụ, kho không đổi.
         **SERVED chỉ khi đơn đã thu tiền (PAID)** — chưa thu → 409 "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ" (chủ quán Q5). Đơn đã hủy → 409.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -788,6 +791,16 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Bắt đầu pha mà không đủ nguyên liệu (đơn giữ nguyên Chờ phục vụ, kho không đổi)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: HET_NGUYEN_LIEU
+                  message: Không đủ nguyên liệu để pha chế đơn này
+                  details: [{ tenNguyenLieu: Bánh tiramisu, canDung: 4, conTon: 3, donViTinh: miếng }]
         '409':
           description: Đơn đã hủy / chuyển sai bước
           content:

@@ -105,7 +105,7 @@ public class DonHang
     public DateTime? GioHoanTien { get; set; }
     public int? SoNhanMon { get; set; }                  // Số trên bảng gỗ đưa khách (1–50), null = chưa nhập
     public string TrangThaiPhucVu { get; set; } = TrangThaiPhucVus.Waiting; // WAITING → PREPARING → SERVED
-    public DateTime? ThoiGianThanhToan { get; set; }    // Lúc chuyển PAID — do sp_ThanhToanVaTruKho ghi
+    public DateTime? ThoiGianThanhToan { get; set; }    // Lúc chuyển PAID — do sp_ThanhToan ghi
     public int? MaNguoiThu { get; set; }                 // Người bấm thu tiền (null: đơn cũ / thu tự động)
 
     public NguoiDung? NguoiDung { get; set; }            // Người tạo đơn (MaNguoiDung)

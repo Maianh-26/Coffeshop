@@ -31,4 +31,7 @@ public static class DbErrors
     /// Lỗi SQL số khác là lỗi hệ thống — không đưa nguyên văn cho client.
     /// </summary>
     public const int LoiNghiepVu = 50000;
+
+    /// <summary>Số lỗi thủ tục sp_BatDauPhaVaTruKho ném khi không đủ nguyên liệu (API trả 422 HET_NGUYEN_LIEU).</summary>
+    public const int ThieuNguyenLieu = 50001;
 }

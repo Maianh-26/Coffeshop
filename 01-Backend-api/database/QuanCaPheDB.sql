@@ -4,7 +4,7 @@
 -- ============================================================================
 
 -- Bắt buộc cho index lọc của DonHang (và CongThucMon nếu đã chạy FixCongThucUnique.sql)
--- và để sp_ThanhToanVaTruKho được tạo với QUOTED_IDENTIFIER ON.
+-- và để sp_ThanhToan / sp_BatDauPhaVaTruKho được tạo với QUOTED_IDENTIFIER ON.
 -- Vẫn nên chạy bằng sqlcmd -I.
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -126,7 +126,7 @@ CREATE TABLE DonHang (
     GioHoanTien DATETIME NULL,    --[cite: 6]
     SoNhanMon INT NULL,           -- Số trên bảng gỗ đưa khách (1–50), NULL = chưa nhập
     TrangThaiPhucVu VARCHAR(20) NOT NULL CONSTRAINT DF_DonHang_TrangThaiPhucVu DEFAULT 'WAITING', -- 'WAITING' → 'PREPARING' → 'SERVED' (độc lập với thanh toán)
-    ThoiGianThanhToan DATETIME NULL, -- Lúc chuyển PAID (sp_ThanhToanVaTruKho ghi); NULL khi chưa thu. Báo cáo doanh thu lọc theo cột này
+    ThoiGianThanhToan DATETIME NULL, -- Lúc chuyển PAID (sp_ThanhToan ghi); NULL khi chưa thu. Báo cáo doanh thu lọc theo cột này
     MaNguoiThu INT NULL,             -- Người bấm thu tiền; NULL nếu thu tự động
     CONSTRAINT FK_DonHang_NguoiDung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung),
     CONSTRAINT FK_DonHang_NguoiThu FOREIGN KEY (MaNguoiThu) REFERENCES NguoiDung(MaNguoiDung),
@@ -184,7 +184,9 @@ CREATE TABLE NguyenLieu (
     DonViTinh NVARCHAR(20) NOT NULL, -- gram, ml, miếng, hộp,...
     SoLuongTon DECIMAL(12, 2) NOT NULL DEFAULT 0,
     MucCanhBaoToiThieu DECIMAL(12, 2) NOT NULL DEFAULT 10,
-    DangSuDung BIT NOT NULL DEFAULT 1 --[cite: 6]
+    DangSuDung BIT NOT NULL DEFAULT 1, --[cite: 6]
+    -- Tồn kho không bao giờ âm: trừ kho lúc bắt đầu pha / xuất hủy đều trừ có điều kiện, đây là chốt chặn cuối ở CSDL
+    CONSTRAINT CK_NguyenLieu_SoLuongTon CHECK (SoLuongTon >= 0)
 );
 
 CREATE TABLE CongThucMon (
@@ -223,9 +225,9 @@ CREATE TABLE LichSuKho (
 GO
 
 -- ----------------------------------------------------------------------------
--- STORED PROCEDURE TỰ ĐỘNG TRỪ KHO KHI ĐƠN HÀNG THANH TOÁN (PAID)
+-- THU TIỀN: chuyển PAID, ghi hình thức + giờ + người thu tiền. KHÔNG trừ kho (chủ quán Q3: kho trừ lúc bắt đầu pha).
 -- ----------------------------------------------------------------------------
-CREATE OR ALTER PROCEDURE sp_ThanhToanVaTruKho
+CREATE OR ALTER PROCEDURE sp_ThanhToan
     @MaDonHang INT,
     @MaNguoiThu INT = NULL,                -- Người bấm thu tiền (API truyền người đang đăng nhập)
     @PhuongThucThanhToan VARCHAR(20)       -- Hình thức thực thu: 'CASH' | 'QR_TRANSFER' (ghi cùng lúc chuyển PAID)
@@ -235,78 +237,89 @@ BEGIN
     SET XACT_ABORT ON;   -- lỗi / client hủy giữa chừng → tự rollback, không giữ khóa dòng
     -- Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ SQL
     DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
-    BEGIN TRANSACTION;
 
+    -- Chuyển PAID CÓ ĐIỀU KIỆN (chỉ đơn còn PENDING) trong một câu: hai lần thu cùng lúc → lần sau chờ khóa dòng
+    -- của lần trước rồi thấy đơn đã PAID → 0 dòng → báo lỗi, không ghi đè hình thức thanh toán.
+    UPDATE DonHang
+    SET TrangThaiThanhToan = 'PAID',
+        PhuongThucThanhToan = @PhuongThucThanhToan,
+        ThoiGianThanhToan = @Now,
+        MaNguoiThu = @MaNguoiThu
+    WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
+
+    IF @@ROWCOUNT = 0
+        THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
+END;
+GO
+
+-- ----------------------------------------------------------------------------
+-- BẮT ĐẦU PHA + TRỪ KHO (chủ quán Q3): WAITING → PREPARING và trừ nguyên liệu theo công thức món + topping,
+-- ghi LichSuKho 'TieuHaoTheoDon' — cùng một transaction. Thiếu nguyên liệu → lỗi 50001, không đổi trạng thái, không trừ gì.
+-- Đơn đã bị trừ theo luật cũ (thu tiền trước khi pha) thì chỉ đổi trạng thái, không trừ lần hai.
+-- ----------------------------------------------------------------------------
+CREATE OR ALTER PROCEDURE sp_BatDauPhaVaTruKho
+    @MaDonHang INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
+
+    BEGIN TRANSACTION;
     BEGIN TRY
-        -- 1. Chuyển PAID CÓ ĐIỀU KIỆN (chỉ đơn còn PENDING), ghi hình thức + giờ + người thu tiền.
-        --    Hai lần thu cùng lúc: lần sau chờ khóa dòng của lần trước rồi thấy đơn đã PAID → 0 dòng → báo lỗi,
-        --    không trừ kho lần hai, không ghi đè hình thức thanh toán.
+        -- 1. Đổi trạng thái có điều kiện: hai máy bấm cùng lúc → máy sau 0 dòng → báo lỗi, kho chỉ trừ một lần
         UPDATE DonHang
-        SET TrangThaiThanhToan = 'PAID',
-            PhuongThucThanhToan = @PhuongThucThanhToan,
-            ThoiGianThanhToan = @Now,
-            MaNguoiThu = @MaNguoiThu
-        WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
+        SET TrangThaiPhucVu = 'PREPARING'
+        WHERE MaDonHang = @MaDonHang AND TrangThaiPhucVu = 'WAITING' AND TrangThaiThanhToan <> 'CANCELLED';
 
         IF @@ROWCOUNT = 0
-            THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
+            THROW 50000, N'Đơn vừa được cập nhật ở máy khác, hãy tải lại', 1;
 
-        -- 2. Bảng tạm gom định mức nguyên liệu cần trừ
-        DECLARE @NguyenLieuTieuHao TABLE (
-            MaNguyenLieu INT,
-            TongLuongTieuHao DECIMAL(12, 2)
-        );
+        -- 2. Đơn chưa bị trừ kho thì trừ (đơn thu tiền trước khi pha theo luật cũ đã bị trừ lúc thu)
+        IF NOT EXISTS (SELECT 1 FROM LichSuKho WHERE MaDonHang = @MaDonHang AND LoaiGiaoDich = N'TieuHaoTheoDon')
+        BEGIN
+            DECLARE @CanTru TABLE (MaNguyenLieu INT PRIMARY KEY, SoLuong DECIMAL(12, 2));
 
-        -- Gom định mức món gốc (kèm topping mặc định)
-        INSERT INTO @NguyenLieuTieuHao (MaNguyenLieu, TongLuongTieuHao)
-        SELECT
-            ctm.MaNguyenLieu,
-            SUM(ctm.LuongSuDung * ctd.SoLuong)
-        FROM ChiTietDonHang ctd
-        INNER JOIN CongThucMon ctm ON ctd.MaChiTietMon = ctm.MaChiTietMon
-        WHERE ctd.MaDonHang = @MaDonHang
-        GROUP BY ctm.MaNguyenLieu;
+            INSERT INTO @CanTru (MaNguyenLieu, SoLuong)
+            SELECT MaNguyenLieu, SUM(SoLuong)
+            FROM (
+                -- Định mức món - size (kèm topping mặc định)
+                SELECT ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong AS SoLuong
+                FROM ChiTietDonHang ctd
+                INNER JOIN CongThucMon ctm ON ctm.MaChiTietMon = ctd.MaChiTietMon
+                WHERE ctd.MaDonHang = @MaDonHang
+                UNION ALL
+                -- Định mức topping gọi thêm
+                SELECT ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong
+                FROM ChiTietDonHang ctd
+                INNER JOIN ChiTietDonHang_Topping ctt ON ctt.MaChiTietDon = ctd.MaChiTietDon
+                INNER JOIN CongThucMon ctm ON ctm.MaTopping = ctt.MaTopping
+                WHERE ctd.MaDonHang = @MaDonHang
+            ) x
+            GROUP BY MaNguyenLieu;
 
-        -- Gom định mức Topping gọi thêm
-        INSERT INTO @NguyenLieuTieuHao (MaNguyenLieu, TongLuongTieuHao)
-        SELECT
-            ctm.MaNguyenLieu,
-            SUM(ctm.LuongSuDung * ctd.SoLuong)
-        FROM ChiTietDonHang ctd
-        INNER JOIN ChiTietDonHang_Topping ctt ON ctd.MaChiTietDon = ctt.MaChiTietDon
-        INNER JOIN CongThucMon ctm ON ctt.MaTopping = ctm.MaTopping
-        WHERE ctd.MaDonHang = @MaDonHang
-        GROUP BY ctm.MaNguyenLieu;
+            -- Trừ CÓ ĐIỀU KIỆN: chỉ trừ nguyên liệu còn đủ. Thiếu dù một loại → hủy cả lần pha (tồn không bao giờ âm,
+            -- kể cả khi hai đơn bắt đầu pha cùng lúc lúc kho vừa đủ một đơn).
+            UPDATE nl
+            SET nl.SoLuongTon = nl.SoLuongTon - c.SoLuong
+            FROM NguyenLieu nl
+            INNER JOIN @CanTru c ON c.MaNguyenLieu = nl.MaNguyenLieu
+            WHERE nl.SoLuongTon >= c.SoLuong;
 
-        -- 3. Ghi nhận nhật ký trừ kho vào LichSuKho
-        INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
-        SELECT
-            MaNguyenLieu,
-            @MaDonHang,
-            NULL,
-            N'TieuHaoTheoDon',
-            -SUM(TongLuongTieuHao),
-            @Now,
-            CONCAT(N'Tự động trừ kho theo đơn hàng #', @MaDonHang)
-        FROM @NguyenLieuTieuHao
-        GROUP BY MaNguyenLieu;
+            IF @@ROWCOUNT < (SELECT COUNT(*) FROM @CanTru)
+                THROW 50001, N'Không đủ nguyên liệu để pha chế đơn này', 1;   -- API trả 422 HET_NGUYEN_LIEU kèm từng nguyên liệu thiếu
 
-        -- 4. Trừ số lượng tồn thực tế trong bảng NguyenLieu
-        UPDATE nl
-        SET nl.SoLuongTon = nl.SoLuongTon - th.TongTru
-        FROM NguyenLieu nl
-        INNER JOIN (
-            SELECT MaNguyenLieu, SUM(TongLuongTieuHao) AS TongTru
-            FROM @NguyenLieuTieuHao
-            GROUP BY MaNguyenLieu
-        ) th ON nl.MaNguyenLieu = th.MaNguyenLieu;
+            INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+            SELECT MaNguyenLieu, @MaDonHang, NULL, N'TieuHaoTheoDon', -SoLuong, @Now,
+                   CONCAT(N'Tự động trừ kho khi bắt đầu pha đơn hàng #', @MaDonHang)
+            FROM @CanTru;
+        END
 
         COMMIT TRANSACTION;
-        PRINT N'Thanh toán thành công và đã tự động trừ kho!';
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
-        -- Ném lại nguyên lỗi (giữ số lỗi): API chỉ đưa câu của lỗi 50000 cho người dùng, lỗi SQL khác → "Lỗi hệ thống"
+        -- Ném lại nguyên lỗi (giữ số lỗi): 50000 / 50001 là câu cho người dùng, lỗi SQL khác → API trả "Lỗi hệ thống"
         THROW;
     END CATCH
 END;

@@ -309,7 +309,7 @@ Authorization: Bearer {{tokenNV}}
 GET {{host}}/don-hang/1
 Authorization: Bearer {{tokenNV}}
 
-### 8.6 Thanh toán → gọi sp_ThanhToanVaTruKho (PAID + trừ kho + ghi LichSuKho)
+### 8.6 Thanh toán → gọi sp_ThanhToan (PAID + hình thức + giờ/người thu; KHÔNG trừ kho — kho trừ lúc bắt đầu pha)
 ###     Kết quả donHang có thoiGianThanhToan (lúc thu), maNguoiThu / tenNguoiThu (= tài khoản nhân viên đang đăng nhập).
 ###     Gọi lại lần 2 trên cùng đơn → 409 CONFLICT (đơn không còn PENDING).
 POST {{host}}/don-hang/1/thanh-toan
@@ -378,7 +378,7 @@ Content-Type: application/json
   "soNhanMon": null
 }
 
-### 8.11 Đơn 8: WAITING → PREPARING
+### 8.11 Đơn 8: WAITING → PREPARING = bắt đầu pha → TRỪ KHO (sp_BatDauPhaVaTruKho). Thiếu nguyên liệu → 422 HET_NGUYEN_LIEU, đơn giữ WAITING
 PUT {{host}}/don-hang/8/trang-thai-phuc-vu
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
