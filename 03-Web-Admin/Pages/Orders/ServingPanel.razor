@@ -170,8 +170,8 @@
     /// <summary>Đã lưu số nhận món / đổi bước phục vụ: đơn mới + câu báo kết quả.</summary>
     [Parameter] public EventCallback<ServingChange> OnChanged { get; set; }
 
-    /// <summary>Đơn đã đổi ở máy khác (409 khi đổi bước) → trang tải lại.</summary>
-    [Parameter] public EventCallback OnConflict { get; set; }
+    /// <summary>Đơn vừa đổi ở máy khác (409): trang báo và tải lại — xử lý ở MỘT chỗ (<c>Orders.OnConflict</c>).</summary>
+    [Parameter] public EventCallback<int> OnConflict { get; set; }
 
     /// <summary>Đơn chưa thu tiền → chưa được xác nhận đã phục vụ.</summary>
     private bool ChuaThu => Order.TrangThaiThanhToan == TrangThaiDon.Pending;
@@ -285,9 +285,13 @@
                 : $"Đã bỏ số nhận món của đơn #{updated.MaDonHang}.", FocusHeading: false));
             return updated;
         }
+        catch (ApiException ex) when (ex.Status == 409 && ex.Code != ApiErrorCodes.PickupNumberInUse)
+        {
+            await OnConflict.InvokeAsync(order.MaDonHang);
+        }
         catch (ApiException ex)
         {
-            servingError = ex.Message;
+            servingError = ex.Message;   // số đang được đơn khác dùng / số không hợp lệ: báo ngay cạnh ô nhập
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {
@@ -350,14 +354,14 @@
                     ? $"Đã gán số {no} và bắt đầu chuẩn bị đơn #{updated.MaDonHang}."
                     : $"Đơn #{updated.MaDonHang} đang được chuẩn bị.", FocusHeading: true));
         }
+        catch (ApiException ex) when (ex.Status == 409)
+        {
+            await OnConflict.InvokeAsync(order.MaDonHang);
+        }
         catch (ApiException ex)
         {
             servingError = ex.Message;
             shortages = ShortageReader.Read(ex, Logger);
-            if (ex.Status == 409)
-            {
-                await OnConflict.InvokeAsync();
-            }
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {

@@ -58,6 +58,9 @@
     /// <summary>Hủy xong: đơn máy chủ trả về.</summary>
     [Parameter] public EventCallback<DonHang> OnCancelled { get; set; }
 
+    /// <summary>Đơn vừa đổi ở máy khác (409): trang báo và tải lại — xử lý ở MỘT chỗ (<c>Orders.OnConflict</c>).</summary>
+    [Parameter] public EventCallback<int> OnConflict { get; set; }
+
     /// <summary>Đóng hộp mà không hủy (Đóng / × / Escape).</summary>
     [Parameter] public EventCallback OnClose { get; set; }
 
@@ -78,6 +81,10 @@
         {
             var updated = await OrderApi.CancelAsync(Order.MaDonHang, cancelReason.Trim(), PageToken);
             await OnCancelled.InvokeAsync(updated);
+        }
+        catch (ApiException ex) when (ex.Status == 409)
+        {
+            await OnConflict.InvokeAsync(Order.MaDonHang);
         }
         catch (ApiException ex)
         {

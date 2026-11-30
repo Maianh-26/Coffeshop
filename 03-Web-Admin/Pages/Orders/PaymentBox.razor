@@ -59,8 +59,8 @@
     /// <summary>Thu tiền xong (kèm cảnh báo nguyên liệu sắp hết).</summary>
     [Parameter] public EventCallback<ThanhToanResponse> OnPaid { get; set; }
 
-    /// <summary>Đơn đã đổi ở máy khác (409) → trang tải lại.</summary>
-    [Parameter] public EventCallback OnConflict { get; set; }
+    /// <summary>Đơn vừa đổi ở máy khác (409): trang báo và tải lại — xử lý ở MỘT chỗ (<c>Orders.OnConflict</c>).</summary>
+    [Parameter] public EventCallback<int> OnConflict { get; set; }
 
     /// <summary>Đang gửi xác nhận thu tiền (trang tạm dừng tự làm mới).</summary>
     public bool Paying { get; private set; }
@@ -106,15 +106,13 @@
 
             await OnPaid.InvokeAsync(result);
         }
+        catch (ApiException ex) when (ex.Status == 409)
+        {
+            await OnConflict.InvokeAsync(Order.MaDonHang);
+        }
         catch (ApiException ex)
         {
             payError = ex.Message;
-
-            // Đơn đã đổi trạng thái ở nơi khác (409) → tải lại cho đúng
-            if (ex.Status == 409)
-            {
-                await OnConflict.InvokeAsync();
-            }
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {

@@ -138,14 +138,14 @@
                           PageToken="pageCts.Token"
                           Order="detail"
                           OnChanged="OnServingChanged"
-                          OnConflict="ReloadAfterConflict" />
+                          OnConflict="OnConflict" />
 
             <!-- NGHIỆP VỤ: THANH TOÁN -->
             <div class="order-action-group">
 
                 @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
                 {
-                    <PaymentBox @ref="paymentBox" PageToken="pageCts.Token" Order="detail" OnPaid="OnPaid" OnConflict="ReloadAfterConflict" />
+                    <PaymentBox @ref="paymentBox" PageToken="pageCts.Token" Order="detail" OnPaid="OnPaid" OnConflict="OnConflict" />
                 }
 
                 <!-- Các nút hành động phụ -->
@@ -170,12 +170,12 @@
 
 @if (isOrderModalOpen)
 {
-    <OrderFormModal PageToken="pageCts.Token" EditOrder="editingOrder" OnSaved="OnOrderSaved" OnClose="CloseOrderModal" />
+    <OrderFormModal PageToken="pageCts.Token" EditOrder="editingOrder" OnSaved="OnOrderSaved" OnClose="CloseOrderModal" OnConflict="OnConflict" />
 }
 
 @if (isCancelModalOpen && selectedOrder is { } toCancel)
 {
-    <CancelOrderModal PageToken="pageCts.Token" Order="toCancel" OnCancelled="OnOrderCancelled" OnClose="CloseCancelModal" />
+    <CancelOrderModal PageToken="pageCts.Token" Order="toCancel" OnCancelled="OnOrderCancelled" OnClose="CloseCancelModal" OnConflict="OnConflict" />
 }
 
 @if (selectedOrder is { } receipt)

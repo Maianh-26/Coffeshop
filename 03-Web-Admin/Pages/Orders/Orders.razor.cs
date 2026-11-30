@@ -373,8 +373,18 @@ public partial class Orders : IDisposable
         StateHasChanged();
     }
 
-    /// <summary>Thao tác bị máy chủ từ chối vì đơn vừa đổi ở máy khác (409) → tải lại lặng lẽ.</summary>
-    private async Task ReloadAfterConflict() => await LoadOrders(quiet: true);
+    /// <summary>
+    /// Thao tác bị máy chủ từ chối vì đơn vừa đổi ở máy khác (409: thu tiền, đổi bước, đổi số, sửa, hủy) — xử lý ở MỘT chỗ:
+    /// đóng hộp đang mở (dữ liệu trong hộp đã cũ), báo ở dòng kết quả và tải lại để thấy trạng thái mới.
+    /// </summary>
+    private async Task OnConflict(int maDonHang)
+    {
+        isOrderModalOpen = false;
+        editingOrder = null;
+        isCancelModalOpen = false;
+        ShowAlert($"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
+        await LoadOrders();
+    }
 
     // =========================================================================
     // LỌC, SẮP XẾP, PHÂN TRANG
