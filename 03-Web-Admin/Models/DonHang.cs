@@ -40,7 +40,7 @@ public class DonHang
     public int? SoNhanMon { get; set; }
 
     /// <summary>
-    /// "WAITING" | "PREPARING" | "SERVED". null (backend cũ) = WAITING.
+    /// "WAITING" | "PREPARING" | "SERVED". null = coi là WAITING (phòng thủ).
     /// </summary>
     public string? TrangThaiPhucVu { get; set; }
 
@@ -48,7 +48,7 @@ public class DonHang
 
     public bool DaHuy => TrangThaiThanhToan == TrangThaiDon.Cancelled;
 
-    /// <summary>Trạng thái phục vụ thực tế (backend cũ không trả trường này → coi là chờ phục vụ).</summary>
+    /// <summary>Trạng thái phục vụ thực tế (thiếu trường → coi là chờ phục vụ).</summary>
     public string PhucVu => TrangThaiPhucVu ?? TrangThaiPhucVus.Waiting;
 
     /// <summary>Đơn còn đang phục vụ (chưa xong, chưa hủy) → số nhận món đang bị khóa.</summary>
@@ -168,14 +168,6 @@ public static class TrangThaiDon
         Paid => "Đã thu",
         Cancelled => "Đã hủy",
         _ => status ?? ""
-    };
-
-    public static string Color(string? status) => status switch
-    {
-        Pending => "orange",
-        Paid => "green",
-        Cancelled => "red",
-        _ => "gray"
     };
 }
 

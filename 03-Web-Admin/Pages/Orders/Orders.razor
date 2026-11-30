@@ -170,7 +170,7 @@
                     <option value="">Tất cả trạng thái</option>
                     @foreach (var s in ServingFilters)
                     {
-                        <option value="@s" disabled="@(!servingSupported && s != TrangThaiPhucVus.CancelledFilter)">@TrangThaiPhucVus.Label(s)</option>
+                        <option value="@s">@TrangThaiPhucVus.Label(s)</option>
                     }
                 </select>
 
@@ -352,14 +352,7 @@
                                 </td>
 
                                 <td>
-                                    @if (servingSupported || order.DaHuy)
-                                    {
-                                        <span class="status status-@TrangThaiPhucVus.Tone(order)">@TrangThaiPhucVus.Label(order)</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="muted" title="Máy chủ chưa có trạng thái phục vụ">—</span>
-                                    }
+                                    <span class="status status-@TrangThaiPhucVus.Tone(order)">@TrangThaiPhucVus.Label(order)</span>
                                 </td>
 
                                 <td class="num">
@@ -460,10 +453,7 @@
                 <div>
                     <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng #@detail.MaDonHang</h3>
                     <div class="order-badges">
-                        @if (servingSupported || detail.DaHuy)
-                        {
-                            <span class="status status-@TrangThaiPhucVus.Tone(detail)">@TrangThaiPhucVus.Label(detail)</span>
-                        }
+                        <span class="status status-@TrangThaiPhucVus.Tone(detail)">@TrangThaiPhucVus.Label(detail)</span>
                         <span class="status status-@PhuongThucThanhToans.Tone(detail)">@PhuongThucThanhToans.ShortLabel(detail)</span>
                     </div>
                 </div>
@@ -551,9 +541,6 @@
             </section>
 
             <!-- NGHIỆP VỤ: SỐ NHẬN MÓN & PHỤC VỤ -->
-            @* Máy chủ chưa hỗ trợ số nhận món / trạng thái phục vụ → ẩn cả khối (không hiện dòng giải thích) *@
-            @if (servingSupported)
-            {
             <div class="serving-box">
                 <div class="field">
                     <label for="pickup-number">Số nhận món</label>
@@ -692,7 +679,6 @@
                     <p class="alert error" role="alert">@servingError</p>
                 }
             </div>
-            }
 
             <!-- NGHIỆP VỤ: THANH TOÁN -->
             <div class="order-action-group">
@@ -1211,7 +1197,6 @@
 
     // Số nhận món & trạng thái phục vụ
     private int? pickupInput;
-    private bool servingSupported = true;  // false khi máy chủ chưa trả trangThaiPhucVu (backend chưa cập nhật)
     private bool pickupDirty;         // người dùng đã gõ vào ô số nhận món mà chưa lưu
     private int? pickupServerValue;    // số nhận món máy chủ trả về lần gần nhất cho đơn đang xem
     private bool servingBusy;
@@ -1485,9 +1470,6 @@
             orders = result.Data;
             totalOrders = result.Meta.Total;
             totalPages = Math.Max(1, result.Meta.TotalPages);
-
-            // Backend cũ không trả trangThaiPhucVu → ẩn phần phục vụ thay vì hiện "Chờ phục vụ" cho mọi đơn
-            if (orders.Count > 0) servingSupported = orders.Any(o => o.TrangThaiPhucVu is not null);
             loadError = null;
 
             await RefreshSelected(cts.Token);
@@ -2163,17 +2145,6 @@
         payError = null;
     }
 
-    /// <summary>
-    /// API số nhận món / trạng thái phục vụ / sửa đơn: backend cũ (chưa cập nhật theo hợp đồng bổ sung) chưa có
-    /// thì báo rõ thay vì "không tìm thấy".
-    /// </summary>
-    /// Backend trả 404 NOT_FOUND "Không có endpoint ..." (MapFallback) cho route chưa có; đơn hàng thì không bị xóa,
-    /// nên 404/405/501 trên các route này được coi là "chưa hỗ trợ".
-    private static string ProposedApiError(ApiException ex) =>
-        ex.Status is 404 or 405 or 501
-            ? "Máy chủ chưa hỗ trợ chức năng này (cần cập nhật backend)."
-            : ex.Message;
-
     // =========================================================================
     // SỐ NHẬN MÓN & TRẠNG THÁI PHỤC VỤ
     // =========================================================================
@@ -2209,7 +2180,7 @@
         }
         catch (ApiException ex)
         {
-            servingError = ProposedApiError(ex);
+            servingError = ex.Message;
         }
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
@@ -2286,7 +2257,7 @@
         }
         catch (ApiException ex)
         {
-            servingError = ProposedApiError(ex);
+            servingError = ex.Message;
             if (ex.Status == 409)
             {
                 await LoadOrders(quiet: true);
@@ -2525,7 +2496,7 @@
         }
         catch (ApiException ex)
         {
-            orderModalError = editingOrderId is null ? ex.Message : ProposedApiError(ex);
+            orderModalError = ex.Message;
 
             if (ex.Code == ApiErrorCodes.OutOfIngredients && ex.Details is { ValueKind: System.Text.Json.JsonValueKind.Array } details)
             {

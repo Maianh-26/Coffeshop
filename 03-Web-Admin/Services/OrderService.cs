@@ -25,7 +25,7 @@ public class OrderService
     /// <param name="denNgay">Ngày kết thúc (tính trọn ngày, tới 23:59:59.997); null = đến hiện tại.</param>
     /// <param name="sapXep">
     /// Sắp xếp toàn bộ danh sách trước khi phân trang: <c>maDonHang</c>, <c>-maDonHang</c>, <c>tongTien</c>,
-    /// <c>-tongTien</c> (dấu "-" = giảm dần); null = mặc định (mới nhất trước). Backend cũ bỏ qua tham số này.
+    /// <c>-tongTien</c> (dấu "-" = giảm dần); null = mặc định (mới nhất trước).
     /// </param>
     public Task<PagedResult<DonHang>> GetPageAsync(
         int page,
