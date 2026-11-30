@@ -24,7 +24,7 @@ public class DonHangService(AppDbContext db)
     /// <summary>
     /// Tạo đơn PENDING. Hệ thống tự:
     ///  - kiểm tra món/size/topping còn bán,
-    ///  - áp khuyến mãi của món (kể cả khung giờ vàng) → lưu vào DonGiaBan,
+    ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ khi thanh toán bằng sp_ThanhToanVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
     /// </summary>
@@ -62,7 +62,7 @@ public class DonHangService(AppDbContext db)
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
 
         var ctms = await db.ChiTietMons
-            .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMai)
+            .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMais)
             .Include(c => c.KichThuoc)
             .Include(c => c.CongThucs)
             .Where(c => maCtms.Contains(c.MaChiTietMon))
@@ -96,7 +96,7 @@ public class DonHangService(AppDbContext db)
             {
                 MaChiTietMon = ctm.MaChiTietMon,
                 TenMonLuu = $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
-                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMai, thoiDiemGia),
+                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };

@@ -1,6 +1,6 @@
 -- ============================================================================
 -- HỆ QUẢN TRỊ CSDL: Microsoft SQL Server
--- CƠ SỞ DỮ LIỆU: QuanCaPheDB (Cập nhật: Bảng TenMon & KhuyenMai nối vào TenMon)
+-- CƠ SỞ DỮ LIỆU: QuanCaPheDB (Cập nhật: KhuyenMai nối với TenMon qua bảng KhuyenMai_Mon)
 -- ============================================================================
 
 -- Bắt buộc cho index lọc của DonHang (và CongThucMon nếu đã chạy FixCongThucUnique.sql)
@@ -62,22 +62,30 @@ CREATE TABLE KhuyenMai (
     PhanTramGiam DECIMAL(5,2) NOT NULL CHECK (PhanTramGiam > 0 AND PhanTramGiam <= 100),
     NgayBatDau DATETIME NOT NULL,
     NgayKetThuc DATETIME NOT NULL,
-    GioBatDau TIME NULL, -- Khung giờ vàng (NULL = cả ngày)[cite: 6]
+    GioBatDau TIME NULL, -- Không dùng nữa (bỏ giờ vàng 29/11/2026, luôn NULL) — giữ cột để code backend cũ không lỗi
     GioKetThuc TIME NULL
 );
 
--- Bảng TenMon (đổi từ ThucDon), KhuyenMai nối vào đây
+-- Bảng TenMon (đổi từ ThucDon)
 CREATE TABLE TenMon (
     MaTenMon INT IDENTITY(1,1) PRIMARY KEY,
     MaDanhMuc INT NOT NULL,
-    MaKhuyenMai INT NULL, -- Khóa ngoại gắn khuyến mãi theo từng món
     TenMon NVARCHAR(150) NOT NULL,
     HinhAnh NVARCHAR(255) NULL,
     ConHang BIT NOT NULL DEFAULT 1,  -- 1: Đang bán, 0: Tạm hết hàng trong ngày[cite: 6]
     NgungBan BIT NOT NULL DEFAULT 0, -- 1: Ngừng kinh doanh món vĩnh viễn[cite: 6]
-    CONSTRAINT FK_TenMon_DanhMuc FOREIGN KEY (MaDanhMuc) REFERENCES DanhMuc(MaDanhMuc),
-    CONSTRAINT FK_TenMon_KhuyenMai FOREIGN KEY (MaKhuyenMai) REFERENCES KhuyenMai(MaKhuyenMai)
+    CONSTRAINT FK_TenMon_DanhMuc FOREIGN KEY (MaDanhMuc) REFERENCES DanhMuc(MaDanhMuc)
 );
+
+-- Món được giảm của từng khuyến mãi: một món nằm được trong nhiều khuyến mãi khác ngày
+CREATE TABLE KhuyenMai_Mon (
+    MaKhuyenMai INT NOT NULL,
+    MaTenMon INT NOT NULL,
+    CONSTRAINT PK_KhuyenMai_Mon PRIMARY KEY (MaKhuyenMai, MaTenMon),
+    CONSTRAINT FK_KhuyenMaiMon_KhuyenMai FOREIGN KEY (MaKhuyenMai) REFERENCES KhuyenMai(MaKhuyenMai) ON DELETE CASCADE,
+    CONSTRAINT FK_KhuyenMaiMon_TenMon FOREIGN KEY (MaTenMon) REFERENCES TenMon(MaTenMon)
+);
+CREATE INDEX IX_KhuyenMaiMon_TenMon ON KhuyenMai_Mon (MaTenMon);
 
 CREATE TABLE KichThuoc (
     MaKichThuoc VARCHAR(10) PRIMARY KEY, -- 'S', 'M', 'L'

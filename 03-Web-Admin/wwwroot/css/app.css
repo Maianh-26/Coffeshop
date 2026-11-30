@@ -391,6 +391,11 @@ textarea {
     background: var(--success-bg);
 }
 
+.warning {
+    color: var(--warning);
+    background: var(--warning-bg);
+}
+
 .muted,
 .form-note {
     color: var(--muted);
@@ -4456,22 +4461,20 @@ fieldset.field {
         padding-right: 8px;
     }
 
-    /* Khuyến mãi: bỏ Giờ vàng, Số món → hiện dưới mã */
+    /* Khuyến mãi: bỏ cột Số món → hiện dưới mã */
     .promo-table th:nth-child(5),
-    .promo-table td:nth-child(5),
-    .promo-table th:nth-child(6),
-    .promo-table td:nth-child(6) {
+    .promo-table td:nth-child(5) {
         display: none;
     }
 
-    .promo-table .sub-hours {
+    .promo-table .sub-count {
         display: block;
     }
 
 }
 
-@media (max-width: 650px) {
-    /* Khuyến mãi: bỏ Bắt đầu / Kết thúc → khoảng ngày hiện dưới mã */
+/* Khuyến mãi ≤900px (máy tính bảng còn thanh menu bên): bỏ Bắt đầu / Kết thúc → khoảng ngày hiện dưới mã, bảng không cuộn ngang */
+@media (max-width: 900px) {
     .promo-table th:nth-child(3),
     .promo-table td:nth-child(3),
     .promo-table th:nth-child(4),
@@ -4482,7 +4485,9 @@ fieldset.field {
     .promo-table .sub-dates {
         display: block;
     }
+}
 
+@media (max-width: 650px) {
     /* Tài khoản: bỏ Mã TK, Tên đăng nhập → tên đăng nhập hiện dưới họ tên (không đụng ô báo bảng rỗng colspan) */
     .account-table th:nth-child(1),
     .account-table td:nth-child(1):not(.empty-cell),
@@ -4531,10 +4536,115 @@ fieldset.field {
         }
 }
 
-/* Khuyến mãi: ghi chú "Ngoài giờ vàng lúc này" xuống dòng dưới khung giờ (thay cho trạng thái "Ngoài khung giờ" đã bỏ) */
-.promo-off-hours {
-    display: block;
-    line-height: 1.4;
+/* Khuyến mãi: ô "Món áp dụng" dạng danh sách một cột, nhóm theo danh mục (việc 4.8) */
+.promo-picker-count {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+}
+
+.promo-picker-count strong {
+    color: var(--ink);
+}
+
+.promo-picker-list {
+    max-height: min(320px, 40vh);
+    overflow-y: auto;
+    scroll-padding-top: 32px;   /* dòng có focus không bị tiêu đề nhóm (dính trên) che */
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+}
+
+.promo-picker-group-title {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: 6px 12px;
+    border-left: 3px solid transparent;   /* thẳng hàng chữ với dòng món (dòng món có viền trái 3px) */
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.promo-picker-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+    border-left: 3px solid transparent;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--ease);
+}
+
+.promo-picker-group:last-child .promo-picker-row:last-child {
+    border-bottom: none;
+}
+
+.promo-picker-row:hover {
+    background: var(--surface-warm);
+}
+
+.promo-picker-row.selected {
+    background: var(--coffee-50);
+    border-left-color: var(--coffee-600);
+}
+
+.promo-picker-row.selected:hover {
+    background: var(--coffee-100);
+}
+
+/* Kích thước / viền focus của ô tích lấy từ .field input[type="checkbox"] */
+.promo-picker-row input {
+    accent-color: var(--coffee-600);
+    cursor: pointer;
+}
+
+.promo-picker-name {
+    flex: 1;
+    min-width: 0;
+    color: var(--ink);
+    font-size: var(--fs-md);
+    font-weight: 400;   /* nhãn trong .field mặc định đậm → chỉ món đã chọn mới đậm */
+}
+
+.promo-picker-row.selected .promo-picker-name {
+    font-weight: 600;
+}
+
+.promo-picker-price {
+    flex: none;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Điện thoại: chỉ một thanh cuộn (của hộp thoại) để thấy được nút Lưu; giá xuống dòng phụ dưới tên món */
+@media (max-width: 480px) {
+    .promo-picker-list {
+        max-height: none;
+        overflow: visible;
+    }
+
+    .promo-picker-row {
+        flex-wrap: wrap;
+        row-gap: 2px;
+    }
+
+    .promo-picker-price {
+        flex-basis: 100%;
+        padding-left: 30px;   /* thẳng hàng với tên món (ô tích 18px + khoảng cách 12px) */
+    }
 }
 
 /* Cảnh báo phiên đăng nhập sắp hết hạn (đầu mọi trang) */

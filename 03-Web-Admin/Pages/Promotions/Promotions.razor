@@ -92,7 +92,6 @@
                         <SortHeader Sort="sort" Key="@SortDiscount" Label="Giảm giá" Name="mức giảm" OnSort="ToggleSort" />
                         <SortHeader Sort="sort" Key="@SortStart" Label="Bắt đầu" Name="ngày bắt đầu" OnSort="ToggleSort" />
                         <SortHeader Sort="sort" Key="@SortEnd" Label="Kết thúc" Name="ngày kết thúc" OnSort="ToggleSort" />
-                        <th>Giờ vàng</th>
                         <th>Số món</th>
                         <th>Trạng thái</th>
                     </tr>
@@ -104,7 +103,6 @@
                     @foreach (var item in VisiblePromotions)
                     {
                         string status = TrangThaiKhuyenMai.Of(item, now);
-                        string hours = item.GioBatDau is null ? "Cả ngày" : $"{item.GioBatDau} – {item.GioKetThuc}";
 
                         <tr @key="item.MaKhuyenMai"
                             class="selectable @(selected == item.MaKhuyenMai ? "selected" : "")"
@@ -114,20 +112,13 @@
 
                             <td>
                                 <strong>@item.Code</strong>
-                                @* Màn hình hẹp: cột ngày / giờ vàng / số món bị ẩn → hiện gọn dưới mã *@
+                                @* Màn hình hẹp: cột ngày / số món bị ẩn → hiện gọn dưới mã *@
                                 <span class="stock-sub sub-dates">@item.NgayBatDau.ToString("dd/MM") – @item.NgayKetThuc.ToString("dd/MM/yyyy")</span>
-                                <span class="stock-sub sub-hours">@hours@(TrangThaiKhuyenMai.OutsideGoldenHours(item, now) ? " (ngoài giờ vàng lúc này)" : "") · @item.SoMonApDung món</span>
+                                <span class="stock-sub sub-count">@item.SoMonApDung món</span>
                             </td>
                             <td>@item.PhanTramGiam.ToString("0.##", Vi)%</td>
                             <td>@item.NgayBatDau.ToString("dd/MM/yyyy")</td>
                             <td>@item.NgayKetThuc.ToString("dd/MM/yyyy")</td>
-                            <td>
-                                @hours
-                                @if (TrangThaiKhuyenMai.OutsideGoldenHours(item, now))
-                                {
-                                    <span class="muted promo-off-hours">Ngoài giờ vàng lúc này</span>
-                                }
-                            </td>
                             <td>@item.SoMonApDung</td>
 
                             <td>
@@ -141,7 +132,7 @@
 
                     @if (VisiblePromotions.Count == 0)
                     {
-                        <EmptyRow Columns="7"
+                        <EmptyRow Columns="6"
                                   IconName="tag"
                                   Text="@EmptyText"
                                   ShowClear="@(!loading && FiltersActive)"
@@ -207,7 +198,7 @@
                         <label for="pm-code">Mã khuyến mãi *</label>
                         <InputText id="pm-code"
                                    @bind-Value="model.Code"
-                                   placeholder="ví dụ: GIOVANG20" />
+                                   placeholder="ví dụ: SALE2010" />
                         <ValidationMessage For="@(() => model.Code)" />
                     </div>
 
@@ -224,57 +215,72 @@
                     <div class="field">
                         <label for="pm-start">Ngày bắt đầu *</label>
                         <InputDate id="pm-start"
-                                   @bind-Value="model.NgayBatDau" />
+                                   class="@(dateError is null ? "" : "invalid")"
+                                   aria-describedby="@(dateError is null ? null : "pm-date-error")"
+                                   @bind-Value="model.NgayBatDau"
+                                   @bind-Value:after="ClearDateError" />
                         <ValidationMessage For="@(() => model.NgayBatDau)" />
                     </div>
 
                     <div class="field">
                         <label for="pm-end">Ngày kết thúc *</label>
                         <InputDate id="pm-end"
-                                   @bind-Value="model.NgayKetThuc" />
+                                   @ref="endDateInput"
+                                   class="@(dateError is null ? "" : "invalid")"
+                                   aria-describedby="@(dateError is null ? null : "pm-date-error")"
+                                   @bind-Value="model.NgayKetThuc"
+                                   @bind-Value:after="ClearDateError" />
                         <ValidationMessage For="@(() => model.NgayKetThuc)" />
-                    </div>
-
-                    <div class="field">
-                        <label for="pm-from">Giờ vàng từ</label>
-                        <InputDate id="pm-from"
-                                   Type="InputDateType.Time"
-                                   @bind-Value="model.GioBatDau" />
-                    </div>
-
-                    <div class="field">
-                        <label for="pm-to">Đến</label>
-                        <InputDate id="pm-to"
-                                   Type="InputDateType.Time"
-                                   @bind-Value="model.GioKetThuc" />
-                        <ValidationMessage For="@(() => model.GioKetThuc)" />
+                        @if (dateError is not null)
+                        {
+                            <div id="pm-date-error" class="validation-message" role="alert">@dateError</div>
+                        }
                     </div>
 
                 </div>
 
-                <fieldset class="field">
-                    <legend>Món áp dụng (@model.MaTenMons.Count)</legend>
+                @* Danh sách một cột, nhóm theo danh mục: bấm cả dòng để chọn, dòng đã chọn có nền nhấn (chủ quán 29/11, việc 4.8) *@
+                <fieldset class="field promo-picker">
+                    <legend>Món áp dụng</legend>
 
-                    @if (products.Count == 0)
+                    @if (productsError is not null)
                     {
-                        <p class="form-note">@(productsError ?? "Chưa có món nào.")</p>
+                        <p class="alert error" role="alert">@productsError</p>
+                    }
+                    else if (products.Count == 0)
+                    {
+                        <p class="form-note">@(productsLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
                     }
                     else
                     {
-                        <div class="toppings-picker-grid">
-                            @foreach (var mon in products)
+                        <p class="promo-picker-count" aria-live="polite">
+                            Đã chọn <strong>@model.MaTenMons.Count</strong> / @products.Count món
+                        </p>
+
+                        <div class="promo-picker-list">
+                            @foreach (var group in products.GroupBy(m => m.MaDanhMuc))
                             {
-                                <label class="topping-checkbox-item">
-                                    <input type="checkbox"
-                                           checked="@model.MaTenMons.Contains(mon.MaTenMon)"
-                                           @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
-                                    <span>@mon.TenMon</span>
-                                    @* Dữ liệu (không phải câu giải thích): món đang thuộc khuyến mãi khác → tích sẽ chuyển món sang khuyến mãi này *@
-                                    @if (mon.KhuyenMai is { } km && km.MaKhuyenMai != model.MaKhuyenMai)
+                                string title = GroupTitle(group.First());
+
+                                <div class="promo-picker-group" role="group" aria-label="@title">
+                                    <p class="promo-picker-group-title" aria-hidden="true">
+                                        <span>@title</span>
+                                        <span>@group.Count(m => model.MaTenMons.Contains(m.MaTenMon))/@group.Count()</span>
+                                    </p>
+
+                                    @foreach (var mon in group)
                                     {
-                                        <span class="badge gray" title="Đang thuộc khuyến mãi @km.Code">@km.Code</span>
+                                        bool chosen = model.MaTenMons.Contains(mon.MaTenMon);
+
+                                        <label class="promo-picker-row @(chosen ? "selected" : "")">
+                                            <input type="checkbox"
+                                                   checked="@chosen"
+                                                   @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
+                                            <span class="promo-picker-name">@mon.TenMon</span>
+                                            <span class="promo-picker-price">@PriceRange(mon)</span>
+                                        </label>
                                     }
-                                </label>
+                                </div>
                             }
                         </div>
                     }
@@ -307,6 +313,14 @@
         @if (dialog == "delete" && Selected is { } target)
         {
             <p>Xóa khuyến mãi <strong>@target.Code</strong>?</p>
+
+            @if (target.DangApDung && target.SoMonApDung > 0)
+            {
+                <p class="alert warning">
+                    Khuyến mãi đang áp dụng: <strong>@target.SoMonApDung món</strong> của khuyến mãi về giá gốc ngay sau khi xóa.
+                    Đơn đã đặt giữ nguyên giá.
+                </p>
+            }
 
             @if (error is not null)
             {
@@ -367,6 +381,9 @@
     private bool loading;
     private bool saving;
     private string? error;
+    private string? dateError;      // 409 trùng ngày với khuyến mãi khác → hiện ngay dưới ô ngày
+    private bool focusDateError;    // vừa có dateError → đưa focus vào ô Ngày kết thúc sau khi vẽ lại
+    private InputDate<DateTime?>? endDateInput;
     private string? loadError;
     private string? message;
 
@@ -418,6 +435,22 @@
 
     protected override Task OnInitializedAsync() => Load();
 
+    // Nút lưu bị khóa lúc gửi nên focus rơi ra ngoài: có lỗi trùng ngày thì đưa focus về ô Ngày kết thúc
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusDateError || endDateInput?.Element is not { } input) return;
+
+        focusDateError = false;
+
+        try
+        {
+            await input.FocusAsync();
+        }
+        catch (JSException)
+        {
+        }
+    }
+
     private async Task Load()
     {
         loading = true;
@@ -442,8 +475,11 @@
         }
     }
 
-    /// <summary>Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form để thấy khuyến mãi hiện tại của món).</summary>
-    private async Task LoadProducts()
+    /// <summary>
+    /// Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form), đánh dấu sẵn các món <paramref name="chosen"/>
+    /// của khuyến mãi đang sửa. Một món nằm được trong nhiều khuyến mãi khác ngày nên không cần biết khuyến mãi khác của món.
+    /// </summary>
+    private async Task LoadProducts(IReadOnlyCollection<int> chosen)
     {
         productsError = null;
         productsReady = false;
@@ -455,11 +491,15 @@
         {
             var all = await ProductApi.GetAllAsync(pageCts.Token);
 
-            products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenMon).ToList();
+            products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
             stoppedProductIds = all
-                .Where(m => m.NgungBan && m.KhuyenMai is { } km && km.MaKhuyenMai == model.MaKhuyenMai && model.MaKhuyenMai != 0)
+                .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToList();
+            model.MaTenMons = products
+                .Where(m => chosen.Contains(m.MaTenMon))
+                .Select(m => m.MaTenMon)
+                .ToHashSet();
             productsReady = true;
         }
         catch (ApiException ex)
@@ -521,10 +561,11 @@
     {
         editing = false;
         error = null;
+        dateError = null;
         message = null;
         model = new KhuyenMaiForm { NgayBatDau = GioViet.Today, NgayKetThuc = GioViet.Today.AddDays(7) };
         dialog = "form";
-        await LoadProducts();
+        await LoadProducts([]);
     }
 
     private async Task Edit()
@@ -533,28 +574,35 @@
 
         editing = true;
         error = null;
+        dateError = null;
         message = null;
         model = new KhuyenMaiForm
         {
             MaKhuyenMai = source.MaKhuyenMai,
             Code = source.Code,
-            PhanTramGiam = source.PhanTramGiam,
+            PhanTramGiam = SoGon.Gon(source.PhanTramGiam),   // 15.00 → 15 trong ô số
             NgayBatDau = source.NgayBatDau.Date,
-            NgayKetThuc = source.NgayKetThuc.Date,
-            GioBatDau = ParseTime(source.GioBatDau),
-            GioKetThuc = ParseTime(source.GioKetThuc)
+            NgayKetThuc = source.NgayKetThuc.Date
         };
         dialog = "form";
 
-        await LoadProducts();
-        model.MaTenMons = products
-            .Where(m => m.KhuyenMai?.MaKhuyenMai == source.MaKhuyenMai)
-            .Select(m => m.MaTenMon)
-            .ToHashSet();
+        await LoadProducts(source.MaTenMons);
     }
 
-    private static TimeOnly? ParseTime(string? hhmm) =>
-        TimeOnly.TryParseExact(hhmm, "HH:mm", out var t) ? t : null;
+    private static string GroupTitle(Mon mon) =>
+        string.IsNullOrWhiteSpace(mon.TenDanhMuc) ? "Chưa có danh mục" : mon.TenDanhMuc;
+
+    /// <summary>Giá gốc các size đang bán, ví dụ "29.000 – 42.000 đ" (giúp phân biệt món khi chọn).</summary>
+    private static string PriceRange(Mon mon)
+    {
+        var prices = mon.KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).ToList();
+        if (prices.Count == 0) return "";
+
+        decimal min = prices.Min(), max = prices.Max();
+        return min == max
+            ? $"{min.ToString("N0", Vi)} đ"
+            : $"{min.ToString("N0", Vi)} – {max.ToString("N0", Vi)} đ";
+    }
 
     private void ToggleProduct(int id, ChangeEventArgs e)
     {
@@ -577,6 +625,7 @@
 
         dialog = "";
         error = null;
+        dateError = null;
     }
 
     private async Task Save()
@@ -585,6 +634,7 @@
 
         saving = true;
         error = null;
+        dateError = null;
 
         // Ngày chọn trên form là giờ địa phương "không múi giờ" — tránh gửi kèm +07:00
         static DateTime Plain(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Unspecified);
@@ -595,8 +645,6 @@
             PhanTramGiam = model.PhanTramGiam,
             NgayBatDau = Plain(model.NgayBatDau!.Value.Date),
             NgayKetThuc = Plain(model.NgayKetThuc!.Value.Date.AddDays(1).AddSeconds(-1)),
-            GioBatDau = model.GioBatDau?.ToString("HH:mm"),
-            GioKetThuc = model.GioKetThuc?.ToString("HH:mm"),
             // Chưa tải được danh sách món → gửi null = giữ nguyên món áp dụng (không gỡ hết).
             // Có danh sách → món đã chọn + món ngừng bán đang gắn khuyến mãi này (không để mất).
             MaTenMons = productsReady ? model.MaTenMons.Concat(stoppedProductIds).Distinct().ToList() : null
@@ -613,6 +661,11 @@
             dialog = "";
             await Load();
         }
+        catch (ApiException ex) when (ex.Code == ApiErrorCodes.PromotionDateOverlap)
+        {
+            dateError = ex.Message;
+            focusDateError = true;
+        }
         catch (ApiException ex)
         {
             error = ex.Message;
@@ -625,6 +678,8 @@
             saving = false;
         }
     }
+
+    private void ClearDateError() => dateError = null;
 
     private async Task Delete()
     {

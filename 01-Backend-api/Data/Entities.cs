@@ -30,16 +30,12 @@ public class KhuyenMai
     public decimal PhanTramGiam { get; set; }
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
-    public TimeSpan? GioBatDau { get; set; }             // Khung giờ vàng (null = cả ngày)
-    public TimeSpan? GioKetThuc { get; set; }
 
-    /// <summary>Khuyến mãi có hiệu lực tại thời điểm <paramref name="now"/> không (ngày + khung giờ vàng).</summary>
-    public bool DangApDung(DateTime now)
-    {
-        if (now < NgayBatDau || now > NgayKetThuc) return false;
-        if (GioBatDau is { } from && GioKetThuc is { } to) return now.TimeOfDay >= from && now.TimeOfDay <= to;
-        return true;
-    }
+    /// <summary>Các món được giảm (bảng nối KhuyenMai_Mon).</summary>
+    public List<Mon> Mons { get; set; } = new();
+
+    /// <summary>Khuyến mãi có hiệu lực tại <paramref name="now"/> không — chỉ theo khoảng ngày, áp cả ngày (đã bỏ giờ vàng).</summary>
+    public bool DangApDung(DateTime now) => now >= NgayBatDau && now <= NgayKetThuc;
 }
 
 /// <summary>Bảng TenMon (C# không cho class trùng tên thuộc tính nên đặt tên class là Mon).</summary>
@@ -47,15 +43,22 @@ public class Mon
 {
     public int MaTenMon { get; set; }
     public int MaDanhMuc { get; set; }
-    public int? MaKhuyenMai { get; set; }
     public string TenMon { get; set; } = "";
     public string? HinhAnh { get; set; }
     public bool ConHang { get; set; } = true;            // Tạm hết hàng trong ngày → false
     public bool NgungBan { get; set; }                   // Ngừng kinh doanh vĩnh viễn → true
 
     public DanhMuc? DanhMuc { get; set; }
-    public KhuyenMai? KhuyenMai { get; set; }
+    /// <summary>Mọi khuyến mãi có chọn món này (bảng nối KhuyenMai_Mon), mỗi ngày tối đa 1 khuyến mãi.</summary>
+    public List<KhuyenMai> KhuyenMais { get; set; } = new();
     public List<ChiTietMon> ChiTietMons { get; set; } = new();
+
+    /// <summary>Khuyến mãi của món có khoảng ngày chứa <paramref name="now"/> (cần Include KhuyenMais).
+    /// Mỗi ngày tối đa 1 khuyến mãi; sắp xếp để dữ liệu cũ lỡ trùng ngày vẫn luôn ra cùng một khuyến mãi.</summary>
+    public KhuyenMai? KhuyenMaiTai(DateTime now) => KhuyenMais
+        .Where(k => k.DangApDung(now))
+        .OrderByDescending(k => k.NgayBatDau).ThenByDescending(k => k.MaKhuyenMai)
+        .FirstOrDefault();
 }
 
 public class KichThuoc

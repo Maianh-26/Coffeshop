@@ -47,7 +47,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("TenMon").HasKey(x => x.MaTenMon);
             e.HasOne(x => x.DanhMuc).WithMany(d => d.Mons).HasForeignKey(x => x.MaDanhMuc);
-            e.HasOne(x => x.KhuyenMai).WithMany().HasForeignKey(x => x.MaKhuyenMai);
+            // Bảng nối KhuyenMai_Mon (không có entity riêng): xóa khuyến mãi thì CSDL tự xóa dòng nối (ON DELETE CASCADE)
+            e.HasMany(x => x.KhuyenMais).WithMany(k => k.Mons).UsingEntity<Dictionary<string, object>>("KhuyenMai_Mon",
+                r => r.HasOne<KhuyenMai>().WithMany().HasForeignKey("MaKhuyenMai"),
+                l => l.HasOne<Mon>().WithMany().HasForeignKey("MaTenMon"),
+                j => j.ToTable("KhuyenMai_Mon").HasKey("MaKhuyenMai", "MaTenMon"));
         });
 
         b.Entity<KichThuoc>(e =>

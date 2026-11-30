@@ -149,14 +149,13 @@ Content-Type: application/json
   ]
 }
 
-### Sửa món / gắn khuyến mãi (maKhuyenMai = 0 để gỡ)
+### Sửa tên món (chọn món vào khuyến mãi ở /khuyen-mai)
 PATCH {{host}}/mon/7
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
-  "tenMon": "Cà phê muối Huế",
-  "maKhuyenMai": 2
+  "tenMon": "Cà phê muối Huế"
 }
 
 ### Sửa món kèm giá + công thức từng size, còn hàng — một lần lưu
@@ -244,19 +243,29 @@ Content-Type: application/json
 ### ============================================================ 7. KHUYẾN MÃI
 GET {{host}}/khuyen-mai?dangApDung=true
 
-### Tạo giờ vàng 14h-16h giảm 20% cho món 4, 5
+### Tạo khuyến mãi ngày 20/10 giảm 20% cho món 4, 5 (áp cả ngày)
 POST {{host}}/khuyen-mai
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
-  "code": "CHIEUVANG",
+  "code": "SALE2010",
   "phanTramGiam": 20,
-  "ngayBatDau": "2026-11-01T00:00:00",
-  "ngayKetThuc": "2026-12-31T23:59:59",
-  "gioBatDau": "14:00",
-  "gioKetThuc": "16:00",
+  "ngayBatDau": "2026-10-20T00:00:00",
+  "ngayKetThuc": "2026-10-20T23:59:59",
   "maTenMons": [4, 5]
+}
+
+### Trùng ngày với khuyến mãi khác → 409 KHUYEN_MAI_TRUNG_NGAY (mỗi ngày tối đa 1 khuyến mãi)
+POST {{host}}/khuyen-mai
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "code": "SALE2010B",
+  "phanTramGiam": 10,
+  "ngayBatDau": "2026-10-20T00:00:00",
+  "ngayKetThuc": "2026-10-21T23:59:59"
 }
 
 ### ============================================================ 8. ĐẶT MÓN → THANH TOÁN

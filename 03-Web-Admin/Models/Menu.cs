@@ -74,8 +74,6 @@ public class KhuyenMaiNgan
     public string Code { get; set; } = "";
     public decimal PhanTramGiam { get; set; }
     public bool DangApDung { get; set; }
-    public string? GioBatDau { get; set; }
-    public string? GioKetThuc { get; set; }
 }
 
 /// <summary>Giá + công thức của một size (backend bắt buộc công thức ≥ 1 dòng).</summary>
@@ -93,12 +91,11 @@ public class MonTaoRequest
     public int? MaDanhMuc { get; set; }
     public string TenMon { get; set; } = "";
     public string? HinhAnh { get; set; }
-    public int? MaKhuyenMai { get; set; }
     public List<GiaSizeRequest> KichThuoc { get; set; } = [];
 }
 
 /// <summary>
-/// PATCH api/v1/mon/{id}: trường null = giữ nguyên; MaKhuyenMai = 0 để gỡ khuyến mãi.
+/// PATCH api/v1/mon/{id}: trường null = giữ nguyên (món được chọn vào khuyến mãi ở trang Khuyến mãi).
 /// Gửi KichThuoc → lưu giá + công thức từng size cùng các trường khác trong một lần (size không gửi bị tắt).
 /// </summary>
 public class MonCapNhatRequest
@@ -106,7 +103,6 @@ public class MonCapNhatRequest
     public int? MaDanhMuc { get; set; }
     public string? TenMon { get; set; }
     public string? HinhAnh { get; set; }
-    public int? MaKhuyenMai { get; set; }
     public bool? NgungBan { get; set; }
     public bool? ConHang { get; set; }
     public List<GiaSizeRequest>? KichThuoc { get; set; }

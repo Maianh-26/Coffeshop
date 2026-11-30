@@ -10,7 +10,7 @@ public class MenuService(AppDbContext db)
     /// <summary>Truy vấn món kèm đủ dữ liệu để tính giá khuyến mãi & tồn kho.</summary>
     public IQueryable<Mon> MonDayDu() => db.Mons
         .Include(m => m.DanhMuc)
-        .Include(m => m.KhuyenMai)
+        .Include(m => m.KhuyenMais)
         .Include(m => m.ChiTietMons).ThenInclude(c => c.KichThuoc)
         .Include(m => m.ChiTietMons).ThenInclude(c => c.CongThucs).ThenInclude(ct => ct.NguyenLieu)
         .AsSplitQuery();

@@ -622,7 +622,6 @@ public partial class Products : IDisposable
             TenMon = productModel.TenMon.Trim(),
             // Backend giữ ảnh cũ khi gửi null → gửi chuỗi rỗng để xóa ảnh
             HinhAnh = image ?? (original.HinhAnh is null ? null : ""),
-            // MaKhuyenMai = null → giữ nguyên khuyến mãi đang gắn (gắn / gỡ ở trang Khuyến mãi)
             NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
             // Đang bán ↔ Tạm hết đổi cờ "còn hàng"; chọn Ngừng bán thì giữ nguyên cờ này (null)
             ConHang = productModel.TrangThai switch

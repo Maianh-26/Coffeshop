@@ -117,7 +117,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
         return rows.OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
     }
 
-    /// <summary>GET /bao-cao/gio-cao-diem — 24 khung giờ (theo giờ thu tiền), hỗ trợ xếp ca & đặt giờ vàng khuyến mãi</summary>
+    /// <summary>GET /bao-cao/gio-cao-diem — 24 khung giờ (theo giờ thu tiền), hỗ trợ xếp ca</summary>
     [HttpGet("gio-cao-diem")]
     public async Task<List<GioCaoDiemDto>> GioCaoDiem([FromQuery] KhoangThoiGian r)
     {

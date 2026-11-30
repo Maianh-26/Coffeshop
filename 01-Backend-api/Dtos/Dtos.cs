@@ -102,7 +102,9 @@ public class KichThuocRequest
 // ================================================================== KHUYẾN MÃI
 public record KhuyenMaiDto(
     int MaKhuyenMai, string Code, decimal PhanTramGiam, DateTime NgayBatDau, DateTime NgayKetThuc,
-    string? GioBatDau, string? GioKetThuc, bool DangApDung, int SoMonApDung);
+    bool DangApDung, int SoMonApDung,
+    /// Mã các món đã chọn vào khuyến mãi (bảng nối KhuyenMai_Mon), tăng dần
+    IReadOnlyList<int> MaTenMons);
 
 public class KhuyenMaiRequest
 {
@@ -110,15 +112,12 @@ public class KhuyenMaiRequest
     [Required, Range(0.01, 100)] public decimal? PhanTramGiam { get; set; }
     [Required] public DateTime? NgayBatDau { get; set; }
     [Required] public DateTime? NgayKetThuc { get; set; }
-    /// <summary>Giờ vàng bắt đầu, dạng "HH:mm" (bỏ trống = cả ngày)</summary>
-    [RegularExpression("^([01][0-9]|2[0-3]):[0-5][0-9]$")] public string? GioBatDau { get; set; }
-    [RegularExpression("^([01][0-9]|2[0-3]):[0-5][0-9]$")] public string? GioKetThuc { get; set; }
-    /// <summary>Danh sách món áp dụng khuyến mãi này (ghi vào TenMon.MaKhuyenMai)</summary>
+    /// <summary>Danh sách món áp dụng (bảng nối KhuyenMai_Mon); null = giữ nguyên</summary>
     public List<int>? MaTenMons { get; set; }
 }
 
 // ================================================================== MÓN
-public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung, string? GioBatDau, string? GioKetThuc);
+public record KhuyenMaiNgan(int MaKhuyenMai, string Code, decimal PhanTramGiam, bool DangApDung);
 
 /// CoCongThuc = size đã có ít nhất 1 dòng định mức (chưa có thì bán ra không trừ kho)
 public record GiaTheoSizeDto(
@@ -159,7 +158,6 @@ public class MonTaoRequest
     [Required, Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [Required, StringLength(150, MinimumLength = 1)] public string TenMon { get; set; } = "";
     [StringLength(255)] public string? HinhAnh { get; set; }
-    [Range(1, int.MaxValue)] public int? MaKhuyenMai { get; set; }
     [Required, MinLength(1), MaxLength(10)] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
 }
 
@@ -169,8 +167,6 @@ public class MonCapNhatRequest
     [Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [StringLength(150, MinimumLength = 1)] public string? TenMon { get; set; }
     [StringLength(255)] public string? HinhAnh { get; set; }
-    /// <summary>Gắn khuyến mãi; gửi 0 để gỡ khuyến mãi</summary>
-    [Range(0, int.MaxValue)] public int? MaKhuyenMai { get; set; }
     public bool? NgungBan { get; set; }
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
     public bool? ConHang { get; set; }
