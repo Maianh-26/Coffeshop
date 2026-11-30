@@ -1,5 +1,4 @@
 @inject OrderService OrderApi
-@inject IJSRuntime JS
 
 @* Khối thu tiền của đơn chưa thu. Đơn giản hóa: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
    Khách chuyển khoản trên tablet → cổng thanh toán báo về, đơn tự sang PAID ("Đã thu"). *@
@@ -31,7 +30,6 @@
     <button type="button"
             class="btn btn-act-pay btn-large"
             disabled="@Paying"
-            @ref="payButtonRef"
             @onclick="Pay">
         <Icon Name="@(payMethod == PhuongThucThanhToans.Cash ? "coins" : "check")" Size="18" />
         @(Paying
@@ -48,7 +46,6 @@
 @code {
     private static readonly string[] PayMethods = [PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer];
 
-    private ElementReference payButtonRef;
     private string payMethod = PhuongThucThanhToans.Cash;
     private string? payError;
     private int? shownOrderId;
@@ -83,21 +80,6 @@
     {
         payMethod = method;
         StateHasChanged();
-    }
-
-    /// <summary>Đưa con trỏ tới nút xác nhận thu tiền và cuộn tới khối thanh toán (màn hình hẹp).</summary>
-    public async Task FocusAsync()
-    {
-        await payButtonRef.FocusSafelyAsync();
-
-        try
-        {
-            await JS.InvokeVoidAsync("appHelpers.scrollIntoViewOnNarrow", ".pay-box", 100000);
-        }
-        catch (JSException)
-        {
-            // Cuộn chỉ là tiện ích: app.js cũ thì bỏ qua
-        }
     }
 
     /// <summary>Chọn hình thức thanh toán sẽ ghi vào đơn khi xác nhận (chưa lưu gì cho tới lúc bấm xác nhận).</summary>

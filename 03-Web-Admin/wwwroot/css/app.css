@@ -3161,6 +3161,12 @@ fieldset.field {
         justify-content: center;
     }
 
+/* Lý do nút "Xác nhận đã phục vụ" bị khóa (đơn chưa thu tiền — chủ quán Q5) */
+.serving-hint {
+    margin: 6px 0 0;
+    font-size: var(--fs-sm);
+}
+
 .pay-box-head {
     display: flex;
     align-items: center;

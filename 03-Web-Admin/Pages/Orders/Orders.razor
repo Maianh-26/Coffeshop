@@ -59,7 +59,8 @@
                     {
                         <button class="btn danger-outline"
                                 @ref="cancelButtonRef"
-                                disabled="@(selectedOrder is not { TrangThaiThanhToan: not TrangThaiDon.Cancelled })"
+                                disabled="@(!CoTheHuy)"
+                                title="@(selectedOrder is { PhucVu: TrangThaiPhucVus.Served, DaHuy: false } ? "Đơn đã phục vụ, không hủy được" : null)"
                                 @onclick="OpenCancelOrder">
 
                             <Icon Name="trash" />
@@ -137,8 +138,7 @@
                           PageToken="pageCts.Token"
                           Order="detail"
                           OnChanged="OnServingChanged"
-                          OnConflict="ReloadAfterConflict"
-                          OnPayFirst="FocusPayBox" />
+                          OnConflict="ReloadAfterConflict" />
 
             <!-- NGHIỆP VỤ: THANH TOÁN -->
             <div class="order-action-group">

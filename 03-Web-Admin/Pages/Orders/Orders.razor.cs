@@ -62,7 +62,7 @@ public partial class Orders : IDisposable
     private bool isCancelModalOpen;
 
     // Thành phần con cần gọi trực tiếp (focus, in, trạng thái đang bận). Sau khi khối bị gỡ (đơn đã thu / đóng
-    // chi tiết) biến vẫn trỏ bản cũ: đọc Paying / Busy hay gọi FocusAsync / ResetMethod trên bản đó đều vô hại.
+    // chi tiết) biến vẫn trỏ bản cũ: đọc Paying / Busy hay gọi ResetMethod trên bản đó đều vô hại.
     private OrderTable? orderTable;
     private ServingPanel? servingPanel;
     private PaymentBox? paymentBox;
@@ -667,12 +667,6 @@ public partial class Orders : IDisposable
         if (change.FocusHeading && selectedId == change.Order.MaDonHang) focusDetailHeading = true;
     }
 
-    /// <summary>"Thu tiền trước" trong hộp hỏi lại của khối phục vụ → đưa con trỏ tới nút thu tiền.</summary>
-    private async Task FocusPayBox()
-    {
-        if (paymentBox is not null) await paymentBox.FocusAsync();
-    }
-
     private void OnPaid(ThanhToanResponse result)
     {
         var paid = result.DonHang;
@@ -733,10 +727,13 @@ public partial class Orders : IDisposable
         SelectOrder(saved.MaDonHang);
     }
 
+    /// <summary>Hủy được: đơn chưa hủy và chưa phục vụ (chủ quán Q5: đơn đã phục vụ không hủy được).</summary>
+    private bool CoTheHuy => selectedOrder is { DaHuy: false } order && order.PhucVu != TrangThaiPhucVus.Served;
+
     private void OpenCancelOrder()
     {
         ClearAlert(); // như các trang khác: mở thao tác mới thì bỏ thông báo của thao tác trước
-        if (selectedOrder is null) return;
+        if (!CoTheHuy) return;
 
         isCancelModalOpen = true;
     }
