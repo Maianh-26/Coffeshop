@@ -2188,9 +2188,9 @@
     {
         if (servingBusy || pickupInput == order.SoNhanMon) return null;
 
-        if (pickupInput is { } n && (n < SoNhanMons.Min || n > SoNhanMons.Max))
+        if (SoNhanMons.KiemTra(pickupInput) is { } loiSo)
         {
-            servingError = $"Số nhận món phải từ {SoNhanMons.Min} đến {SoNhanMons.Max}.";
+            servingError = loiSo;
             return null;
         }
 

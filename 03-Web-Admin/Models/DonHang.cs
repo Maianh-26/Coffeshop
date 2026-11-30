@@ -268,4 +268,8 @@ public static class SoNhanMons
 {
     public const int Min = 1;
     public const int Max = 50;
+
+    /// <summary>Câu lỗi khi số nằm ngoài bảng gỗ; null = hợp lệ (null = bỏ số, cũng hợp lệ).</summary>
+    public static string? KiemTra(int? so) =>
+        so is { } n && (n < Min || n > Max) ? $"Số nhận món phải từ {Min} đến {Max}." : null;
 }
