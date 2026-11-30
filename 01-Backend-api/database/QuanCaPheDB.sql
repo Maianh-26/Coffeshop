@@ -214,7 +214,7 @@ CREATE TABLE LichSuKho (
     MaNguyenLieu INT NOT NULL,
     MaDonHang INT NULL,     -- NULL nếu nhập kho độc lập hoặc kiểm kê[cite: 6]
     MaNguoiDung INT NULL,   -- NULL nếu hệ thống tự sinh log trừ kho theo đơn[cite: 6]
-    LoaiGiaoDich NVARCHAR(50) NOT NULL, -- 'NhapHang', 'XuatHuy', 'TieuHaoTheoDon'[cite: 6]
+    LoaiGiaoDich NVARCHAR(50) NOT NULL, -- 'NhapHang', 'XuatHuy', 'TieuHaoTheoDon', 'HoanKhoHuyDon' (trả kho khi hủy đơn chưa pha)[cite: 6]
     SoLuongThayDoi DECIMAL(12, 2) NOT NULL, -- (+) khi nhập, (-) khi tiêu hao[cite: 6]
     ThoiGian DATETIME NOT NULL CONSTRAINT DF_LichSuKho_ThoiGian DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())), -- giờ Việt Nam
     GhiChu NVARCHAR(255) NULL,

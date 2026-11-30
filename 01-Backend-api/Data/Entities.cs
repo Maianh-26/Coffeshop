@@ -163,7 +163,7 @@ public class LichSuKho
     public int MaNguyenLieu { get; set; }
     public int? MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }
-    public string LoaiGiaoDich { get; set; } = "";       // NhapHang | XuatHuy | TieuHaoTheoDon
+    public string LoaiGiaoDich { get; set; } = "";       // NhapHang | XuatHuy | TieuHaoTheoDon | HoanKhoHuyDon
     public decimal SoLuongThayDoi { get; set; }          // (+) nhập, (-) tiêu hao / hủy
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
@@ -199,4 +199,6 @@ public static class LoaiGiaoDichs
     public const string NhapHang = "NhapHang";
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
+    /// <summary>Trả lại kho khi hủy đơn đã bị trừ mà chưa pha (chủ quán Q4, P14).</summary>
+    public const string HoanKhoHuyDon = "HoanKhoHuyDon";
 }

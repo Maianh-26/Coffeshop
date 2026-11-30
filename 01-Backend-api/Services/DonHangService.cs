@@ -375,11 +375,12 @@ public class DonHangService(AppDbContext db)
     // ------------------------------------------------------------------ HỦY / HOÀN TIỀN
     /// <summary>
     /// Quản lý hủy đơn (ghi LyDoHuy).
-    /// - Đơn PENDING: chưa trừ kho nên chỉ đổi trạng thái.
-    /// - Đơn PAID: đánh dấu DaHoanTien + GioHoanTien. Nguyên liệu đã pha chế coi như đã tiêu hao (không cộng lại kho).
+    /// - Đơn đã thu tiền: đánh dấu DaHoanTien + GioHoanTien.
+    /// - Kho (chủ quán Q3, Q4): đơn đã bắt đầu pha thì nguyên liệu coi như đã tiêu hao (không cộng lại). Đơn Chờ phục vụ mà
+    ///   đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → tự trả lại kho, ghi LichSuKho "HoanKhoHuyDon" (P14).
     /// - Đơn đã phục vụ: không hủy được (chủ quán Q5) → 409.
-    /// Cập nhật có điều kiện theo trạng thái thanh toán vừa đọc: thu tiền xen giữa lúc đọc và lúc ghi → 409
-    /// (không thành đơn "Đã hủy" mà đã thu tiền nhưng thiếu cờ hoàn tiền).
+    /// Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: thu tiền / bắt đầu pha xen giữa lúc đọc và lúc ghi
+    /// → 409 (không thành đơn "Đã hủy" mà đã thu tiền nhưng thiếu cờ hoàn tiền, không trả kho của đơn vừa bắt đầu pha).
     /// </summary>
     public async Task<DonHang> Huy(int id, string lyDo)
     {
@@ -387,20 +388,51 @@ public class DonHangService(AppDbContext db)
         if (don.TrangThaiThanhToan == TrangThais.Cancelled) throw ApiException.Conflict("Đơn đã bị hủy trước đó");
         if (don.TrangThaiPhucVu == TrangThaiPhucVus.Served) throw ApiException.Conflict("Đơn đã phục vụ, không hủy được");
 
-        var trangThaiDaDoc = don.TrangThaiThanhToan;
-        bool hoanTien = trangThaiDaDoc == TrangThais.Paid;
-        DateTime? gioHoanTien = hoanTien ? GioViet.Now : null;
+        var thanhToanDaDoc = don.TrangThaiThanhToan;
+        var phucVuDaDoc = don.TrangThaiPhucVu;
+        bool hoanTien = thanhToanDaDoc == TrangThais.Paid;
+        var now = GioViet.Now;
+        DateTime? gioHoanTien = hoanTien ? now : null;
 
+        await using var tx = await db.Database.BeginTransactionAsync();
         var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == trangThaiDaDoc && d.TrangThaiPhucVu != TrangThaiPhucVus.Served)
+            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == thanhToanDaDoc && d.TrangThaiPhucVu == phucVuDaDoc)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(d => d.TrangThaiThanhToan, TrangThais.Cancelled)
                 .SetProperty(d => d.LyDoHuy, lyDo)
                 .SetProperty(d => d.DaHoanTien, hoanTien)
                 .SetProperty(d => d.GioHoanTien, gioHoanTien));
-        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
+        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi); // tx chưa commit → tự rollback khi dispose
+
+        if (phucVuDaDoc == TrangThaiPhucVus.Waiting) await HoanKho(id, now);
+        await tx.CommitAsync();
 
         db.ChangeTracker.Clear();
         return await Tim(id);
+    }
+
+    /// <summary>
+    /// Trả lại kho lượng đã trừ theo đơn (đơn chưa bắt đầu pha nhưng đã bị trừ lúc thu tiền theo luật cũ), ghi LichSuKho
+    /// "HoanKhoHuyDon". Đơn chưa bị trừ (luật mới: chưa pha thì chưa trừ) → không làm gì. Gọi trong transaction của Huy.
+    /// </summary>
+    private async Task HoanKho(int id, DateTime now)
+    {
+        var daTru = await db.LichSuKhos
+            .Where(l => l.MaDonHang == id && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon)
+            .GroupBy(l => l.MaNguyenLieu)
+            .Select(g => new { MaNguyenLieu = g.Key, SoLuong = -g.Sum(l => l.SoLuongThayDoi) })
+            .ToListAsync();
+
+        foreach (var nl in daTru)
+        {
+            await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon + nl.SoLuong));
+            db.LichSuKhos.Add(new LichSuKho
+            {
+                MaNguyenLieu = nl.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
+                SoLuongThayDoi = nl.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} (chưa pha)",
+            });
+        }
+        await db.SaveChangesAsync();
     }
 }

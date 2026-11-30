@@ -239,7 +239,7 @@ public record LichSuKhoDto(
 public class LichSuKhoQuery : PageQuery
 {
     [Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", null)] public string? LoaiGiaoDich { get; set; }
+    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", "HoanKhoHuyDon", null)] public string? LoaiGiaoDich { get; set; }
     public DateTime? TuNgay { get; set; }
     public DateTime? DenNgay { get; set; }
 }
