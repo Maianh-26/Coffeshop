@@ -3174,11 +3174,7 @@ fieldset.field {
     gap: 8px;
 }
 
-.pay-box .text-button {
-    justify-self: center;
-}
-
-/* Hỏi lại ngay trong khung chi tiết (vd. phục vụ khi chưa thanh toán) */
+/* Hỏi lại ngay trong khung chi tiết (vd. bắt đầu chuẩn bị khi chưa có số nhận món) */
 .confirm-inline {
     display: grid;
     gap: 8px;
@@ -3410,7 +3406,19 @@ fieldset.field {
     background: none;
 }
 
-/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết */
+/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết.
+   Nút xác nhận được xuống dòng (màn hẹp: "Xác nhận đã nhận chuyển khoản" không tràn khỏi thẻ); ô chọn không xuống dòng */
+.orders-page .pay-box .btn-act-pay.btn-large {
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+}
+
+.orders-page .pay-box .choice-picker-option {
+    padding: 6px 8px;
+    white-space: nowrap;
+}
+
 .orders-page .pay-box {
     margin: 14px 0 0;
     padding: 14px;
@@ -4205,7 +4213,12 @@ fieldset.field {
 
     .choice-picker-option:focus-within {
         z-index: 2;
-        box-shadow: var(--focus-ring);
+    }
+
+    /* Vòng focus bàn phím thấy rõ cả trên lựa chọn nền nâu đậm (đường viền đặc, tương phản ≥ 3:1 với nền kem) */
+    .choice-picker-option:has(input:focus-visible) {
+        outline: 2px solid var(--coffee-600);
+        outline-offset: 2px;
     }
 
 .choice-picker:disabled .choice-picker-option {

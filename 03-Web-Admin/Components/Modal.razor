@@ -1,6 +1,10 @@
 ﻿<div class="coffee-modal-overlay"
      @onclick="CloseFromBackdrop">
 
+    @* Chốt giữ focus: Tab / Shift+Tab ra khỏi hộp thì quay lại khung hộp (focus không lọt ra trang phía sau lớp nền tối,
+       Escape vẫn đóng được vì focus luôn ở trong khung) *@
+    <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
+
     <section class="coffee-modal-window"
              role="dialog"
              aria-modal="true"
@@ -30,6 +34,8 @@
         </div>
 
     </section>
+
+    <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
 
 </div>
 
@@ -72,6 +78,9 @@
             await windowRef.FocusAsync();
         }
     }
+
+    /// <summary>Focus vừa rời khung hộp (Tab qua phần tử cuối / Shift+Tab qua phần tử đầu) → đưa về khung hộp.</summary>
+    private async Task KeepFocusInside() => await windowRef.FocusSafelyAsync();
 
     private Task RequestClose()
     {

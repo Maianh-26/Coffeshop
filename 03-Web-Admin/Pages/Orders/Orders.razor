@@ -145,7 +145,7 @@
 
                 @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
                 {
-                    <PaymentBox @ref="paymentBox" PageToken="pageCts.Token" Order="detail" OnPaid="OnPaid" OnConflict="OnConflict" />
+                    <PaymentBox @ref="paymentBox" Order="detail" OnPayRequested="OpenPayConfirm" />
                 }
 
                 <!-- Các nút hành động phụ -->
@@ -171,6 +171,12 @@
 @if (isOrderModalOpen)
 {
     <OrderFormModal PageToken="pageCts.Token" EditOrder="editingOrder" OnSaved="OnOrderSaved" OnClose="CloseOrderModal" OnConflict="OnConflict" />
+}
+
+@* Hộp hỏi lại thu tiền ở cấp trang (không nằm trong khung chi tiết sticky) để lớp nền tối phủ cả thanh bên, thanh trên *@
+@if (payConfirmMethod is { } payMethod && selectedOrder is { TrangThaiThanhToan: TrangThaiDon.Pending } toPay)
+{
+    <PayConfirmModal PageToken="pageCts.Token" Order="toPay" Method="@payMethod" OnPaid="OnPaid" OnClose="ClosePayConfirm" OnConflict="OnConflict" />
 }
 
 @if (isCancelModalOpen && selectedOrder is { } toCancel)

@@ -60,9 +60,11 @@ public partial class Orders : IDisposable
     private bool isOrderModalOpen;
     private DonHang? editingOrder;
     private bool isCancelModalOpen;
+    private string? payConfirmMethod;   // hộp hỏi lại thu tiền đang mở với hình thức này (null = đóng)
+    private bool focusPayButton;        // đóng hộp hỏi lại mà không ghi gì → focus về nút thu tiền
 
     // Thành phần con cần gọi trực tiếp (focus, in, trạng thái đang bận). Sau khi khối bị gỡ (đơn đã thu / đóng
-    // chi tiết) biến vẫn trỏ bản cũ: đọc Paying / Busy hay gọi ResetMethod trên bản đó đều vô hại.
+    // chi tiết) biến vẫn trỏ bản cũ: đọc Busy hay gọi ResetMethod / FocusAsync trên bản đó đều vô hại.
     private OrderTable? orderTable;
     private ServingPanel? servingPanel;
     private PaymentBox? paymentBox;
@@ -363,8 +365,8 @@ public partial class Orders : IDisposable
     private async Task AutoRefresh()
     {
         // Không làm mới khi đang thao tác (tránh danh sách nhảy dưới tay người dùng)
-        if (loading || searchPending || isOrderModalOpen || isCancelModalOpen || pageCts.IsCancellationRequested
-            || paymentBox is { Paying: true } || servingPanel is { Busy: true })
+        if (loading || searchPending || isOrderModalOpen || isCancelModalOpen || payConfirmMethod is not null
+            || pageCts.IsCancellationRequested || servingPanel is { Busy: true })
         {
             return;
         }
@@ -382,7 +384,9 @@ public partial class Orders : IDisposable
         isOrderModalOpen = false;
         editingOrder = null;
         isCancelModalOpen = false;
+        payConfirmMethod = null;
         ShowAlert($"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
+        if (selectedId == maDonHang) focusDetailHeading = true;   // hộp vừa đóng → focus về tiêu đề chi tiết, không rơi về <body>
         await LoadOrders();
     }
 
@@ -677,8 +681,22 @@ public partial class Orders : IDisposable
         if (change.FocusHeading && selectedId == change.Order.MaDonHang) focusDetailHeading = true;
     }
 
+    /// <summary>Bấm nút thu tiền ở khối thu tiền → mở hộp hỏi lại (chưa ghi gì).</summary>
+    private void OpenPayConfirm(string method)
+    {
+        ClearAlert();
+        payConfirmMethod = method;
+    }
+
+    private void ClosePayConfirm()
+    {
+        payConfirmMethod = null;
+        focusPayButton = true;
+    }
+
     private void OnPaid(ThanhToanResponse result)
     {
+        payConfirmMethod = null;
         var paid = result.DonHang;
         Replace(paid);
         staleCheckedAt = DateTime.MinValue;   // lượt tải sau đếm lại đơn treo
@@ -758,6 +776,7 @@ public partial class Orders : IDisposable
     {
         Replace(updated);
         isCancelModalOpen = false;
+        if (selectedId == updated.MaDonHang) focusDetailHeading = true;   // nút Hủy đơn vừa bị khóa → focus về tiêu đề chi tiết
         staleCheckedAt = DateTime.MinValue;
         ShowAlert(updated.DaHoanTien
             ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {OrderFormat.Money(updated.TongTien)} cho khách."
@@ -818,6 +837,12 @@ public partial class Orders : IDisposable
         {
             focusCancelButton = false;
             await cancelButtonRef.FocusSafelyAsync();
+        }
+
+        if (focusPayButton)
+        {
+            focusPayButton = false;
+            if (paymentBox is not null) await paymentBox.FocusAsync();
         }
 
         if (focusCreateButton)

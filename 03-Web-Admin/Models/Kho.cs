@@ -63,8 +63,8 @@ public static class TinhTrangKho
         : DuDung;
 
     /// <summary>
-    /// Tồn âm: backend chỉ kiểm tra tồn lúc đặt món (không tính các đơn đang chờ) và trừ kho lúc thu tiền không chặn âm,
-    /// nên giờ đông có thể bán vượt tồn. Vẫn hiển thị là "Hết hàng", kèm nhắc kiểm kê lại.
+    /// Tồn âm: từ 30/11/2026 kho trừ có điều kiện lúc bắt đầu pha và CSDL có CHECK (SoLuongTon >= 0) nên không còn phát sinh;
+    /// chỉ còn ở dữ liệu cũ trước khi chạy script vá (TruKhoLucPha_20261130.sql). Vẫn hiển thị là "Hết hàng", kèm nhắc kiểm kê lại.
     /// </summary>
     public static bool Am(NguyenLieu n) => n.SoLuongTon < 0;
 

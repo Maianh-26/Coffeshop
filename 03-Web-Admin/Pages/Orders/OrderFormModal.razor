@@ -197,6 +197,7 @@
     private List<Topping> availableToppings = [];
     private List<DraftLine> draftLines = [];
     private string paymentMethod = PhuongThucThanhToans.Cash;
+    private string? hinhThucBanDau;   // hình thức của đơn đang sửa lúc mở hộp (null = khách chưa chọn)
     private int builderProductId;
     private int builderSizeId;
     private int builderQuantity = 1;
@@ -231,6 +232,13 @@
         public decimal ThanhTien => DonGia * SoLuong;
     }
 
+    /// <summary>
+    /// Sửa đơn khách chưa chọn hình thức mà người dùng để nguyên lựa chọn gợi ý (Tiền mặt) → gửi null (backend giữ nguyên),
+    /// không biến đơn "chưa chọn" thành tiền mặt (5C.10). Tạo đơn tại quầy luôn gửi hình thức đang chọn.
+    /// </summary>
+    private string? HinhThucGuiDi =>
+        EditOrder is not null && hinhThucBanDau is null && paymentMethod == PhuongThucThanhToans.Cash ? null : paymentMethod;
+
     private Mon? BuilderProduct => menu.FirstOrDefault(m => m.MaTenMon == builderProductId);
 
     private List<GiaTheoSize> BuilderSizes =>
@@ -242,6 +250,7 @@
     {
         if (EditOrder is { } order)
         {
+            hinhThucBanDau = order.PhuongThucThanhToan;
             paymentMethod = order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
             draftLines = (order.ChiTiet ?? []).Select(ToDraftLine).ToList();
         }
@@ -358,7 +367,7 @@
         {
             var request = new DatMonRequest
             {
-                PhuongThucThanhToan = paymentMethod,
+                PhuongThucThanhToan = HinhThucGuiDi,
                 ChiTiet = draftLines.Select(l => new DongDatMonRequest
                 {
                     MaChiTietMon = l.MaChiTietMon,

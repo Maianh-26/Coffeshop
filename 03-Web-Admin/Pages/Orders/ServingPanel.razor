@@ -34,19 +34,7 @@
 
             @if (servingError is not null)
             {
-                <div id="serving-error" class="alert error" role="alert">
-                    <span>@servingError</span>
-                    @if (shortages.Count > 0)
-                    {
-                        @* Bắt đầu pha mà thiếu nguyên liệu (422): đơn vẫn Chờ phục vụ, kho chưa bị trừ *@
-                        <ul class="alert-list">
-                            @foreach (var s in shortages)
-                            {
-                                <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
-                            }
-                        </ul>
-                    }
-                </div>
+                <p id="serving-error" class="alert error" role="alert">@servingError</p>
             }
 
         }
@@ -127,6 +115,24 @@
             }
         </div>
 
+        @if (stepError is not null)
+        {
+            @* Lỗi của bước phục vụ, tách khỏi ô số nhận món (ô số không bị đánh dấu sai). Vd. bắt đầu pha mà thiếu nguyên liệu
+               (422): đơn giữ nguyên Chờ phục vụ, kho chưa bị trừ. Nhận focus để bàn phím / trình đọc màn hình không mất chỗ. *@
+            <div id="step-error" class="alert error" role="alert" tabindex="-1" @ref="stepErrorRef">
+                <span>@stepError</span>
+                @if (shortages.Count > 0)
+                {
+                    <ul class="alert-list">
+                        @foreach (var s in shortages)
+                        {
+                            <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+
         @if (Order.PhucVu == TrangThaiPhucVus.Preparing && ChuaThu)
         {
             <p id="serve-needs-pay" class="muted serving-hint">Thu tiền trước khi xác nhận đã phục vụ.</p>
@@ -153,7 +159,10 @@
     private int? pickupServerValue;    // số nhận món máy chủ trả về lần gần nhất cho đơn đang xem
     private int? confirmNoPickupId;    // đơn đang chờ xác nhận "bắt đầu chuẩn bị khi chưa có số nhận món"
     private string? servingError;
+    private string? stepError;                       // lỗi của lần đổi bước phục vụ (không gắn vào ô số nhận món)
     private List<ThieuNguyenLieu> shortages = [];   // nguyên liệu thiếu của lần bắt đầu pha bị từ chối (422)
+    private ElementReference stepErrorRef;
+    private bool focusStepError;
     private bool focusConfirmButton;
     private ElementReference confirmFirstButton;
     private ElementReference pickupInputRef;
@@ -189,6 +198,8 @@
             pickupServerValue = Order.SoNhanMon;
             pickupDirty = false;
             servingError = null;
+            stepError = null;
+            shortages = [];
             confirmNoPickupId = null;
         }
         else if (!ReferenceEquals(Order, lastOrder))
@@ -201,6 +212,12 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusStepError)
+        {
+            focusStepError = false;
+            await stepErrorRef.FocusSafelyAsync();
+        }
+
         if (!focusConfirmButton) return;
 
         focusConfirmButton = false;
@@ -340,7 +357,7 @@
         confirmNoPickupId = null;
 
         Busy = true;
-        servingError = null;
+        stepError = null;
         shortages = [];
 
         try
@@ -360,8 +377,9 @@
         }
         catch (ApiException ex)
         {
-            servingError = ex.Message;
+            stepError = ex.Message;
             shortages = ShortageReader.Read(ex, Logger);
+            focusStepError = true;   // nút vừa bấm có thể đã bị thay (hộp hỏi số) → đưa focus vào khung lỗi
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {

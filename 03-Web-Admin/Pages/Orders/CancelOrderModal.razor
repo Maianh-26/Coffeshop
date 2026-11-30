@@ -14,11 +14,11 @@
     }
     @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
     {
-        <p class="muted">Đơn chưa bắt đầu pha: kho không bị ảnh hưởng (nguyên liệu đã trừ trước đó, nếu có, được tự trả lại kho).</p>
+        <p class="muted">Đơn đang chờ phục vụ: kho không bị trừ (nếu trước đó đã trừ, hệ thống tự trả lại kho).</p>
     }
     else
     {
-        <p class="alert yellow">Đơn <strong>đã bắt đầu pha</strong>: nguyên liệu đã trừ lúc bắt đầu pha <strong>không được cộng lại kho</strong>.</p>
+        <p class="alert yellow">Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
     }
 
     <div class="field">
@@ -79,6 +79,15 @@
 
         try
         {
+            // Hộp mở lâu (tự làm mới tạm dừng): đơn có thể vừa được thu tiền / bắt đầu pha ở máy khác → câu ảnh hưởng tiền / kho
+            // trong hộp đã sai. Hỏi lại máy chủ ngay trước khi hủy; khác lúc mở hộp thì coi như đơn vừa đổi (409), không hủy.
+            var moiNhat = await OrderApi.GetAsync(Order.MaDonHang, PageToken);
+            if (moiNhat.TrangThaiThanhToan != Order.TrangThaiThanhToan || moiNhat.PhucVu != Order.PhucVu)
+            {
+                await OnConflict.InvokeAsync(Order.MaDonHang);
+                return;
+            }
+
             var updated = await OrderApi.CancelAsync(Order.MaDonHang, cancelReason.Trim(), PageToken);
             await OnCancelled.InvokeAsync(updated);
         }

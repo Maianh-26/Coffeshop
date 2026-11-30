@@ -57,13 +57,13 @@ public class OrderService
         _api.PostAsync<DonHang>("api/v1/don-hang", request, ct);
 
     /// <summary>
-    /// Thanh toán: backend chuyển PAID, trừ kho theo công thức và trả cảnh báo nguyên liệu sắp hết.
+    /// Thanh toán: backend chuyển PAID (không trừ kho — kho trừ lúc bắt đầu pha) và trả cảnh báo nguyên liệu sắp hết.
     /// </summary>
     public Task<ThanhToanResponse> PayAsync(int id, ThanhToanRequest request, CancellationToken ct = default) =>
         _api.PostAsync<ThanhToanResponse>($"api/v1/don-hang/{id}/thanh-toan", request, ct);
 
     /// <summary>
-    /// Sửa món của đơn chưa thanh toán / chưa phục vụ (thay toàn bộ danh sách món, backend tính lại tổng tiền).
+    /// Sửa món của đơn chưa thanh toán / chưa bắt đầu pha (thay toàn bộ danh sách món, backend tính lại tổng tiền).
     /// </summary>
     public Task<DonHang> UpdateAsync(int id, DatMonRequest request, CancellationToken ct = default) =>
         _api.PutAsync<DonHang>($"api/v1/don-hang/{id}", request, ct);
@@ -75,7 +75,8 @@ public class OrderService
         _api.PutAsync<DonHang>($"api/v1/don-hang/{id}/so-nhan-mon", new SoNhanMonRequest { SoNhanMon = soNhanMon }, ct);
 
     /// <summary>
-    /// Đổi trạng thái phục vụ: WAITING → PREPARING → SERVED. SERVED giải phóng số nhận món.
+    /// Đổi trạng thái phục vụ: WAITING → PREPARING (trừ kho; thiếu nguyên liệu → 422 HET_NGUYEN_LIEU) → SERVED (chỉ khi đã thu tiền;
+    /// giải phóng số nhận món).
     /// </summary>
     public Task<DonHang> SetServingStatusAsync(int id, string trangThaiPhucVu, CancellationToken ct = default) =>
         _api.PutAsync<DonHang>($"api/v1/don-hang/{id}/trang-thai-phuc-vu",
