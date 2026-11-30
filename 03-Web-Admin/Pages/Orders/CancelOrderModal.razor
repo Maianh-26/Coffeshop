@@ -6,22 +6,19 @@
         Hủy đơn hàng <strong>#@Order.MaDonHang</strong> (tổng tiền @OrderFormat.Money(Order.TongTien))?
     </p>
 
-    @* Kho chỉ bị trừ lúc THU TIỀN và hủy đơn không cộng lại kho → báo rõ ảnh hưởng tới kho theo từng trường hợp *@
+    @* Ảnh hưởng tới tiền và kho theo luật hiện hành (chủ quán Q3, Q4, Q5): kho trừ lúc bắt đầu pha; đơn chưa pha mà
+       đã bị trừ (thu tiền trước khi pha theo luật cũ) được hệ thống tự trả lại kho; đơn đã phục vụ không mở được hộp này *@
     @if (Order.TrangThaiThanhToan == TrangThaiDon.Paid)
     {
-        <p class="alert error">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách. Nguyên liệu đã trừ khi thu tiền <strong>không được cộng lại kho</strong>.</p>
-        @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
-        {
-            <p class="alert yellow">Đơn chưa bắt đầu pha: nếu nguyên liệu còn nguyên, hãy <strong>nhập lại kho</strong> phần đã trừ ở trang Kho (Lịch sử kho ghi rõ lượng trừ theo đơn #@Order.MaDonHang).</p>
-        }
+        <p class="alert error">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
     }
-    else if (Order.PhucVu != TrangThaiPhucVus.Waiting)
+    @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
     {
-        <p class="alert yellow">Đơn chưa thu tiền nên <strong>kho chưa bị trừ</strong>, nhưng đơn đang ở bước “@TrangThaiPhucVus.Label(Order.PhucVu)”. Nếu món đã pha, hãy <strong>xuất hủy</strong> nguyên liệu tương ứng ở trang Kho để tồn kho đúng thực tế.</p>
+        <p class="muted">Đơn chưa bắt đầu pha: kho không bị ảnh hưởng (nguyên liệu đã trừ trước đó, nếu có, được tự trả lại kho).</p>
     }
     else
     {
-        <p class="muted">Đơn chưa thu tiền và chưa pha: kho không bị ảnh hưởng.</p>
+        <p class="alert yellow">Đơn <strong>đã bắt đầu pha</strong>: nguyên liệu đã trừ lúc bắt đầu pha <strong>không được cộng lại kho</strong>.</p>
     }
 
     <div class="field">
