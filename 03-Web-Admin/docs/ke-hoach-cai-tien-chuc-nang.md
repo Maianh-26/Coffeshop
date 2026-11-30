@@ -283,7 +283,7 @@ Làm **đúng thứ tự 5A → 5D**.
 
 | Mã | Việc | Phía | Ghi chú |
 |---|---|---|---|
-| 5A.1 | Viết đầy đủ kịch bản kiểm thử tay trang Đơn hàng (mọi nút, mọi trạng thái, 2 vai trò) — lưới an toàn cho 5B | Web | Xong 30/11: `docs/kiem-thu/kich-ban-don-hang.md` (DH-01…DH-114, cột "Đổi ở" gắn việc 5C; ghi cả lỗi tranh chấp đã biết). Mục 10 (API) đã chạy, khớp; phần giao diện chạy lần đầu trước khi bắt đầu 5B |
+| 5A.1 | Viết đầy đủ kịch bản kiểm thử tay trang Đơn hàng (mọi nút, mọi trạng thái, 2 vai trò) — lưới an toàn cho 5B | Web | Xong 30/11: `docs/kiem-thu/kich-ban-don-hang.md` (DH-01…DH-114, cột "Đổi ở" gắn việc 5C; ghi cả lỗi tranh chấp đã biết). Đã chạy đủ mục 2–11 ngày 30/11 (mốc trước 5B, xem Nhật ký chạy): khớp, 3 lỗi giao diện có sẵn ghi ⚠ (Sổ việc phát sinh) |
 | 5A.2 | Test tự động phần logic tách được: số nhận món (1–50), bước phục vụ hợp lệ, `PhuongThucThanhToans.DaChot` / `Summary`, chuỗi lọc thời gian | Web | Xong 30/11: `DonHangTests` (+19 test, tổng 151) — tách `SoNhanMons.KiemTra`; `DaChot` / `Summary` / `DatePresets` đã có test từ trước. Bước phục vụ hợp lệ: web không tự tính (nút theo bước hiện tại), luật nằm ở backend → kịch bản DH-API-03/04 |
 
 ### 5B. Dọn và tách trang (không đổi hành vi)
@@ -408,4 +408,5 @@ Ghi mọi lỗi / ý tưởng **ngoài phạm vi module đang làm**. Chỉ xử
 | 29/11/2026 | Review 4.8 | Tổng quan (giao diện) | CSS biểu đồ `transition: … 0.15s var(--ease)` (`.bar-value-area`, `.bar`) và `.chart-container { transition: opacity 0.2s var(--ease) }`: `--ease` đã gồm thời lượng nên thành trễ 150ms ngoài ý muốn | Sửa lỗi / giao diện | Thường | — | Để Module 6 |
 | 29/11/2026 | Review 4.x | Khuyến mãi (gợi ý) | Không có khóa ở CSDL chặn 2 lần tạo / sửa khuyến mãi trùng ngày chạy song song (một chủ quán nên rủi ro thấp, giá vẫn chọn ổn định 1 khuyến mãi); backend không ép giờ 00:00 / 23:59:59 khi gọi thẳng API; mã khuyến mãi dài bị ngắt dòng ở 375px | Trải nghiệm / phòng ngừa | Thường | — | Để Module 7 |
 | 30/11/2026 | Review 5A.1 | Đơn hàng | Câu 409 của backend gọi bước WAITING là "Chờ chuẩn bị" (`DonHangService.TenPhucVu`), web gọi là "Chờ phục vụ" → câu lỗi "Đơn đang ở trạng thái Chờ chuẩn bị…" lệch chữ với giao diện | Sửa lỗi / câu chữ | Thường | — | Làm cùng 5C.3 / 5C.12 |
+| 30/11/2026 | Chạy kịch bản 5A.1 | Đơn hàng (giao diện) | (1) Đóng khung chi tiết sau khi chuyển trang → focus về **dòng đầu** thay vì dòng vừa xem (DH-42); (2) lưu số nhận món → ô bị khóa lúc lưu nên focus rơi về đầu trang (DH-50); (3) thu tiền gặp 409 → trang tải lại nhưng không có câu báo (DH-76) | Sửa lỗi / trợ năng | Thường | — | (1), (2) sửa ở 5C.12 (5B chỉ tách, giữ nguyên hành vi); (3) làm cùng 5C.3 |
 | | | | | | | | |

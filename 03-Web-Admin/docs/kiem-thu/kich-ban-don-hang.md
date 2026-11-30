@@ -52,7 +52,7 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 | DH-15 | Gõ mã một đơn (ví dụ `1`) | Hiện các đơn có mã **bắt đầu bằng** 1 và đơn có **số nhận món đúng bằng** 1; tìm ở máy chủ **trong bộ lọc đang áp dụng** (mặc định Hôm nay → không thấy đơn treo 1, 2, 3; đổi sang 7 ngày thì thấy) | |
 | DH-16 | Gõ số không khớp đơn nào | "Không có đơn khớp "…"." | |
 | DH-17 | Lọc thời gian **Trong 24 giờ qua / 7 ngày / 30 ngày** | Áp dụng ngay; dòng chú thích ghi đúng mốc (24 giờ: giờ + ngày bắt đầu); 7 / 30 ngày tính cả hôm nay và thấy cả 3 đơn treo. **24 giờ không thấy đơn treo** (script lùi giờ tạo đúng 1 ngày, nên luôn cũ hơn 24 giờ một chút) | |
-| DH-18 | **Chọn khoảng ngày…**, bấm Áp dụng khi: không chọn ngày nào / Từ > Đến / có ngày tương lai | Lỗi dưới hai ô lần lượt: "Hãy chọn ít nhất một ngày." / "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." / "Không chọn ngày trong tương lai."; **giữ** bộ lọc cũ | |
+| DH-18 | **Chọn khoảng ngày…** (hai ô tự điền sẵn khoảng đang lọc, hoặc hôm nay), bấm Áp dụng khi: xóa trống cả hai ô / Từ > Đến / có ngày tương lai | Lỗi dưới hai ô lần lượt: "Hãy chọn ít nhất một ngày." / "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." / "Không chọn ngày trong tương lai."; **giữ** bộ lọc cũ | |
 | DH-19 | Chọn khoảng hợp lệ; chọn **chỉ một** ô ngày, Áp dụng | "Đang xem đơn tạo từ … đến hết …"; chỉ một ô → lọc đúng ngày đó ("Đang xem đơn tạo ngày dd/MM/yyyy"); chỉ lọc khi bấm Áp dụng (đổi ô ngày chưa lọc) | |
 | DH-20 | Lọc trạng thái phục vụ: Chờ phục vụ / Đang chuẩn bị / Đã phục vụ / Đã hủy | Đúng nhóm đơn; chọn **Đã hủy** thì ô lọc thanh toán bị khóa (di chuột: "Đơn đã hủy không lọc theo thanh toán") | |
 | DH-21 | Lọc thanh toán Chưa thu / Đã thu | Đúng nhóm; kết hợp được với lọc phục vụ | |
@@ -62,7 +62,7 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 | DH-25 | Đang lọc / tìm / sắp xếp → nút **Làm mới** có chấm nâu; bấm Làm mới | Bỏ mọi lọc, tìm kiếm, sắp xếp; về trang 1, lọc Hôm nay; **không** hiện dòng thông báo nào; biểu tượng xoay khi đang tải | |
 | DH-26 | Lọc 30 ngày để có > 20 đơn, chuyển trang | Nút trang trước / sau khóa đúng ở đầu / cuối; chân bảng "N đơn hàng · Trang x/y" | |
 | DH-27 | Lọc không ra đơn nào | Mặc định: "Hôm nay chưa có đơn hàng nào."; đang lọc: "Không tìm thấy đơn hàng nào phù hợp với bộ lọc." | |
-| DH-28 | Tắt backend, bấm Làm mới (bật lại sau bước này) | Khung lỗi đỏ kèm nút **Thử lại**; bật backend, bấm Thử lại → tải lại được | |
+| DH-28 | Tắt backend, bấm Làm mới (bật lại sau bước này) | Khung lỗi đỏ "Không thể kết nối máy chủ. Kiểm tra mạng hoặc máy chủ API." kèm nút **Thử lại**; bật lại backend → Thử lại tải được, và lượt tự làm mới 3 giây cũng tự hết lỗi | |
 
 ## 4. Thông báo đơn mới và đơn treo
 
@@ -84,7 +84,7 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 |---|---|---|---|
 | DH-40 | Bấm một dòng (hoặc Tab tới dòng + Enter) | Khung chi tiết: tiêu đề "Đơn hàng #N", nhãn phục vụ + nhãn thanh toán; Tạo lúc; Thanh toán (câu tóm tắt: "Chưa thu" / "Đã thu tiền mặt" / "Đã nhận chuyển khoản" / "Không thu" / "Đã hoàn tiền (…)"); Thu tiền lúc (nếu đã thu); Lý do hủy, Hoàn tiền lúc (nếu có). **Không** có tên người, không có dòng Nguồn | |
 | DH-41 | Xem phiếu order | Mỗi món: "SL ×", tên món - size, thành tiền (đơn giá × SL); topping thụt vào có giá × SL; ghi chú in nghiêng "Ghi chú: …"; tổng tiền đúng `tongTien` | |
-| DH-42 | Bấm × đóng khung | Khung đóng, focus về dòng vừa xem | |
+| DH-42 | Bấm × đóng khung | Khung đóng, focus về dòng vừa xem. ⚠ Sau khi **chuyển trang** (trang 2), focus rơi vào **dòng đầu** của trang thay vì dòng vừa xem (`rowRefs` giữ tham chiếu cũ của dòng được dùng lại) | 5C.12 |
 | DH-43 | Màn ≤ 1000px mở đơn | Khung chi tiết nằm dưới danh sách, tự cuộn tới; dòng kết quả thao tác hiện ở đầu khung chi tiết | |
 | DH-44 | Máy B đổi đơn đang mở ở máy A | Máy A thấy thay đổi trong ≤ 3 giây (kể cả khi đơn đang xem không nằm trong trang / bộ lọc hiện tại — khi đó trang hỏi riêng đơn đó) | |
 
@@ -92,7 +92,7 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 
 | Mã | Thao tác | Kết quả đúng | Đổi ở |
 |---|---|---|---|
-| DH-50 | Đơn Chờ phục vụ chưa có số: gõ 7, bấm **Lưu số** (hoặc Enter) | Dòng xanh "Đã gán số nhận món 7 cho đơn #N."; nút đổi thành **Đổi số**, bị khóa khi ô bằng số đang có | |
+| DH-50 | Đơn Chờ phục vụ chưa có số: gõ 7, bấm **Lưu số** (hoặc Enter) | Dòng xanh "Đã gán số nhận món 7 cho đơn #N."; nút đổi thành **Đổi số**, bị khóa khi ô bằng số đang có. ⚠ Ô bị khóa trong lúc lưu nên sau khi lưu (cả khi lỗi) focus rơi về đầu trang, phải bấm lại vào ô | 5C.12 |
 | DH-51 | Gõ 0 hoặc 51, Lưu | Lỗi đỏ dưới ô "Số nhận món phải từ 1 đến 50.", không gọi máy chủ | |
 | DH-52 | Gán số đang được đơn khác (chưa phục vụ xong, chưa hủy) giữ | Lỗi "Số 7 đang được dùng cho đơn #M (chưa phục vụ xong). Hãy chọn số khác." dưới ô; trang **không** tải lại | 5C.3 |
 | DH-53 | Xóa trống ô, bấm Đổi số | Bỏ số: "Đã bỏ số nhận món của đơn #N." | |
@@ -115,7 +115,7 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 | DH-72 | Thu tiền đơn **Chờ phục vụ** | Kho bị **trừ ngay lúc thu tiền** (trang Kho / Lịch sử kho có dòng "Tiêu hao theo đơn #N") | **5C.4**: thu tiền không trừ kho nữa |
 | DH-73 | Thu tiền khi có nguyên liệu ở / dưới mức cảnh báo | Dưới dòng kết quả có khung vàng liệt kê **mọi** nguyên liệu đang ở / dưới mức cảnh báo (kể cả nguyên liệu đã thấp từ trước, không chỉ nguyên liệu của đơn này) | 5C.4 |
 | DH-74 | Đổi ô chọn sang Chuyển khoản rồi xác nhận | Đơn ghi "Đã nhận chuyển khoản"; cột Thanh toán "Đã thu · Chuyển khoản" (ở ≤ 650px dòng hình thức dưới nhãn bị ẩn) | |
-| DH-76 | Thu tiền đơn vừa bị đổi ở máy khác (409) | Lỗi đỏ dưới khối thanh toán và trang **tự tải lại** đơn | 5C.3 |
+| DH-76 | Thu tiền đơn máy khác vừa thu (409) | Trang **tự tải lại**: đơn hiện "Đã thu", khối thanh toán biến mất. ⚠ **Không** có câu báo nào (lỗi nằm trong khối thanh toán vừa biến mất) | 5C.3 |
 | DH-75 | Đơn đã thu | Không còn khối thanh toán | |
 
 ## 8. Tạo đơn tại quầy, sửa đơn, hủy đơn, in
@@ -202,10 +202,11 @@ $id = (Invoke-Api Post don-hang @{ chiTiet = @(@{ maChiTietMon = $ctm; soLuong =
 | DH-111 | 768px | Cột Thời gian luôn ẩn (≤ 1000px, kể cả chưa mở chi tiết); bộ lọc gom vào nút Bộ lọc; chi tiết dưới danh sách; không vỡ bố cục | |
 | DH-112 | Máy tính (≥ 1280px) | Danh sách bên trái, chi tiết bên phải; ẩn cột Thời gian khi mở chi tiết | |
 | DH-113 | Chỉ dùng bàn phím: Tab tới dòng → Enter mở → Tab qua các nút → Escape đóng hộp | Thao tác được hết; focus luôn thấy rõ; không rơi về đầu trang | |
-| DH-114 | Console trình duyệt (F12) suốt quá trình | Không lỗi đỏ | |
+| DH-114 | Console trình duyệt (F12) suốt quá trình | Không lỗi của ứng dụng. Dòng đỏ "Failed to load resource … 409 / 422" là của trình duyệt cho các lỗi cố ý tạo ở các bước trên — bỏ qua | |
 
 ## 12. Nhật ký chạy
 
 | Ngày | Commit | Chạy mục | Kết quả | Ghi chú |
 |---|---|---|---|---|
 | 30/11/2026 | `db696f7` | Mục 10 (DH-API-01 → 11) trên CSDL kiểm thử mới + 30 đơn mẫu | Khớp hết (01: PENDING/WAITING/không người tạo; 02: CASH; 03: 409; 04: SERVED khi chưa thu; 05: 403; 06: 409; 07: hoàn tiền; 08: 409, hình thức giữ QR_TRANSFER; 09: 409; 10: 400; 11: 400) | Mục 2–9, 11 (giao diện) chạy lần đầu trước khi bắt đầu 5B |
+| 30/11/2026 | `b17d371` | Mục 2–9, 11 (giao diện, trình duyệt trong app, 2 tab: NV + QL; 375 / 768 / 1366px) trên CSDL kiểm thử mới + 30 đơn mẫu | Khớp, trừ 3 điểm đã sửa cột "Kết quả đúng" thành hành vi thật (⚠ DH-42 focus sai dòng sau khi chuyển trang; ⚠ DH-50 focus rơi sau khi lưu số; ⚠ DH-76 409 thu tiền không có câu báo) và 2 câu chữ (DH-18 ô ngày điền sẵn, DH-28 tự hết lỗi). Tranh chấp: DH-104 tái hiện được (đơn #10 Đã hủy + có giờ thu + trừ kho, không cờ hoàn tiền); DH-103 tái hiện ghi đè hình thức (đơn #13), lần này kho chỉ trừ 1 lần | Chưa chạy: DH-105 (sửa + thu cùng lúc); DH-93/94 kiểm qua mẫu `#receipt-source` + `buildReceiptFrame` (cao 104mm), chưa mở hộp thoại in; DH-113 chỉ thử Enter mở đơn, Escape đóng hộp hủy, focus về nút Hủy đơn |
