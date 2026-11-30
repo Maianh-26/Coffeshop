@@ -205,16 +205,23 @@ public class DonHangService(AppDbContext db)
     /// <summary>Khách đổi QR ↔ tiền mặt trên tablet (không tạo đơn trùng). Chỉ áp dụng cho đơn còn PENDING.</summary>
     public async Task<DonHang> DoiPhuongThuc(int id, string phuongThuc)
     {
-        var don = await db.DonHangs.FindAsync(id) ?? throw ApiException.NotFound("Đơn hàng");
+        var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == id) ?? throw ApiException.NotFound("Đơn hàng");
         if (don.TrangThaiThanhToan != TrangThais.Pending)
             throw ApiException.Conflict($"Đơn đang ở trạng thái {don.TrangThaiThanhToan}, không đổi được phương thức thanh toán");
-        if (don.PhuongThucThanhToan != phuongThuc)
-        {
-            don.PhuongThucThanhToan = phuongThuc;
-            await db.SaveChangesAsync();
-        }
+        if (don.PhuongThucThanhToan == phuongThuc) return don;
+
+        // Cập nhật có điều kiện: nhân viên vừa thu tiền giữa lúc đọc và lúc ghi → 0 dòng → 409, không ghi đè hình thức đã thu
+        var soDong = await db.DonHangs
+            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == TrangThais.Pending)
+            .ExecuteUpdateAsync(s => s.SetProperty(d => d.PhuongThucThanhToan, phuongThuc));
+        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
+
+        don.PhuongThucThanhToan = phuongThuc;
         return don;
     }
+
+    /// <summary>Câu 409 khi cập nhật có điều kiện không khớp dòng nào: đơn vừa đổi ở máy khác giữa lúc đọc và lúc ghi.</summary>
+    private const string DonVuaDoi = "Đơn vừa được cập nhật ở máy khác, hãy tải lại";
 
     // ------------------------------------------------------------------ PHỤC VỤ TẠI QUẦY
     /// <summary>Đơn đang giữ số = có số + chưa phục vụ xong + chưa hủy (trùng điều kiện index UX_DonHang_SoNhanMon_DangGiu).</summary>
@@ -295,7 +302,7 @@ public class DonHangService(AppDbContext db)
         var soDong = await db.DonHangs
             .Where(d => d.MaDonHang == id && d.TrangThaiPhucVu == hienTai && d.TrangThaiThanhToan != TrangThais.Cancelled)
             .ExecuteUpdateAsync(s => s.SetProperty(d => d.TrangThaiPhucVu, trangThaiMoi));
-        if (soDong == 0) throw ApiException.Conflict("Đơn vừa được cập nhật ở máy khác, hãy tải lại");
+        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
 
         db.ChangeTracker.Clear();
         return await Tim(id);
@@ -306,19 +313,28 @@ public class DonHangService(AppDbContext db)
     /// Quản lý hủy đơn (ghi LyDoHuy).
     /// - Đơn PENDING: chưa trừ kho nên chỉ đổi trạng thái.
     /// - Đơn PAID: đánh dấu DaHoanTien + GioHoanTien. Nguyên liệu đã pha chế coi như đã tiêu hao (không cộng lại kho).
+    /// Cập nhật có điều kiện theo trạng thái thanh toán vừa đọc: thu tiền xen giữa lúc đọc và lúc ghi → 409
+    /// (không thành đơn "Đã hủy" mà đã thu tiền nhưng thiếu cờ hoàn tiền).
     /// </summary>
     public async Task<DonHang> Huy(int id, string lyDo)
     {
         var don = await Tim(id);
         if (don.TrangThaiThanhToan == TrangThais.Cancelled) throw ApiException.Conflict("Đơn đã bị hủy trước đó");
-        if (don.TrangThaiThanhToan == TrangThais.Paid)
-        {
-            don.DaHoanTien = true;
-            don.GioHoanTien = GioViet.Now;
-        }
-        don.TrangThaiThanhToan = TrangThais.Cancelled;
-        don.LyDoHuy = lyDo;
-        await db.SaveChangesAsync();
-        return don;
+
+        var trangThaiDaDoc = don.TrangThaiThanhToan;
+        bool hoanTien = trangThaiDaDoc == TrangThais.Paid;
+        DateTime? gioHoanTien = hoanTien ? GioViet.Now : null;
+
+        var soDong = await db.DonHangs
+            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == trangThaiDaDoc)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(d => d.TrangThaiThanhToan, TrangThais.Cancelled)
+                .SetProperty(d => d.LyDoHuy, lyDo)
+                .SetProperty(d => d.DaHoanTien, hoanTien)
+                .SetProperty(d => d.GioHoanTien, gioHoanTien));
+        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
+
+        db.ChangeTracker.Clear();
+        return await Tim(id);
     }
 }

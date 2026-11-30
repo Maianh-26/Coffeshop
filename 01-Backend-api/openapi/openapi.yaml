@@ -696,7 +696,9 @@ paths:
     put:
       tags: [Đơn hàng]
       summary: Khách đổi QR ↔ tiền mặt trên tablet (công khai, chỉ đơn PENDING)
-      description: Dùng lại đơn đã tạo thay vì tạo đơn trùng khi khách đổi cách trả. Đơn không còn PENDING → 409.
+      description: |
+        Dùng lại đơn đã tạo thay vì tạo đơn trùng khi khách đổi cách trả. Đơn không còn PENDING → 409.
+        Cập nhật có điều kiện: nhân viên vừa thu tiền giữa chừng → 409, không ghi đè hình thức đã thu.
       security: []
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -715,7 +717,10 @@ paths:
     post:
       tags: [Đơn hàng]
       summary: Hủy đơn — đơn đã PAID sẽ được ghi nhận hoàn tiền
-      description: Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
+      description: |
+        Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
+        Cập nhật có điều kiện theo trạng thái thanh toán vừa đọc: đơn vừa được thu tiền / hủy ở máy khác giữa chừng → **409**
+        "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
