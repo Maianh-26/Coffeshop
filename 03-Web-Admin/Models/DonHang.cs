@@ -54,8 +54,8 @@ public class DonHang
     /// <summary>Đơn còn đang phục vụ (chưa xong, chưa hủy) → số nhận món đang bị khóa.</summary>
     public bool DangPhucVu => !DaHuy && PhucVu != TrangThaiPhucVus.Served;
 
-    /// <summary>Chỉ sửa món khi đơn chưa thanh toán, chưa hủy và chưa phục vụ.</summary>
-    public bool CoTheSua => TrangThaiThanhToan == TrangThaiDon.Pending && PhucVu != TrangThaiPhucVus.Served;
+    /// <summary>Chỉ sửa món khi đơn chưa thanh toán và chưa bắt đầu pha (chủ quán P15: đơn đang pha đã bị trừ kho theo món cũ).</summary>
+    public bool CoTheSua => TrangThaiThanhToan == TrangThaiDon.Pending && PhucVu == TrangThaiPhucVus.Waiting;
 }
 
 public class ChiTietDon

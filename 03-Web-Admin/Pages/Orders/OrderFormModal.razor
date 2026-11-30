@@ -15,14 +15,6 @@
             <p class="alert error" role="alert">@menuError</p>
         }
 
-        @if (EditOrder?.PhucVu == TrangThaiPhucVus.Preparing)
-        {
-            @* Đơn đã bắt đầu pha: sửa vẫn được (backend cho phép) nhưng quầy phải báo lại pha chế *@
-            <p class="alert yellow" role="status">
-                Đơn này <strong>đang được chuẩn bị</strong>. Sau khi lưu, nhớ báo lại pha chế những món đã thay đổi.
-            </p>
-        }
-
         <div class="form-grid">
             <div class="field">
                 <label for="order-payment">Hình thức thanh toán</label>
@@ -214,7 +206,7 @@
     /// <summary>Token của trang: chỉ hủy khi rời trang (đóng khung chi tiết giữa chừng vẫn nhận kết quả).</summary>
     [Parameter, EditorRequired] public CancellationToken PageToken { get; set; }
 
-    /// <summary>Đơn đang sửa (chưa thu, chưa phục vụ); null = tạo đơn mới tại quầy.</summary>
+    /// <summary>Đơn đang sửa (chưa thu, chưa bắt đầu pha); null = tạo đơn mới tại quầy.</summary>
     [Parameter] public DonHang? EditOrder { get; set; }
 
     /// <summary>Lưu xong: đơn máy chủ trả về (đơn mới tạo hoặc đơn vừa sửa).</summary>
@@ -382,7 +374,7 @@
         catch (ApiException ex)
         {
             saveError = ex.Message;
-            shortages = ReadShortages(ex);
+            shortages = ShortageReader.Read(ex, Logger);
         }
         catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
         {
@@ -390,26 +382,6 @@
         finally
         {
             saving = false;
-        }
-    }
-
-    /// <summary>Chi tiết 422 HET_NGUYEN_LIEU: từng nguyên liệu thiếu (rỗng nếu không phải lỗi này).</summary>
-    private List<ThieuNguyenLieu> ReadShortages(ApiException ex)
-    {
-        if (ex.Code != ApiErrorCodes.OutOfIngredients || ex.Details is not { ValueKind: System.Text.Json.JsonValueKind.Array } details)
-        {
-            return [];
-        }
-
-        try
-        {
-            return System.Text.Json.JsonSerializer.Deserialize<List<ThieuNguyenLieu>>(details,
-                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? [];
-        }
-        catch (System.Text.Json.JsonException jsonEx)
-        {
-            Logger.LogWarning(jsonEx, "Không đọc được chi tiết thiếu nguyên liệu.");
-            return [];
         }
     }
 

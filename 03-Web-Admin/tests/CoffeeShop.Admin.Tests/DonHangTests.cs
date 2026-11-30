@@ -32,11 +32,11 @@ public class DonHangTests
 
     [Theory]
     [InlineData(TrangThaiDon.Pending, TrangThaiPhucVus.Waiting, true)]
-    [InlineData(TrangThaiDon.Pending, TrangThaiPhucVus.Preparing, true)]   // đang pha vẫn sửa được (hộp sửa nhắc báo pha chế)
+    [InlineData(TrangThaiDon.Pending, TrangThaiPhucVus.Preparing, false)]  // đang pha đã bị trừ kho theo món cũ → không sửa (P15)
     [InlineData(TrangThaiDon.Pending, TrangThaiPhucVus.Served, false)]
     [InlineData(TrangThaiDon.Paid, TrangThaiPhucVus.Waiting, false)]
     [InlineData(TrangThaiDon.Cancelled, TrangThaiPhucVus.Waiting, false)]
-    public void CoTheSua_ChiDonChuaThuChuaPhucVu(string thanhToan, string phucVu, bool expected) =>
+    public void CoTheSua_ChiDonChuaThuChuaPha(string thanhToan, string phucVu, bool expected) =>
         Assert.Equal(expected, Don(thanhToan, phucVu).CoTheSua);
 
     [Theory]

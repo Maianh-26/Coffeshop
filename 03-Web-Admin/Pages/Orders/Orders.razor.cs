@@ -688,7 +688,7 @@ public partial class Orders : IDisposable
         isOrderModalOpen = true;
     }
 
-    /// <summary>Sửa đơn: mở lại hộp thoại tạo đơn với các món hiện có (chỉ đơn chưa thanh toán, chưa phục vụ).</summary>
+    /// <summary>Sửa đơn: mở lại hộp thoại tạo đơn với các món hiện có (chỉ đơn chưa thanh toán, chưa bắt đầu pha).</summary>
     private void OpenEditOrder()
     {
         if (selectedOrder is not { CoTheSua: true } order) return;

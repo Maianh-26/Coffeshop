@@ -1,4 +1,5 @@
 @inject OrderService OrderApi
+@inject ILogger<ServingPanel> Logger
 
 @* NGHIỆP VỤ: SỐ NHẬN MÓN & PHỤC VỤ của đơn đang xem *@
 <div class="serving-box">
@@ -33,7 +34,19 @@
 
             @if (servingError is not null)
             {
-                <p id="serving-error" class="alert error" role="alert">@servingError</p>
+                <div id="serving-error" class="alert error" role="alert">
+                    <span>@servingError</span>
+                    @if (shortages.Count > 0)
+                    {
+                        @* Bắt đầu pha mà thiếu nguyên liệu (422): đơn vẫn Chờ phục vụ, kho chưa bị trừ *@
+                        <ul class="alert-list">
+                            @foreach (var s in shortages)
+                            {
+                                <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
+                            }
+                        </ul>
+                    }
+                </div>
             }
 
         }
@@ -140,6 +153,7 @@
     private int? pickupServerValue;    // số nhận món máy chủ trả về lần gần nhất cho đơn đang xem
     private int? confirmNoPickupId;    // đơn đang chờ xác nhận "bắt đầu chuẩn bị khi chưa có số nhận món"
     private string? servingError;
+    private List<ThieuNguyenLieu> shortages = [];   // nguyên liệu thiếu của lần bắt đầu pha bị từ chối (422)
     private bool focusConfirmButton;
     private ElementReference confirmFirstButton;
     private ElementReference pickupInputRef;
@@ -323,6 +337,7 @@
 
         Busy = true;
         servingError = null;
+        shortages = [];
 
         try
         {
@@ -338,6 +353,7 @@
         catch (ApiException ex)
         {
             servingError = ex.Message;
+            shortages = ShortageReader.Read(ex, Logger);
             if (ex.Status == 409)
             {
                 await OnConflict.InvokeAsync();
