@@ -227,7 +227,8 @@ GO
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_ThanhToanVaTruKho
     @MaDonHang INT,
-    @MaNguoiThu INT = NULL -- Người bấm thu tiền (API truyền người đang đăng nhập)
+    @MaNguoiThu INT = NULL,                -- Người bấm thu tiền (API truyền người đang đăng nhập)
+    @PhuongThucThanhToan VARCHAR(20)       -- Hình thức thực thu: 'CASH' | 'QR_TRANSFER' (ghi cùng lúc chuyển PAID)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -236,22 +237,24 @@ BEGIN
     BEGIN TRANSACTION;
 
     BEGIN TRY
-        -- 1. Kiểm tra đơn hàng có tồn tại và đang ở trạng thái chờ hay không
-        IF NOT EXISTS (SELECT 1 FROM DonHang WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING')
+        -- 1. Chuyển PAID CÓ ĐIỀU KIỆN (chỉ đơn còn PENDING), ghi hình thức + giờ + người thu tiền.
+        --    Hai lần thu cùng lúc: lần sau chờ khóa dòng của lần trước rồi thấy đơn đã PAID → 0 dòng → báo lỗi,
+        --    không trừ kho lần hai, không ghi đè hình thức thanh toán.
+        UPDATE DonHang
+        SET TrangThaiThanhToan = 'PAID',
+            PhuongThucThanhToan = @PhuongThucThanhToan,
+            ThoiGianThanhToan = @Now,
+            MaNguoiThu = @MaNguoiThu
+        WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
+
+        IF @@ROWCOUNT = 0
         BEGIN
             RAISERROR(N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 16, 1);
             ROLLBACK TRANSACTION;
             RETURN;
         END
 
-        -- 2. Cập nhật trạng thái đơn hàng sang PAID + ghi giờ thu tiền, người thu tiền
-        UPDATE DonHang
-        SET TrangThaiThanhToan = 'PAID',
-            ThoiGianThanhToan = @Now,
-            MaNguoiThu = @MaNguoiThu
-        WHERE MaDonHang = @MaDonHang;
-
-        -- 3. Bảng tạm gom định mức nguyên liệu cần trừ
+        -- 2. Bảng tạm gom định mức nguyên liệu cần trừ
         DECLARE @NguyenLieuTieuHao TABLE (
             MaNguyenLieu INT,
             TongLuongTieuHao DECIMAL(12, 2)
@@ -259,7 +262,7 @@ BEGIN
 
         -- Gom định mức món gốc (kèm topping mặc định)
         INSERT INTO @NguyenLieuTieuHao (MaNguyenLieu, TongLuongTieuHao)
-        SELECT 
+        SELECT
             ctm.MaNguyenLieu,
             SUM(ctm.LuongSuDung * ctd.SoLuong)
         FROM ChiTietDonHang ctd
@@ -269,7 +272,7 @@ BEGIN
 
         -- Gom định mức Topping gọi thêm
         INSERT INTO @NguyenLieuTieuHao (MaNguyenLieu, TongLuongTieuHao)
-        SELECT 
+        SELECT
             ctm.MaNguyenLieu,
             SUM(ctm.LuongSuDung * ctd.SoLuong)
         FROM ChiTietDonHang ctd
@@ -278,9 +281,9 @@ BEGIN
         WHERE ctd.MaDonHang = @MaDonHang
         GROUP BY ctm.MaNguyenLieu;
 
-        -- 4. Ghi nhận nhật ký trừ kho vào LichSuKho
+        -- 3. Ghi nhận nhật ký trừ kho vào LichSuKho
         INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
-        SELECT 
+        SELECT
             MaNguyenLieu,
             @MaDonHang,
             NULL,
@@ -291,7 +294,7 @@ BEGIN
         FROM @NguyenLieuTieuHao
         GROUP BY MaNguyenLieu;
 
-        -- 5. Trừ số lượng tồn thực tế trong bảng NguyenLieu
+        -- 4. Trừ số lượng tồn thực tế trong bảng NguyenLieu
         UPDATE nl
         SET nl.SoLuongTon = nl.SoLuongTon - th.TongTru
         FROM NguyenLieu nl

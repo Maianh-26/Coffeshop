@@ -167,8 +167,8 @@ public class DonHangService(AppDbContext db)
 
     // ------------------------------------------------------------------ THANH TOÁN
     /// <summary>
-    /// Cập nhật phương thức rồi gọi stored procedure sp_ThanhToanVaTruKho
-    /// (đổi PAID + ghi giờ thu tiền, người thu tiền + trừ kho + ghi LichSuKho, cùng một transaction).
+    /// Gọi stored procedure sp_ThanhToanVaTruKho: đổi PAID có điều kiện (chỉ đơn còn PENDING) + ghi hình thức, giờ thu tiền,
+    /// người thu tiền + trừ kho + ghi LichSuKho, cùng một transaction. Hai lần thu cùng lúc → chỉ một lần thành công, lần kia 409.
     /// </summary>
     /// <param name="maNguoiThu">Người đang đăng nhập bấm thu tiền (lấy từ token, không nhận từ client).</param>
     public async Task<ThanhToanResponse> ThanhToan(int id, ThanhToanRequest req, int? maNguoiThu)
@@ -179,11 +179,11 @@ public class DonHangService(AppDbContext db)
         if (req.TienKhachDua is { } dua && dua < don.TongTien)
             throw ApiException.BadRequest($"Tiền khách đưa ({dua:N0}) nhỏ hơn tổng tiền ({don.TongTien:N0})");
 
-        don.PhuongThucThanhToan = req.PhuongThucThanhToan;
-        await db.SaveChangesAsync();
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"EXEC sp_ThanhToanVaTruKho @MaDonHang = {id}, @MaNguoiThu = {maNguoiThu}");
+            // Hình thức thanh toán ghi trong thủ tục, cùng lúc chuyển PAID — lần thu bị từ chối không ghi đè gì
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC sp_ThanhToanVaTruKho @MaDonHang = {id}, @MaNguoiThu = {maNguoiThu}, @PhuongThucThanhToan = {req.PhuongThucThanhToan}");
         }
         catch (SqlException ex)
         {

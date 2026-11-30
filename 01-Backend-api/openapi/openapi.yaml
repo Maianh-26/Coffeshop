@@ -634,8 +634,9 @@ paths:
       tags: [Đơn hàng]
       summary: Thanh toán (NhanVien, QuanLy) — gọi sp_ThanhToanVaTruKho
       description: |
-        Cập nhật `phuongThucThanhToan`, sau đó `EXEC sp_ThanhToanVaTruKho @MaDonHang, @MaNguoiThu`:
-        đơn → **PAID**, ghi `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập,
+        `EXEC sp_ThanhToanVaTruKho @MaDonHang, @MaNguoiThu, @PhuongThucThanhToan`: đơn còn PENDING → **PAID**
+        (cập nhật có điều kiện — hai lần thu cùng lúc chỉ một lần thành công, lần kia **409**, kho không bị trừ 2 lần),
+        ghi `phuongThucThanhToan` = hình thức thực thu, `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập,
         trừ NguyenLieu theo CongThucMon (món + topping), ghi LichSuKho `TieuHaoTheoDon` — tất cả trong một transaction.
         Response kèm `canhBaoKho` = các nguyên liệu đang dưới mức cảnh báo sau khi trừ.
       parameters: [{ $ref: '#/components/parameters/Id' }]

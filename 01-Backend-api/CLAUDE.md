@@ -54,6 +54,6 @@ sqlcmd -S . -E -C -I -f 65001 -i database\QuanCaPheDB.sql
 **Key business rules** (see README §5 for full table):
 - Promo price: dishes are picked into promotions via the join table `KhuyenMai_Mon` (a dish can be in several promotions on different dates; `Mon.KhuyenMaiTai(now)` = the one whose date range contains now); applied all day when today is in that promotion's date range (golden hours were dropped 29/11/2026); the discounted unit price is snapshotted into `ChiTietDonHang` at order time.
 - Ordering checks recipe (`CongThucMon`) quantities for dish-size + toppings × qty against `NguyenLieu.SoLuongTon`; shortage → 422 `HET_NGUYEN_LIEU` with details.
-- Payment calls `EXEC sp_ThanhToanVaTruKho` (marks PAID, deducts stock, writes `LichSuKho` rows of type `TieuHaoTheoDon`); the API then returns low-stock warnings.
+- Payment calls `EXEC sp_ThanhToanVaTruKho @MaDonHang, @MaNguoiThu, @PhuongThucThanhToan` (conditional `UPDATE … WHERE TrangThaiThanhToan = 'PENDING'` + `@@ROWCOUNT`, so two concurrent payments cannot both succeed; marks PAID with the method, deducts stock, writes `LichSuKho` rows of type `TieuHaoTheoDon`); the API then returns low-stock warnings.
 - Deletes are soft: dishes/toppings set `NgungBan = 1`, ingredients set `DangSuDung = 0`.
 - `CongThucMon` uses filtered unique indexes (not UNIQUE constraints) because a row references either a dish-size or a topping, with the other column NULL.
