@@ -7,6 +7,7 @@
 -- kiểm tra, đơn bị trừ kho 2 lần; API còn lưu hình thức thanh toán TRƯỚC khi gọi thủ tục nên lần bị từ chối vẫn ghi đè.
 -- Sửa: một câu UPDATE ... WHERE TrangThaiThanhToan = 'PENDING' (kiểm tra + ghi cùng lúc, có khóa dòng) + kiểm tra
 -- @@ROWCOUNT; hình thức thanh toán truyền vào thủ tục (@PhuongThucThanhToan) và ghi cùng lúc chuyển PAID.
+-- Việc 5C.11: lỗi bắt trong thủ tục được ném lại bằng THROW (giữ số lỗi) thay vì RAISERROR — API chỉ trả câu của lỗi 50000.
 -- Chạy SAU GioVietNam_20261128.sql. Backend bản mới gọi thủ tục với 3 tham số → chạy script này trước khi chạy backend mới.
 -- ============================================================================
 SET QUOTED_IDENTIFIER ON;
@@ -28,6 +29,7 @@ CREATE OR ALTER PROCEDURE sp_ThanhToanVaTruKho
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;   -- lỗi / client hủy giữa chừng → tự rollback, không giữ khóa dòng
     -- Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ SQL
     DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
     BEGIN TRANSACTION;
@@ -44,11 +46,7 @@ BEGIN
         WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
 
         IF @@ROWCOUNT = 0
-        BEGIN
-            RAISERROR(N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 16, 1);
-            ROLLBACK TRANSACTION;
-            RETURN;
-        END
+            THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
 
         -- 2. Bảng tạm gom định mức nguyên liệu cần trừ
         DECLARE @NguyenLieuTieuHao TABLE (
@@ -104,14 +102,17 @@ BEGIN
         PRINT N'Thanh toán thành công và đã tự động trừ kho!';
     END TRY
     BEGIN CATCH
-        ROLLBACK TRANSACTION;
-        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
-        RAISERROR(@ErrorMessage, 16, 1);
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        -- Ném lại nguyên lỗi (giữ số lỗi): API chỉ đưa câu của lỗi 50000 cho người dùng, lỗi SQL khác → "Lỗi hệ thống"
+        THROW;
     END CATCH
 END;
 GO
 
-PRINT N'  sp_ThanhToanVaTruKho: chuyển PAID có điều kiện, nhận @PhuongThucThanhToan';
+IF OBJECTPROPERTY(OBJECT_ID('sp_ThanhToanVaTruKho'), 'ExecIsQuotedIdentOn') = 1
+    PRINT N'  sp_ThanhToanVaTruKho: chuyển PAID có điều kiện, nhận @PhuongThucThanhToan, QUOTED_IDENTIFIER ON (OK)';
+ELSE
+    RAISERROR(N'sp_ThanhToanVaTruKho được tạo với QUOTED_IDENTIFIER OFF — chạy lại script bằng sqlcmd -I', 16, 1);
 GO
 SET NOEXEC OFF;
 GO

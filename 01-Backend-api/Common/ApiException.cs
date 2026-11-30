@@ -25,4 +25,10 @@ public static class DbErrors
 
     /// <summary>Bản cho SqlException ném trực tiếp (ExecuteUpdateAsync / ExecuteSql không bọc trong DbUpdateException).</summary>
     public static bool LaTrungKhoa(Microsoft.Data.SqlClient.SqlException ex) => ex.Number is 2601 or 2627;
+
+    /// <summary>
+    /// Số lỗi của câu nghiệp vụ do thủ tục tự ném (<c>THROW 50000, N'…'</c>): nội dung là câu tiếng Việt cho người dùng.
+    /// Lỗi SQL số khác là lỗi hệ thống — không đưa nguyên văn cho client.
+    /// </summary>
+    public const int LoiNghiepVu = 50000;
 }

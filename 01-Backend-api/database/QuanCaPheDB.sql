@@ -232,6 +232,7 @@ CREATE OR ALTER PROCEDURE sp_ThanhToanVaTruKho
 AS
 BEGIN
     SET NOCOUNT ON;
+    SET XACT_ABORT ON;   -- lỗi / client hủy giữa chừng → tự rollback, không giữ khóa dòng
     -- Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ SQL
     DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
     BEGIN TRANSACTION;
@@ -248,11 +249,7 @@ BEGIN
         WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
 
         IF @@ROWCOUNT = 0
-        BEGIN
-            RAISERROR(N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 16, 1);
-            ROLLBACK TRANSACTION;
-            RETURN;
-        END
+            THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
 
         -- 2. Bảng tạm gom định mức nguyên liệu cần trừ
         DECLARE @NguyenLieuTieuHao TABLE (
@@ -308,9 +305,9 @@ BEGIN
         PRINT N'Thanh toán thành công và đã tự động trừ kho!';
     END TRY
     BEGIN CATCH
-        ROLLBACK TRANSACTION;
-        DECLARE @ErrorMessage NVARCHAR(4000) = ERROR_MESSAGE();
-        RAISERROR(@ErrorMessage, 16, 1);
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        -- Ném lại nguyên lỗi (giữ số lỗi): API chỉ đưa câu của lỗi 50000 cho người dùng, lỗi SQL khác → "Lỗi hệ thống"
+        THROW;
     END CATCH
 END;
 GO

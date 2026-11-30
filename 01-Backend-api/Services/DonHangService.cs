@@ -185,8 +185,9 @@ public class DonHangService(AppDbContext db)
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"EXEC sp_ThanhToanVaTruKho @MaDonHang = {id}, @MaNguoiThu = {maNguoiThu}, @PhuongThucThanhToan = {req.PhuongThucThanhToan}");
         }
-        catch (SqlException ex)
+        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
         {
+            // Chỉ câu do thủ tục tự ném (THROW 50000) là câu cho người dùng; lỗi SQL khác để middleware trả 500 "Lỗi hệ thống"
             throw ApiException.Conflict(ex.Message);
         }
 
