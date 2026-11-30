@@ -1,0 +1,391 @@
+@inject OrderService OrderApi
+
+@* NGHIỆP VỤ: SỐ NHẬN MÓN & PHỤC VỤ của đơn đang xem *@
+<div class="serving-box">
+    <div class="field">
+        <label for="pickup-number">Số nhận món</label>
+
+        @if (Order.DangPhucVu)
+        {
+            <div class="pickup-input-row">
+                <input id="pickup-number"
+                       type="number"
+                       inputmode="numeric"
+                       min="@SoNhanMons.Min"
+                       max="@SoNhanMons.Max"
+                       placeholder="Nhập số"
+                       aria-describedby="@(servingError is null ? null : "serving-error")"
+                       aria-invalid="@(servingError is null ? null : "true")"
+                       class="@(servingError is null ? null : "input-error")"
+                       @ref="pickupInputRef"
+                       value="@pickupInput"
+                       @oninput="OnPickupInput"
+                       @onkeydown="PickupKeyDown"
+                       disabled="@Busy" />
+
+                <button type="button"
+                        class="btn outline"
+                        disabled="@(Busy || pickupInput == Order.SoNhanMon)"
+                        @onclick="() => SavePickupNumber(Order)">
+                    @(Order.SoNhanMon is null ? "Lưu số" : "Đổi số")
+                </button>
+            </div>
+
+            @if (servingError is not null)
+            {
+                <p id="serving-error" class="alert error" role="alert">@servingError</p>
+            }
+
+        }
+        else
+        {
+            <p class="pickup-readonly">
+                @if (Order.SoNhanMon is { } so)
+                {
+                    <span class="pickup-number">@so</span>
+                }
+                else
+                {
+                    <span class="muted">Không nhập số nhận món.</span>
+                }
+            </p>
+        }
+    </div>
+
+    @if (confirmNoPickupId == Order.MaDonHang
+         && Order.PhucVu == TrangThaiPhucVus.Waiting && !Order.DaHuy && Order.SoNhanMon is null)
+    {
+        @* Bắt đầu chuẩn bị khi chưa có số: người mang món ra sẽ không biết đưa tới bàn nào → hỏi lại *@
+        <div class="confirm-inline" role="alertdialog" aria-labelledby="no-pickup-msg"
+             @onkeydown="CloseConfirmOnEscape">
+            <p id="no-pickup-msg">
+                Đơn <strong>#@Order.MaDonHang</strong> <strong>chưa có số nhận món</strong>.
+            </p>
+            <div class="serving-actions">
+                <button type="button" class="btn primary" disabled="@Busy" @onclick="FocusPickupInput"
+                        @ref="confirmFirstButton">
+                    Nhập số nhận món
+                </button>
+                <button type="button" class="btn outline" disabled="@Busy"
+                        @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing, confirmed: true)">
+                    Vẫn bắt đầu (khách mang đi)
+                </button>
+            </div>
+        </div>
+    }
+    else if (confirmServeUnpaidId == Order.MaDonHang && Order.DangPhucVu
+             && Order.TrangThaiThanhToan == TrangThaiDon.Pending)
+    {
+        @* Phục vụ khi chưa thu tiền là thao tác không hoàn tác (giải phóng số) → hỏi lại *@
+        <div class="confirm-inline" role="alertdialog" aria-labelledby="serve-unpaid-msg"
+             @onkeydown="CloseConfirmOnEscape">
+            <p id="serve-unpaid-msg">
+                Đơn <strong>#@Order.MaDonHang</strong> <strong>chưa thanh toán</strong>. Vẫn xác nhận đã phục vụ?
+            </p>
+            <div class="serving-actions">
+                <button type="button" class="btn btn-act-pay" disabled="@Busy" @onclick="PayFirst"
+                        @ref="confirmFirstButton">
+                    Thu tiền trước
+                </button>
+                <button type="button" class="btn outline" disabled="@Busy"
+                        @onclick="() => SetServing(Order, TrangThaiPhucVus.Served, confirmed: true)">
+                    Vẫn xác nhận đã phục vụ
+                </button>
+            </div>
+        </div>
+    }
+    else if (Order.DangPhucVu)
+    {
+        @* Đi lần lượt từng bước, không bỏ qua: Chờ phục vụ → Đang chuẩn bị → Đã phục vụ.
+           Mỗi lúc chỉ có MỘT nút cho bước kế tiếp. *@
+        <ol class="serving-steps" aria-label="Tiến trình phục vụ">
+            @foreach (var step in ServingSteps)
+            {
+                int current = Array.IndexOf(ServingSteps, Order.PhucVu);
+                int index = Array.IndexOf(ServingSteps, step);
+                <li class="@(index < current ? "done" : index == current ? $"current step-{step.ToLowerInvariant()}" : "")"
+                    aria-current="@(index == current ? "step" : null)">
+                    @TrangThaiPhucVus.Label(step)
+                </li>
+            }
+        </ol>
+
+        <div class="serving-actions">
+            @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
+            {
+                <button type="button"
+                        class="btn btn-act-prepare"
+                        disabled="@Busy"
+                        @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing)">
+                    <Icon Name="cup" Size="16" />
+                    Bắt đầu chuẩn bị
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        class="btn btn-act-serve"
+                        disabled="@Busy"
+                        @onclick="() => SetServing(Order, TrangThaiPhucVus.Served)">
+                    <Icon Name="check" Size="16" />
+                    Xác nhận đã phục vụ
+                </button>
+            }
+        </div>
+    }
+
+    @if (servingError is not null && !Order.DangPhucVu)
+    {
+        <p class="alert error" role="alert">@servingError</p>
+    }
+</div>
+
+@code {
+    private static readonly string[] ServingSteps =
+    [
+        TrangThaiPhucVus.Waiting,
+        TrangThaiPhucVus.Preparing,
+        TrangThaiPhucVus.Served
+    ];
+
+
+    private int? pickupInput;
+    private bool pickupDirty;          // người dùng đã gõ vào ô số nhận món mà chưa lưu
+    private int? pickupServerValue;    // số nhận món máy chủ trả về lần gần nhất cho đơn đang xem
+    private int? confirmServeUnpaidId; // đơn đang chờ xác nhận "phục vụ khi chưa thanh toán"
+    private int? confirmNoPickupId;    // đơn đang chờ xác nhận "bắt đầu chuẩn bị khi chưa có số nhận món"
+    private string? servingError;
+    private bool focusConfirmButton;
+    private ElementReference confirmFirstButton;
+    private ElementReference pickupInputRef;
+
+    private int? shownOrderId;
+    private DonHang? lastOrder;
+
+    /// <summary>Token của trang: chỉ hủy khi rời trang (đóng khung chi tiết giữa chừng vẫn nhận kết quả).</summary>
+    [Parameter, EditorRequired] public CancellationToken PageToken { get; set; }
+
+    /// <summary>Đơn đang xem (bản mới nhất máy chủ trả về).</summary>
+    [Parameter, EditorRequired] public DonHang Order { get; set; } = default!;
+
+    /// <summary>Đã lưu số nhận món / đổi bước phục vụ: đơn mới + câu báo kết quả.</summary>
+    [Parameter] public EventCallback<ServingChange> OnChanged { get; set; }
+
+    /// <summary>Đơn đã đổi ở máy khác (409 khi đổi bước) → trang tải lại.</summary>
+    [Parameter] public EventCallback OnConflict { get; set; }
+
+    /// <summary>Chọn "Thu tiền trước" trong hộp hỏi lại → trang đưa con trỏ tới nút thu tiền.</summary>
+    [Parameter] public EventCallback OnPayFirst { get; set; }
+
+    /// <summary>Đang lưu số / đổi bước (trang tạm dừng tự làm mới).</summary>
+    public bool Busy { get; private set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Order.MaDonHang != shownOrderId)
+        {
+            // Mở đơn khác → nạp số của đơn đó, bỏ lỗi và hộp hỏi lại của đơn trước
+            shownOrderId = Order.MaDonHang;
+            pickupInput = Order.SoNhanMon;
+            pickupServerValue = Order.SoNhanMon;
+            pickupDirty = false;
+            servingError = null;
+            confirmNoPickupId = null;
+            confirmServeUnpaidId = null;
+        }
+        else if (!ReferenceEquals(Order, lastOrder))
+        {
+            SyncPickupInput(Order);
+        }
+
+        lastOrder = Order;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusConfirmButton) return;
+
+        focusConfirmButton = false;
+
+        // Hộp hỏi lại thay chỗ nút vừa bấm → đưa focus vào hộp, không để rơi về <body>
+        await confirmFirstButton.FocusSafelyAsync();
+    }
+
+    /// <summary>
+    /// Đồng bộ ô "Số nhận món" với dữ liệu máy chủ. Khi người dùng đang gõ dở thì giữ nguyên chữ họ gõ,
+    /// nhưng nếu máy khác vừa đổi số của chính đơn này thì báo và nạp lại số mới — tránh lưu đè (vd. xóa mất số).
+    /// </summary>
+    private void SyncPickupInput(DonHang order)
+    {
+        if (!pickupDirty)
+        {
+            pickupInput = order.SoNhanMon;
+        }
+        else if (order.SoNhanMon != pickupServerValue)
+        {
+            pickupInput = order.SoNhanMon;
+            pickupDirty = false;
+            servingError = order.SoNhanMon is { } so
+                ? $"Số nhận món của đơn này vừa được đổi ở máy khác thành {so}. Kiểm tra lại trước khi đổi."
+                : "Số nhận món của đơn này vừa được bỏ ở máy khác. Kiểm tra lại trước khi nhập.";
+        }
+
+        pickupServerValue = order.SoNhanMon;
+    }
+
+    /// <summary>Chọn "Thu tiền trước" trong hộp hỏi lại: đóng hộp rồi để trang đưa con trỏ tới nút thu tiền.</summary>
+    private async Task PayFirst()
+    {
+        confirmServeUnpaidId = null;
+        StateHasChanged();
+        await Task.Yield();
+        await OnPayFirst.InvokeAsync();
+    }
+
+    /// <summary>Chọn "Nhập số nhận món" trong hộp hỏi lại: đóng hộp và đưa con trỏ vào ô nhập số.</summary>
+    private async Task FocusPickupInput()
+    {
+        confirmNoPickupId = null;
+        StateHasChanged();
+        await Task.Yield();
+
+        await pickupInputRef.FocusSafelyAsync(); // ô nhập có thể đã biến mất (đơn vừa đổi trạng thái)
+    }
+
+    /// <summary>Escape trong hộp hỏi lại = Quay lại.</summary>
+    private void CloseConfirmOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key != "Escape") return;
+        confirmNoPickupId = null;
+        confirmServeUnpaidId = null;
+    }
+
+    private void OnPickupInput(ChangeEventArgs e)
+    {
+        confirmNoPickupId = null; // đang nhập số → bỏ hộp hỏi lại
+        servingError = null;      // và bỏ lỗi của lần nhập trước
+        pickupInput = int.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out int n) ? n : null;
+        pickupDirty = true;
+    }
+
+    private async Task PickupKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SavePickupNumber(Order);
+    }
+
+    /// <returns>Đơn vừa lưu số (đúng đơn được truyền vào), hoặc null nếu không lưu / lỗi.</returns>
+    private async Task<DonHang?> SavePickupNumber(DonHang order)
+    {
+        if (Busy || pickupInput == order.SoNhanMon) return null;
+
+        if (SoNhanMons.KiemTra(pickupInput) is { } loiSo)
+        {
+            servingError = loiSo;
+            return null;
+        }
+
+        Busy = true;
+        servingError = null;
+
+        try
+        {
+            var updated = await OrderApi.SetPickupNumberAsync(order.MaDonHang, pickupInput, PageToken);
+            pickupDirty = false;
+            await OnChanged.InvokeAsync(new ServingChange(updated, updated.SoNhanMon is { } so
+                ? $"Đã gán số nhận món {so} cho đơn #{updated.MaDonHang}."
+                : $"Đã bỏ số nhận món của đơn #{updated.MaDonHang}.", FocusHeading: false));
+            return updated;
+        }
+        catch (ApiException ex)
+        {
+            servingError = ex.Message;
+        }
+        catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            Busy = false;
+        }
+
+        return null;
+    }
+
+    private async Task SetServing(DonHang order, string status, bool confirmed = false)
+    {
+        if (Busy) return;
+
+        int? savedNumber = null; // số vừa được lưu kèm trong cùng lần bấm (để báo gộp)
+
+        if (status == TrangThaiPhucVus.Preparing && !confirmed)
+        {
+            if (pickupDirty && pickupInput != order.SoNhanMon)
+            {
+                // Ô bị xóa trống / gõ giá trị không hợp lệ trong lúc đơn đang có số → không âm thầm bắt đầu với số cũ
+                if (pickupInput is null)
+                {
+                    servingError = "Ô số nhận món đang trống hoặc không hợp lệ. Nhập lại số, hoặc bấm Lưu số để bỏ số.";
+                    return;
+                }
+
+                // Đã gõ số nhưng chưa bấm "Lưu số" → lưu luôn rồi mới bắt đầu (đỡ một lần bấm, không mất số đã gõ).
+                // Dùng đúng đơn vừa lưu: người dùng có thể đã bấm sang đơn khác trong lúc chờ máy chủ.
+                if (await SavePickupNumber(order) is not { } saved) return; // số trùng / sai → lỗi đã hiện cạnh ô nhập
+                order = saved;
+                savedNumber = saved.SoNhanMon;
+            }
+
+            // Chưa có số nhận món → hỏi lại trước
+            if (order.SoNhanMon is null)
+            {
+                confirmNoPickupId = order.MaDonHang;
+                confirmServeUnpaidId = null;
+                focusConfirmButton = true;
+                return;
+            }
+        }
+
+        // Phục vụ khi chưa thu tiền: hỏi lại trước (thao tác không hoàn tác)
+        if (status == TrangThaiPhucVus.Served && !confirmed && order.TrangThaiThanhToan == TrangThaiDon.Pending)
+        {
+            confirmServeUnpaidId = order.MaDonHang;
+            confirmNoPickupId = null;
+            focusConfirmButton = true;
+            return;
+        }
+
+        confirmServeUnpaidId = null;
+        confirmNoPickupId = null;
+
+        Busy = true;
+        servingError = null;
+
+        try
+        {
+            var updated = await OrderApi.SetServingStatusAsync(order.MaDonHang, status, PageToken);
+
+            // Nút vừa bấm bị thay bằng nút bước kế tiếp (hoặc biến mất) → trang đưa focus về tiêu đề khung chi tiết
+            await OnChanged.InvokeAsync(new ServingChange(updated, status == TrangThaiPhucVus.Served
+                ? $"Đơn #{updated.MaDonHang} đã phục vụ.{(updated.SoNhanMon is { } so ? $" Số {so} đã được giải phóng." : "")}"
+                : savedNumber is { } no
+                    ? $"Đã gán số {no} và bắt đầu chuẩn bị đơn #{updated.MaDonHang}."
+                    : $"Đơn #{updated.MaDonHang} đang được chuẩn bị.", FocusHeading: true));
+        }
+        catch (ApiException ex)
+        {
+            servingError = ex.Message;
+            if (ex.Status == 409)
+            {
+                await OnConflict.InvokeAsync();
+            }
+        }
+        catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+}

@@ -1,0 +1,178 @@
+@* Thanh tìm kiếm + bộ lọc của danh sách đơn và dòng "Đang xem đơn tạo…". Giá trị lọc nằm trong Filters (trang giữ);
+   thanh này chỉ hiển thị, sửa giá trị và báo trang tải lại. *@
+<div class="filter-row">
+
+    <div class="search-field">
+
+        <Icon Name="search" />
+
+        @* Máy chủ tìm trên toàn bộ danh sách: mã đơn hoặc số nhận món (chỉ nhận chữ số) *@
+        <input value="@Filters.SearchText"
+               @oninput="OnSearchInput"
+               @onblur="() => Filters.SearchHint = false"
+               inputmode="numeric"
+               maxlength="10"
+               placeholder="Tìm mã đơn, số nhận món…"
+               aria-label="Tìm đơn theo mã đơn hoặc số nhận món (chỉ nhập số)"
+               aria-describedby="@(Filters.SearchHint ? "search-hint" : null)" />
+
+        @* Gợi ý nổi (không đẩy bố cục) khi người dùng gõ ký tự không phải số.
+           Bản cho trình đọc màn hình là vùng live luôn có mặt (chỉ đổi chữ) để được đọc chắc chắn. *@
+        @if (Filters.SearchHint)
+        {
+            <span id="search-hint" class="search-hint" aria-hidden="true">Chỉ nhập số: mã đơn hoặc số nhận món</span>
+        }
+        <span class="sr-only" role="status">@(Filters.SearchHint ? "Chỉ nhập số: mã đơn hoặc số nhận món" : "")</span>
+
+    </div>
+
+    <button type="button"
+            class="btn outline filters-toggle"
+            aria-expanded="@(filtersOpen ? "true" : "false")"
+            aria-controls="order-filters"
+            @onclick="() => filtersOpen = !filtersOpen">
+        <Icon Name="filter" />
+        Bộ lọc@(Filters.ActiveFilterCount > 0 ? $" ({Filters.ActiveFilterCount})" : "")
+    </button>
+
+    @* Làm mới: tải lại danh sách mới nhất và bỏ mọi bộ lọc / tìm kiếm, về trang 1.
+       Màn hình rộng: CSS đặt nút ở cuối hàng; màn hình hẹp: nằm cạnh nút "Bộ lọc". *@
+    <button type="button"
+            class="btn outline refresh-button @(UserLoading ? "is-loading" : "")"
+            title="@(Filters.Active ? "Làm mới và bỏ lọc, xem đơn hôm nay" : "Làm mới danh sách đơn")"
+            aria-label="@(Filters.Active ? "Làm mới và bỏ lọc" : "Làm mới danh sách đơn")"
+            @onclick="OnRefresh">
+        <Icon Name="reset" Size="18" />
+        @if (Filters.Active)
+        {
+            <span class="filter-dot" aria-hidden="true"></span>
+        }
+    </button>
+
+    <div id="order-filters" class="filter-extra @(filtersOpen ? "open" : "")">
+
+    @* Thời gian (giống trang Tổng quan, mặc định Hôm nay): mốc chọn nhanh (Hôm nay / 24h / 7 / 30 ngày,
+       áp dụng ngay) hoặc "Chọn khoảng ngày…" (2 ô Từ ngày / Đến ngày, chỉ lọc khi bấm Áp dụng) *@
+    <select class="date-preset"
+            aria-label="Lọc theo thời gian tạo đơn"
+            @bind="Filters.DatePreset"
+            @bind:after="() => OnPresetChanged.InvokeAsync()">
+        @foreach (var p in DatePresets.Options)
+        {
+            <option value="@p">@DatePresets.Label(p)</option>
+        }
+    </select>
+
+    @if (Filters.DatePreset == DatePresets.Custom)
+    {
+        <form class="custom-range" @onsubmit="OnApplyCustom" novalidate>
+
+            <label class="range-field">
+                <span>Từ ngày</span>
+                <input type="date"
+                       @bind="Filters.CustomFrom"
+                       max="@DatePresets.IsoDate(Filters.CustomTo ?? GioViet.Today)"
+                       aria-invalid="@(Filters.DateError is not null ? "true" : null)"
+                       aria-describedby="@(Filters.DateError is not null ? "date-range-help" : null)" />
+            </label>
+
+            <label class="range-field">
+                <span>Đến ngày</span>
+                <input type="date"
+                       @bind="Filters.CustomTo"
+                       min="@(Filters.CustomFrom is { } cf ? DatePresets.IsoDate(cf) : null)"
+                       max="@DatePresets.IsoDate(GioViet.Today)"
+                       aria-invalid="@(Filters.DateError is not null ? "true" : null)"
+                       aria-describedby="@(Filters.DateError is not null ? "date-range-help" : null)" />
+            </label>
+
+            <button type="submit" class="btn primary btn-compact" disabled="@UserLoading">Áp dụng</button>
+
+            @if (Filters.DateError is not null)
+            {
+                <p id="date-range-help" class="range-help is-error">@Filters.DateError</p>
+            }
+
+            @* Vùng live luôn có mặt khi khung mở → lỗi được trình đọc màn hình đọc, kể cả lỗi lặp lại *@
+            <span class="sr-only" role="alert">@Filters.DateError</span>
+
+        </form>
+    }
+
+    <select aria-label="Lọc trạng thái phục vụ" @bind="Filters.StatusFilter" @bind:after="() => OnFilterChanged.InvokeAsync()">
+        <option value="">Tất cả trạng thái</option>
+        @foreach (var s in ServingFilters)
+        {
+            <option value="@s">@TrangThaiPhucVus.Label(s)</option>
+        }
+    </select>
+
+    <select aria-label="Lọc thanh toán"
+            @bind="Filters.PaymentFilter"
+            @bind:after="() => OnFilterChanged.InvokeAsync()"
+            disabled="@(Filters.StatusFilter == TrangThaiPhucVus.CancelledFilter)"
+            title="@(Filters.StatusFilter == TrangThaiPhucVus.CancelledFilter ? "Đơn đã hủy không lọc theo thanh toán" : null)">
+        <option value="">Tất cả thanh toán</option>
+        <option value="@TrangThaiDon.Pending">@TrangThaiDon.Label(TrangThaiDon.Pending)</option>
+        <option value="@TrangThaiDon.Paid">@TrangThaiDon.Label(TrangThaiDon.Paid)</option>
+    </select>
+
+    </div>
+
+</div>
+
+@* Khoảng thời gian đang lọc — ghi rõ mốc bắt đầu để không hiểu nhầm *@
+@if (Filters.FromDate is { } rangeFrom)
+{
+    <p class="active-range">
+        <Icon Name="calendar" Size="14" />
+        @if (Filters.ToDate is { } rangeTo)
+        {
+            @(rangeFrom.Date == rangeTo.Date
+                ? $"Đang xem đơn tạo ngày {rangeFrom:dd/MM/yyyy}"
+                : $"Đang xem đơn tạo từ {rangeFrom:dd/MM/yyyy} đến hết {rangeTo:dd/MM/yyyy}")
+        }
+        else if (Filters.AppliedPreset == DatePresets.Last24h)
+        {
+            @($"Đang xem đơn tạo từ {rangeFrom:HH:mm dd/MM/yyyy} đến nay (trong 24 giờ qua)")
+        }
+        else if (Filters.AppliedPreset == DatePresets.Today)
+        {
+            @($"Đang xem đơn tạo hôm nay ({rangeFrom:dd/MM/yyyy})")
+        }
+        else
+        {
+            @($"Đang xem đơn tạo từ {rangeFrom:dd/MM/yyyy} đến nay ({DatePresets.Label(Filters.AppliedPreset).ToLowerInvariant()})")
+        }
+    </p>
+}
+
+@code {
+    private static readonly string[] ServingFilters =
+    [
+        TrangThaiPhucVus.Waiting,
+        TrangThaiPhucVus.Preparing,
+        TrangThaiPhucVus.Served,
+        TrangThaiPhucVus.CancelledFilter
+    ];
+
+    private bool filtersOpen;   // màn hình hẹp: khung bộ lọc đang mở
+
+    [Parameter, EditorRequired] public OrderFilters Filters { get; set; } = default!;
+
+    /// <summary>Lượt tải do người dùng bấm đang chạy → nút Làm mới xoay, khóa nút Áp dụng.</summary>
+    [Parameter] public bool UserLoading { get; set; }
+
+    [Parameter] public EventCallback<ChangeEventArgs> OnSearchInput { get; set; }
+
+    /// <summary>Đổi ô chọn thời gian (mốc nhanh áp dụng ngay; "Chọn khoảng ngày…" chỉ mở 2 ô).</summary>
+    [Parameter] public EventCallback OnPresetChanged { get; set; }
+
+    /// <summary>Bấm Áp dụng khoảng ngày tự chọn.</summary>
+    [Parameter] public EventCallback OnApplyCustom { get; set; }
+
+    /// <summary>Đổi lọc trạng thái phục vụ / thanh toán.</summary>
+    [Parameter] public EventCallback OnFilterChanged { get; set; }
+
+    [Parameter] public EventCallback OnRefresh { get; set; }
+}

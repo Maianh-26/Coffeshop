@@ -1,0 +1,421 @@
+@inject OrderService OrderApi
+@inject ProductService ProductApi
+@inject ToppingService ToppingApi
+@inject ILogger<OrderFormModal> Logger
+
+@* HỘP TẠO ĐƠN TẠI QUẦY / SỬA ĐƠN (EditOrder != null = sửa đơn đó) *@
+<Modal Title="@(EditOrder is { } editing ? $"Sửa đơn hàng #{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
+       OnClose="Close"
+       Busy="@saving">
+
+    <div class="order-modal-builder">
+
+        @if (menuError is not null)
+        {
+            <p class="alert error" role="alert">@menuError</p>
+        }
+
+        @if (EditOrder?.PhucVu == TrangThaiPhucVus.Preparing)
+        {
+            @* Đơn đã bắt đầu pha: sửa vẫn được (backend cho phép) nhưng quầy phải báo lại pha chế *@
+            <p class="alert yellow" role="status">
+                Đơn này <strong>đang được chuẩn bị</strong>. Sau khi lưu, nhớ báo lại pha chế những món đã thay đổi.
+            </p>
+        }
+
+        <div class="form-grid">
+            <div class="field">
+                <label for="order-payment">Hình thức thanh toán</label>
+                <select id="order-payment" @bind="paymentMethod">
+                    <option value="@PhuongThucThanhToans.Cash">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash)</option>
+                    <option value="@PhuongThucThanhToans.QrTransfer">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Bộ công cụ thêm món vào đơn -->
+        <div class="item-builder-card">
+            <strong class="builder-title">Thêm món & topping vào đơn</strong>
+
+            <div class="form-grid">
+                <div class="field">
+                    <label for="builder-product">Chọn món</label>
+                    <select id="builder-product" @bind="builderProductId" @bind:after="OnBuilderProductChanged">
+                        @if (menuLoading)
+                        {
+                            <option value="0">Đang tải thực đơn…</option>
+                        }
+                        @foreach (var prod in menu)
+                        {
+                            <option value="@prod.MaTenMon">@prod.TenMon</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="builder-size">Kích cỡ</label>
+                    <select id="builder-size" @bind="builderSizeId">
+                        @foreach (var s in BuilderSizes)
+                        {
+                            <option value="@s.MaChiTietMon">
+                                @s.TenKichThuoc — @OrderFormat.Money(s.GiaSauGiam)@(s.GiaSauGiam < s.GiaBan ? $" (gốc {OrderFormat.Money(s.GiaBan)})" : "")
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label for="builder-quantity">Số lượng</label>
+                    <input id="builder-quantity" type="number" min="1" max="50" @bind="builderQuantity" />
+                </div>
+
+                <div class="field">
+                    <label for="builder-note">Ghi chú món</label>
+                    <input id="builder-note" maxlength="255" @bind="builderNote" placeholder="70% đường, ít đá…" />
+                </div>
+            </div>
+
+            @if (availableToppings.Count > 0)
+            {
+                <fieldset class="field">
+                    <legend>Topping thêm</legend>
+                    <div class="toppings-picker-grid">
+                        @foreach (var top in availableToppings)
+                        {
+                            <label class="topping-checkbox-item">
+                                <input type="checkbox"
+                                       checked="@selectedToppingIds.Contains(top.MaTopping)"
+                                       @onchange="e => ToggleTopping(top.MaTopping, e)" />
+                                <span>@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</span>
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+            }
+
+            <div class="builder-actions">
+                <button type="button" class="btn outline" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
+                    <Icon Name="plus" Size="14" />
+                    Thêm món này vào đơn
+                </button>
+            </div>
+        </div>
+
+        <!-- Bảng các món trong đơn đang tạo -->
+        <div>
+            <strong class="builder-title">Các món trong đơn (@draftLines.Count):</strong>
+
+            <div class="table-wrap builder-items-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Món & size</th>
+                            <th>Topping</th>
+                            <th>Đơn giá</th>
+                            <th>SL</th>
+                            <th>Thành tiền</th>
+                            <th><span class="sr-only">Bỏ món</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in draftLines)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@line.TenMon</strong>
+                                    <div class="muted">@line.TenKichThuoc@(string.IsNullOrWhiteSpace(line.GhiChu) ? "" : $" · {line.GhiChu}")</div>
+                                </td>
+                                <td>
+                                    @(line.Toppings.Count > 0 ? string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "Không")
+                                </td>
+                                <td>@OrderFormat.Money(line.DonGia)</td>
+                                <td><strong>@line.SoLuong</strong></td>
+                                <td><strong class="text-accent">@OrderFormat.Money(line.ThanhTien)</strong></td>
+                                <td>
+                                    <button type="button" class="icon-button" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
+                                        <Icon Name="close" Size="14" />
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+
+                        @if (draftLines.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="6" class="empty-cell">
+                                    Chưa có món nào.
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="4">Tạm tính:</td>
+                            <td colspan="2"><strong class="grand-total small">@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            @if (EditOrder is not null)
+            {
+                @* Backend tính lại giá theo khuyến mãi tại GIỜ TẠO ĐƠN; dòng mới thêm ở đây hiện giá khuyến mãi lúc này *@
+                <p class="muted draft-price-note">Tổng chính thức do hệ thống tính lại khi lưu (khuyến mãi tính theo giờ tạo đơn).</p>
+            }
+        </div>
+
+    </div>
+
+    @if (saveError is not null)
+    {
+        <div class="alert error modal-error" role="alert">
+            <span>@saveError</span>
+            @if (shortages.Count > 0)
+            {
+                <ul class="alert-list">
+                    @foreach (var s in shortages)
+                    {
+                        <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
+                    }
+                </ul>
+            }
+        </div>
+    }
+
+    <div class="modal-footer">
+        @* "Đóng" (không phải "Hủy") để không nhầm với Hủy đơn — giống hộp Hủy đơn và hộp Công thức *@
+        <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Đóng</button>
+        <button type="button" class="btn primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
+            @(EditOrder is null
+                ? (saving ? "Đang tạo đơn…" : "Tạo đơn hàng")
+                : (saving ? "Đang lưu…" : "Lưu thay đổi"))
+        </button>
+    </div>
+
+</Modal>
+
+@code {
+
+    private bool saving;
+    private bool menuLoading;
+    private string? menuError;
+    private string? saveError;
+    private List<ThieuNguyenLieu> shortages = [];
+    private List<Mon> menu = [];
+    private List<Topping> availableToppings = [];
+    private List<DraftLine> draftLines = [];
+    private string paymentMethod = PhuongThucThanhToans.Cash;
+    private int builderProductId;
+    private int builderSizeId;
+    private int builderQuantity = 1;
+    private string builderNote = "";
+    private readonly HashSet<int> selectedToppingIds = [];
+
+    /// <summary>Token của trang: chỉ hủy khi rời trang (đóng khung chi tiết giữa chừng vẫn nhận kết quả).</summary>
+    [Parameter, EditorRequired] public CancellationToken PageToken { get; set; }
+
+    /// <summary>Đơn đang sửa (chưa thu, chưa phục vụ); null = tạo đơn mới tại quầy.</summary>
+    [Parameter] public DonHang? EditOrder { get; set; }
+
+    /// <summary>Lưu xong: đơn máy chủ trả về (đơn mới tạo hoặc đơn vừa sửa).</summary>
+    [Parameter] public EventCallback<DonHang> OnSaved { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Một dòng món trong đơn đang tạo (hiển thị tạm tính; giá chính thức do backend tính).</summary>
+    private sealed record DraftLine(
+        int MaChiTietMon,
+        string TenMon,
+        string TenKichThuoc,
+        decimal GiaSize,
+        int SoLuong,
+        string? GhiChu,
+        List<Topping> Toppings)
+    {
+        public decimal DonGia => GiaSize + Toppings.Sum(t => t.GiaThem);
+        public decimal ThanhTien => DonGia * SoLuong;
+    }
+
+    private Mon? BuilderProduct => menu.FirstOrDefault(m => m.MaTenMon == builderProductId);
+
+    private List<GiaTheoSize> BuilderSizes =>
+        BuilderProduct?.KichThuoc.Where(s => s.DangApDung && s.DuNguyenLieu).ToList() ?? [];
+
+    private GiaTheoSize? BuilderSize => BuilderSizes.FirstOrDefault(s => s.MaChiTietMon == builderSizeId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (EditOrder is { } order)
+        {
+            paymentMethod = order.PhuongThucThanhToan;
+            draftLines = (order.ChiTiet ?? []).Select(ToDraftLine).ToList();
+        }
+
+        ResetBuilder();
+        await LoadMenu();
+    }
+
+    /// <summary>Dòng món của đơn đang sửa → dòng nháp (TenMonLuu = "Tên món - Size").</summary>
+    private static DraftLine ToDraftLine(ChiTietDon c)
+    {
+        int cut = c.TenMonLuu.LastIndexOf(" - ", StringComparison.Ordinal);
+        return new DraftLine(
+            c.MaChiTietMon,
+            cut > 0 ? c.TenMonLuu[..cut] : c.TenMonLuu,
+            cut > 0 ? c.TenMonLuu[(cut + 3)..] : "",
+            c.DonGiaBan,
+            c.SoLuong,
+            c.GhiChu,
+            c.Toppings.Select(t => new Topping { MaTopping = t.MaTopping, TenTopping = t.TenToppingLuu, GiaThem = t.DonGiaTopping }).ToList());
+    }
+
+    /// <summary>Tải thực đơn mỗi lần mở hộp: món hết nguyên liệu / tạm hết sẽ không xuất hiện.</summary>
+    private async Task LoadMenu()
+    {
+        menuLoading = true;
+        menuError = null;
+
+        try
+        {
+            var menuTask = ProductApi.GetSellableAsync(PageToken);
+            var toppingTask = ToppingApi.GetAllAsync(ct: PageToken);
+
+            menu = (await menuTask).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
+            availableToppings = (await toppingTask).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();
+
+            if (menu.Count == 0)
+            {
+                menuError = "Hiện không có món nào bán được (hết hàng hoặc thiếu nguyên liệu).";
+            }
+
+            ResetBuilder();
+        }
+        catch (ApiException ex)
+        {
+            menuError = ex.Message;
+        }
+        catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            menuLoading = false;
+        }
+    }
+
+    private void ResetBuilder()
+    {
+        builderProductId = menu.FirstOrDefault()?.MaTenMon ?? 0;
+        OnBuilderProductChanged();
+        builderQuantity = 1;
+        builderNote = "";
+        selectedToppingIds.Clear();
+    }
+
+    private void OnBuilderProductChanged()
+    {
+        builderSizeId = BuilderSizes.FirstOrDefault()?.MaChiTietMon ?? 0;
+    }
+
+    private void ToggleTopping(int id, ChangeEventArgs e)
+    {
+        if (e.Value is true) selectedToppingIds.Add(id);
+        else selectedToppingIds.Remove(id);
+    }
+
+    private void AddItemToDraft()
+    {
+        if (BuilderProduct is not { } product || BuilderSize is not { } size) return;
+
+        draftLines.Add(new DraftLine(
+            size.MaChiTietMon,
+            product.TenMon,
+            size.TenKichThuoc,
+            size.GiaSauGiam,
+            Math.Clamp(builderQuantity, 1, 50),
+            string.IsNullOrWhiteSpace(builderNote) ? null : builderNote.Trim(),
+            availableToppings.Where(t => selectedToppingIds.Contains(t.MaTopping)).ToList()));
+
+        saveError = null;
+        shortages = [];
+
+        // Giữ món đang chọn (hay gọi nhiều ly cùng món), chỉ xóa phần tùy chọn
+        builderQuantity = 1;
+        builderNote = "";
+        selectedToppingIds.Clear();
+    }
+
+    private async Task Save()
+    {
+        if (saving) return;
+
+        if (draftLines.Count == 0)
+        {
+            saveError = "Vui lòng thêm ít nhất một món vào đơn hàng trước khi lưu.";
+            return;
+        }
+
+        saving = true;
+        saveError = null;
+        shortages = [];
+
+        try
+        {
+            var request = new DatMonRequest
+            {
+                PhuongThucThanhToan = paymentMethod,
+                ChiTiet = draftLines.Select(l => new DongDatMonRequest
+                {
+                    MaChiTietMon = l.MaChiTietMon,
+                    SoLuong = l.SoLuong,
+                    GhiChu = l.GhiChu,
+                    Toppings = l.Toppings.Count == 0 ? null : l.Toppings.Select(t => t.MaTopping).ToList()
+                }).ToList()
+            };
+
+            var saved = EditOrder is { } order
+                ? await OrderApi.UpdateAsync(order.MaDonHang, request, PageToken)
+                : await OrderApi.CreateAsync(request, PageToken);
+
+            await OnSaved.InvokeAsync(saved);
+        }
+        catch (ApiException ex)
+        {
+            saveError = ex.Message;
+            shortages = ReadShortages(ex);
+        }
+        catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    /// <summary>Chi tiết 422 HET_NGUYEN_LIEU: từng nguyên liệu thiếu (rỗng nếu không phải lỗi này).</summary>
+    private List<ThieuNguyenLieu> ReadShortages(ApiException ex)
+    {
+        if (ex.Code != ApiErrorCodes.OutOfIngredients || ex.Details is not { ValueKind: System.Text.Json.JsonValueKind.Array } details)
+        {
+            return [];
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<ThieuNguyenLieu>>(details,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)) ?? [];
+        }
+        catch (System.Text.Json.JsonException jsonEx)
+        {
+            Logger.LogWarning(jsonEx, "Không đọc được chi tiết thiếu nguyên liệu.");
+            return [];
+        }
+    }
+
+    private async Task Close()
+    {
+        if (saving) return;
+        await OnClose.InvokeAsync();
+    }
+}

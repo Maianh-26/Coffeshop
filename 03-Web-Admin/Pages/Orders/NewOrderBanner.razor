@@ -1,0 +1,49 @@
+@* Thông báo đơn mới từ Tablet: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
+   Không tự ẩn: chỉ mất khi mở xem đơn hoặc bấm ×. Vùng aria-live luôn có mặt để trình đọc màn hình đọc khi có đơn. *@
+<div aria-live="polite">
+    @if (!Hidden && Orders is { Count: > 0 } unseen)
+    {
+        var first = unseen[0];
+        <div class="alert new-order-alert">
+            <div class="new-order-text">
+                <Icon Name="orders" Size="18" />
+                @if (unseen.Count == 1)
+                {
+                    <span>
+                        <strong>Đơn mới #@first.MaDonHang</strong><span class="new-order-extra"> từ Tablet, @first.SoPhan phần</span>, <span class="nowrap">@OrderFormat.Money(first.TongTien)</span>
+                    </span>
+                }
+                else
+                {
+                    <span><strong>Có @unseen.Count đơn mới</strong> từ Tablet chưa xem</span>
+                }
+            </div>
+
+            <div class="new-order-actions">
+                <button type="button"
+                        class="btn primary btn-compact"
+                        aria-label="@(unseen.Count == 1 ? $"Xem đơn mới #{first.MaDonHang}" : $"Xem đơn đầu tiên (#{first.MaDonHang})")"
+                        @onclick="() => OnOpen.InvokeAsync(first.MaDonHang)">
+                    @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (#{first.MaDonHang})")
+                </button>
+
+                <button type="button" class="icon-button" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide">
+                    <Icon Name="close" Size="14" />
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Đơn mới chưa xem, cũ nhất trước.</summary>
+    [Parameter, EditorRequired] public List<DonHang> Orders { get; set; } = [];
+
+    /// <summary>Người dùng đã bấm × (hiện lại khi có đơn mới nữa).</summary>
+    [Parameter] public bool Hidden { get; set; }
+
+    /// <summary>Bấm Xem: mã đơn cần mở.</summary>
+    [Parameter] public EventCallback<int> OnOpen { get; set; }
+
+    [Parameter] public EventCallback OnHide { get; set; }
+}

@@ -1,0 +1,73 @@
+@* Thông tin tổng quan + phiếu order của đơn đang xem (món, số lượng, giá thẳng cột như tờ phiếu ở quầy).
+   Không hiện tên người (chủ quán: chỉ giờ thu tiền). *@
+<dl class="order-facts">
+    <div>
+        <dt>Tạo lúc</dt>
+        <dd>@Order.ThoiGianTao.ToString("HH:mm, dd/MM/yyyy")</dd>
+    </div>
+    <div>
+        <dt>Thanh toán</dt>
+        <dd>@PhuongThucThanhToans.Summary(Order)</dd>
+    </div>
+    @if (Order.ThoiGianThanhToan is { } paidAt)
+    {
+        <div>
+            <dt>Thu tiền lúc</dt>
+            <dd>@paidAt.ToString("HH:mm, dd/MM/yyyy")</dd>
+        </div>
+    }
+    @if (Order.LyDoHuy is not null)
+    {
+        <div>
+            <dt>Lý do hủy</dt>
+            <dd class="text-danger">@Order.LyDoHuy</dd>
+        </div>
+    }
+    @if (Order.GioHoanTien.HasValue)
+    {
+        <div>
+            <dt>Hoàn tiền lúc</dt>
+            <dd>@Order.GioHoanTien.Value.ToString("HH:mm, dd/MM/yyyy")</dd>
+        </div>
+    }
+</dl>
+
+<section class="order-ticket" aria-labelledby="ticket-title">
+    <h4 id="ticket-title">Món đã đặt <span class="muted">(@Order.SoPhan phần)</span></h4>
+
+    <ul class="ticket-lines">
+        @foreach (var item in Order.ChiTiet ?? [])
+        {
+            <li>
+                <div class="ticket-row">
+                    <span class="ticket-qty">@item.SoLuong ×</span>
+                    <span class="ticket-name">@item.TenMonLuu</span>
+                    <span class="num">@OrderFormat.Money(item.DonGiaBan * item.SoLuong)</span>
+                </div>
+
+                @foreach (var top in item.Toppings)
+                {
+                    <div class="ticket-row ticket-sub">
+                        <span class="ticket-qty"></span>
+                        <span class="ticket-name">+ @top.TenToppingLuu</span>
+                        <span class="num">@OrderFormat.Money(top.DonGiaTopping * item.SoLuong)</span>
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(item.GhiChu))
+                {
+                    <div class="ticket-note">Ghi chú: @item.GhiChu</div>
+                }
+            </li>
+        }
+    </ul>
+
+    <div class="ticket-total">
+        <span>Tổng tiền</span>
+        <span class="num">@OrderFormat.Money(Order.TongTien)</span>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public DonHang Order { get; set; } = default!;
+}

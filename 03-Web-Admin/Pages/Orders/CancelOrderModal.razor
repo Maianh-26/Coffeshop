@@ -1,0 +1,97 @@
+@inject OrderService OrderApi
+
+@* HỘP HỦY ĐƠN (chỉ Quản lý) *@
+<Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling">
+    <p>
+        Hủy đơn hàng <strong>#@Order.MaDonHang</strong> (tổng tiền @OrderFormat.Money(Order.TongTien))?
+    </p>
+
+    @* Kho chỉ bị trừ lúc THU TIỀN và hủy đơn không cộng lại kho → báo rõ ảnh hưởng tới kho theo từng trường hợp *@
+    @if (Order.TrangThaiThanhToan == TrangThaiDon.Paid)
+    {
+        <p class="alert error">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách. Nguyên liệu đã trừ khi thu tiền <strong>không được cộng lại kho</strong>.</p>
+        @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
+        {
+            <p class="alert yellow">Đơn chưa bắt đầu pha: nếu nguyên liệu còn nguyên, hãy <strong>nhập lại kho</strong> phần đã trừ ở trang Kho (Lịch sử kho ghi rõ lượng trừ theo đơn #@Order.MaDonHang).</p>
+        }
+    }
+    else if (Order.PhucVu != TrangThaiPhucVus.Waiting)
+    {
+        <p class="alert yellow">Đơn chưa thu tiền nên <strong>kho chưa bị trừ</strong>, nhưng đơn đang ở bước “@TrangThaiPhucVus.Label(Order.PhucVu)”. Nếu món đã pha, hãy <strong>xuất hủy</strong> nguyên liệu tương ứng ở trang Kho để tồn kho đúng thực tế.</p>
+    }
+    else
+    {
+        <p class="muted">Đơn chưa thu tiền và chưa pha: kho không bị ảnh hưởng.</p>
+    }
+
+    <div class="field">
+        <label for="cancel-reason">Lý do hủy *</label>
+        <textarea id="cancel-reason"
+                  rows="2"
+                  maxlength="255"
+                  @bind="cancelReason"
+                  @bind:event="oninput"
+                  placeholder="Ví dụ: Khách đổi ý, hết món…"></textarea>
+    </div>
+
+    @if (cancelError is not null)
+    {
+        <p class="alert error" role="alert">@cancelError</p>
+    }
+
+    <div class="modal-footer">
+        <button type="button" class="btn outline" disabled="@cancelling" @onclick="Close">Đóng</button>
+        <button type="button" class="btn danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
+            @(cancelling ? "Đang hủy…" : "Xác nhận hủy đơn")
+        </button>
+    </div>
+</Modal>
+
+@code {
+    private bool cancelling;
+    private string cancelReason = "";
+    private string? cancelError;
+
+    /// <summary>Token của trang: chỉ hủy khi rời trang (đóng khung chi tiết giữa chừng vẫn nhận kết quả).</summary>
+    [Parameter, EditorRequired] public CancellationToken PageToken { get; set; }
+
+    /// <summary>Đơn cần hủy (đơn đang xem).</summary>
+    [Parameter, EditorRequired] public DonHang Order { get; set; } = default!;
+
+    /// <summary>Hủy xong: đơn máy chủ trả về.</summary>
+    [Parameter] public EventCallback<DonHang> OnCancelled { get; set; }
+
+    /// <summary>Đóng hộp mà không hủy (Đóng / × / Escape).</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private async Task Close()
+    {
+        if (cancelling) return;
+        await OnClose.InvokeAsync();
+    }
+
+    private async Task Confirm()
+    {
+        if (cancelling || string.IsNullOrWhiteSpace(cancelReason)) return;
+
+        cancelling = true;
+        cancelError = null;
+
+        try
+        {
+            var updated = await OrderApi.CancelAsync(Order.MaDonHang, cancelReason.Trim(), PageToken);
+            await OnCancelled.InvokeAsync(updated);
+        }
+        catch (ApiException ex)
+        {
+            cancelError = ex.Message;
+        }
+        catch (OperationCanceledException) when (PageToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            cancelling = false;
+        }
+    }
+}

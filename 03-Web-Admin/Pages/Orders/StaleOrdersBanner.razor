@@ -1,0 +1,22 @@
+@* Đơn treo: chưa thu tiền, chưa hủy, tạo từ TRƯỚC hôm nay (khách bỏ về, quên thu…). Danh sách mặc định "Hôm nay"
+   không thấy chúng nên nhắc ở đây để cuối ngày thu hoặc hủy — tránh treo số nhận món và sai số "chờ thanh toán". *@
+<div class="alert yellow stale-orders-alert" role="status">
+    <span>
+        <strong>Còn @Count đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @Oldest.ToString("dd/MM/yyyy")).
+        Hãy thu tiền hoặc @(IsAdmin ? "hủy" : "báo quản lý hủy") các đơn này.
+    </span>
+    <button type="button" class="btn outline btn-compact" @onclick="OnShow">Xem các đơn này</button>
+</div>
+
+@code {
+    [Parameter] public int Count { get; set; }
+
+    /// <summary>Ngày tạo của đơn treo cũ nhất.</summary>
+    [Parameter] public DateTime Oldest { get; set; }
+
+    /// <summary>Quản lý tự hủy được; nhân viên phải báo quản lý.</summary>
+    [Parameter] public bool IsAdmin { get; set; }
+
+    /// <summary>Bấm "Xem các đơn này": lọc đúng các đơn treo.</summary>
+    [Parameter] public EventCallback OnShow { get; set; }
+}
