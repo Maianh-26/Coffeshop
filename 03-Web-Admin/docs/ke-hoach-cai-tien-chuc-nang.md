@@ -288,11 +288,11 @@ Làm **đúng thứ tự 5A → 5D**.
 
 ### 5B. Dọn và tách trang (không đổi hành vi)
 
-| Mã | Việc | Phía |
-|---|---|---|
-| 5B.1 | **Xóa code chết:** `servingSupported`, `ProposedApiError` và mọi nhánh "Máy chủ chưa hỗ trợ…" (backend đã có đủ route từ 18/11/2026); `TrangThaiDon.Color` (không còn ai gọi) | Web |
-| 5B.2 | Tách `Orders.razor` (2.626 dòng) thành component: danh sách + bộ lọc, khung chi tiết, khối số nhận món / phục vụ, khối thanh toán, hộp tạo / sửa đơn, hộp hủy, hóa đơn in, banner đơn mới / đơn treo. Mỗi component một việc, tham số rõ ràng | Web (skill `dotnet-blazor:plan-ui-change`) |
-| 5B.3 | Chạy lại **toàn bộ** kịch bản 5A → phải giống hệt trước khi tách | Web |
+| Mã | Việc | Phía | Ghi chú |
+|---|---|---|---|
+| 5B.1 | **Xóa code chết:** `servingSupported`, `ProposedApiError` và mọi nhánh "Máy chủ chưa hỗ trợ…" (backend đã có đủ route từ 18/11/2026); `TrangThaiDon.Color` (không còn ai gọi) | Web | Xong 30/11: `cc93cad` |
+| 5B.2 | Tách `Orders.razor` (2.626 dòng) thành component: danh sách + bộ lọc, khung chi tiết, khối số nhận món / phục vụ, khối thanh toán, hộp tạo / sửa đơn, hộp hủy, hóa đơn in, banner đơn mới / đơn treo. Mỗi component một việc, tham số rõ ràng | Web (skill `dotnet-blazor:plan-ui-change`) | Xong 30/11: `6f65ca0` — 15 file trong `Pages/Orders/` (trang + `OrderFilters`, `OrderFilterBar`, `OrderTable`, `NewOrderBanner`, `StaleOrdersBanner`, `OrderSummary`, `ServingPanel`, `PaymentBox`, `OrderFormModal`, `CancelOrderModal`, `OrderReceipt`, `ActionResult`), `Utilities/ElementFocus`. Review: sửa lỗi khối con tự hủy request khi đóng chi tiết (dùng token của trang) |
+| 5B.3 | Chạy lại **toàn bộ** kịch bản 5A → phải giống hệt trước khi tách | Web | Xong 30/11: mục 2–9, 11 giống hệt mốc (kể cả 3 lỗi ⚠ có sẵn); 1 khác biệt nhỏ đã chấp nhận — xem Nhật ký chạy của kịch bản |
 
 > Dọn + tách trước rồi mới sửa nghiệp vụ: sửa trong file 2.600 dòng là nguyên nhân chính của lỗi dây chuyền.
 
