@@ -307,7 +307,7 @@ public class DonHangService(AppDbContext db)
 
     private static string TenPhucVu(string trangThai) => trangThai switch
     {
-        TrangThaiPhucVus.Waiting => "Chờ chuẩn bị",
+        TrangThaiPhucVus.Waiting => "Chờ phục vụ",   // cùng chữ với web admin
         TrangThaiPhucVus.Preparing => "Đang chuẩn bị",
         TrangThaiPhucVus.Served => "Đã phục vụ",
         _ => trangThai,
