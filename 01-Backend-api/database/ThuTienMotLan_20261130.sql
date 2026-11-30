@@ -22,6 +22,14 @@ BEGIN
 END
 GO
 
+-- Đã cài TruKhoLucPha_20261130.sql (có sp_ThanhToan, thủ tục cũ đã bị xóa) → bỏ qua, không tạo lại thủ tục cũ
+IF OBJECT_ID('dbo.sp_ThanhToan', 'P') IS NOT NULL
+BEGIN
+    PRINT N'  Bỏ qua: CSDL đã dùng sp_ThanhToan / sp_BatDauPhaVaTruKho (TruKhoLucPha_20261130.sql)';
+    SET NOEXEC ON;
+END
+GO
+
 CREATE OR ALTER PROCEDURE sp_ThanhToanVaTruKho
     @MaDonHang INT,
     @MaNguoiThu INT = NULL,                -- Người bấm thu tiền (API truyền người đang đăng nhập)

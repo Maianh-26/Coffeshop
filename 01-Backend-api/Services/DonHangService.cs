@@ -2,7 +2,9 @@ using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
 using Microsoft.Data.SqlClient;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace CoffeeShop.Api.Services;
 
@@ -177,10 +179,10 @@ public class DonHangService(AppDbContext db)
         await using var tx = await db.Database.BeginTransactionAsync();
         // Câu ghi ĐẦU TIÊN là cập nhật có điều kiện trên dòng DonHang: vừa kiểm tra lại trạng thái, vừa giữ khóa dòng
         // tới khi commit → thu tiền / bắt đầu pha chạy cùng lúc phải chờ (bắt đầu pha sau đó trừ kho theo món MỚI), hoặc ta nhận 409 nếu chúng xong trước.
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == TrangThais.Pending && d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.TongTien, tongTien).SetProperty(d => d.PhuongThucThanhToan, phuongThuc));
-        if (soDong == 0) throw ApiException.Conflict(KhongSuaDuoc); // tx chưa commit → tự rollback khi dispose
+        await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose
+            d => d.TrangThaiThanhToan == TrangThais.Pending && d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting,
+            s => s.SetProperty(d => d.TongTien, tongTien).SetProperty(d => d.PhuongThucThanhToan, phuongThuc),
+            KhongSuaDuoc);
 
         // Không có ON DELETE CASCADE: xóa topping của các dòng → xóa dòng → thêm dòng mới
         await db.ChiTietDonHangToppings
@@ -206,7 +208,7 @@ public class DonHangService(AppDbContext db)
     {
         var don = await Tim(id);
         if (don.TrangThaiThanhToan != TrangThais.Pending)
-            throw ApiException.Conflict($"Đơn đang ở trạng thái {don.TrangThaiThanhToan}, không thể thanh toán");
+            throw ApiException.Conflict($"Đơn đang ở trạng thái {TenThanhToan(don.TrangThaiThanhToan)}, không thể thanh toán");
         if (req.TienKhachDua is { } dua && dua < don.TongTien)
             throw ApiException.BadRequest($"Tiền khách đưa ({dua:N0}) nhỏ hơn tổng tiền ({don.TongTien:N0})");
 
@@ -238,14 +240,14 @@ public class DonHangService(AppDbContext db)
     {
         var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == id) ?? throw ApiException.NotFound("Đơn hàng");
         if (don.TrangThaiThanhToan != TrangThais.Pending)
-            throw ApiException.Conflict($"Đơn đang ở trạng thái {don.TrangThaiThanhToan}, không đổi được phương thức thanh toán");
+            throw ApiException.Conflict($"Đơn đang ở trạng thái {TenThanhToan(don.TrangThaiThanhToan)}, không đổi được phương thức thanh toán");
         if (don.PhuongThucThanhToan == phuongThuc) return don;
 
         // Cập nhật có điều kiện: nhân viên vừa thu tiền giữa lúc đọc và lúc ghi → 0 dòng → 409, không ghi đè hình thức đã thu
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == TrangThais.Pending)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.PhuongThucThanhToan, phuongThuc));
-        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
+        await CapNhatCoDieuKien(id,
+            d => d.TrangThaiThanhToan == TrangThais.Pending,
+            s => s.SetProperty(d => d.PhuongThucThanhToan, phuongThuc),
+            DonVuaDoi);
 
         don.PhuongThucThanhToan = phuongThuc;
         return don;
@@ -253,6 +255,18 @@ public class DonHangService(AppDbContext db)
 
     /// <summary>Câu 409 khi cập nhật có điều kiện không khớp dòng nào: đơn vừa đổi ở máy khác giữa lúc đọc và lúc ghi.</summary>
     private const string DonVuaDoi = "Đơn vừa được cập nhật ở máy khác, hãy tải lại";
+
+    /// <summary>
+    /// Cập nhật CÓ ĐIỀU KIỆN dòng DonHang (mẫu dùng chung cho sửa món, đổi hình thức, đổi số, phục vụ, hủy): chỉ ghi khi đơn
+    /// còn thỏa <paramref name="dieuKien"/> — kiểm tra và ghi trong một câu SQL, có khóa dòng; máy khác vừa đổi đơn giữa lúc
+    /// đọc và lúc ghi → 0 dòng → 409 <paramref name="cau409"/>. Kiểm tra trước trên bản đã đọc vẫn giữ để trả câu cụ thể hơn.
+    /// </summary>
+    private async Task CapNhatCoDieuKien(int id, Expression<Func<DonHang, bool>> dieuKien,
+        Expression<Func<SetPropertyCalls<DonHang>, SetPropertyCalls<DonHang>>> gan, string cau409)
+    {
+        var soDong = await db.DonHangs.Where(d => d.MaDonHang == id).Where(dieuKien).ExecuteUpdateAsync(gan);
+        if (soDong == 0) throw ApiException.Conflict(cau409);
+    }
 
     // ------------------------------------------------------------------ PHỤC VỤ TẠI QUẦY
     /// <summary>Đơn đang giữ số = có số + chưa phục vụ xong + chưa hủy (trùng điều kiện index UX_DonHang_SoNhanMon_DangGiu).</summary>
@@ -283,21 +297,20 @@ public class DonHangService(AppDbContext db)
         }
 
         // Cập nhật có điều kiện: máy khác vừa chuyển SERVED / hủy đơn giữa lúc kiểm tra và lúc ghi → 0 dòng → 409
-        int soDong;
         try
         {
-            soDong = await db.DonHangs
-                .Where(d => d.MaDonHang == id && d.TrangThaiPhucVu != TrangThaiPhucVus.Served && d.TrangThaiThanhToan != TrangThais.Cancelled)
-                .ExecuteUpdateAsync(s => s.SetProperty(d => d.SoNhanMon, soNhanMon));
+            await CapNhatCoDieuKien(id,
+                d => d.TrangThaiPhucVu != TrangThaiPhucVus.Served && d.TrangThaiThanhToan != TrangThais.Cancelled,
+                s => s.SetProperty(d => d.SoNhanMon, soNhanMon),
+                "Đơn đã phục vụ hoặc đã hủy, không đổi được số nhận món");
         }
         catch (SqlException ex) when (soNhanMon is not null && DbErrors.LaTrungKhoa(ex))
         {
             // Hai máy gán cùng số cùng lúc: unique index lọc chặn máy thứ hai
             var soTrung = soNhanMon.Value;
             var ma = await DonDangGiuSo(soTrung).Where(d => d.MaDonHang != id).Select(d => (int?)d.MaDonHang).FirstOrDefaultAsync();
-            throw ma is { } m ? SoDangDung(soTrung, m) : ApiException.Conflict($"Số {soTrung} đang được dùng cho đơn khác. Hãy chọn số khác.");
+            throw ma is { } m ? SoDangDung(soTrung, m) : new ApiException(409, "SO_NHAN_MON_DANG_DUNG", $"Số {soTrung} đang được dùng cho đơn khác. Hãy chọn số khác.");
         }
-        if (soDong == 0) throw ApiException.Conflict("Đơn đã phục vụ hoặc đã hủy, không đổi được số nhận món");
 
         db.ChangeTracker.Clear();
         return await Tim(id);
@@ -310,6 +323,15 @@ public class DonHangService(AppDbContext db)
         TrangThaiPhucVus.Waiting => "Chờ phục vụ",   // cùng chữ với web admin
         TrangThaiPhucVus.Preparing => "Đang chuẩn bị",
         TrangThaiPhucVus.Served => "Đã phục vụ",
+        _ => trangThai,
+    };
+
+    /// <summary>Tên tiếng Việt của trạng thái thanh toán cho câu 409 (không đưa mã PAID / CANCELLED cho người dùng).</summary>
+    private static string TenThanhToan(string trangThai) => trangThai switch
+    {
+        TrangThais.Pending => "Chưa thu",
+        TrangThais.Paid => "Đã thu",
+        TrangThais.Cancelled => "Đã hủy",
         _ => trangThai,
     };
 
@@ -366,10 +388,10 @@ public class DonHangService(AppDbContext db)
         if (don.TrangThaiThanhToan != TrangThais.Paid) throw ApiException.Conflict(ChuaThuTien);
 
         // Cập nhật có điều kiện: hai máy bấm cùng lúc thì chỉ một máy thành công; đơn vẫn phải đang PAID
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiPhucVu == TrangThaiPhucVus.Preparing && d.TrangThaiThanhToan == TrangThais.Paid)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.TrangThaiPhucVu, TrangThaiPhucVus.Served));
-        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi);
+        await CapNhatCoDieuKien(id,
+            d => d.TrangThaiPhucVu == TrangThaiPhucVus.Preparing && d.TrangThaiThanhToan == TrangThais.Paid,
+            s => s.SetProperty(d => d.TrangThaiPhucVu, TrangThaiPhucVus.Served),
+            DonVuaDoi);
     }
 
     // ------------------------------------------------------------------ HỦY / HOÀN TIỀN
@@ -395,14 +417,14 @@ public class DonHangService(AppDbContext db)
         DateTime? gioHoanTien = hoanTien ? now : null;
 
         await using var tx = await db.Database.BeginTransactionAsync();
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == thanhToanDaDoc && d.TrangThaiPhucVu == phucVuDaDoc)
-            .ExecuteUpdateAsync(s => s
+        await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose
+            d => d.TrangThaiThanhToan == thanhToanDaDoc && d.TrangThaiPhucVu == phucVuDaDoc,
+            s => s
                 .SetProperty(d => d.TrangThaiThanhToan, TrangThais.Cancelled)
                 .SetProperty(d => d.LyDoHuy, lyDo)
                 .SetProperty(d => d.DaHoanTien, hoanTien)
-                .SetProperty(d => d.GioHoanTien, gioHoanTien));
-        if (soDong == 0) throw ApiException.Conflict(DonVuaDoi); // tx chưa commit → tự rollback khi dispose
+                .SetProperty(d => d.GioHoanTien, gioHoanTien),
+            DonVuaDoi);
 
         if (phucVuDaDoc == TrangThaiPhucVus.Waiting) await HoanKho(id, now);
         await tx.CommitAsync();

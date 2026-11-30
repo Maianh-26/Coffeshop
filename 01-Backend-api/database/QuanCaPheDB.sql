@@ -118,7 +118,7 @@ CREATE TABLE DonHang (
     MaDonHang INT IDENTITY(1,1) PRIMARY KEY,
     MaNguoiDung INT NULL, -- NULL nếu khách tự order trên Tablet[cite: 1, 6]
     TongTien DECIMAL(18, 0) NOT NULL DEFAULT 0,
-    PhuongThucThanhToan VARCHAR(20) NULL, -- 'CASH', 'QR_TRANSFER'; NULL = khách chưa chọn (đơn chưa thu). Thu tiền luôn ghi hình thức thực thu[cite: 1]
+    PhuongThucThanhToan VARCHAR(20) NULL, -- 'CASH', 'QR_TRANSFER'; NULL = khách chưa chọn (đơn chưa thu). Thu tiền luôn ghi hình thức thực thu
     TrangThaiThanhToan VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'PAID', 'CANCELLED'[cite: 1]
     ThoiGianTao DATETIME NOT NULL CONSTRAINT DF_DonHang_ThoiGianTao DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())), -- giờ Việt Nam, không theo múi giờ máy chủ
     LyDoHuy NVARCHAR(255) NULL,   -- Quản lý hủy đơn[cite: 6]
@@ -214,7 +214,7 @@ CREATE TABLE LichSuKho (
     MaNguyenLieu INT NOT NULL,
     MaDonHang INT NULL,     -- NULL nếu nhập kho độc lập hoặc kiểm kê[cite: 6]
     MaNguoiDung INT NULL,   -- NULL nếu hệ thống tự sinh log trừ kho theo đơn[cite: 6]
-    LoaiGiaoDich NVARCHAR(50) NOT NULL, -- 'NhapHang', 'XuatHuy', 'TieuHaoTheoDon', 'HoanKhoHuyDon' (trả kho khi hủy đơn chưa pha)[cite: 6]
+    LoaiGiaoDich NVARCHAR(50) NOT NULL, -- 'NhapHang', 'XuatHuy', 'TieuHaoTheoDon', 'HoanKhoHuyDon' (trả kho khi hủy đơn chưa pha)
     SoLuongThayDoi DECIMAL(12, 2) NOT NULL, -- (+) khi nhập, (-) khi tiêu hao[cite: 6]
     ThoiGian DATETIME NOT NULL CONSTRAINT DF_LichSuKho_ThoiGian DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())), -- giờ Việt Nam
     GhiChu NVARCHAR(255) NULL,

@@ -396,7 +396,8 @@ Content-Type: application/json
   "trangThaiPhucVu": "SERVED"
 }
 
-### 8.13 Đơn 8: PREPARING → SERVED (số 18 được giải phóng, đơn khác dùng lại được)
+### 8.13 Đơn 8: PREPARING → SERVED (số 18 được giải phóng, đơn khác dùng lại được). Đơn PHẢI đã thu tiền (8.6) — chưa thu → 409
+###      "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ"
 PUT {{host}}/don-hang/8/trang-thai-phuc-vu
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
@@ -410,8 +411,8 @@ GET {{host}}/don-hang?trangThaiPhucVu=PREPARING
 Authorization: Bearer {{tokenNV}}
 
 ### ------------------------------------------------------------ SỬA MÓN, SẮP XẾP, TÌM KIẾM
-### 8.15 Sửa món đơn 9 (PENDING, chưa SERVED): thay TOÀN BỘ món, tổng tiền tính lại, giá KM theo giờ tạo đơn.
-###      phuongThucThanhToan = null → giữ nguyên. Đơn đã thanh toán / hủy / SERVED → 409; món hết → 422.
+### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại, giá KM theo giờ tạo đơn.
+###      phuongThucThanhToan = null → giữ nguyên. Đơn đã thanh toán / hủy / đã bắt đầu pha → 409; món hết → 422.
 PUT {{host}}/don-hang/9
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json

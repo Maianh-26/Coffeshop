@@ -597,7 +597,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Đơn hàng]
-      summary: Sửa món của đơn chưa thanh toán, chưa phục vụ (NhanVien, QuanLy)
+      summary: Sửa món của đơn chưa thanh toán, chưa bắt đầu pha (NhanVien, QuanLy)
       description: |
         Body **giống hệt** `POST /don-hang`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
         - Chỉ khi đơn `PENDING` và `trangThaiPhucVu = WAITING` (chưa bắt đầu pha — đơn đã pha đã bị trừ kho theo món cũ), ngược lại **409**.
@@ -621,11 +621,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Đơn đã thanh toán / đã hủy / đã phục vụ
+          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: { code: CONFLICT, message: 'Chỉ sửa được đơn chưa thanh toán, chưa hủy và chưa phục vụ' } }
+              example: { error: { code: CONFLICT, message: 'Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha' } }
         '422':
           description: Món ngừng bán / hết hàng / size không áp dụng / topping hết / thiếu nguyên liệu (giống POST /don-hang)
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -720,7 +720,7 @@ paths:
       summary: Hủy đơn — đơn đã PAID sẽ được ghi nhận hoàn tiền
       description: |
         Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
-        Cập nhật có điều kiện theo trạng thái thanh toán vừa đọc: đơn vừa được thu tiền / hủy ở máy khác giữa chừng → **409**
+        Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: đơn vừa được thu tiền / bắt đầu pha / hủy ở máy khác giữa chừng → **409**
         "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**.
         Kho: đơn đã bắt đầu pha → không cộng lại kho. Đơn Chờ phục vụ mà đã bị trừ kho (thu tiền trước khi pha theo luật cũ)
         → tự trả lại kho, ghi LichSuKho `HoanKhoHuyDon` (chủ quán Q4). Đơn đã phục vụ (SERVED) → **409**

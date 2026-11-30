@@ -32,20 +32,19 @@ GO
 
 -- 1. (P13) Trừ kho bù cho đơn chưa thu đã pha theo luật cũ (chỉ đơn chưa có dòng TieuHaoTheoDon → chạy lại không trừ lần hai)
 SET XACT_ABORT ON;
-DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
-DECLARE @Bu TABLE (MaDonHang INT, MaNguyenLieu INT, SoLuong DECIMAL(12, 2), PRIMARY KEY (MaDonHang, MaNguyenLieu));
+DECLARE @Bu TABLE (MaDonHang INT, MaNguyenLieu INT, SoLuong DECIMAL(12, 2), ThoiGianTao DATETIME, PRIMARY KEY (MaDonHang, MaNguyenLieu));
 
-INSERT INTO @Bu (MaDonHang, MaNguyenLieu, SoLuong)
-SELECT MaDonHang, MaNguyenLieu, SUM(SoLuong)
+INSERT INTO @Bu (MaDonHang, MaNguyenLieu, SoLuong, ThoiGianTao)
+SELECT MaDonHang, MaNguyenLieu, SUM(SoLuong), MAX(ThoiGianTao)
 FROM (
-    SELECT ctd.MaDonHang, ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong AS SoLuong
+    SELECT ctd.MaDonHang, ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong AS SoLuong, d.ThoiGianTao
     FROM DonHang d
     INNER JOIN ChiTietDonHang ctd ON ctd.MaDonHang = d.MaDonHang
     INNER JOIN CongThucMon ctm ON ctm.MaChiTietMon = ctd.MaChiTietMon
     WHERE d.TrangThaiThanhToan = 'PENDING' AND d.TrangThaiPhucVu IN ('PREPARING', 'SERVED')
       AND NOT EXISTS (SELECT 1 FROM LichSuKho l WHERE l.MaDonHang = d.MaDonHang AND l.LoaiGiaoDich = N'TieuHaoTheoDon')
     UNION ALL
-    SELECT ctd.MaDonHang, ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong
+    SELECT ctd.MaDonHang, ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong, d.ThoiGianTao
     FROM DonHang d
     INNER JOIN ChiTietDonHang ctd ON ctd.MaDonHang = d.MaDonHang
     INNER JOIN ChiTietDonHang_Topping ctt ON ctt.MaChiTietDon = ctd.MaChiTietDon
@@ -57,7 +56,8 @@ GROUP BY MaDonHang, MaNguyenLieu;
 
 BEGIN TRANSACTION;
 INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
-SELECT MaNguyenLieu, MaDonHang, NULL, N'TieuHaoTheoDon', -SoLuong, @Now,
+SELECT MaNguyenLieu, MaDonHang, NULL, N'TieuHaoTheoDon', -SoLuong,
+       ThoiGianTao,   -- giờ tạo đơn (không dồn mọi đơn tồn đọng vào hôm cài → dự báo kho 7 ngày không lệch)
        CONCAT(N'Trừ kho bù khi đổi luật trừ kho: đơn hàng #', MaDonHang, N' đã pha trước khi thu tiền')
 FROM @Bu;
 

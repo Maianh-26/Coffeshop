@@ -15,7 +15,10 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 │   ├── DongBoWebAdmin_20261118.sql ← Chạy cho DB đã tạo trước 18/11/2026 (số nhận món, trạng thái phục vụ…)
 │   ├── GioVietNam_20261128.sql   ← Chạy cho DB đã tạo trước 28/11/2026, SAU DongBoWebAdmin (mọi mốc giờ = giờ Việt Nam)
 │   ├── KhuyenMaiMon_20261129.sql ← Chạy cho DB đã tạo trước 29/11/2026 (bảng nối khuyến mãi – món, bỏ cột TenMon.MaKhuyenMai)
-│   └── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng, chuẩn hóa khoảng ngày 00:00 → 23:59:59
+│   ├── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng, chuẩn hóa khoảng ngày 00:00 → 23:59:59
+│   ├── ThuTienMotLan_20261130.sql      ← (30/11) thu tiền chỉ một lần (chuyển PAID có điều kiện)
+│   ├── HinhThucChuaChon_20261130.sql   ← (30/11) hình thức thanh toán được để trống (NULL) khi khách chưa chọn
+│   └── TruKhoLucPha_20261130.sql       ← (30/11) trừ kho lúc bắt đầu pha, thu tiền không trừ kho, tồn không âm — xem thứ tự cài bên dưới
 ├── Data/                         ← Entity ánh xạ 1-1 với các bảng + DbContext + dữ liệu mẫu
 ├── Dtos/                         ← JSON đầu vào / đầu ra (khớp openapi.yaml)
 ├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, gợi ý
@@ -55,6 +58,14 @@ sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\QuanCaPheDB.sql
 >
 > Rồi (bỏ giờ vàng: khuyến mãi theo giờ bị xóa, món về giá gốc; đơn cũ giữ giá đã lưu):
 > `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\BoGioVang_20261129.sql`
+>
+> **Đợt 30/11/2026 (luật đơn hàng mới — trừ kho lúc bắt đầu pha):** TẮT backend cũ, chạy lần lượt 3 script rồi mới chạy backend mới
+> (backend cũ còn gọi `sp_ThanhToanVaTruKho`, script thứ ba xóa thủ tục đó):
+> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\ThuTienMotLan_20261130.sql`
+> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\HinhThucChuaChon_20261130.sql`
+> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\TruKhoLucPha_20261130.sql`
+> Script cuối trừ kho bù một lần cho đơn chưa thu đã pha theo luật cũ; nếu còn nguyên liệu tồn âm thì nó liệt kê và CHƯA thêm
+> ràng buộc `CK_NguyenLieu_SoLuongTon` — nhập kho bù ở trang Kho rồi chạy lại script đó.
 >
 > ⚠️ Bảng `DonHang` có **index lọc**: mọi lệnh SQL tay ghi vào `DonHang` (UPDATE/INSERT/DELETE) phải chạy với
 > `SET QUOTED_IDENTIFIER ON`. `sqlcmd` mặc định là OFF → luôn thêm `-I`; SSMS mặc định ON nên không cần.
@@ -146,7 +157,8 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 | | `PATCH /topping/{id}/con-hang` · `GET /topping/{id}/cong-thuc` | 👤 | |
 | Khuyến mãi | `GET /khuyen-mai` · `GET /khuyen-mai/{id}` 🌐 · `POST`, `PUT`, `DELETE` 👑 | | KhuyenMai, KhuyenMai_Mon |
 | Đơn hàng | `POST /don-hang` | 🌐 | DonHang, ChiTietDonHang, ChiTietDonHang_Topping |
-| | `GET /don-hang` · `GET /don-hang/{id}` · `POST /don-hang/{id}/thanh-toan` | 👤 | + **sp_ThanhToan** / **sp_BatDauPhaVaTruKho** |
+| | `GET /don-hang` · `GET /don-hang/{id}` · `POST /don-hang/{id}/thanh-toan` | 👤 | + **sp_ThanhToan** (không trừ kho) |
+| | `PUT /don-hang/{id}/trang-thai-phuc-vu` (→ PREPARING trừ kho, → SERVED cần đã thu) | 👤 | + **sp_BatDauPhaVaTruKho** |
 | | `POST /don-hang/{id}/huy` | 👑 | |
 | | `PUT /don-hang/{id}/so-nhan-mon` · `PUT /don-hang/{id}/trang-thai-phuc-vu` | 👤 | DonHang.SoNhanMon, DonHang.TrangThaiPhucVu |
 | | `PUT /don-hang/{id}` (sửa món đơn chưa thu tiền) · `GET /don-hang?sapXep=&timKiem=` | 👤 | DonHang, ChiTietDonHang, ChiTietDonHang_Topping |
@@ -230,9 +242,9 @@ JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví 
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
 | **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
 | **Bắt đầu pha tự trừ kho** | `PUT /trang-thai-phuc-vu` → PREPARING gọi `EXEC sp_BatDauPhaVaTruKho` → trừ kho có điều kiện (thiếu → 422, tồn không âm, `CHECK (SoLuongTon >= 0)`) + ghi `LichSuKho (TieuHaoTheoDon)`. Thu tiền (`sp_ThanhToan`) không trừ kho, trả về cảnh báo nguyên liệu dưới mức tối thiểu. |
-| **Dự báo kho** | Tiêu hao TB/ngày = tổng `TieuHaoTheoDon` 7 ngày / 7; `soNgayConLai = soLuongTon / TB`. Sắp hết khi ≤ mức cảnh báo hoặc còn ≤ 2 ngày. |
+| **Dự báo kho** | Tiêu hao TB/ngày = tổng `TieuHaoTheoDon` (trừ phần `HoanKhoHuyDon` trả lại) 7 ngày / 7; `soNgayConLai = soLuongTon / TB`. Sắp hết khi ≤ mức cảnh báo hoặc còn ≤ 2 ngày. |
 | **Xóa mềm** | Xóa món/topping → `NgungBan = 1`; xóa nguyên liệu → `DangSuDung = 0` (giữ lịch sử đơn). |
-| **Hủy đơn** | Chỉ QuanLy. Đơn PAID bị hủy → `DaHoanTien = 1`, `GioHoanTien = now` (nguyên liệu đã pha không cộng lại kho). |
+| **Hủy đơn** | Chỉ QuanLy. Đơn PAID bị hủy → `DaHoanTien = 1`, `GioHoanTien = now`. Đơn đã bắt đầu pha: nguyên liệu không cộng lại kho. Đơn Chờ phục vụ đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → tự trả kho, ghi `LichSuKho (HoanKhoHuyDon)`. Đơn **SERVED không hủy được** (409). |
 
 ---
 
