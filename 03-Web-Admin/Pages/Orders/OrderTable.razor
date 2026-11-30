@@ -48,7 +48,9 @@
                 {
                     bool isNew = NewOrderIds.Contains(order.MaDonHang);
 
-                    <tr class="selectable @(SelectedId == order.MaDonHang ? "selected" : "") @(isNew ? "is-new" : "")"
+                    @* @key: mỗi đơn một dòng riêng → @ref luôn trỏ đúng dòng của đơn (không lệch sau khi chuyển trang — DH-42) *@
+                    <tr @key="order.MaDonHang"
+                        class="selectable @(SelectedId == order.MaDonHang ? "selected" : "") @(isNew ? "is-new" : "")"
                         @ref="rowRefs[order.MaDonHang]"
                         tabindex="0"
                         @onclick="() => OnSelect.InvokeAsync(order.MaDonHang)"

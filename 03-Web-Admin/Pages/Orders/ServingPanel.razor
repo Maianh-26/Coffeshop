@@ -22,7 +22,7 @@
                        value="@pickupInput"
                        @oninput="OnPickupInput"
                        @onkeydown="PickupKeyDown"
-                       disabled="@Busy" />
+                       readonly="@Busy" />   @* readonly (không disabled) lúc đang lưu → ô giữ con trỏ, gõ tiếp được ngay (DH-50) *@
 
                 <button type="button"
                         class="btn outline"
