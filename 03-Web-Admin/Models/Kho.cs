@@ -146,7 +146,7 @@ public class LichSuKho
     public int? MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }
 
-    /// <summary>"NhapHang" | "XuatHuy" | "TieuHaoTheoDon"</summary>
+    /// <summary>"NhapHang" | "XuatHuy" | "TieuHaoTheoDon" | "HoanKhoHuyDon"</summary>
     public string LoaiGiaoDich { get; set; } = "";
 
     /// <summary>Dương khi nhập, âm khi xuất / tiêu hao.</summary>
@@ -162,11 +162,15 @@ public static class LoaiGiaoDichKho
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
 
+    /// <summary>Trả lại kho khi hủy đơn đã bị trừ kho mà chưa pha (chủ quán Q4, P14).</summary>
+    public const string HoanKhoHuyDon = "HoanKhoHuyDon";
+
     public static string Label(string? loai) => loai switch
     {
         NhapHang => "Nhập hàng",
         XuatHuy => "Xuất hủy",
         TieuHaoTheoDon => "Tiêu hao theo đơn",
+        HoanKhoHuyDon => "Hoàn kho do hủy đơn",
         _ => loai ?? ""
     };
 
@@ -174,6 +178,7 @@ public static class LoaiGiaoDichKho
     {
         NhapHang => "green",
         XuatHuy => "red",
+        HoanKhoHuyDon => "blue",
         _ => "yellow"
     };
 }
