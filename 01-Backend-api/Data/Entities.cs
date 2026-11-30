@@ -97,7 +97,7 @@ public class DonHang
     public int MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }                // null: khách tự order trên tablet
     public decimal TongTien { get; set; }
-    public string PhuongThucThanhToan { get; set; } = "CASH";       // CASH | QR_TRANSFER
+    public string? PhuongThucThanhToan { get; set; }                // CASH | QR_TRANSFER; null = khách chưa chọn (đơn chưa thu)
     public string TrangThaiThanhToan { get; set; } = TrangThais.Pending; // PENDING | PAID | CANCELLED
     public DateTime ThoiGianTao { get; set; }
     public string? LyDoHuy { get; set; }

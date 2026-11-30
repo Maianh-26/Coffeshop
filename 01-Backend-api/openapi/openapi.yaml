@@ -522,6 +522,7 @@ paths:
         3. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) → thiếu thì trả **422 HET_NGUYEN_LIEU**.
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho).
+        6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
       security:
         - {}
         - bearerAuth: []
@@ -1247,7 +1248,7 @@ components:
         maNguoiDung: { type: integer, nullable: true, description: 'null = khách tự order trên tablet' }
         tenNhanVien: { type: string, nullable: true }
         tongTien: { type: number, example: 117000 }
-        phuongThucThanhToan: { $ref: '#/components/schemas/PhuongThucThanhToan' }
+        phuongThucThanhToan: { type: string, enum: [CASH, QR_TRANSFER], nullable: true, description: 'Đơn đã thu = hình thức thực thu. Đơn chưa thu = lựa chọn của khách lúc đặt; null = không chọn (không tự điền CASH)' }
         trangThaiThanhToan: { $ref: '#/components/schemas/TrangThaiThanhToan' }
         thoiGianTao: { type: string, format: date-time }
         lyDoHuy: { type: string, nullable: true }
@@ -1315,7 +1316,7 @@ components:
       properties:
         maDonHang: { type: integer }
         trangThaiThanhToan: { $ref: '#/components/schemas/TrangThaiThanhToan' }
-        phuongThucThanhToan: { $ref: '#/components/schemas/PhuongThucThanhToan' }
+        phuongThucThanhToan: { type: string, enum: [CASH, QR_TRANSFER], nullable: true, description: 'null = đơn chưa chọn hình thức (không tự điền CASH)' }
         tongTien: { type: number }
         soNhanMon: { type: integer, nullable: true }
         trangThaiPhucVu: { $ref: '#/components/schemas/TrangThaiPhucVu' }

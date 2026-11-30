@@ -35,7 +35,7 @@ public class DonHangService(AppDbContext db)
         var donHang = new DonHang
         {
             MaNguoiDung = maNhanVien,
-            PhuongThucThanhToan = req.PhuongThucThanhToan ?? "CASH",
+            PhuongThucThanhToan = req.PhuongThucThanhToan,   // không chọn → null (không tự điền CASH, để phân biệt với khách chọn tiền mặt)
             TrangThaiThanhToan = TrangThais.Pending,
             ThoiGianTao = now,
             ChiTiets = chiTiets,

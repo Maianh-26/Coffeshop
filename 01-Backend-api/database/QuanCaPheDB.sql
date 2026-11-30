@@ -118,7 +118,7 @@ CREATE TABLE DonHang (
     MaDonHang INT IDENTITY(1,1) PRIMARY KEY,
     MaNguoiDung INT NULL, -- NULL nếu khách tự order trên Tablet[cite: 1, 6]
     TongTien DECIMAL(18, 0) NOT NULL DEFAULT 0,
-    PhuongThucThanhToan VARCHAR(20) NOT NULL DEFAULT 'CASH', -- 'CASH', 'QR_TRANSFER'[cite: 1]
+    PhuongThucThanhToan VARCHAR(20) NULL, -- 'CASH', 'QR_TRANSFER'; NULL = khách chưa chọn (đơn chưa thu). Thu tiền luôn ghi hình thức thực thu[cite: 1]
     TrangThaiThanhToan VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'PAID', 'CANCELLED'[cite: 1]
     ThoiGianTao DATETIME NOT NULL CONSTRAINT DF_DonHang_ThoiGianTao DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())), -- giờ Việt Nam, không theo múi giờ máy chủ
     LyDoHuy NVARCHAR(255) NULL,   -- Quản lý hủy đơn[cite: 6]

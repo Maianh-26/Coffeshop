@@ -268,7 +268,7 @@ public record ChiTietDonDto(
 
 public record DonHangDto(
     int MaDonHang, int? MaNguoiDung, string? TenNhanVien, decimal TongTien,
-    string PhuongThucThanhToan, string TrangThaiThanhToan, DateTime ThoiGianTao,
+    string? PhuongThucThanhToan, string TrangThaiThanhToan, DateTime ThoiGianTao,
     string? LyDoHuy, bool DaHoanTien, DateTime? GioHoanTien,
     int? SoNhanMon, string TrangThaiPhucVu,
     DateTime? ThoiGianThanhToan, int? MaNguoiThu, string? TenNguoiThu,
@@ -324,7 +324,7 @@ public class DoiPhuongThucRequest
 
 /// <summary>GET /don-hang/{id}/trang-thai — thông tin rút gọn, công khai cho tablet hỏi định kỳ</summary>
 public record TrangThaiDonDto(
-    int MaDonHang, string TrangThaiThanhToan, string PhuongThucThanhToan, decimal TongTien, int? SoNhanMon, string TrangThaiPhucVu)
+    int MaDonHang, string TrangThaiThanhToan, string? PhuongThucThanhToan, decimal TongTien, int? SoNhanMon, string TrangThaiPhucVu)
 {
     public static TrangThaiDonDto Of(Data.DonHang d) =>
         new(d.MaDonHang, d.TrangThaiThanhToan, d.PhuongThucThanhToan, d.TongTien, d.SoNhanMon, d.TrangThaiPhucVu);

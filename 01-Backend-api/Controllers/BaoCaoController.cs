@@ -65,7 +65,8 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
             soDonHoanTien,
             doanhThu,
             soDonDaThu == 0 ? 0 : Math.Round(doanhThu / soDonDaThu, 0),
-            paid.GroupBy(x => x.PhuongThucThanhToan).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
+            // Đơn đã thu luôn có hình thức (thủ tục thu tiền ghi hình thức thực thu); null chỉ có ở đơn chưa thu
+            paid.GroupBy(x => x.PhuongThucThanhToan!).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
             paid.GroupBy(x => DateOnly.FromDateTime(x.Ngay)).OrderBy(g => g.Key)
                 .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList());
     }
