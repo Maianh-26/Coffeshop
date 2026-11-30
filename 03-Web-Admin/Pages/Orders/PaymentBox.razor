@@ -21,7 +21,7 @@
                        aria-label="@PhuongThucThanhToans.Label(m)"
                        checked="@(payMethod == m)"
                        @onchange="() => SelectPayMethod(m)" />
-                <Icon Name="@(m == PhuongThucThanhToans.Cash ? "coins" : "check")" Size="16" />
+                <Icon Name="@(m == PhuongThucThanhToans.Cash ? "coins" : "bank")" Size="16" />
                 @PhuongThucThanhToans.Label(m)
             </label>
         }
@@ -33,7 +33,7 @@
             disabled="@Paying"
             @ref="payButtonRef"
             @onclick="OpenConfirm">
-        <Icon Name="@(LaTienMat ? "coins" : "check")" Size="18" />
+        <Icon Name="@(LaTienMat ? "coins" : "bank")" Size="18" />
         @(Paying ? "Đang xác nhận…" : LaTienMat ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
     </button>
 </div>

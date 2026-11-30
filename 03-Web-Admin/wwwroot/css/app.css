@@ -3401,14 +3401,43 @@ fieldset.field {
         font-weight: 600;
     }
 
-.orders-page .serving-box,
-.orders-page .pay-box {
+.orders-page .serving-box {
     margin: 0;
     padding: 14px 0;
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
     background: none;
+}
+
+/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết */
+.orders-page .pay-box {
+    margin: 14px 0 0;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--action-warning);
+    border-radius: var(--r-md);
+    background: var(--surface-warm);
+    box-shadow: var(--shadow-sm);
+}
+
+    .orders-page .pay-box .pay-box-head span {
+        color: var(--muted);
+        font-size: var(--fs-sm);
+        font-weight: 600;
+    }
+
+    .orders-page .pay-box .pay-box-head strong {
+        color: var(--ink);
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+    }
+
+/* Câu hỏi lại trước khi ghi thu tiền */
+.pay-confirm-question {
+    margin: 0 0 4px;
+    font-size: var(--fs-lg);
+    line-height: 1.5;
 }
 
 /* Phiếu order: món, số lượng, giá thẳng cột */
@@ -3730,29 +3759,39 @@ fieldset.field {
     background: var(--orange);
 }
 
-/* Nút theo việc */
+/* Nút theo việc (5C.13): cùng cỡ, cùng độ đậm chữ. Hai bước phục vụ là nút nền nhạt (màu của trạng thái kế tiếp),
+   chỉ nút thu tiền là nút đặc — trong khung chi tiết chỉ có MỘT nút nổi bật nhất, không còn hai khối màu đậm tranh nhau */
+.btn.btn-act-prepare,
+.btn.btn-act-serve,
+.btn.btn-act-pay {
+    min-height: 44px;
+    border-width: 1.5px;
+    font-size: var(--fs-md);
+    font-weight: 700;
+}
+
 .btn.btn-act-prepare {
     border-color: var(--info);
-    background: var(--info);
-    color: var(--surface);
+    background: var(--info-bg);
+    color: var(--info);
 }
 
 .btn.btn-act-serve {
-    border-color: var(--action-success-line);
-    background: var(--action-success);
-    color: var(--surface);
+    border-color: var(--success);
+    background: var(--success-bg);
+    color: var(--success);
 }
 
 .btn.btn-act-pay {
     border-color: var(--action-warning-hover);
     background: var(--action-warning);
     color: var(--ink);
-    font-weight: 700;
 }
 
     .btn.btn-act-prepare:hover:not(:disabled),
     .btn.btn-act-serve:hover:not(:disabled) {
-        filter: brightness(0.92);
+        filter: brightness(0.95);
+        box-shadow: inset 0 0 0 1px currentColor;
     }
 
     /* Nút cam chữ tối: làm SÁNG hơn khi hover để chữ vẫn đủ tương phản */
@@ -4152,13 +4191,17 @@ fieldset.field {
         cursor: pointer;
     }
 
+    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền hổ phách bên dưới */
     .choice-picker-option.is-selected {
         z-index: 1;
         border-color: var(--coffee-700);
-        background: var(--coffee-100);
-        color: var(--coffee-800);
-        box-shadow: inset 0 0 0 1px var(--coffee-700);
+        background: var(--coffee-700);
+        color: var(--surface);
     }
+
+        .choice-picker-option.is-selected:hover {
+            background: var(--coffee-800);
+        }
 
     .choice-picker-option:focus-within {
         z-index: 2;
