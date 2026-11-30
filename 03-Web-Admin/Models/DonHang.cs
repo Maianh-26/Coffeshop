@@ -17,8 +17,8 @@ public class DonHang
 
     public decimal TongTien { get; set; }
 
-    /// <summary>"CASH" | "QR_TRANSFER"</summary>
-    public string PhuongThucThanhToan { get; set; } = PhuongThucThanhToans.Cash;
+    /// <summary>"CASH" | "QR_TRANSFER". Đơn chưa thu: lựa chọn của khách lúc đặt, null = chưa chọn.</summary>
+    public string? PhuongThucThanhToan { get; set; }
 
     /// <summary>"PENDING" | "PAID" | "CANCELLED"</summary>
     public string TrangThaiThanhToan { get; set; } = TrangThaiDon.Pending;
@@ -202,8 +202,8 @@ public static class PhuongThucThanhToans
 
     /// <summary>
     /// Hình thức thanh toán đã là sự thật chưa: chỉ khi đơn đã thu (PAID) hoặc đã thu rồi hoàn tiền.
-    /// Đơn chưa thu thì <c>PhuongThucThanhToan</c> chỉ là lựa chọn của khách lúc đặt — hoặc giá trị
-    /// backend tự điền "CASH" khi không chọn — nên không được hiển thị như hình thức đã trả.
+    /// Đơn chưa thu thì <c>PhuongThucThanhToan</c> chỉ là lựa chọn của khách lúc đặt (null = chưa chọn)
+    /// nên không được hiển thị như hình thức đã trả.
     /// </summary>
     public static bool DaChot(DonHang d) =>
         d.TrangThaiThanhToan == TrangThaiDon.Paid || (d.DaHuy && d.DaHoanTien);

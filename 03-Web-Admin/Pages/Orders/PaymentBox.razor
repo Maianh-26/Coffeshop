@@ -71,7 +71,7 @@
         if (Order.MaDonHang == shownOrderId) return;
 
         shownOrderId = Order.MaDonHang;
-        payMethod = Order.PhuongThucThanhToan;
+        payMethod = Order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;   // khách chưa chọn → gợi ý tiền mặt
         payError = null;
     }
 

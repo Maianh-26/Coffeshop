@@ -712,7 +712,7 @@ public partial class Orders : IDisposable
         if (edited)
         {
             Replace(saved);
-            if (selectedId == saved.MaDonHang) paymentBox?.ResetMethod(saved.PhuongThucThanhToan);
+            if (selectedId == saved.MaDonHang) paymentBox?.ResetMethod(saved.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash);
             ShowAlert($"Đã cập nhật đơn #{saved.MaDonHang} — tổng mới {OrderFormat.Money(saved.TongTien)}.", "success");
             return;
         }

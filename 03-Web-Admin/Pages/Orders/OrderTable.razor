@@ -84,7 +84,7 @@
 
                         <td>
                             <span class="status status-@PhuongThucThanhToans.Tone(order)">@PhuongThucThanhToans.ShortLabel(order)</span>
-                            @* Chưa thu: không hiện hình thức (chỉ là lựa chọn lúc đặt / mặc định CASH của backend) *@
+                            @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn) *@
                             @if (PhuongThucThanhToans.DaChot(order))
                             {
                                 <span class="muted pay-method">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>

@@ -247,7 +247,7 @@
     {
         if (EditOrder is { } order)
         {
-            paymentMethod = order.PhuongThucThanhToan;
+            paymentMethod = order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
             draftLines = (order.ChiTiet ?? []).Select(ToDraftLine).ToList();
         }
 
