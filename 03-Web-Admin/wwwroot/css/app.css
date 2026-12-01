@@ -3419,7 +3419,7 @@ fieldset.field {
     background: none;
 }
 
-/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết.
+/* Khối thu tiền (5C.13): thẻ riêng, viền vàng nâu bên trái (= chưa thu) → tách hẳn khỏi nền khung chi tiết.
    Nút xác nhận được xuống dòng (màn hẹp: "Xác nhận đã nhận chuyển khoản" không tràn khỏi thẻ); ô chọn không xuống dòng */
 .orders-page .pay-box .btn-act-pay.btn-large {
     min-width: 0;
@@ -3436,7 +3436,7 @@ fieldset.field {
     margin: 14px 0 0;
     padding: 14px;
     border: 1px solid var(--line-strong);
-    border-left: 4px solid var(--action-warning);
+    border-left: 4px solid var(--warning);
     border-radius: var(--r-md);
     background: var(--surface-warm);
     box-shadow: var(--shadow-sm);
@@ -3790,9 +3790,9 @@ fieldset.field {
 }
 
 .btn.btn-act-pay {
-    border-color: var(--action-warning-hover);
-    background: var(--action-warning);
-    color: var(--ink);
+    border-color: var(--action-success-line);
+    background: var(--action-success);
+    color: var(--surface);
 }
 
     .btn.btn-act-prepare:hover:not(:disabled),
@@ -3801,10 +3801,11 @@ fieldset.field {
         box-shadow: inset 0 0 0 1px currentColor;
     }
 
-    /* Nút cam chữ tối: làm SÁNG hơn khi hover để chữ vẫn đủ tương phản */
+    /* Nút thu tiền (01/12, góp ý chủ quán: cam chói, lại trùng nghĩa "đơn mới"): xanh lá đặc chữ trắng (5,13:1) —
+       màu của kết quả "Đã thu"; vẫn là nút đặc duy nhất trong khung chi tiết. Hover đậm hơn để chữ vẫn đủ tương phản */
     .btn.btn-act-pay:hover:not(:disabled) {
-        filter: brightness(1.06);
-        box-shadow: inset 0 0 0 2px var(--action-warning-hover);
+        background: var(--action-success-hover);
+        box-shadow: inset 0 0 0 1px var(--action-success-line);
     }
 
 /* Thanh tiến trình (chỉ để xem, không bấm được): mỗi bước là một vạch màu phía trên chữ, không khung / không nền
@@ -3902,7 +3903,7 @@ fieldset.field {
 
 /* [7] Bấm "Thu tiền trước" → nút thu tiền hiện viền rõ (kể cả khi bấm bằng chuột) */
 .btn.btn-act-pay:focus {
-    outline: 3px solid var(--warning);
+    outline: 3px solid var(--action-success-line);
     outline-offset: 2px;
 }
 
@@ -4206,7 +4207,7 @@ fieldset.field {
         cursor: pointer;
     }
 
-    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền hổ phách bên dưới */
+    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền xanh lá bên dưới */
     .choice-picker-option.is-selected {
         z-index: 1;
         border-color: var(--coffee-700);

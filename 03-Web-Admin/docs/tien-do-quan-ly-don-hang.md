@@ -31,7 +31,7 @@
 
 | Màu | Nghĩa |
 |---|---|
-| Cam đậm `--orange` #b2470f | Đơn mới (banner, vạch dòng, chip "Mới" chữ trắng). Đổi từ tím theo yêu cầu 12/11. Nút Thu tiền là hổ phách #d97706 chữ tối: khác tông, đã kiểm tra phân biệt được; mở đơn là mất chip "Mới" nên chip và nút Thu tiền của cùng một đơn không hiện cùng lúc. Muốn đổi màu khác chỉ sửa khối "Thông báo đơn mới" trong app.css |
+| Cam đậm `--orange` #b2470f | Đơn mới (banner, vạch dòng, chip "Mới" chữ trắng). Đổi từ tím theo yêu cầu 12/11. Nút Thu tiền **từ 01/12/2026 là xanh lá đặc `--action-success` chữ trắng (5,13:1)** — trước đó là hổ phách #d97706, người dùng thấy chói và trùng nghĩa cam = đơn mới; xanh lá = kết quả "Đã thu". Viền trái khối thu tiền là `--warning` (vàng nâu = chưa thu). Muốn đổi màu khác chỉ sửa khối "Thông báo đơn mới" trong app.css |
 | Vàng | Chờ phục vụ, Chưa thu |
 | Xanh dương | Đang chuẩn bị |
 | Xanh lá | Đã phục vụ, Đã thu |
@@ -46,7 +46,7 @@ Chuỗi và tông màu nằm một chỗ: `TrangThaiDon.Label`, `TrangThaiPhucVu
 - **Trạng thái phục vụ đi lần lượt, không nhảy cóc**: Chờ phục vụ → (nút xanh dương **Bắt đầu chuẩn bị**) → Đang chuẩn bị → (nút xanh lá **Xác nhận đã phục vụ**) → Đã phục vụ.
 - Bắt đầu chuẩn bị khi chưa có số → hộp hỏi lại "Nhập số nhận món" / "Vẫn bắt đầu (khách mang đi)". Đã gõ số mà chưa bấm Lưu thì lưu luôn rồi bắt đầu.
 - Phục vụ khi chưa thu tiền → hộp hỏi lại "Thu tiền trước" / "Vẫn xác nhận đã phục vụ".
-- **Thu tiền**: nút cam chữ tối (chữ trắng trên cam không đủ tương phản), **không có ô tiền khách đưa** (chủ quán chọn đơn giản), có link đổi tiền mặt ↔ chuyển khoản.
+- **Thu tiền**: nút xanh lá đặc chữ trắng (từ 01/12/2026; trước là cam chữ tối), **không có ô tiền khách đưa** (chủ quán chọn đơn giản), có link đổi tiền mặt ↔ chuyển khoản.
 - **Sửa đơn** (nút trên thanh công cụ): chỉ đơn chưa thu và chưa phục vụ. Dùng lại hộp thoại tạo đơn, gửi `PUT api/v1/don-hang/{id}`.
 - **In hóa đơn**: chỉ in hóa đơn khổ 80mm qua iframe ẩn (`appHelpers.printReceipt` trong `wwwroot/js/app.js`, mẫu `#receipt-source`), không in cả trang.
 - Bàn phím: đóng chi tiết thì focus về dòng vừa xem; đóng hộp Hủy đơn thì focus về nút Hủy đơn; bấm Xem thì focus vào tiêu đề chi tiết.
@@ -86,7 +86,7 @@ Người dùng đã được hỏi có ghi phần này vào tài liệu đề xu
 
 - **Tìm kiếm**: ô nhập (`searchText`) tách khỏi giá trị lọc (`search`, chỉ chữ số) nên gõ chữ không làm bảng chớp rỗng; `searchVersion` chặn lượt xử lý cũ ghi đè khi gõ nhanh; gợi ý nổi "Chỉ nhập số" (ẩn khi rời ô). Chỉ tìm **trong trang đang xem** (placeholder và chân bảng nói rõ).
 - **Nút Làm mới** (biểu tượng, thay chữ "Xóa lọc"): bỏ mọi lọc + tìm kiếm + sắp xếp, về trang 1, tải lại (không báo gì — 25/11). Chấm nâu khi đang lọc/tìm/sắp xếp; chỉ xoay khi người dùng bấm (lượt tự làm mới 3 giây không xoay).
-- **Đơn mới màu cam** `--orange` #b2470f (banner, vạch dòng, chip "Mới"), nút Xem không icon. Nút Thu tiền là hổ phách #d97706 chữ tối, khác tông. Điện thoại: chip "Mới" nằm dưới mã đơn để nhãn trạng thái không bị ép xuống dòng ở 375px.
+- **Đơn mới màu cam** `--orange` #b2470f (banner, vạch dòng, chip "Mới"), nút Xem không icon. Nút Thu tiền là xanh lá đặc (từ 01/12/2026), không dùng cam. Điện thoại: chip "Mới" nằm dưới mã đơn để nhãn trạng thái không bị ép xuống dòng ở 375px.
 
 ### 7.2. Lọc thời gian: 4 mốc nhanh + chọn khoảng ngày
 

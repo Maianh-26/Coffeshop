@@ -20,7 +20,7 @@
 | `OrderFormModal.razor` | Hộp Tạo đơn tại quầy / Sửa đơn |
 | `CancelOrderModal.razor` | Hộp Hủy đơn (chỉ Quản lý) |
 | `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn), in qua `appHelpers.printReceipt` |
-| `ActionResult.razor` | Dòng kết quả thao tác + khung cảnh báo kho |
+| `ActionResult.razor` | Dòng kết quả thao tác (bản sao ở đầu khung chi tiết chỉ hiện khi nói về đơn đang xem — 7.3) |
 
 Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`, `OrderFormModal`, `CancelOrderModal`) với `PageToken` của trang, rồi báo về trang qua `EventCallback` (`OnChanged`, `OnPaid`, `OnSaved`, `OnCancelled`, `OnConflict`). Các component còn lại chỉ vẽ.
 
@@ -36,13 +36,45 @@ Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`,
 |------|-------|-----------|
 | **Kho trừ lúc bấm "Bắt đầu chuẩn bị"** (Q3) | Thiếu nguyên liệu → khung đỏ liệt kê "Tên: cần a, còn b" dưới nút | `sp_BatDauPhaVaTruKho`; thiếu → 422 `HET_NGUYEN_LIEU`; tồn không bao giờ âm (`CHECK`) |
 | **Thu tiền không trừ kho**, chỉ ghi một lần (5C.1) | Hộp hỏi lại trước khi ghi (Q6) | `sp_ThanhToan` đổi PAID có điều kiện; lần thứ hai → 409 |
-| **Phải thu tiền trước khi "Đã phục vụ"** (Q5) | Nút khóa + dòng "Thu tiền trước khi xác nhận đã phục vụ." | 409 |
+| **Phải thu tiền trước khi "Đã phục vụ"** (Q5) | Nút khóa + dòng hướng dẫn thứ tự dưới khối phục vụ (7.3) | 409 |
 | **Đơn đã phục vụ không hủy được** (Q5) | Nút Hủy đơn khóa | 409 |
-| **Chỉ sửa đơn chưa thu và Chờ phục vụ** (P15) | Nút Sửa đơn khóa, title nói lý do | 409 |
+| **Chỉ sửa đơn chưa thu và Chờ phục vụ** (P15) | Nút Sửa đơn khóa, lý do hiện thành dòng chữ dưới nhóm nút (`ActionBlockedReason`, 7.3) | 409 |
 | Hủy đơn Chờ phục vụ đã bị trừ kho theo luật cũ → **tự trả kho** (Q4, P14) | Hộp hủy giải thích ảnh hưởng kho theo từng trường hợp | Lịch sử kho loại "Hoàn kho do hủy đơn" |
 | Hủy đơn đã thu → đánh dấu **hoàn tiền** | Khung đỏ trong hộp hủy | `DaHoanTien`, `GioHoanTien` |
 | Đơn khách chưa chọn hình thức → lưu **trống** (5C.10) | Khối thu tiền gợi ý Tiền mặt | `PhuongThucThanhToan = null` |
 | **Hủy đơn chỉ Quản lý** | Nút chỉ hiện với Quản lý | 403 với Nhân viên |
+
+### 3.1a. Thứ tự bấm các nút của khung chi tiết (phân tích 01/12/2026, việc 7.3)
+
+**Thứ tự đúng:** *thu tiền* và *bắt đầu chuẩn bị* làm **trước sau đều được**; **phải thu tiền xong** mới bấm *Xác nhận đã phục vụ*.
+Hai thứ tự hợp lệ: **thu → pha → phục vụ** (khách trả trước) và **pha → thu → phục vụ** (pha trước, thu khi đưa món).
+**Không có "thu tiền sau khi phục vụ"**: đơn Đã phục vụ luôn đã thu (backend chặn phục vụ khi chưa thu — Q5). Giao diện ghi rõ ngay dưới
+khối phục vụ của đơn chưa thu: Chờ phục vụ → "Thu tiền trước hay sau khi bắt đầu chuẩn bị đều được; phải thu tiền xong mới xác nhận
+đã phục vụ."; Đang chuẩn bị → "Thu tiền trước khi xác nhận đã phục vụ." (nút Đã phục vụ khóa, `aria-describedby` trỏ vào dòng này).
+
+**Bảng trạng thái** (thanh toán × phục vụ). Ô "—" là tổ hợp không thể có với luật hiện tại.
+
+| Thanh toán \ Phục vụ | Chờ phục vụ `WAITING` | Đang chuẩn bị `PREPARING` | Đã phục vụ `SERVED` |
+|---|---|---|---|
+| **Chưa thu `PENDING`** | **Bật:** Thu tiền, Bắt đầu chuẩn bị (chưa có số → hỏi lại), Lưu / Đổi số, Sửa đơn, Hủy đơn (QL), In. **Kho:** chưa trừ | **Bật:** Thu tiền, Đổi số, Hủy đơn (QL), In. **Khóa:** Đã phục vụ (chưa thu → 409), Sửa đơn (đã pha → 409). **Kho:** đã trừ lúc bắt đầu pha | — (phục vụ đòi đã thu). Dữ liệu cũ trước 30/11 nếu còn: khối Thu tiền vẫn hiện, thu được; kho đã trừ bù bằng script P13 |
+| **Đã thu `PAID`** | **Bật:** Bắt đầu chuẩn bị, Lưu / Đổi số, Hủy đơn (QL → cờ hoàn tiền), In. **Khóa:** Sửa đơn (đã thu → 409). Thu tiền không còn (thu lại → 409). **Kho:** chưa trừ (đơn trừ theo luật cũ thì hủy sẽ tự trả kho) | **Bật:** Xác nhận đã phục vụ, Đổi số, Hủy đơn (QL → hoàn tiền, kho **không** trả), In. **Khóa:** Sửa đơn. **Kho:** đã trừ | **Chỉ còn:** In hóa đơn. **Khóa:** Hủy đơn (409 "Đơn đã phục vụ, không hủy được"), Sửa đơn, số nhận món chỉ xem (đổi → 409), không lùi bước (409) |
+| **Đã hủy `CANCELLED`** | **Chỉ xem.** Khóa: In, Sửa, Hủy; không có khối thu tiền, khối phục vụ chỉ còn số nhận món (chỉ xem) (backend: thu, pha, đổi số → 409). Có cờ hoàn tiền nếu hủy sau khi thu. **Kho:** không đổi | **Chỉ xem**, như cột bên. **Kho:** giữ phần đã trừ (đã tiêu hao) | — (đơn đã phục vụ không hủy được) |
+
+"Hủy đơn (QL)": chỉ Quản lý thấy nút; Nhân viên gọi API → 403. Lý do khóa Sửa / Hủy hiện thành dòng chữ dưới nhóm nút (`ActionBlockedReason`).
+
+**Đã thử bằng backend thật (01/12, đơn #152–#165, món Bạc xỉu M):**
+
+| Thứ tự bấm | Kết quả |
+|---|---|
+| thu → pha → phục vụ | 200 · 200 · 200; kho trừ đúng 1 lần lúc pha |
+| pha → thu → phục vụ | 200 · 200 · 200; kho trừ lúc pha, thu không trừ thêm |
+| pha → phục vụ khi chưa thu | 409 "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ"; Sửa → 409; Hủy → 200, kho giữ phần đã trừ |
+| Chờ → phục vụ (bỏ bước) | 409 "Đơn chưa bắt đầu chuẩn bị…"; Sửa, đổi số vẫn 200 |
+| thu (chờ) → Sửa / Hủy | Sửa 409; Nhân viên hủy 403; Quản lý hủy 200 + hoàn tiền, kho không đổi; sau đó thu / pha / đổi số đều 409 |
+| đã phục vụ → thu lại / hủy / đổi số / lùi bước | đều 409 |
+| pha → thu → hủy | 200, hoàn tiền, kho không trả |
+
+Không thấy chỗ nào chạy sai luật đã chốt (Q3–Q5, P15).
 
 **Hai máy cùng thao tác một đơn:** backend cập nhật có điều kiện (`CapNhatCoDieuKien`) → chỉ một máy thắng, máy kia nhận 409. Web xử lý mọi 409 "đơn đổi ở máy khác" **một chỗ** — `Orders.OnConflict`: đóng hộp đang mở, hiện dòng đỏ "Đơn #N vừa được thay đổi ở máy khác…", tải lại đơn. Riêng số nhận món trùng thì báo ngay dưới ô số. Đã thử bằng `tests/du-lieu-mau/thu-dong-thoi.ps1` (5D.3, 5D.4).
 
@@ -56,7 +88,7 @@ Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`,
 │ [Còn 3 đơn chưa thu từ trước hôm nay…] (Stale…) ││ OrderSummary         │
 │ [Tìm số] [Thời gian▾] [Trạng thái▾] [TT▾] [↻]   ││ ServingPanel         │
 │ [+ Tạo đơn tại quầy] [Sửa đơn] [Hủy đơn]        ││ PaymentBox (chưa thu)│
-│ ActionResult (dòng kết quả + cảnh báo kho)      ││ [In hóa đơn]         │
+│ ActionResult (dòng kết quả thao tác)            ││ [In hóa đơn]         │
 │ OrderTable — 20 đơn / trang                     ││                      │
 └─────────────────────────────────────────────────┘└──────────────────────┘
 ```
@@ -105,7 +137,7 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 | Bắt đầu chuẩn bị | Chờ phục vụ, chưa hủy | Đang chuẩn bị + **trừ kho**; thiếu nguyên liệu → danh sách thiếu (`ShortageReader`), đơn giữ nguyên |
 | Xác nhận đã phục vụ | Đang chuẩn bị; **khóa** nếu chưa thu | Đã phục vụ |
 
-**Thu tiền** (đơn chưa thu, chưa hủy): `PaymentBox` cho chọn Tiền mặt / Chuyển khoản (mặc định = lựa chọn của khách, chưa chọn → gợi ý Tiền mặt) → `OpenPayConfirm` mở `PayConfirmModal` ("Xác nhận đã thu X tiền mặt…?" / "Đã kiểm tra tài khoản nhận được X…?") → `POST don-hang/{id}/thanh-toan` → `OnPaid`: dòng kết quả + khung vàng các nguyên liệu đang ở / dưới mức cảnh báo (`canhBaoKho` của backend). Không có ô "tiền khách đưa".
+**Thu tiền** (đơn chưa thu, chưa hủy): `PaymentBox` cho chọn Tiền mặt / Chuyển khoản (mặc định = lựa chọn của khách, chưa chọn → gợi ý Tiền mặt) → `OpenPayConfirm` mở `PayConfirmModal` ("Xác nhận đã thu X tiền mặt…?" / "Đã kiểm tra tài khoản nhận được X…?") → `POST don-hang/{id}/thanh-toan` → `OnPaid`: dòng kết quả. Không còn khung cảnh báo kho (chủ quán P19, 01/12 — thu tiền không trừ kho; API vẫn trả `canhBaoKho`, web bỏ qua). Không có ô "tiền khách đưa".
 
 **In hóa đơn** (`PrintReceipt` → `OrderReceipt.PrintAsync` → JS `appHelpers.printReceipt`): dựng hóa đơn trong iframe ẩn đúng khổ giấy (`Receipt:PaperWidthMm` = 80 hoặc 58 trong `wwwroot/appsettings.json`) rồi mở hộp thoại in. Luôn tiêu đề **"HÓA ĐƠN THANH TOÁN"** (cả đơn chưa thu); bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; tổng + số tiền bằng chữ (`DocSoTien`); hình thức chỉ in khi đã thu; không in tên nhân viên. Header / footer của trình duyệt tắt bằng `@page { margin: 0 }`.
 
