@@ -54,7 +54,7 @@ DB thử còn schema cũ (`sp_ThanhToanVaTruKho`), đã có 3 index kho cũ + `I
 
 | Mã | Việc | Phía | Đổi chức năng? | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|
-| T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | Chưa làm |
+| T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | **Xong 01/12**: mốc ở `01-Backend-api/docs/do-hieu-nang/README.md` (Đợt 3), `ket-qua-moc-20261201.tsv`; đối soát kho KHỚP, báo cáo 30/11 = API |
 | T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | Chưa làm |
 | T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | Chưa làm |
 | T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1, T1.2 | **Cần người dùng cho phép lúc chạy** |
