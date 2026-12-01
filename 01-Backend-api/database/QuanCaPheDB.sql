@@ -232,6 +232,42 @@ CREATE NONCLUSTERED INDEX IX_LichSuKho_ThoiGian ON LichSuKho (ThoiGian);        
 GO
 
 -- ----------------------------------------------------------------------------
+-- BÁO CÁO: indexed view giữ sẵn tổng theo NGÀY THU TIỀN (luật Q7), SQL Server tự cập nhật khi thu tiền / sửa món.
+-- Đọc bằng WITH (NOEXPAND). Mọi phiên ghi DonHang / ChiTietDonHang / ChiTietDonHang_Topping phải bật QUOTED_IDENTIFIER,
+-- ANSI_NULLS, ANSI_WARNINGS (EF đã bật; sqlcmd cần -I). Xem database/ToiUuDuLieuLon_20261201.sql (T3.1).
+-- ----------------------------------------------------------------------------
+CREATE VIEW dbo.vw_BC_DoanhThuGio WITH SCHEMABINDING AS            -- doanh thu + giờ cao điểm
+SELECT CAST(ThoiGianThanhToan AS date) AS Ngay, DATEPART(HOUR, ThoiGianThanhToan) AS Gio, PhuongThucThanhToan,
+       COUNT_BIG(*) AS SoDon, SUM(TongTien) AS TongTien
+FROM dbo.DonHang
+WHERE ThoiGianThanhToan IS NOT NULL
+GROUP BY CAST(ThoiGianThanhToan AS date), DATEPART(HOUR, ThoiGianThanhToan), PhuongThucThanhToan;
+GO
+CREATE UNIQUE CLUSTERED INDEX CX_vw_BC_DoanhThuGio ON dbo.vw_BC_DoanhThuGio (Ngay, Gio, PhuongThucThanhToan);
+GO
+CREATE VIEW dbo.vw_BC_MonNgay WITH SCHEMABINDING AS                -- món bán chạy (theo món - size)
+SELECT CAST(d.ThoiGianThanhToan AS date) AS Ngay, ct.MaChiTietMon,
+       COUNT_BIG(*) AS SoDong, SUM(ct.SoLuong) AS SoLuong, SUM(ct.DonGiaBan * ct.SoLuong) AS DoanhThu
+FROM dbo.DonHang d
+JOIN dbo.ChiTietDonHang ct ON ct.MaDonHang = d.MaDonHang
+WHERE d.ThoiGianThanhToan IS NOT NULL
+GROUP BY CAST(d.ThoiGianThanhToan AS date), ct.MaChiTietMon;
+GO
+CREATE UNIQUE CLUSTERED INDEX CX_vw_BC_MonNgay ON dbo.vw_BC_MonNgay (Ngay, MaChiTietMon);
+GO
+CREATE VIEW dbo.vw_BC_ToppingNgay WITH SCHEMABINDING AS            -- topping bán chạy + tiền topping theo món
+SELECT CAST(d.ThoiGianThanhToan AS date) AS Ngay, t.MaTopping, ct.MaChiTietMon,
+       COUNT_BIG(*) AS SoDong, SUM(ct.SoLuong) AS SoLy, SUM(t.DonGiaTopping * ct.SoLuong) AS DoanhThu
+FROM dbo.DonHang d
+JOIN dbo.ChiTietDonHang ct ON ct.MaDonHang = d.MaDonHang
+JOIN dbo.ChiTietDonHang_Topping t ON t.MaChiTietDon = ct.MaChiTietDon
+WHERE d.ThoiGianThanhToan IS NOT NULL
+GROUP BY CAST(d.ThoiGianThanhToan AS date), t.MaTopping, ct.MaChiTietMon;
+GO
+CREATE UNIQUE CLUSTERED INDEX CX_vw_BC_ToppingNgay ON dbo.vw_BC_ToppingNgay (Ngay, MaTopping, MaChiTietMon);
+GO
+
+-- ----------------------------------------------------------------------------
 -- THU TIỀN: chuyển PAID, ghi hình thức + giờ + người thu tiền. KHÔNG trừ kho (chủ quán Q3: kho trừ lúc bắt đầu pha).
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_ThanhToan
@@ -252,7 +288,11 @@ BEGIN
         PhuongThucThanhToan = @PhuongThucThanhToan,
         ThoiGianThanhToan = @Now,
         MaNguoiThu = @MaNguoiThu
-    WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
+    WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING'
+    -- Câu này còn cập nhật 3 indexed view báo cáo (vw_BC_*). Không có gợi ý, SQL Server nối TOÀN BỘ ChiTietDonHang ×
+    -- ChiTietDonHang_Topping rồi mới lọc 1 đơn (~2,6 s / lần thu trên 1 năm dữ liệu); LOOP JOIN → đi thẳng từ đơn tới
+    -- vài dòng của nó (~2 ms). Đúng cho mọi trường hợp vì chỉ cập nhật đúng 1 đơn. Xem ToiUuDuLieuLon_20261201.sql (T3.1).
+    OPTION (LOOP JOIN);
 
     IF @@ROWCOUNT = 0
         THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
