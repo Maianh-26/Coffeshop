@@ -62,7 +62,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T2.2 | Lịch sử kho: câu đếm lập plan riêng mỗi lần (Q-8 = A) | API | Không | T1.1 | **Xong 01/12**: interceptor `OPTION (RECOMPILE)`; 1 năm trang 1 (mở sau Hôm nay) 1.250 → 250 ms, Hôm nay +~8 ms; JSON khớp 7/7 |
 | T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
 | T3.2 | Báo cáo đọc view cho ngày trọn vẹn | API | Không | T3.1 | Chưa làm (Q-1 đã duyệt 01/12) |
-| T4.1 | Request dò đơn mới chỉ lọc 2 ngày gần nhất | Web | Không | — | Chưa làm |
+| T4.1 | Request dò đơn mới chỉ lọc từ hôm qua (lùi xa hơn nếu còn đơn "Mới" cũ hơn) | Web | Không | — | **Xong 01/12**: dò 259 → 17 ms (DB thử); thử trình duyệt: đơn mới hiện ngay, hủy ở máy khác thì mất nhãn |
 | T5 | Đo lại toàn bộ, cập nhật tài liệu | Script đo + docs | Không | Tất cả | Chưa làm |
 
 Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) T3.1 → T3.2 → T5 → T1.3 (gom một lần chạy lên DB thật, hoặc chạy sớm sau T1.2 nếu người dùng muốn).
@@ -171,6 +171,8 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 - **Làm:** một hàm duy nhất tính mốc cửa sổ, gọi lại mỗi lượt (không phải hằng số): `tuNgay = min(đầu ngày hôm qua, ThoiGianTao nhỏ nhất trong newOrderCache)`. Như vậy mọi đơn "Mới" luôn nằm trong cửa sổ → kết quả giống hệt request không lọc. Dùng cho cả 2 chỗ gọi dò; nhánh dùng lại "trang 1 không lọc" giữ nguyên. Không đổi API. Lấy "hôm qua" theo `GioViet.Now` như các bộ lọc khác (đồng hồ máy khách lệch > 1 ngày mới ảnh hưởng — ghi chú trong code).
 - **Đối soát:** kịch bản `kich-ban-don-hang.md` phần đơn mới (thông báo nổi, âm báo, nhãn "Mới", mở trang khi hôm nay chưa có đơn, qua nửa đêm, **đơn "Mới" bị hủy ở máy khác thì mất nhãn**) giống hệt trước.
 - **Số đích:** request dò ≤ 20 ms phía API trên DB thử.
+- **Kết quả (01/12):** `Orders.razor.cs` thêm `ScanNewest` + `ScanFrom`, cả 2 chỗ dò dùng chung. Số đo API trên DB thử (T0.1): không lọc 259 ms → lọc từ hôm qua **17 ms**. Build 0 cảnh báo, 183 test qua. Thử trên trình duyệt (CSDL kiểm thử): request gửi `tuNgay` = 00:00 hôm qua; tablet đặt đơn → banner "Đơn mới #N" + nhãn Mới ngay; máy khác hủy đơn → banner và nhãn mất; console không lỗi. Trường hợp đơn "Mới" cũ hơn 2 ngày (để trang mở qua 2 lần nửa đêm) không dựng được trên máy thử — kiểm bằng đọc code / review.
+- **Ghi chú review T4.1:** (a) kẽ hở lý thuyết: tab ngừng dò > 1 ngày (máy ngủ / mất mạng) mà có đơn tablet tạo trong lúc đó và cũ hơn 00:00 hôm qua → bản cũ còn báo nếu đơn nằm trong 30 đơn mới nhất, bản mới không báo; chấp nhận. (b) **Lỗi có sẵn, ngoài T4.1 (Sổ việc phát sinh):** nhánh dùng lại trang chính (`pageCoversNew`, lọc "Hôm nay", trang < 20 đơn) không làm mới bản lưu của đơn "Mới" từ hôm qua → đơn đó bị hủy ở máy khác thì nhãn "Mới" chưa mất tới lượt dò riêng sau. Không tự sửa; hỏi khi rà Module Đơn hàng.
 
 ### T5 — Đo lại và cập nhật tài liệu
 - Chạy lại toàn bộ `do-api.sh` + kịch bản quán đông (có bước **bắt đầu pha** và **thu tiền** song song với dashboard năm).
