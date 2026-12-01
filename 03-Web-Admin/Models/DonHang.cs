@@ -126,16 +126,7 @@ public class ThanhToanResponse
 {
     public DonHang DonHang { get; set; } = new();
     public decimal TienThua { get; set; }
-    public List<CanhBaoKho> CanhBaoKho { get; set; } = [];
-}
-
-public class CanhBaoKho
-{
-    public int MaNguyenLieu { get; set; }
-    public string TenNguyenLieu { get; set; } = "";
-    public decimal SoLuongTon { get; set; }
-    public decimal MucCanhBaoToiThieu { get; set; }
-    public string DonViTinh { get; set; } = "";
+    // API còn trả "canhBaoKho" (nguyên liệu sắp hết) — web bỏ qua theo chủ quán P19 (01/12): xem sắp hết ở trang Kho
 }
 
 /// <summary>POST api/v1/don-hang/{id}/huy (chỉ QuanLy)</summary>

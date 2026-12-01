@@ -42,10 +42,11 @@
 
                     <button class="btn outline"
                             disabled="@(selectedOrder is not { CoTheSua: true })"
+                            aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
                             title="@(selectedOrder switch
                                    {
                                        null => "Chọn một đơn để sửa",
-                                       { CoTheSua: false } => "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha",
+                                       { CoTheSua: false } => "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị",
                                        _ => "Sửa món trong đơn đang chọn"
                                    })"
                             @onclick="OpenEditOrder">
@@ -60,6 +61,7 @@
                         <button class="btn danger-outline"
                                 @ref="cancelButtonRef"
                                 disabled="@(!CoTheHuy)"
+                                aria-describedby="@(selectedOrder is not null && !CoTheHuy ? "order-action-reason" : null)"
                                 title="@(selectedOrder is { PhucVu: TrangThaiPhucVus.Served, DaHuy: false } ? "Đơn đã phục vụ, không hủy được" : null)"
                                 @onclick="OpenCancelOrder">
 
@@ -73,10 +75,16 @@
 
             </div>
 
+            @* Lý do nút đang khóa — chữ nhìn thấy được (điện thoại, bàn phím), không chỉ nằm trong title *@
+            @if (ActionBlockedReason is { } reason)
+            {
+                <p id="order-action-reason" class="muted action-reason">@reason</p>
+            }
+
             @* Kết quả thao tác — cùng kiểu các trang quản lý khác: một dòng ngay dưới nhóm nút, không nổi, không tự ẩn;
                thao tác kế tiếp / Làm mới thay hoặc xóa nó. Bấm Làm mới KHÔNG báo gì (yêu cầu chủ quán).
                Màn ≤1000px đang mở khung chi tiết (khung nằm dưới danh sách): hiện ở đầu khung chi tiết thay vì ở đây (CSS). *@
-            <div class="action-result action-result-list"><ActionResult Message="@alertMessage" Type="@alertType" Warnings="stockWarnings" /></div>
+            <div class="action-result action-result-list"><ActionResult Message="@alertMessage" Type="@alertType" /></div>
 
         </section>
 
@@ -129,8 +137,8 @@
                 </button>
             </div>
 
-            @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) *@
-            <div class="action-result action-result-detail"><ActionResult Message="@alertMessage" Type="@alertType" Warnings="stockWarnings" /></div>
+            @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
+            <div class="action-result action-result-detail"><ActionResult Message="@DetailAlert(detail)" Type="@alertType" /></div>
 
             <OrderSummary Order="detail" />
 

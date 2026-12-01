@@ -268,6 +268,18 @@ Content-Type: application/json
   "ngayKetThuc": "2026-10-21T23:59:59"
 }
 
+### Gửi giờ bất kỳ → backend lưu ngày bắt đầu 00:00:00, ngày kết thúc 23:59:59 (áp cả ngày)
+POST {{host}}/khuyen-mai
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "code": "SALE1111",
+  "phanTramGiam": 11,
+  "ngayBatDau": "2026-11-11T09:30:00",
+  "ngayKetThuc": "2026-11-11T09:30:00"
+}
+
 ### ============================================================ 8. ĐẶT MÓN → THANH TOÁN
 ### 8.1 Khách tự order trên tablet (KHÔNG cần token) — maChiTietMon lấy từ GET /mon
 POST {{host}}/don-hang

@@ -28,7 +28,7 @@ Phải khớp **từng ký tự** (dấu tiếng Việt) giữa trang, model và
 - Đơn (chuỗi của backend, khai báo một chỗ trong `TrangThaiDon`): `PENDING`, `PAID`, `CANCELLED` — trang chỉ hiển thị qua `TrangThaiDon.Label`
 - Phương thức thanh toán (`PhuongThucThanhToans`): `CASH`, `QR_TRANSFER`
 - Món: `Đang bán`, `Ngừng bán`; topping: `Đang phục vụ`, `Tạm hết`, `Ngừng bán`; loại: `Size`, `Topping`
-- Lịch sử kho (`LoaiGiaoDichKho`): `NhapHang`, `XuatHuy`, `TieuHaoTheoDon`; vai trò (`Roles`): `QuanLy`, `NhanVien`
+- Lịch sử kho (`LoaiGiaoDichKho`): `NhapHang`, `XuatHuy`, `TieuHaoTheoDon`, `HoanKhoHuyDon`; vai trò (`Roles`): `QuanLy`, `NhanVien`
 Chuỗi mới hoặc gõ khác → báo lỗi.
 
 ### C. Mẫu Blazor

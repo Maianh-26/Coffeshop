@@ -1236,8 +1236,8 @@ components:
       properties:
         code: { type: string, pattern: '^[A-Za-z0-9_-]{3,20}$' }
         phanTramGiam: { type: number, minimum: 0.01, maximum: 100 }
-        ngayBatDau: { type: string, format: date-time }
-        ngayKetThuc: { type: string, format: date-time }
+        ngayBatDau: { type: string, format: date-time, description: 'Gửi giờ Việt Nam không kèm múi giờ (kèm múi thì được đổi về giờ Việt Nam). Chỉ lấy phần ngày — backend lưu 00:00:00 của ngày này' }
+        ngayKetThuc: { type: string, format: date-time, description: 'Chỉ lấy phần ngày — backend lưu 23:59:59 của ngày này (áp hết ngày). Ngày kết thúc trước ngày bắt đầu → 400' }
         maTenMons: { type: array, items: { type: integer }, description: 'Danh sách món áp dụng (bảng nối KhuyenMai_Mon); một món nằm được trong nhiều khuyến mãi khác ngày. Không gửi = giữ nguyên' }
 
     # ---------------------------------------------------------- DonHang

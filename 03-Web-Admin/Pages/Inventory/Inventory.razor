@@ -336,7 +336,7 @@
                                 </td>
 
                                 <td>@(item.MaDonHang is { } don ? $"#{don}" : "—")</td>
-                                <td>@(item.GhiChu ?? "—")</td>
+                                <td class="history-note">@(item.GhiChu ?? "—")</td>
                             </tr>
                         }
                     }
@@ -525,7 +525,8 @@
 
             <div class="modal-footer">
                 <button class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                <button class="btn danger" disabled="@saving" @onclick="Delete">
+                @* Bị chặn (409) thì khóa nút: bấm lại chỉ ra cùng lỗi — sửa công thức rồi xóa lại. Lỗi mạng vẫn bấm lại được *@
+                <button class="btn danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
             </div>

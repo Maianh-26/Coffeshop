@@ -66,6 +66,9 @@ public partial class Inventory : IDisposable
     private bool refreshing;
     private bool saving;
     private string? error;
+
+    /// <summary>Hộp Xóa bị backend chặn (409: nguyên liệu còn trong công thức) — bấm lại chỉ ra cùng lỗi nên khóa nút.</summary>
+    private bool deleteBlocked;
     private string? loadError;
     private string? message;
 
@@ -457,6 +460,7 @@ public partial class Inventory : IDisposable
 
         error = null;
         message = null;
+        deleteBlocked = false;
         dialog = "delete";
     }
 
@@ -500,6 +504,7 @@ public partial class Inventory : IDisposable
         catch (ApiException ex)
         {
             error = ex.Message;
+            deleteBlocked = dialog == "delete" && ex.Status == 409;
         }
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {

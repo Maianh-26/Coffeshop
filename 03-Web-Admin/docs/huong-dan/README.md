@@ -12,7 +12,10 @@ Bộ tài liệu này giúp trả lời nhanh câu hỏi kiểu **"Nút này em 
 | 2 | [02-tong-quan.md](02-tong-quan.md) | Tổng quan (bộ lọc ngày, doanh thu thuần, biểu đồ, xuất Excel) | ✅ |
 | 3 | [03-don-hang.md](03-don-hang.md) | Đơn hàng (lọc, số nhận món, phục vụ, thu tiền, in, tạo/sửa/hủy, Tablet) — viết lại 01/12/2026 | ✅ |
 | 4 | [04-mon.md](04-mon.md) | Món (Món / Danh mục / Topping, giá + công thức theo size) | ✅ |
-| 5–11 | *(sẽ viết tiếp)* | Kho nguyên liệu, Khuyến mãi, Tài khoản, Khung trang (sidebar/header), CSS & giao diện | ⏳ |
+| 5 | [05-kho.md](05-kho.md) | Kho nguyên liệu (nguyên liệu, nhập / xuất hủy, lịch sử kho) — viết 01/12/2026 | ✅ |
+| 6 | [06-khuyen-mai.md](06-khuyen-mai.md) | Khuyến mãi (theo ngày, mỗi ngày một khuyến mãi, món áp dụng) — viết 01/12/2026 | ✅ |
+| 7 | [07-tai-khoan.md](07-tai-khoan.md) | Tài khoản (thêm / sửa / xóa, mở khóa, đặt lại mật khẩu) — viết 01/12/2026 | ✅ |
+| 8–9 | *(chưa viết)* | Khung trang (sidebar/header), CSS & giao diện | ⏳ |
 
 ---
 
@@ -33,7 +36,6 @@ Trình duyệt (Blazor WASM)
 - **`Program.cs`** đăng ký mọi service (dòng 56–66) và tạo `HttpClient` gọi backend tại `Api:BaseUrl` (`wwwroot/appsettings.json`).
 - **Bấm nút** trong `.razor` → gọi **hàm C#** (cùng tên trong `@code` hoặc `.razor.cs`) → (nếu có) gọi **Service** → **HttpClient** → `AuthHeaderHandler` → **backend thật**.
 
-> ⚠️ Hiện tại **chỉ luồng Đăng nhập** thật sự gọi Service → API.
 > Từ 24/11/2026 mọi trang đều gọi Service → backend thật (đã bỏ dữ liệu mẫu trong trang và API giả). Tài liệu nào còn nhắc "dữ liệu mẫu" là viết cho bản cũ — tra lại theo tên hàm.
 
 ---
@@ -55,8 +57,11 @@ URL `/orders` → tìm `@page "/orders"` → ra `Pages/Orders/Orders.razor`. B�
 |-----|----------------|-----------|-------|
 | `/login` | `Pages/Authentication/Login.razor` | `Login.razor.cs` | Ai cũng vào |
 | `/` | `Pages/Dashboard/Dashboard.razor` | `Dashboard.razor.cs` | Admin |
-| `/orders` | `Pages/Orders/Orders.razor` | khối `@code` trong cùng file (từ dòng 789) | Admin + Nhân viên |
+| `/orders` | `Pages/Orders/Orders.razor` | `Orders.razor.cs` + các component trong `Pages/Orders/` | Admin + Nhân viên |
 | `/products` | `Pages/Products/Products.razor` | `Products.razor.cs` | Admin |
+| `/inventory` | `Pages/Inventory/Inventory.razor` | `Inventory.razor.cs` | Admin |
+| `/promotions` | `Pages/Promotions/Promotions.razor` | khối `@code` trong cùng file | Admin |
+| `/accounts` | `Pages/Accounts/Accounts.razor` | khối `@code` trong cùng file | Admin |
 
 ### Cách 3 — Tìm theo giao diện (CSS)
 Chuột phải vào phần tử trên trình duyệt → **Inspect** (F12) → xem `class`, ví dụ `class="stat-card"` → tìm `.stat-card` trong `wwwroot/css/app.css`. Toàn bộ CSS nằm trong **một file** này (không có file `.razor.css`).

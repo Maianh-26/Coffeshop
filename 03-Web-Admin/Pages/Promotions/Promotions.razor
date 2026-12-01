@@ -111,7 +111,8 @@
                             @onkeydown="e => SelectKey(e, item.MaKhuyenMai)">
 
                             <td>
-                                <strong>@item.Code</strong>
+                                @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
+                                <strong>@foreach (var part in CodeParts(item.Code)){@part<wbr />}</strong>
                                 @* Màn hình hẹp: cột ngày / số món bị ẩn → hiện gọn dưới mã *@
                                 <span class="stock-sub sub-dates">@item.NgayBatDau.ToString("dd/MM") – @item.NgayKetThuc.ToString("dd/MM/yyyy")</span>
                                 <span class="stock-sub sub-count">@item.SoMonApDung món</span>
@@ -588,6 +589,10 @@
 
         await LoadProducts(source.MaTenMons);
     }
+
+    /// <summary>Tách mã khuyến mãi sau mỗi dấu _ / - để chèn chỗ xuống dòng (giữ nguyên dấu).</summary>
+    private static IEnumerable<string> CodeParts(string code) =>
+        System.Text.RegularExpressions.Regex.Split(code, "(?<=[_-])").Where(p => p.Length > 0);
 
     private static string GroupTitle(Mon mon) =>
         string.IsNullOrWhiteSpace(mon.TenDanhMuc) ? "Chưa có danh mục" : mon.TenDanhMuc;

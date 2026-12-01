@@ -17,4 +17,7 @@ public static class GioViet
 
     /// <summary>Đổi một mốc UTC sang giờ Việt Nam.</summary>
     public static DateTime TuUtc(DateTime utc) => DateTime.SpecifyKind(utc + LechUtc, DateTimeKind.Unspecified);
+
+    /// <summary>Mốc client gửi lên → giờ Việt Nam: không kèm múi giờ thì giữ nguyên, kèm múi (Z, +07:00…) thì đổi về giờ Việt Nam.</summary>
+    public static DateTime TuClient(DateTime d) => d.Kind == DateTimeKind.Unspecified ? d : TuUtc(d.ToUniversalTime());
 }

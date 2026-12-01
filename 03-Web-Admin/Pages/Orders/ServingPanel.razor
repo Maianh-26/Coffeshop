@@ -133,9 +133,15 @@
             </div>
         }
 
-        @if (Order.PhucVu == TrangThaiPhucVus.Preparing && ChuaThu)
+        @* Thứ tự thao tác (Q3, Q5): thu tiền và bắt đầu chuẩn bị làm trước sau đều được; phải thu xong mới xác nhận đã phục vụ.
+           Đơn đã phục vụ luôn đã thu, nên không có trường hợp "thu tiền sau khi phục vụ". *@
+        @if (ChuaThu)
         {
-            <p id="serve-needs-pay" class="muted serving-hint">Thu tiền trước khi xác nhận đã phục vụ.</p>
+            <p id="serve-needs-pay" class="muted serving-hint">
+                @(Order.PhucVu == TrangThaiPhucVus.Waiting
+                    ? "Thu tiền trước hay sau khi bắt đầu chuẩn bị đều được; phải thu tiền xong mới xác nhận đã phục vụ."
+                    : "Thu tiền trước khi xác nhận đã phục vụ.")
+            </p>
         }
     }
 

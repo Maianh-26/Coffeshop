@@ -151,6 +151,36 @@ window.appHelpers = {
         if (!el) return;
         var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    },
+
+    /**
+     * Đưa focus về phần tử khi focus đã rơi ra ngoài nó (ví dụ nút vừa bấm bị khóa lúc đang lưu → focus về body).
+     * Focus còn nằm trong phần tử (người dùng đang ở một ô nhập) thì giữ nguyên.
+     * @param {HTMLElement} el Phần tử cần giữ focus bên trong
+     */
+    focusIfOutside: function (el) {
+        if (el && !el.contains(document.activeElement)) el.focus();
+    },
+
+    /**
+     * Nhớ phần tử đang có focus ngay trước khi mở hộp thoại (thường là nút đã mở hộp).
+     * Chỉ nhớ MỘT phần tử: web không mở hộp lồng trong hộp — nếu sau này có thì đổi sang ngăn xếp.
+     */
+    rememberFocus: function () {
+        window.appHelpers._focusBeforeDialog = document.activeElement;
+    },
+
+    /**
+     * Sau khi hộp thoại đóng: trả focus về phần tử đã nhớ nếu nó còn trên trang và bấm được, và chưa có gì khác nhận focus
+     * (trang tự đưa focus đi chỗ khác thì giữ nguyên). Chạy sau khi DOM cập nhật xong nên dùng setTimeout.
+     */
+    restoreFocus: function () {
+        var el = window.appHelpers._focusBeforeDialog;
+        window.appHelpers._focusBeforeDialog = null;
+        setTimeout(function () {
+            var lost = !document.activeElement || document.activeElement === document.body;
+            if (el && el.isConnected && !el.disabled && lost) el.focus();
+        }, 0);
     }
 };
 

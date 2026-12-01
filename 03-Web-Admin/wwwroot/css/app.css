@@ -1040,6 +1040,9 @@ tfoot td {
 
 .recipe-table {
     margin: 20px 0;
+    /* Nhãn ẩn "Xóa dòng" (.sr-only, position: absolute) định vị trong vùng cuộn này — thiếu dòng này nó bám lớp nền
+       hộp thoại, nằm ngoài bảng và làm cả hộp cuộn ngang khi bảng rộng hơn hộp (481–700px; cùng cách sửa hộp Sửa đơn ở 5D.2) */
+    position: relative;
 }
 
     .recipe-table select {
@@ -3053,12 +3056,15 @@ fieldset.field {
     white-space: normal;   /* cột hẹp (điện thoại): chữ xuống dòng thay vì làm bảng tràn ngang */
 }
 
-/* Điện thoại: mỗi dòng công thức thành 2 hàng (nguyên liệu | định lượng · đơn vị · xóa), không tràn ngang hộp thoại */
 @media (max-width: 480px) {
     .size-block.is-on {
         padding: 8px;
     }
+}
 
+/* Màn hẹp (≤700px, hộp thoại không đủ rộng cho bảng 650px): mỗi dòng công thức thành 2 hàng
+   (nguyên liệu | định lượng · đơn vị · xóa) — không phải kéo ngang mới thấy cột Đơn vị / nút Xóa dòng (7.4) */
+@media (max-width: 700px) {
     .recipe-table thead {
         display: none;
     }
@@ -3067,9 +3073,10 @@ fieldset.field {
         min-width: 0;
     }
 
+    /* Cột đơn vị rộng cố định → ô định lượng thẳng hàng giữa các dòng ("gram" / "ml") */
     .recipe-table tbody tr {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) 3.5em auto;
         align-items: center;
         gap: 4px 8px;
         padding: 6px 0;
@@ -3090,6 +3097,11 @@ fieldset.field {
     .recipe-table input {
         width: 100%;
         min-width: 0;
+    }
+
+    /* Hộp Công thức chỉ xem (không có ô nhập, không có nút xóa): số và đơn vị đứng liền nhau dưới tên nguyên liệu */
+    .recipe-view .recipe-table tbody tr {
+        grid-template-columns: auto minmax(0, 1fr);
     }
 }
 
@@ -3416,7 +3428,7 @@ fieldset.field {
     background: none;
 }
 
-/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết.
+/* Khối thu tiền (5C.13): thẻ riêng, viền vàng nâu bên trái (= chưa thu) → tách hẳn khỏi nền khung chi tiết.
    Nút xác nhận được xuống dòng (màn hẹp: "Xác nhận đã nhận chuyển khoản" không tràn khỏi thẻ); ô chọn không xuống dòng */
 .orders-page .pay-box .btn-act-pay.btn-large {
     min-width: 0;
@@ -3430,10 +3442,10 @@ fieldset.field {
 }
 
 .orders-page .pay-box {
-    margin: 14px 0 0;
+    margin: 0;   /* khoảng cách trên đã có ở .order-action-group (giữ vị trí khối, chỉ bớt khoảng trống — 7.3, phương án C) */
     padding: 14px;
     border: 1px solid var(--line-strong);
-    border-left: 4px solid var(--action-warning);
+    border-left: 4px solid var(--warning);
     border-radius: var(--r-md);
     background: var(--surface-warm);
     box-shadow: var(--shadow-sm);
@@ -3525,23 +3537,6 @@ fieldset.field {
     font-weight: 800;
 }
 
-/* Thanh tiến trình phục vụ: nền trung tính; bước hiện tại tô màu trạng thái ở khối "4 MÀU" cuối file */
-.orders-page .serving-steps li {
-    background: var(--surface-muted);
-    color: var(--muted);
-}
-
-    .orders-page .serving-steps li.done {
-        background: var(--surface-muted);
-        color: var(--muted);
-        text-decoration: line-through;
-    }
-
-    .orders-page .serving-steps li.current {
-        background: var(--surface);
-        color: var(--ink);
-        box-shadow: inset 0 0 0 2px var(--coffee-600);
-    }
 
 /* Máy tính bảng / khi mở khung chi tiết: bảng đơn hàng vừa khung, chữ dài (thanh toán) được xuống dòng */
 @media (max-width: 1000px) {
@@ -3606,14 +3601,10 @@ fieldset.field {
     white-space: nowrap;
 }
 
-/* Bước đã xong: dấu ✓, không gạch ngang (gạch ngang dành cho "Đã hủy") */
-.orders-page .serving-steps li.done {
-    text-decoration: none;
+/* Bước đã xong: dấu ✓ */
+.orders-page .serving-steps li.done::before {
+    content: "✓ ";
 }
-
-    .orders-page .serving-steps li.done::before {
-        content: "✓ ";
-    }
 
 /* Bộ lọc: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc" */
 .filters-toggle {
@@ -3742,6 +3733,12 @@ fieldset.field {
     }
 }
 
+/* Lý do nút Sửa đơn / Hủy đơn đang khóa: dòng chữ nhỏ ngay dưới nhóm nút */
+.orders-toolbar .action-reason {
+    margin: 8px 0 0;
+    font-size: var(--fs-sm);
+}
+
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
 .action-result .alert {
     margin: 12px 0 0;
@@ -3802,9 +3799,9 @@ fieldset.field {
 }
 
 .btn.btn-act-pay {
-    border-color: var(--action-warning-hover);
-    background: var(--action-warning);
-    color: var(--ink);
+    border-color: var(--action-success-line);
+    background: var(--action-success);
+    color: var(--surface);
 }
 
     .btn.btn-act-prepare:hover:not(:disabled),
@@ -3813,27 +3810,36 @@ fieldset.field {
         box-shadow: inset 0 0 0 1px currentColor;
     }
 
-    /* Nút cam chữ tối: làm SÁNG hơn khi hover để chữ vẫn đủ tương phản */
+    /* Nút thu tiền (01/12, góp ý chủ quán: cam chói, lại trùng nghĩa "đơn mới"): xanh lá đặc chữ trắng (5,13:1) —
+       màu của kết quả "Đã thu"; vẫn là nút đặc duy nhất trong khung chi tiết. Hover đậm hơn để chữ vẫn đủ tương phản */
     .btn.btn-act-pay:hover:not(:disabled) {
-        filter: brightness(1.06);
-        box-shadow: inset 0 0 0 2px var(--action-warning-hover);
+        background: var(--action-success-hover);
+        box-shadow: inset 0 0 0 1px var(--action-success-line);
     }
 
-/* Thanh tiến trình: bước hiện tại mang màu của trạng thái */
-.orders-page .serving-steps li.current.step-waiting {
-    background: var(--warning-bg);
-    color: var(--warning);
-    box-shadow: inset 0 0 0 2px var(--warning);
-}
-
-.orders-page .serving-steps li.current.step-preparing {
-    background: var(--info-bg);
-    color: var(--info);
-    box-shadow: inset 0 0 0 2px var(--info);
+/* Thanh tiến trình (chỉ để xem, không bấm được): mỗi bước là một vạch màu phía trên chữ, không khung / không nền
+   (khung viền trông như nút — sổ 30/11). Bước đã xong vạch xanh lá, bước hiện tại vạch + chữ màu của trạng thái */
+.orders-page .serving-steps li {
+    padding: 6px 2px 0;
+    border-top: 4px solid var(--line-strong);
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
 }
 
 .orders-page .serving-steps li.done {
+    border-top-color: var(--success);
     color: var(--success);
+}
+
+.orders-page .serving-steps li.current.step-waiting {
+    border-top-color: var(--warning);
+    color: var(--warning);
+}
+
+.orders-page .serving-steps li.current.step-preparing {
+    border-top-color: var(--info);
+    color: var(--info);
 }
 
 
@@ -3906,7 +3912,7 @@ fieldset.field {
 
 /* [7] Bấm "Thu tiền trước" → nút thu tiền hiện viền rõ (kể cả khi bấm bằng chuột) */
 .btn.btn-act-pay:focus {
-    outline: 3px solid var(--warning);
+    outline: 3px solid var(--action-success-line);
     outline-offset: 2px;
 }
 
@@ -4210,7 +4216,7 @@ fieldset.field {
         cursor: pointer;
     }
 
-    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền hổ phách bên dưới */
+    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền xanh lá bên dưới */
     .choice-picker-option.is-selected {
         z-index: 1;
         border-color: var(--coffee-700);
@@ -4397,6 +4403,23 @@ fieldset.field {
     }
 }
 
+/* Lịch sử kho: ghi chú dài (≤ 255 ký tự) xuống dòng trong cột thay vì kéo bảng cuộn ngang rất xa */
+.stock-history-table td.history-note {
+    white-space: normal;
+    max-width: 320px;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 1001px) {
+    .stock-history-table td.history-note {
+        min-width: 160px;
+    }
+}
+
+.stock-history-table .stock-sub {
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 1000px) {
     .table-wrap .inventory-table {
         min-width: 0;
@@ -4447,6 +4470,12 @@ fieldset.field {
 
     .stock-history-table .stock-sub {
         display: block;
+    }
+
+    /* Nhãn loại dài ("Tiêu hao theo đơn") xuống dòng để bảng vừa 375px, không cuộn ngang */
+    .stock-history-table .badge {
+        white-space: normal;
+        text-align: center;
     }
 
     .inventory-table th,
@@ -4574,7 +4603,8 @@ fieldset.field {
     }
 }
 
-/* Khuyến mãi ≤650px: mã dài ("KHAITRUONG10") và nhãn trạng thái được xuống dòng → bảng không cuộn ngang */
+/* Khuyến mãi ≤650px: mã dài và nhãn trạng thái được xuống dòng → bảng không cuộn ngang.
+   Mã ưu tiên xuống dòng sau dấu _ / - (<wbr> trong trang); mã liền không dấu mới cắt giữa chữ */
 @media (max-width: 650px) {
     .promo-table td:first-child {
         overflow-wrap: anywhere;

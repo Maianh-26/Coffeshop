@@ -31,9 +31,16 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     [HttpGet("{id:int}"), AllowAnonymous]
     public async Task<KhuyenMaiDto> ChiTiet(int id) => (await Tim(id)).ToDto(GioViet.Now);
 
-    private static void KiemTra(KhuyenMaiRequest r)
+    /// <summary>Chuẩn hóa ngày (chủ quán 01/12, P22): khuyến mãi áp cả ngày nên bắt đầu = 00:00:00, kết thúc = 23:59:59
+    /// dù client gửi giờ nào; rồi kiểm tra ngày kết thúc không trước ngày bắt đầu.</summary>
+    private static void ChuanHoaVaKiemTra(KhuyenMaiRequest r)
     {
-        if (r.NgayBatDau >= r.NgayKetThuc) throw ApiException.BadRequest("ngayBatDau phải trước ngayKetThuc");
+        var batDau = GioViet.TuClient(r.NgayBatDau!.Value).Date;
+        var ketThuc = GioViet.TuClient(r.NgayKetThuc!.Value).Date;
+        if (batDau.Year < 2000 || ketThuc.Year > 9998) throw ApiException.BadRequest("Ngày khuyến mãi không hợp lệ");
+        if (ketThuc < batDau) throw ApiException.BadRequest("Ngày kết thúc không được trước ngày bắt đầu");
+        r.NgayBatDau = batDau;
+        r.NgayKetThuc = ketThuc.AddDays(1).AddSeconds(-1);
     }
 
     /// <summary>Mỗi ngày tối đa 1 khuyến mãi (chủ quán, Q2): khoảng ngày chồng lên khuyến mãi khác → 409 KHUYEN_MAI_TRUNG_NGAY.
@@ -66,7 +73,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(KhuyenMaiRequest req)
     {
-        KiemTra(req);
+        ChuanHoaVaKiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
         await KiemTraTrungNgay(req, 0);
@@ -86,7 +93,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     public async Task<KhuyenMaiDto> Sua(int id, KhuyenMaiRequest req)
     {
         var k = await Tim(id);
-        KiemTra(req);
+        ChuanHoaVaKiemTra(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
         // Chỉ kiểm trùng khi đổi ngày (chủ quán 29/11, P12): khuyến mãi cũ lỡ trùng ngày từ trước luật 4.2 vẫn sửa được % / món
