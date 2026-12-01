@@ -1,0 +1,132 @@
+@inject IConfiguration Configuration
+@inject IJSRuntime JS
+@inject ILogger<OrderReceipt> Logger
+
+@* HÓA ĐƠN IN CHO KHÁCH — giấy nhiệt K80 (rộng 80mm, vùng in 72mm), dài theo nội dung. Ẩn trên trang;
+   appHelpers.printReceipt chép nội dung #receipt-source sang khung in riêng.
+   Bố cục theo mẫu hóa đơn quán cà phê / trà sữa phổ biến (KiotViet, Sapo, iPOS…), cá nhân hóa cho dự án:
+   tên quán → HÓA ĐƠN THANH TOÁN → HĐ / Ngày / Giờ (+ số nhận món) → bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN
+   → T.CỘNG → TỔNG THANH TOÁN + số tiền bằng chữ → hình thức (khi đã thu) → lời cảm ơn.
+   Quyết định của chủ quán: tiêu đề LUÔN là "HÓA ĐƠN THANH TOÁN" (không có "phiếu tạm tính"), kể cả đơn chưa thu.
+   Không in: trạng thái "chưa thu", tên nhân viên / tài khoản, mã nội bộ khác.
+   Header / footer của trình duyệt (ngày, tiêu đề, đường dẫn) bị tắt bằng @page margin 0 trong appHelpers. *@
+<div id="receipt-source" hidden>
+    <div class="r-center r-head">
+        <div class="r-shop">@ShopName</div>
+        @if (!string.IsNullOrWhiteSpace(Address))
+        {
+            <div class="r-small">@Address</div>
+        }
+        @if (!string.IsNullOrWhiteSpace(Phone))
+        {
+            <div class="r-small">ĐT: @Phone</div>
+        }
+        <div class="r-title">HÓA ĐƠN THANH TOÁN</div>
+    </div>
+
+    <table class="r-info">
+        <tr>
+            <td>HĐ: <strong>@Order.MaDonHang.ToString("D4")</strong></td>
+            <td class="r-right">@(Order.SoNhanMon is { } receiptNo ? $"Số nhận món: {receiptNo}" : "")</td>
+        </tr>
+        <tr>
+            @* Hóa đơn thanh toán: ghi giờ thu tiền; đơn chưa thu (in trước) thì ghi giờ tạo đơn *@
+            <td>Ngày: @((Order.ThoiGianThanhToan ?? Order.ThoiGianTao).ToString("dd/MM/yyyy"))</td>
+            <td class="r-right">Giờ: @((Order.ThoiGianThanhToan ?? Order.ThoiGianTao).ToString("HH:mm:ss"))</td>
+        </tr>
+    </table>
+
+    <table class="r-items">
+        <colgroup>
+            <col />
+            <col class="c-qty" />
+            <col class="c-price" />
+            <col class="c-total" />
+        </colgroup>
+        <thead>
+            <tr>
+                <th>TÊN HÀNG</th>
+                <th class="r-num">SL</th>
+                <th class="r-num">Đ.GIÁ</th>
+                <th class="r-num">T.TIỀN</th>
+            </tr>
+        </thead>
+        <tbody>
+            @* Món đánh số 1, 2, 3… để khách dễ dò; dòng topping / ghi chú không đánh số *@
+            @foreach (var (line, stt) in (Order.ChiTiet ?? []).Select((l, i) => (l, i + 1)))
+            {
+                <tr class="r-line">
+                    <td>@stt. @line.TenMonLuu</td>
+                    <td class="r-num">@line.SoLuong</td>
+                    <td class="r-num">@OrderFormat.Number(line.DonGiaBan)</td>
+                    <td class="r-num">@OrderFormat.Number(line.DonGiaBan * line.SoLuong)</td>
+                </tr>
+                @foreach (var top in line.Toppings)
+                {
+                    <tr class="r-topping">
+                        <td>+ @top.TenToppingLuu</td>
+                        <td class="r-num">@line.SoLuong</td>
+                        <td class="r-num">@OrderFormat.Number(top.DonGiaTopping)</td>
+                        <td class="r-num">@OrderFormat.Number(top.DonGiaTopping * line.SoLuong)</td>
+                    </tr>
+                }
+                @if (!string.IsNullOrWhiteSpace(line.GhiChu))
+                {
+                    <tr class="r-note">
+                        <td colspan="4">Ghi chú: @line.GhiChu</td>
+                    </tr>
+                }
+            }
+        </tbody>
+        <tfoot>
+            <tr class="r-sum">
+                <td>T.CỘNG</td>
+                <td class="r-num">@Order.SoPhan</td>
+                <td></td>
+                <td class="r-num">@OrderFormat.Number(Order.TongTien)</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="r-row r-total"><span>TỔNG THANH TOÁN</span><span class="r-money">@OrderFormat.Money(Order.TongTien)</span></div>
+    <div class="r-words">(@DocSoTien.Doc(Order.TongTien))</div>
+
+    @if (Order.TrangThaiThanhToan == TrangThaiDon.Paid)
+    {
+        <div class="r-row r-paid"><span>@PhuongThucThanhToans.Label(Order.PhuongThucThanhToan)</span><span class="r-money">@OrderFormat.Number(Order.TongTien)</span></div>
+    }
+
+    <div class="r-center r-thanks">Cảm ơn quý khách!</div>
+    @if (!string.IsNullOrWhiteSpace(Footer))
+    {
+        <div class="r-center r-small">@Footer</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DonHang Order { get; set; } = default!;
+
+    // Thông tin in trên hóa đơn — chỉnh trong wwwroot/appsettings.json, mục "Receipt"
+    private string ShopName => Configuration["Receipt:ShopName"] is { Length: > 0 } n ? n : "COFFEE SHOP";
+    private string? Address => Configuration["Receipt:Address"];
+    private string? Phone => Configuration["Receipt:Phone"];
+    private string? Footer => Configuration["Receipt:FooterNote"];
+
+    /// <summary>Khổ giấy máy in hóa đơn: 80 (K80, mặc định) hoặc 58 (K58). Giá trị khác → 80.</summary>
+    private int PaperWidthMm => Configuration.GetValue("Receipt:PaperWidthMm", 80) == 58 ? 58 : 80;
+
+    /// <summary>In riêng hóa đơn cho khách (không in cả trang). false = không mở được hộp thoại in.</summary>
+    public async Task<bool> PrintAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("appHelpers.printReceipt", "#receipt-source", PaperWidthMm);
+            return true;
+        }
+        catch (JSException ex)
+        {
+            Logger.LogError(ex, "Mở hộp thoại in thất bại.");
+            return false;
+        }
+    }
+}

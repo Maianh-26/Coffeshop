@@ -2,7 +2,9 @@ using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
 using Microsoft.Data.SqlClient;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace CoffeeShop.Api.Services;
 
@@ -25,7 +27,7 @@ public class DonHangService(AppDbContext db)
     /// Tạo đơn PENDING. Hệ thống tự:
     ///  - kiểm tra món/size/topping còn bán,
     ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
-    ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ khi thanh toán bằng sp_ThanhToanVaTruKho),
+    ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ lúc bắt đầu pha bằng sp_BatDauPhaVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
     /// </summary>
     public async Task<DonHang> DatMon(DatMonRequest req, int? maNhanVien)
@@ -35,7 +37,7 @@ public class DonHangService(AppDbContext db)
         var donHang = new DonHang
         {
             MaNguoiDung = maNhanVien,
-            PhuongThucThanhToan = req.PhuongThucThanhToan ?? "CASH",
+            PhuongThucThanhToan = req.PhuongThucThanhToan,   // không chọn → null (không tự điền CASH, để phân biệt với khách chọn tiền mặt)
             TrangThaiThanhToan = TrangThais.Pending,
             ThoiGianTao = now,
             ChiTiets = chiTiets,
@@ -112,19 +114,49 @@ public class DonHangService(AppDbContext db)
             chiTiets.Add(chiTiet);
         }
 
-        // Kiểm tra tồn kho (thông minh: chặn đơn không thể pha chế ngay từ lúc đặt)
-        var maNls = canDung.Keys.ToList();
-        var nls = await db.NguyenLieus.Where(n => maNls.Contains(n.MaNguyenLieu)).ToDictionaryAsync(n => n.MaNguyenLieu);
-        var thieu = canDung
-            .Where(kv => nls[kv.Key].SoLuongTon < kv.Value)
-            .Select(kv => new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = nls[kv.Key].SoLuongTon, donViTinh = nls[kv.Key].DonViTinh })
-            .ToList();
-        if (thieu.Count > 0) throw ApiException.Unprocessable("HET_NGUYEN_LIEU", "Không đủ nguyên liệu để pha chế đơn này", thieu);
+        // Kiểm tra tồn kho (thông minh: chặn đơn không thể pha chế ngay từ lúc đặt; kho chỉ bị trừ lúc bắt đầu pha)
+        var thieu = await TimThieu(canDung);
+        if (thieu.Count > 0) throw HetNguyenLieu(thieu);
         return chiTiets;
     }
 
+    /// <summary>422 HET_NGUYEN_LIEU, <c>details</c> = từng nguyên liệu thiếu (cùng dạng khi đặt món và khi bắt đầu pha).</summary>
+    private static ApiException HetNguyenLieu(object thieu) =>
+        ApiException.Unprocessable("HET_NGUYEN_LIEU", "Không đủ nguyên liệu để pha chế đơn này", thieu);
+
+    /// <summary>Các nguyên liệu tồn ít hơn lượng cần (MaNguyenLieu → lượng cần).</summary>
+    private async Task<List<object>> TimThieu(Dictionary<int, decimal> canDung)
+    {
+        var maNls = canDung.Keys.ToList();
+        var nls = await db.NguyenLieus.AsNoTracking().Where(n => maNls.Contains(n.MaNguyenLieu)).ToDictionaryAsync(n => n.MaNguyenLieu);
+        return canDung
+            .Where(kv => nls[kv.Key].SoLuongTon < kv.Value)
+            .Select(kv => (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = nls[kv.Key].SoLuongTon, donViTinh = nls[kv.Key].DonViTinh })
+            .ToList();
+    }
+
+    /// <summary>Lượng nguyên liệu cần để pha cả đơn (công thức món - size + topping gọi thêm), MaNguyenLieu → lượng.</summary>
+    private async Task<Dictionary<int, decimal>> CanDungTheoDon(int id)
+    {
+        var dong = db.ChiTietDonHangs.Where(c => c.MaDonHang == id);
+        var theoMon = await dong
+            .Join(db.CongThucMons, c => (int?)c.MaChiTietMon, ct => ct.MaChiTietMon,
+                (c, ct) => new { ct.MaNguyenLieu, Luong = ct.LuongSuDung * c.SoLuong })
+            .ToListAsync();
+        var theoTopping = await dong
+            .SelectMany(c => c.Toppings, (c, t) => new { c.SoLuong, t.MaTopping })
+            .Join(db.CongThucMons, x => (int?)x.MaTopping, ct => ct.MaTopping,
+                (x, ct) => new { ct.MaNguyenLieu, Luong = ct.LuongSuDung * x.SoLuong })
+            .ToListAsync();
+
+        // Một đơn chỉ vài dòng → gộp theo nguyên liệu ngay trong bộ nhớ
+        return theoMon.Concat(theoTopping)
+            .GroupBy(x => x.MaNguyenLieu)
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Luong));
+    }
+
     // ------------------------------------------------------------------ SỬA MÓN
-    private const string KhongSuaDuoc = "Chỉ sửa được đơn chưa thanh toán, chưa hủy và chưa phục vụ";
+    private const string KhongSuaDuoc = "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha";
 
     /// <summary>
     /// PUT /don-hang/{id}: thay TOÀN BỘ món của đơn PENDING chưa SERVED, tính lại TongTien.
@@ -134,7 +166,8 @@ public class DonHangService(AppDbContext db)
     public async Task<DonHang> SuaMon(int id, DatMonRequest req)
     {
         var don = await Tim(id);
-        if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu == TrangThaiPhucVus.Served)
+        // Chỉ đơn Chờ phục vụ (chủ quán P15): đơn đã bắt đầu pha đã bị trừ kho theo món cũ
+        if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw ApiException.Conflict(KhongSuaDuoc);
 
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
@@ -145,11 +178,11 @@ public class DonHangService(AppDbContext db)
 
         await using var tx = await db.Database.BeginTransactionAsync();
         // Câu ghi ĐẦU TIÊN là cập nhật có điều kiện trên dòng DonHang: vừa kiểm tra lại trạng thái, vừa giữ khóa dòng
-        // tới khi commit → sp_ThanhToanVaTruKho chạy cùng lúc phải chờ, rồi trừ kho theo món MỚI (hoặc ta nhận 409 nếu thanh toán xong trước).
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiThanhToan == TrangThais.Pending && d.TrangThaiPhucVu != TrangThaiPhucVus.Served)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.TongTien, tongTien).SetProperty(d => d.PhuongThucThanhToan, phuongThuc));
-        if (soDong == 0) throw ApiException.Conflict(KhongSuaDuoc); // tx chưa commit → tự rollback khi dispose
+        // tới khi commit → thu tiền / bắt đầu pha chạy cùng lúc phải chờ (bắt đầu pha sau đó trừ kho theo món MỚI), hoặc ta nhận 409 nếu chúng xong trước.
+        await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose
+            d => d.TrangThaiThanhToan == TrangThais.Pending && d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting,
+            s => s.SetProperty(d => d.TongTien, tongTien).SetProperty(d => d.PhuongThucThanhToan, phuongThuc),
+            KhongSuaDuoc);
 
         // Không có ON DELETE CASCADE: xóa topping của các dòng → xóa dòng → thêm dòng mới
         await db.ChiTietDonHangToppings
@@ -167,26 +200,27 @@ public class DonHangService(AppDbContext db)
 
     // ------------------------------------------------------------------ THANH TOÁN
     /// <summary>
-    /// Cập nhật phương thức rồi gọi stored procedure sp_ThanhToanVaTruKho
-    /// (đổi PAID + ghi giờ thu tiền, người thu tiền + trừ kho + ghi LichSuKho, cùng một transaction).
+    /// Gọi stored procedure sp_ThanhToan: đổi PAID có điều kiện (chỉ đơn còn PENDING) + ghi hình thức, giờ thu tiền,
+    /// người thu tiền. Không trừ kho (chủ quán Q3: kho trừ lúc bắt đầu pha). Hai lần thu cùng lúc → một lần thành công, lần kia 409.
     /// </summary>
     /// <param name="maNguoiThu">Người đang đăng nhập bấm thu tiền (lấy từ token, không nhận từ client).</param>
     public async Task<ThanhToanResponse> ThanhToan(int id, ThanhToanRequest req, int? maNguoiThu)
     {
         var don = await Tim(id);
         if (don.TrangThaiThanhToan != TrangThais.Pending)
-            throw ApiException.Conflict($"Đơn đang ở trạng thái {don.TrangThaiThanhToan}, không thể thanh toán");
+            throw ApiException.Conflict($"Đơn đang ở trạng thái {TenThanhToan(don.TrangThaiThanhToan)}, không thể thanh toán");
         if (req.TienKhachDua is { } dua && dua < don.TongTien)
             throw ApiException.BadRequest($"Tiền khách đưa ({dua:N0}) nhỏ hơn tổng tiền ({don.TongTien:N0})");
 
-        don.PhuongThucThanhToan = req.PhuongThucThanhToan;
-        await db.SaveChangesAsync();
         try
         {
-            await db.Database.ExecuteSqlInterpolatedAsync($"EXEC sp_ThanhToanVaTruKho @MaDonHang = {id}, @MaNguoiThu = {maNguoiThu}");
+            // Hình thức thanh toán ghi trong thủ tục, cùng lúc chuyển PAID — lần thu bị từ chối không ghi đè gì
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"EXEC sp_ThanhToan @MaDonHang = {id}, @MaNguoiThu = {maNguoiThu}, @PhuongThucThanhToan = {req.PhuongThucThanhToan}");
         }
-        catch (SqlException ex)
+        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
         {
+            // Chỉ câu do thủ tục tự ném (THROW 50000) là câu cho người dùng; lỗi SQL khác để middleware trả 500 "Lỗi hệ thống"
             throw ApiException.Conflict(ex.Message);
         }
 
@@ -204,15 +238,34 @@ public class DonHangService(AppDbContext db)
     /// <summary>Khách đổi QR ↔ tiền mặt trên tablet (không tạo đơn trùng). Chỉ áp dụng cho đơn còn PENDING.</summary>
     public async Task<DonHang> DoiPhuongThuc(int id, string phuongThuc)
     {
-        var don = await db.DonHangs.FindAsync(id) ?? throw ApiException.NotFound("Đơn hàng");
+        var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == id) ?? throw ApiException.NotFound("Đơn hàng");
         if (don.TrangThaiThanhToan != TrangThais.Pending)
-            throw ApiException.Conflict($"Đơn đang ở trạng thái {don.TrangThaiThanhToan}, không đổi được phương thức thanh toán");
-        if (don.PhuongThucThanhToan != phuongThuc)
-        {
-            don.PhuongThucThanhToan = phuongThuc;
-            await db.SaveChangesAsync();
-        }
+            throw ApiException.Conflict($"Đơn đang ở trạng thái {TenThanhToan(don.TrangThaiThanhToan)}, không đổi được phương thức thanh toán");
+        if (don.PhuongThucThanhToan == phuongThuc) return don;
+
+        // Cập nhật có điều kiện: nhân viên vừa thu tiền giữa lúc đọc và lúc ghi → 0 dòng → 409, không ghi đè hình thức đã thu
+        await CapNhatCoDieuKien(id,
+            d => d.TrangThaiThanhToan == TrangThais.Pending,
+            s => s.SetProperty(d => d.PhuongThucThanhToan, phuongThuc),
+            DonVuaDoi);
+
+        don.PhuongThucThanhToan = phuongThuc;
         return don;
+    }
+
+    /// <summary>Câu 409 khi cập nhật có điều kiện không khớp dòng nào: đơn vừa đổi ở máy khác giữa lúc đọc và lúc ghi.</summary>
+    private const string DonVuaDoi = "Đơn vừa được cập nhật ở máy khác, hãy tải lại";
+
+    /// <summary>
+    /// Cập nhật CÓ ĐIỀU KIỆN dòng DonHang (mẫu dùng chung cho sửa món, đổi hình thức, đổi số, phục vụ, hủy): chỉ ghi khi đơn
+    /// còn thỏa <paramref name="dieuKien"/> — kiểm tra và ghi trong một câu SQL, có khóa dòng; máy khác vừa đổi đơn giữa lúc
+    /// đọc và lúc ghi → 0 dòng → 409 <paramref name="cau409"/>. Kiểm tra trước trên bản đã đọc vẫn giữ để trả câu cụ thể hơn.
+    /// </summary>
+    private async Task CapNhatCoDieuKien(int id, Expression<Func<DonHang, bool>> dieuKien,
+        Expression<Func<SetPropertyCalls<DonHang>, SetPropertyCalls<DonHang>>> gan, string cau409)
+    {
+        var soDong = await db.DonHangs.Where(d => d.MaDonHang == id).Where(dieuKien).ExecuteUpdateAsync(gan);
+        if (soDong == 0) throw ApiException.Conflict(cau409);
     }
 
     // ------------------------------------------------------------------ PHỤC VỤ TẠI QUẦY
@@ -244,35 +297,48 @@ public class DonHangService(AppDbContext db)
         }
 
         // Cập nhật có điều kiện: máy khác vừa chuyển SERVED / hủy đơn giữa lúc kiểm tra và lúc ghi → 0 dòng → 409
-        int soDong;
         try
         {
-            soDong = await db.DonHangs
-                .Where(d => d.MaDonHang == id && d.TrangThaiPhucVu != TrangThaiPhucVus.Served && d.TrangThaiThanhToan != TrangThais.Cancelled)
-                .ExecuteUpdateAsync(s => s.SetProperty(d => d.SoNhanMon, soNhanMon));
+            await CapNhatCoDieuKien(id,
+                d => d.TrangThaiPhucVu != TrangThaiPhucVus.Served && d.TrangThaiThanhToan != TrangThais.Cancelled,
+                s => s.SetProperty(d => d.SoNhanMon, soNhanMon),
+                "Đơn đã phục vụ hoặc đã hủy, không đổi được số nhận món");
         }
         catch (SqlException ex) when (soNhanMon is not null && DbErrors.LaTrungKhoa(ex))
         {
             // Hai máy gán cùng số cùng lúc: unique index lọc chặn máy thứ hai
             var soTrung = soNhanMon.Value;
             var ma = await DonDangGiuSo(soTrung).Where(d => d.MaDonHang != id).Select(d => (int?)d.MaDonHang).FirstOrDefaultAsync();
-            throw ma is { } m ? SoDangDung(soTrung, m) : ApiException.Conflict($"Số {soTrung} đang được dùng cho đơn khác. Hãy chọn số khác.");
+            throw ma is { } m ? SoDangDung(soTrung, m) : new ApiException(409, "SO_NHAN_MON_DANG_DUNG", $"Số {soTrung} đang được dùng cho đơn khác. Hãy chọn số khác.");
         }
-        if (soDong == 0) throw ApiException.Conflict("Đơn đã phục vụ hoặc đã hủy, không đổi được số nhận món");
 
         db.ChangeTracker.Clear();
         return await Tim(id);
     }
 
+    private const string ChuaThuTien = "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ";
+
     private static string TenPhucVu(string trangThai) => trangThai switch
     {
-        TrangThaiPhucVus.Waiting => "Chờ chuẩn bị",
+        TrangThaiPhucVus.Waiting => "Chờ phục vụ",   // cùng chữ với web admin
         TrangThaiPhucVus.Preparing => "Đang chuẩn bị",
         TrangThaiPhucVus.Served => "Đã phục vụ",
         _ => trangThai,
     };
 
-    /// <summary>Chỉ cho bước kế tiếp: WAITING → PREPARING → SERVED (không bỏ bước, không lùi). Không phụ thuộc thanh toán.</summary>
+    /// <summary>Tên tiếng Việt của trạng thái thanh toán cho câu 409 (không đưa mã PAID / CANCELLED cho người dùng).</summary>
+    private static string TenThanhToan(string trangThai) => trangThai switch
+    {
+        TrangThais.Pending => "Chưa thu",
+        TrangThais.Paid => "Đã thu",
+        TrangThais.Cancelled => "Đã hủy",
+        _ => trangThai,
+    };
+
+    /// <summary>
+    /// Chỉ cho bước kế tiếp: WAITING → PREPARING → SERVED (không bỏ bước, không lùi).
+    /// SERVED chỉ khi đơn đã thu tiền (chủ quán Q5: bắt buộc thu tiền trước khi phục vụ).
+    /// </summary>
     public async Task<DonHang> DoiTrangThaiPhucVu(int id, string trangThaiMoi)
     {
         var don = await Tim(id);
@@ -289,35 +355,106 @@ public class DonHangService(AppDbContext db)
             throw ApiException.Conflict(hienTai == TrangThaiPhucVus.Waiting && trangThaiMoi == TrangThaiPhucVus.Served
                 ? "Đơn chưa bắt đầu chuẩn bị, không thể xác nhận đã phục vụ"
                 : $"Đơn đang ở trạng thái {TenPhucVu(hienTai)}, không chuyển sang {TenPhucVu(trangThaiMoi)} được");
-
-        // Cập nhật có điều kiện: hai máy bấm cùng lúc thì chỉ một máy thành công
-        var soDong = await db.DonHangs
-            .Where(d => d.MaDonHang == id && d.TrangThaiPhucVu == hienTai && d.TrangThaiThanhToan != TrangThais.Cancelled)
-            .ExecuteUpdateAsync(s => s.SetProperty(d => d.TrangThaiPhucVu, trangThaiMoi));
-        if (soDong == 0) throw ApiException.Conflict("Đơn vừa được cập nhật ở máy khác, hãy tải lại");
+        if (trangThaiMoi == TrangThaiPhucVus.Preparing) await BatDauPha(id);
+        else await XacNhanDaPhucVu(id, don);
 
         db.ChangeTracker.Clear();
         return await Tim(id);
     }
 
+    /// <summary>
+    /// WAITING → PREPARING và trừ kho theo công thức (chủ quán Q3) trong thủ tục sp_BatDauPhaVaTruKho, cùng một transaction.
+    /// Thiếu nguyên liệu → 422 HET_NGUYEN_LIEU kèm từng nguyên liệu thiếu, đơn giữ nguyên Chờ phục vụ, kho không đổi.
+    /// </summary>
+    private async Task BatDauPha(int id)
+    {
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"EXEC sp_BatDauPhaVaTruKho @MaDonHang = {id}");
+        }
+        catch (SqlException ex) when (ex.Number == DbErrors.ThieuNguyenLieu)
+        {
+            throw HetNguyenLieu(await TimThieu(await CanDungTheoDon(id)));
+        }
+        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
+        {
+            throw ApiException.Conflict(ex.Message);
+        }
+    }
+
+    /// <summary>PREPARING → SERVED; chỉ khi đơn đã thu tiền (chủ quán Q5).</summary>
+    private async Task XacNhanDaPhucVu(int id, DonHang don)
+    {
+        if (don.TrangThaiThanhToan != TrangThais.Paid) throw ApiException.Conflict(ChuaThuTien);
+
+        // Cập nhật có điều kiện: hai máy bấm cùng lúc thì chỉ một máy thành công; đơn vẫn phải đang PAID
+        await CapNhatCoDieuKien(id,
+            d => d.TrangThaiPhucVu == TrangThaiPhucVus.Preparing && d.TrangThaiThanhToan == TrangThais.Paid,
+            s => s.SetProperty(d => d.TrangThaiPhucVu, TrangThaiPhucVus.Served),
+            DonVuaDoi);
+    }
+
     // ------------------------------------------------------------------ HỦY / HOÀN TIỀN
     /// <summary>
     /// Quản lý hủy đơn (ghi LyDoHuy).
-    /// - Đơn PENDING: chưa trừ kho nên chỉ đổi trạng thái.
-    /// - Đơn PAID: đánh dấu DaHoanTien + GioHoanTien. Nguyên liệu đã pha chế coi như đã tiêu hao (không cộng lại kho).
+    /// - Đơn đã thu tiền: đánh dấu DaHoanTien + GioHoanTien.
+    /// - Kho (chủ quán Q3, Q4): đơn đã bắt đầu pha thì nguyên liệu coi như đã tiêu hao (không cộng lại). Đơn Chờ phục vụ mà
+    ///   đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → tự trả lại kho, ghi LichSuKho "HoanKhoHuyDon" (P14).
+    /// - Đơn đã phục vụ: không hủy được (chủ quán Q5) → 409.
+    /// Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: thu tiền / bắt đầu pha xen giữa lúc đọc và lúc ghi
+    /// → 409 (không thành đơn "Đã hủy" mà đã thu tiền nhưng thiếu cờ hoàn tiền, không trả kho của đơn vừa bắt đầu pha).
     /// </summary>
     public async Task<DonHang> Huy(int id, string lyDo)
     {
         var don = await Tim(id);
         if (don.TrangThaiThanhToan == TrangThais.Cancelled) throw ApiException.Conflict("Đơn đã bị hủy trước đó");
-        if (don.TrangThaiThanhToan == TrangThais.Paid)
+        if (don.TrangThaiPhucVu == TrangThaiPhucVus.Served) throw ApiException.Conflict("Đơn đã phục vụ, không hủy được");
+
+        var thanhToanDaDoc = don.TrangThaiThanhToan;
+        var phucVuDaDoc = don.TrangThaiPhucVu;
+        bool hoanTien = thanhToanDaDoc == TrangThais.Paid;
+        var now = GioViet.Now;
+        DateTime? gioHoanTien = hoanTien ? now : null;
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose
+            d => d.TrangThaiThanhToan == thanhToanDaDoc && d.TrangThaiPhucVu == phucVuDaDoc,
+            s => s
+                .SetProperty(d => d.TrangThaiThanhToan, TrangThais.Cancelled)
+                .SetProperty(d => d.LyDoHuy, lyDo)
+                .SetProperty(d => d.DaHoanTien, hoanTien)
+                .SetProperty(d => d.GioHoanTien, gioHoanTien),
+            DonVuaDoi);
+
+        if (phucVuDaDoc == TrangThaiPhucVus.Waiting) await HoanKho(id, now);
+        await tx.CommitAsync();
+
+        db.ChangeTracker.Clear();
+        return await Tim(id);
+    }
+
+    /// <summary>
+    /// Trả lại kho lượng đã trừ theo đơn (đơn chưa bắt đầu pha nhưng đã bị trừ lúc thu tiền theo luật cũ), ghi LichSuKho
+    /// "HoanKhoHuyDon". Đơn chưa bị trừ (luật mới: chưa pha thì chưa trừ) → không làm gì. Gọi trong transaction của Huy.
+    /// </summary>
+    private async Task HoanKho(int id, DateTime now)
+    {
+        var daTru = await db.LichSuKhos
+            .Where(l => l.MaDonHang == id && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon)
+            .GroupBy(l => l.MaNguyenLieu)
+            .Select(g => new { MaNguyenLieu = g.Key, SoLuong = -g.Sum(l => l.SoLuongThayDoi) })
+            .ToListAsync();
+
+        foreach (var nl in daTru)
         {
-            don.DaHoanTien = true;
-            don.GioHoanTien = GioViet.Now;
+            await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon + nl.SoLuong));
+            db.LichSuKhos.Add(new LichSuKho
+            {
+                MaNguyenLieu = nl.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
+                SoLuongThayDoi = nl.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} (chưa pha)",
+            });
         }
-        don.TrangThaiThanhToan = TrangThais.Cancelled;
-        don.LyDoHuy = lyDo;
         await db.SaveChangesAsync();
-        return don;
     }
 }

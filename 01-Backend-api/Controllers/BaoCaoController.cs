@@ -25,18 +25,28 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>
-    /// Đơn PAID có giờ THU TIỀN trong khoảng — cho doanh thu, món bán chạy, giờ cao điểm.
-    /// Đơn tạo 23:50, thu 00:10 hôm sau → tính vào hôm sau. Đơn đã hoàn tiền đã chuyển CANCELLED nên không tính.
+    /// Đơn ĐÃ THU có giờ THU TIỀN trong khoảng — cho doanh thu, món bán chạy, giờ cao điểm. Đơn tạo 23:50, thu 00:10
+    /// hôm sau → tính vào hôm sau. Gồm cả đơn sau đó bị hủy hoàn tiền (chủ quán Q7, P17): số của ngày đã thu không đổi
+    /// về sau, tiền hoàn trừ ở ngày hoàn (<see cref="HoanTrongKhoang"/>). ThoiGianThanhToan chỉ được ghi khi chuyển PAID.
     /// </summary>
     private IQueryable<DonHang> DaThuTrongKhoang(KhoangThoiGian r)
     {
-        var q = db.DonHangs.AsNoTracking().Where(d => d.TrangThaiThanhToan == TrangThais.Paid && d.ThoiGianThanhToan != null);
+        var q = db.DonHangs.AsNoTracking().Where(d => d.ThoiGianThanhToan != null);
         if (r.TuNgay is { } tu) q = q.Where(d => d.ThoiGianThanhToan >= tu);
         if (r.DenNgay is { } den) q = q.Where(d => d.ThoiGianThanhToan <= den);
         return q;
     }
 
-    /// <summary>GET /bao-cao/doanh-thu — doanh thu = tổng đơn PAID theo giờ thu tiền</summary>
+    /// <summary>Đơn HOÀN TIỀN có giờ hoàn trong khoảng — cho tienHoan, soDonHoanTien (tiền hoàn trừ vào ngày hoàn — Q7).</summary>
+    private IQueryable<DonHang> HoanTrongKhoang(KhoangThoiGian r)
+    {
+        var q = db.DonHangs.AsNoTracking().Where(d => d.DaHoanTien && d.GioHoanTien != null);
+        if (r.TuNgay is { } tu) q = q.Where(d => d.GioHoanTien >= tu);
+        if (r.DenNgay is { } den) q = q.Where(d => d.GioHoanTien <= den);
+        return q;
+    }
+
+    /// <summary>GET /bao-cao/doanh-thu — doanh thu thuần = tiền đã thu theo giờ thu tiền − tiền hoàn theo giờ hoàn</summary>
     [HttpGet("doanh-thu")]
     public async Task<BaoCaoDoanhThuDto> DoanhThu([FromQuery] KhoangThoiGian r)
     {
@@ -45,32 +55,35 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
             .Select(g => new { TrangThai = g.Key, SoDon = g.Count() })
             .ToDictionaryAsync(x => x.TrangThai, x => x.SoDon);
 
-        var hoanTien = db.DonHangs.AsNoTracking().Where(d => d.DaHoanTien && d.GioHoanTien != null);
-        if (r.TuNgay is { } tu) hoanTien = hoanTien.Where(d => d.GioHoanTien >= tu);
-        if (r.DenNgay is { } den) hoanTien = hoanTien.Where(d => d.GioHoanTien <= den);
-        var soDonHoanTien = await hoanTien.CountAsync();
+        var hoan = await HoanTrongKhoang(r)
+            .GroupBy(d => 1)
+            .Select(g => new { SoDon = g.Count(), TongTien = g.Sum(d => d.TongTien) })
+            .FirstOrDefaultAsync();
 
         // Cộng trong SQL theo (ngày, hình thức) → tối đa 2 dòng/ngày thay vì tải mọi đơn đã thu về API
         // (đo trên 1 triệu đơn, khoảng 1 năm: 5,3 giây → vài trăm ms, API không giữ đơn nào trong RAM)
-        var paid = await DaThuTrongKhoang(r)
+        var daThuTheoNgay = await DaThuTrongKhoang(r)
             .GroupBy(d => new { Ngay = d.ThoiGianThanhToan!.Value.Date, d.PhuongThucThanhToan })
             .Select(g => new { g.Key.Ngay, g.Key.PhuongThucThanhToan, SoDon = g.Count(), TongTien = g.Sum(d => d.TongTien) })
             .ToListAsync();
-        var doanhThu = paid.Sum(x => x.TongTien);
-        var soDonDaThu = paid.Sum(x => x.SoDon);
+        var daThu = daThuTheoNgay.Sum(x => x.TongTien);
+        var soDonDaThu = daThuTheoNgay.Sum(x => x.SoDon);
+        var tienHoan = hoan?.TongTien ?? 0;
         return new BaoCaoDoanhThuDto(
             r.TuNgay, r.DenNgay, tao.Values.Sum(), soDonDaThu,
             tao.GetValueOrDefault(TrangThais.Pending),
             tao.GetValueOrDefault(TrangThais.Cancelled),
-            soDonHoanTien,
-            doanhThu,
-            soDonDaThu == 0 ? 0 : Math.Round(doanhThu / soDonDaThu, 0),
-            paid.GroupBy(x => x.PhuongThucThanhToan).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
-            paid.GroupBy(x => DateOnly.FromDateTime(x.Ngay)).OrderBy(g => g.Key)
+            hoan?.SoDon ?? 0,
+            daThu - tienHoan,
+            tienHoan,
+            soDonDaThu == 0 ? 0 : Math.Round(daThu / soDonDaThu, 0),
+            // Đơn đã thu luôn có hình thức (thủ tục thu tiền ghi hình thức thực thu); null chỉ có ở đơn chưa thu
+            daThuTheoNgay.GroupBy(x => x.PhuongThucThanhToan!).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
+            daThuTheoNgay.GroupBy(x => DateOnly.FromDateTime(x.Ngay)).OrderBy(g => g.Key)
                 .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList());
     }
 
-    /// <summary>GET /bao-cao/mon-ban-chay — gom theo món (mọi size), chỉ tính đơn PAID theo giờ thu tiền</summary>
+    /// <summary>GET /bao-cao/mon-ban-chay — gom theo món (mọi size), đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền)</summary>
     [HttpGet("mon-ban-chay")]
     public async Task<List<MonBanChayDto>> MonBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
@@ -100,7 +113,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>
-    /// GET /bao-cao/topping-ban-chay — đơn PAID theo giờ thu tiền. SoLuong = tổng số ly có gọi topping,
+    /// GET /bao-cao/topping-ban-chay — đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền). SoLuong = tổng số ly có gọi topping,
     /// DoanhThu = Σ DonGiaTopping × số ly. Gom theo mã topping, tên lấy tên hiện tại (đổi tên không tách dòng).
     /// </summary>
     [HttpGet("topping-ban-chay")]

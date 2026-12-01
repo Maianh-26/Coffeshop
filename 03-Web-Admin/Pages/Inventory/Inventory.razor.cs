@@ -19,7 +19,7 @@ public partial class Inventory : IDisposable
     private static readonly System.Globalization.CultureInfo Vi = new("vi-VN");
 
     private static readonly string[] HistoryTypes =
-        [LoaiGiaoDichKho.NhapHang, LoaiGiaoDichKho.XuatHuy, LoaiGiaoDichKho.TieuHaoTheoDon];
+        [LoaiGiaoDichKho.NhapHang, LoaiGiaoDichKho.XuatHuy, LoaiGiaoDichKho.TieuHaoTheoDon, LoaiGiaoDichKho.HoanKhoHuyDon];
 
     private readonly CancellationTokenSource pageCts = new();
 

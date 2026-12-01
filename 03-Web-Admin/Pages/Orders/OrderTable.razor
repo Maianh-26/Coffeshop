@@ -1,0 +1,213 @@
+@* Bảng danh sách đơn (một trang do máy chủ trả về) + phân trang. Sắp xếp theo Mã đơn / Tổng tiền ở máy chủ. *@
+<section class="panel list-panel">
+
+    <div class="table-wrap">
+
+        <table class="orders-table">
+
+            <thead>
+
+                <tr>
+                    <th aria-sort="@AriaSort(OrderSortKeys.Id)">
+                        <button type="button" class="sort-button @(SortKey == OrderSortKeys.Id ? "is-sorted" : "")"
+                                title="@SortTitle(OrderSortKeys.Id, "mã đơn")"
+                                @onclick="() => OnSort.InvokeAsync(OrderSortKeys.Id)">
+                            Mã đơn
+                            <SortIcon Direction="@SortDirection(OrderSortKeys.Id)" />
+                        </button>
+                    </th>
+                    <th><span class="label-long">Số nhận món</span><span class="label-short" aria-hidden="true">Số</span></th>
+                    <th>Trạng thái</th>
+                    <th class="num" aria-sort="@AriaSort(OrderSortKeys.Total)">
+                        <button type="button" class="sort-button @(SortKey == OrderSortKeys.Total ? "is-sorted" : "")"
+                                title="@SortTitle(OrderSortKeys.Total, "tổng tiền")"
+                                @onclick="() => OnSort.InvokeAsync(OrderSortKeys.Total)">
+                            Tổng tiền
+                            <SortIcon Direction="@SortDirection(OrderSortKeys.Total)" />
+                        </button>
+                    </th>
+                    <th>
+                        <span class="label-long">Thanh toán</span>
+                        @* Điện thoại: cột Tổng tiền bị ẩn (số tiền hiện dưới nhãn thanh toán) → nút sắp xếp tổng tiền đặt ở đây *@
+                        <button type="button" class="sort-button sort-mobile-only @(SortKey == OrderSortKeys.Total ? "is-sorted" : "")"
+                                aria-label="@SortTitle(OrderSortKeys.Total, "tổng tiền")"
+                                aria-pressed="@(SortKey == OrderSortKeys.Total ? "true" : "false")"
+                                @onclick="() => OnSort.InvokeAsync(OrderSortKeys.Total)">
+                            Tiền
+                            <SortIcon Direction="@SortDirection(OrderSortKeys.Total)" />
+                        </button>
+                    </th>
+                    <th>Thời gian tạo</th>
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                @foreach (var order in Orders)
+                {
+                    bool isNew = NewOrderIds.Contains(order.MaDonHang);
+
+                    @* @key: mỗi đơn một dòng riêng → @ref luôn trỏ đúng dòng của đơn (không lệch sau khi chuyển trang — DH-42) *@
+                    <tr @key="order.MaDonHang"
+                        class="selectable @(SelectedId == order.MaDonHang ? "selected" : "") @(isNew ? "is-new" : "")"
+                        @ref="rowRefs[order.MaDonHang]"
+                        tabindex="0"
+                        @onclick="() => OnSelect.InvokeAsync(order.MaDonHang)"
+                        @onkeydown="e => SelectKey(e, order.MaDonHang)">
+
+                        <td>
+                            <strong class="order-id">#@order.MaDonHang</strong>
+                            @if (isNew)
+                            {
+                                <span class="new-mark" title="Đơn mới từ Tablet, chưa mở xem">Mới</span>
+                            }
+                        </td>
+
+                        <td>
+                            @if (order.SoNhanMon is { } so)
+                            {
+                                <span class="pickup-number">@so</span>
+                            }
+                            else
+                            {
+                                <span class="muted label-long">Chưa nhập</span>
+                                <span class="muted label-short" aria-hidden="true">—</span>
+                            }
+                        </td>
+
+                        <td>
+                            <span class="status status-@TrangThaiPhucVus.Tone(order)">@TrangThaiPhucVus.Label(order)</span>
+                        </td>
+
+                        <td class="num">
+                            <strong>@OrderFormat.Money(order.TongTien)</strong>
+                        </td>
+
+                        <td>
+                            <span class="status status-@PhuongThucThanhToans.Tone(order)">@PhuongThucThanhToans.ShortLabel(order)</span>
+                            @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn) *@
+                            @if (PhuongThucThanhToans.DaChot(order))
+                            {
+                                <span class="muted pay-method">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>
+                            }
+                            <span class="pay-amount">@OrderFormat.Money(order.TongTien)</span>
+                        </td>
+
+                        <td class="muted">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</td>
+
+                    </tr>
+                }
+
+                @if (Orders.Count == 0)
+                {
+                    <tr>
+
+                        <td class="empty-cell" colspan="6">
+
+                            <Icon Name="orders" Size="32" />
+
+                            <p>@EmptyText</p>
+
+                        </td>
+
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    <div class="list-footer">
+
+        <span>
+            @($"{TotalOrders} đơn hàng")
+            <span class="page-of">Trang @(Page)/@TotalPages</span>
+        </span>
+
+        <div class="pagination">
+
+            <button class="page-button"
+                    aria-label="Trang trước"
+                    disabled="@(Page <= 1 || Loading)"
+                    @onclick="() => OnMove.InvokeAsync(-1)">
+
+                <Icon Name="left" Size="16" />
+
+            </button>
+
+            <span class="page-number">
+                @(Page)
+            </span>
+
+            <button class="page-button"
+                    aria-label="Trang sau"
+                    disabled="@(Page >= TotalPages || Loading)"
+                    @onclick="() => OnMove.InvokeAsync(1)">
+
+                <Icon Name="right" Size="16" />
+
+            </button>
+
+        </div>
+
+    </div>
+
+</section>
+
+@code {
+    private readonly Dictionary<int, ElementReference> rowRefs = [];
+
+    /// <summary>Các đơn đang hiện (đã lọc tại chỗ theo ô tìm kiếm).</summary>
+    [Parameter, EditorRequired] public List<DonHang> Orders { get; set; } = [];
+
+    [Parameter] public int? SelectedId { get; set; }
+
+    /// <summary>Đơn mới từ Tablet chưa mở xem (vạch cam + chip "Mới").</summary>
+    [Parameter] public IReadOnlySet<int> NewOrderIds { get; set; } = new HashSet<int>();
+
+    [Parameter] public string SortKey { get; set; } = OrderSortKeys.None;
+    [Parameter] public bool SortDesc { get; set; }
+
+    /// <summary>Câu hiện khi bảng trống (đang tải / không khớp tìm kiếm / không có đơn).</summary>
+    [Parameter] public string EmptyText { get; set; } = "";
+
+    [Parameter] public int TotalOrders { get; set; }
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int TotalPages { get; set; } = 1;
+    [Parameter] public bool Loading { get; set; }
+
+    [Parameter] public EventCallback<int> OnSelect { get; set; }
+
+    /// <summary>Bấm tiêu đề cột: khóa sắp xếp (<see cref="OrderSortKeys"/>).</summary>
+    [Parameter] public EventCallback<string> OnSort { get; set; }
+
+    /// <summary>Chuyển trang: -1 = trang trước, 1 = trang sau.</summary>
+    [Parameter] public EventCallback<int> OnMove { get; set; }
+
+    /// <summary>Đưa focus về dòng của đơn (sau khi đóng khung chi tiết); bỏ qua nếu dòng không còn.</summary>
+    public async Task FocusRowAsync(int id)
+    {
+        if (rowRefs.TryGetValue(id, out var row)) await row.FocusSafelyAsync();
+    }
+
+    private async Task SelectKey(KeyboardEventArgs e, int id)
+    {
+        if (e.Key is "Enter" or " ") await OnSelect.InvokeAsync(id);
+    }
+
+    private string? AriaSort(string key) =>
+        SortKey != key ? null : SortDesc ? "descending" : "ascending";
+
+    private string SortDirection(string key) =>
+        SortKey != key ? "" : SortDesc ? "desc" : "asc";
+
+    private string SortTitle(string key, string name) =>
+        SortKey != key
+            ? $"Sắp xếp theo {name}: thấp đến cao"
+            : SortDesc
+                ? $"Đang xếp {name} cao đến thấp. Bấm để xếp thấp đến cao"
+                : $"Đang xếp {name} thấp đến cao. Bấm để xếp cao đến thấp";
+}

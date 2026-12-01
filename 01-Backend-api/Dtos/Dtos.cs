@@ -239,7 +239,7 @@ public record LichSuKhoDto(
 public class LichSuKhoQuery : PageQuery
 {
     [Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", null)] public string? LoaiGiaoDich { get; set; }
+    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", "HoanKhoHuyDon", null)] public string? LoaiGiaoDich { get; set; }
     public DateTime? TuNgay { get; set; }
     public DateTime? DenNgay { get; set; }
 }
@@ -268,7 +268,7 @@ public record ChiTietDonDto(
 
 public record DonHangDto(
     int MaDonHang, int? MaNguoiDung, string? TenNhanVien, decimal TongTien,
-    string PhuongThucThanhToan, string TrangThaiThanhToan, DateTime ThoiGianTao,
+    string? PhuongThucThanhToan, string TrangThaiThanhToan, DateTime ThoiGianTao,
     string? LyDoHuy, bool DaHoanTien, DateTime? GioHoanTien,
     int? SoNhanMon, string TrangThaiPhucVu,
     DateTime? ThoiGianThanhToan, int? MaNguoiThu, string? TenNguoiThu,
@@ -324,7 +324,7 @@ public class DoiPhuongThucRequest
 
 /// <summary>GET /don-hang/{id}/trang-thai — thông tin rút gọn, công khai cho tablet hỏi định kỳ</summary>
 public record TrangThaiDonDto(
-    int MaDonHang, string TrangThaiThanhToan, string PhuongThucThanhToan, decimal TongTien, int? SoNhanMon, string TrangThaiPhucVu)
+    int MaDonHang, string TrangThaiThanhToan, string? PhuongThucThanhToan, decimal TongTien, int? SoNhanMon, string TrangThaiPhucVu)
 {
     public static TrangThaiDonDto Of(Data.DonHang d) =>
         new(d.MaDonHang, d.TrangThaiThanhToan, d.PhuongThucThanhToan, d.TongTien, d.SoNhanMon, d.TrangThaiPhucVu);
@@ -337,9 +337,10 @@ public class HuyDonRequest
 
 // ================================================================== BÁO CÁO
 public record DoanhThuNgayDto(DateOnly Ngay, int SoDon, decimal DoanhThu);
+/// <summary>DoanhThu = tiền đơn đã thu (theo giờ thu) − TienHoan (theo giờ hoàn) — chủ quán Q7, P16.</summary>
 public record BaoCaoDoanhThuDto(
     DateTime? TuNgay, DateTime? DenNgay, int TongSoDon, int SoDonDaThanhToan, int SoDonChoThanhToan, int SoDonHuy,
-    int SoDonHoanTien, decimal DoanhThu, decimal GiaTriDonTrungBinh,
+    int SoDonHoanTien, decimal DoanhThu, decimal TienHoan, decimal GiaTriDonTrungBinh,
     Dictionary<string, decimal> TheoPhuongThuc, IReadOnlyList<DoanhThuNgayDto> TheoNgay);
 
 /// <summary>DoanhThu = tiền món (không gồm topping); TongDoanhThu = DoanhThu + DoanhThuTopping.</summary>

@@ -1,7 +1,8 @@
 namespace CoffeeShop.Admin.Models;
 
 // ==========================================================
-// Báo cáo — api/v1/bao-cao/* (chỉ QuanLy). Doanh thu = tổng đơn PAID.
+// Báo cáo — api/v1/bao-cao/* (chỉ QuanLy). Chủ quán Q7, P16–P18: tiền đã thu tính theo giờ thu (kể cả đơn sau đó
+// hoàn tiền), tiền hoàn trừ vào ngày hoàn → số của ngày đã qua không đổi về sau.
 // ==========================================================
 
 public class BaoCaoDoanhThu
@@ -12,11 +13,21 @@ public class BaoCaoDoanhThu
     public int SoDonDaThanhToan { get; set; }
     public int SoDonChoThanhToan { get; set; }
     public int SoDonHuy { get; set; }
+    /// <summary>Số đơn hoàn tiền theo giờ hoàn (SoDonChoThanhToan, SoDonHuy đếm theo giờ tạo đơn — P18).</summary>
     public int SoDonHoanTien { get; set; }
+
+    /// <summary>Doanh thu thuần = <see cref="TienDaThu"/> − <see cref="TienHoan"/>.</summary>
     public decimal DoanhThu { get; set; }
+
+    /// <summary>Tổng tiền các đơn hoàn tiền có giờ hoàn trong khoảng.</summary>
+    public decimal TienHoan { get; set; }
+
+    /// <summary>Tiền đã thu theo giờ thu (= tổng <see cref="TheoPhuongThuc"/> = tổng <see cref="TheoNgay"/>).</summary>
+    public decimal TienDaThu => DoanhThu + TienHoan;
+
     public decimal GiaTriDonTrungBinh { get; set; }
 
-    /// <summary>Doanh thu theo phương thức: "CASH" / "QR_TRANSFER" → tiền.</summary>
+    /// <summary>Tiền đã thu theo phương thức: "CASH" / "QR_TRANSFER" → tiền.</summary>
     public Dictionary<string, decimal> TheoPhuongThuc { get; set; } = [];
 
     public List<DoanhThuNgay> TheoNgay { get; set; } = [];
@@ -41,14 +52,11 @@ public class MonBanChay
     /// <summary>Tiền topping gọi kèm món này.</summary>
     public decimal DoanhThuTopping { get; set; }
 
-    /// <summary>DoanhThu + DoanhThuTopping (backend cũ không trả → 0).</summary>
+    /// <summary>DoanhThu + DoanhThuTopping — doanh thu hiển thị của món.</summary>
     public decimal TongDoanhThu { get; set; }
-
-    /// <summary>Doanh thu hiển thị: gồm topping; backend cũ chưa trả TongDoanhThu thì dùng tiền món.</summary>
-    public decimal DoanhThuGomTopping => Math.Max(TongDoanhThu, DoanhThu);
 }
 
-/// <summary>GET api/v1/bao-cao/topping-ban-chay — chỉ tính đơn đã thanh toán.</summary>
+/// <summary>GET api/v1/bao-cao/topping-ban-chay — đơn đã thu theo giờ thu, kể cả đơn sau đó hoàn tiền (P17).</summary>
 public class ToppingBanChay
 {
     public int MaTopping { get; set; }
@@ -81,7 +89,7 @@ public enum DonViMoc { Gio, Ngay, Thang }
 /// <summary>
 /// Dữ liệu một lần xuất file Excel của trang Tổng quan.
 /// TuLuc / DenLuc: kỳ báo cáo chính xác (DenLuc không vượt quá lúc xuất); DonVi + TheoMoc: đủ mọi mốc như biểu đồ
-/// (kể cả mốc 0 đ); Topping = null khi máy chủ chưa hỗ trợ báo cáo topping.
+/// (kể cả mốc 0 đ); Mon / Topping: top món / topping bán chạy của kỳ.
 /// </summary>
 public sealed record BaoCaoXuat(
     DateTime TuLuc,
@@ -91,7 +99,7 @@ public sealed record BaoCaoXuat(
     DonViMoc DonVi,
     IReadOnlyList<DongBaoCao> TheoMoc,
     IReadOnlyList<MonBanChay> Mon,
-    IReadOnlyList<ToppingBanChay>? Topping);
+    IReadOnlyList<ToppingBanChay> Topping);
 
 /// <summary>
 /// Khoảng thời gian gửi lên api/v1/bao-cao/*: mốc chính xác tới từng giây.

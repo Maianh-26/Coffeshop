@@ -521,7 +521,8 @@ paths:
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
         3. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) → thiếu thì trả **422 HET_NGUYEN_LIEU**.
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"), `tenToppingLuu`, `donGiaTopping`.
-        5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho).
+        5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
+        6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
       security:
         - {}
         - bearerAuth: []
@@ -596,14 +597,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Đơn hàng]
-      summary: Sửa món của đơn chưa thanh toán, chưa phục vụ (NhanVien, QuanLy)
+      summary: Sửa món của đơn chưa thanh toán, chưa bắt đầu pha (NhanVien, QuanLy)
       description: |
         Body **giống hệt** `POST /don-hang`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
-        - Chỉ khi đơn `PENDING` và `trangThaiPhucVu` khác `SERVED`, ngược lại **409**.
+        - Chỉ khi đơn `PENDING` và `trangThaiPhucVu = WAITING` (chưa bắt đầu pha — đơn đã pha đã bị trừ kho theo món cũ), ngược lại **409**.
         - Kiểm tra món / size / topping / tồn kho **giống lúc đặt món**, cùng mã lỗi (404, 422).
         - Giá khuyến mãi áp theo **giờ tạo đơn** (`thoiGianTao`), không theo giờ sửa.
-        - Không trừ kho (kho chỉ trừ khi thanh toán). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
-        - Sửa và thanh toán cùng lúc: thanh toán chờ sửa xong rồi trừ kho theo món mới.
+        - Không trừ kho (kho trừ lúc bắt đầu pha). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
+        - Sửa và bắt đầu pha cùng lúc: bắt đầu pha chờ sửa xong rồi trừ kho theo món mới.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -620,11 +621,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Đơn đã thanh toán / đã hủy / đã phục vụ
+          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-              example: { error: { code: CONFLICT, message: 'Chỉ sửa được đơn chưa thanh toán, chưa hủy và chưa phục vụ' } }
+              example: { error: { code: CONFLICT, message: 'Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha' } }
         '422':
           description: Món ngừng bán / hết hàng / size không áp dụng / topping hết / thiếu nguyên liệu (giống POST /don-hang)
           content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
@@ -632,12 +633,13 @@ paths:
   /don-hang/{id}/thanh-toan:
     post:
       tags: [Đơn hàng]
-      summary: Thanh toán (NhanVien, QuanLy) — gọi sp_ThanhToanVaTruKho
+      summary: Thanh toán (NhanVien, QuanLy) — gọi sp_ThanhToan
       description: |
-        Cập nhật `phuongThucThanhToan`, sau đó `EXEC sp_ThanhToanVaTruKho @MaDonHang, @MaNguoiThu`:
-        đơn → **PAID**, ghi `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập,
-        trừ NguyenLieu theo CongThucMon (món + topping), ghi LichSuKho `TieuHaoTheoDon` — tất cả trong một transaction.
-        Response kèm `canhBaoKho` = các nguyên liệu đang dưới mức cảnh báo sau khi trừ.
+        `EXEC sp_ThanhToan @MaDonHang, @MaNguoiThu, @PhuongThucThanhToan`: đơn còn PENDING → **PAID**
+        (cập nhật có điều kiện — hai lần thu cùng lúc chỉ một lần thành công, lần kia **409**),
+        ghi `phuongThucThanhToan` = hình thức thực thu, `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập.
+        **Không trừ kho** (chủ quán Q3: kho trừ lúc bắt đầu pha — `PUT /trang-thai-phuc-vu` → PREPARING).
+        Response kèm `canhBaoKho` = các nguyên liệu đang ở / dưới mức cảnh báo.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -656,7 +658,7 @@ paths:
       tags: [Đơn hàng]
       summary: Xác nhận khách đã trả tiền mặt (NhanVien, QuanLy) — nút trên web admin
       description: |
-        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền + trừ kho).
+        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền; không trừ kho).
         Body không bắt buộc. Tablet đang chờ sẽ thấy `PAID` + `CASH` qua `GET /trang-thai`
         và hiện "Đã thanh toán bằng tiền mặt".
       parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -695,7 +697,9 @@ paths:
     put:
       tags: [Đơn hàng]
       summary: Khách đổi QR ↔ tiền mặt trên tablet (công khai, chỉ đơn PENDING)
-      description: Dùng lại đơn đã tạo thay vì tạo đơn trùng khi khách đổi cách trả. Đơn không còn PENDING → 409.
+      description: |
+        Dùng lại đơn đã tạo thay vì tạo đơn trùng khi khách đổi cách trả. Đơn không còn PENDING → 409.
+        Cập nhật có điều kiện: nhân viên vừa thu tiền giữa chừng → 409, không ghi đè hình thức đã thu.
       security: []
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -714,7 +718,13 @@ paths:
     post:
       tags: [Đơn hàng]
       summary: Hủy đơn — đơn đã PAID sẽ được ghi nhận hoàn tiền
-      description: Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
+      description: |
+        Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
+        Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: đơn vừa được thu tiền / bắt đầu pha / hủy ở máy khác giữa chừng → **409**
+        "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**.
+        Kho: đơn đã bắt đầu pha → không cộng lại kho. Đơn Chờ phục vụ mà đã bị trừ kho (thu tiền trước khi pha theo luật cũ)
+        → tự trả lại kho, ghi LichSuKho `HoanKhoHuyDon` (chủ quán Q4). Đơn đã phục vụ (SERVED) → **409**
+        "Đơn đã phục vụ, không hủy được" (chủ quán Q5).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -767,7 +777,10 @@ paths:
       summary: Chuyển trạng thái phục vụ (NhanVien, QuanLy)
       description: |
         Chỉ cho đúng bước kế tiếp: **WAITING → PREPARING → SERVED** (không bỏ bước, không lùi).
-        Độc lập với thanh toán: không bắt buộc thu tiền trước khi phục vụ. Đơn đã hủy → 409.
+        **PREPARING = bắt đầu pha: trừ kho** theo công thức món + topping (`sp_BatDauPhaVaTruKho`, cùng transaction với đổi trạng thái,
+        ghi LichSuKho `TieuHaoTheoDon`; đơn đã bị trừ theo luật cũ thì không trừ lần hai). Thiếu nguyên liệu → **422 HET_NGUYEN_LIEU**
+        (`details` = từng nguyên liệu thiếu như khi đặt món), đơn giữ nguyên Chờ phục vụ, kho không đổi.
+        **SERVED chỉ khi đơn đã thu tiền (PAID)** — chưa thu → 409 "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ" (chủ quán Q5). Đơn đã hủy → 409.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -780,6 +793,16 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Bắt đầu pha mà không đủ nguyên liệu (đơn giữ nguyên Chờ phục vụ, kho không đổi)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: HET_NGUYEN_LIEU
+                  message: Không đủ nguyên liệu để pha chế đơn này
+                  details: [{ tenNguyenLieu: Bánh tiramisu, canDung: 4, conTon: 3, donViTinh: miếng }]
         '409':
           description: Đơn đã hủy / chuyển sai bước
           content:
@@ -885,7 +908,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
         - { name: maNguyenLieu, in: query, schema: { type: integer } }
-        - { name: loaiGiaoDich, in: query, schema: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon] } }
+        - { name: loaiGiaoDich, in: query, schema: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon] } }
         - $ref: '#/components/parameters/TuNgay'
         - $ref: '#/components/parameters/DenNgay'
       responses:
@@ -903,13 +926,15 @@ paths:
   /bao-cao/doanh-thu:
     get:
       tags: [Báo cáo]
-      summary: Doanh thu — chỉ tính đơn PAID, theo giờ thu tiền
+      summary: Doanh thu — tiền đã thu theo giờ thu tiền, trừ tiền hoàn theo giờ hoàn
       description: |
         Mỗi số liệu lọc theo mốc thời gian riêng (`tuNgay` so sánh `>=`, `denNgay` so sánh `<=`):
-        - `doanhThu`, `soDonDaThanhToan`, `giaTriDonTrungBinh`, `theoPhuongThuc`, `theoNgay` → **`thoiGianThanhToan`** của đơn PAID
-          (đơn tạo 23:50, thu tiền 00:10 hôm sau → tính vào hôm sau).
-        - `tongSoDon`, `soDonChoThanhToan`, `soDonHuy` → `thoiGianTao`.
-        - `soDonHoanTien` → `gioHoanTien`.
+        - "Đơn đã thu" = đơn có **`thoiGianThanhToan`** trong khoảng, gồm cả đơn sau đó bị hủy hoàn tiền (chủ quán Q7, P17):
+          số của ngày đã thu không đổi về sau. Đơn tạo 23:50, thu tiền 00:10 hôm sau → tính vào hôm sau.
+          `soDonDaThanhToan`, `giaTriDonTrungBinh`, `theoPhuongThuc`, `theoNgay` tính trên các đơn này (tiền đã thu, không âm).
+        - `tienHoan`, `soDonHoanTien` → **`gioHoanTien`** (tiền hoàn trừ vào ngày hoàn).
+        - `doanhThu` = Σ tiền đơn đã thu − `tienHoan` (doanh thu thuần; có thể âm nếu khoảng chỉ có ngày hoàn).
+        - `tongSoDon`, `soDonChoThanhToan`, `soDonHuy` → `thoiGianTao` (không có cột giờ hủy — P18).
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BaoCaoDoanhThu' } } } }
@@ -918,7 +943,7 @@ paths:
   /bao-cao/mon-ban-chay:
     get:
       tags: [Báo cáo]
-      summary: Món bán chạy — đơn PAID, lọc theo giờ thu tiền
+      summary: Món bán chạy — đơn đã thu (kể cả đơn sau đó hoàn tiền), lọc theo giờ thu tiền
       parameters:
         - $ref: '#/components/parameters/TuNgay'
         - $ref: '#/components/parameters/DenNgay'
@@ -943,7 +968,7 @@ paths:
   /bao-cao/topping-ban-chay:
     get:
       tags: [Báo cáo]
-      summary: Topping bán chạy — đơn PAID, lọc theo giờ thu tiền
+      summary: Topping bán chạy — đơn đã thu (kể cả đơn sau đó hoàn tiền), lọc theo giờ thu tiền
       description: '`soLuong` = tổng số ly có gọi topping; `doanhThu` = Σ donGiaTopping × số ly. Gom theo mã topping, `tenTopping` là tên hiện tại.'
       parameters:
         - $ref: '#/components/parameters/TuNgay'
@@ -962,7 +987,7 @@ paths:
   /bao-cao/gio-cao-diem:
     get:
       tags: [Báo cáo]
-      summary: Số đơn & doanh thu theo 24 giờ (giờ thu tiền) — xếp ca
+      summary: Số đơn & tiền đã thu theo 24 giờ (giờ thu tiền, kể cả đơn sau đó hoàn tiền) — xếp ca
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200':
@@ -976,7 +1001,7 @@ paths:
                   properties:
                     gio: { type: integer, minimum: 0, maximum: 23 }
                     soDon: { type: integer }
-                    doanhThu: { type: number }
+                    doanhThu: { type: number, description: 'Tiền đã thu trong khung giờ (chưa trừ hoàn tiền)' }
 
 # ================================================================== COMPONENTS
 components:
@@ -1240,7 +1265,7 @@ components:
         maNguoiDung: { type: integer, nullable: true, description: 'null = khách tự order trên tablet' }
         tenNhanVien: { type: string, nullable: true }
         tongTien: { type: number, example: 117000 }
-        phuongThucThanhToan: { $ref: '#/components/schemas/PhuongThucThanhToan' }
+        phuongThucThanhToan: { type: string, enum: [CASH, QR_TRANSFER], nullable: true, description: 'Đơn đã thu = hình thức thực thu. Đơn chưa thu = lựa chọn của khách lúc đặt; null = không chọn (không tự điền CASH)' }
         trangThaiThanhToan: { $ref: '#/components/schemas/TrangThaiThanhToan' }
         thoiGianTao: { type: string, format: date-time }
         lyDoHuy: { type: string, nullable: true }
@@ -1308,7 +1333,7 @@ components:
       properties:
         maDonHang: { type: integer }
         trangThaiThanhToan: { $ref: '#/components/schemas/TrangThaiThanhToan' }
-        phuongThucThanhToan: { $ref: '#/components/schemas/PhuongThucThanhToan' }
+        phuongThucThanhToan: { type: string, enum: [CASH, QR_TRANSFER], nullable: true, description: 'null = đơn chưa chọn hình thức (không tự điền CASH)' }
         tongTien: { type: number }
         soNhanMon: { type: integer, nullable: true }
         trangThaiPhucVu: { $ref: '#/components/schemas/TrangThaiPhucVu' }
@@ -1373,7 +1398,7 @@ components:
         maDonHang: { type: integer, nullable: true }
         maNguoiDung: { type: integer, nullable: true }
         tenNguoiDung: { type: string, nullable: true, example: Chủ quán, description: 'Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi' }
-        loaiGiaoDich: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon] }
+        loaiGiaoDich: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon] }
         soLuongThayDoi: { type: number, example: -40 }
         thoiGian: { type: string, format: date-time }
         ghiChu: { type: string, nullable: true }
@@ -1396,9 +1421,10 @@ components:
         soDonChoThanhToan: { type: integer }
         soDonHuy: { type: integer }
         soDonHoanTien: { type: integer }
-        doanhThu: { type: number }
-        giaTriDonTrungBinh: { type: number }
-        theoPhuongThuc: { type: object, additionalProperties: { type: number }, example: { CASH: 250000, QR_TRANSFER: 120000 } }
+        doanhThu: { type: number, description: 'Doanh thu thuần = Σ tiền đơn đã thu (theo giờ thu) − tienHoan' }
+        tienHoan: { type: number, description: 'Σ tổng tiền các đơn hoàn tiền có gioHoanTien trong khoảng' }
+        giaTriDonTrungBinh: { type: number, description: 'Σ tiền đơn đã thu / soDonDaThanhToan' }
+        theoPhuongThuc: { type: object, description: 'Tiền đã thu theo hình thức (chưa trừ hoàn tiền)', additionalProperties: { type: number }, example: { CASH: 250000, QR_TRANSFER: 120000 } }
         theoNgay:
           type: array
           items:
@@ -1406,4 +1432,4 @@ components:
             properties:
               ngay: { type: string, format: date }
               soDon: { type: integer }
-              doanhThu: { type: number }
+              doanhThu: { type: number, description: 'Tiền đã thu trong ngày theo giờ thu (chưa trừ hoàn tiền)' }

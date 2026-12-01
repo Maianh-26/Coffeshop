@@ -65,7 +65,7 @@ public class DonHangController(DonHangService service) : ControllerBase
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<DonHangDto> SuaMon(int id, DatMonRequest req) => (await service.SuaMon(id, req)).ToDto();
 
-    /// <summary>POST /don-hang/{id}/thanh-toan — gọi sp_ThanhToanVaTruKho (PAID + giờ/người thu tiền + trừ kho + ghi LichSuKho)</summary>
+    /// <summary>POST /don-hang/{id}/thanh-toan — gọi sp_ThanhToan (PAID + hình thức + giờ/người thu tiền; không trừ kho)</summary>
     [HttpPost("{id:int}/thanh-toan"), Authorize(Roles = VaiTros.TatCa)]
     public Task<ThanhToanResponse> ThanhToan(int id, ThanhToanRequest req) => service.ThanhToan(id, req, User.MaNguoiDung());
 

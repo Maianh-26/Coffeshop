@@ -1,0 +1,29 @@
+@* Dòng kết quả thao tác + khung vàng cảnh báo kho (trang hiện ở thanh công cụ và ở đầu khung chi tiết). *@
+@if (Message is not null)
+{
+    <p class="alert @Type" role="@(Type == "error" ? "alert" : "status")">@Message</p>
+}
+@if (Warnings.Count > 0)
+{
+    @* Thu tiền xong mà có nguyên liệu xuống dưới mức cảnh báo: liệt kê ngay (giữ tới thao tác kế tiếp) *@
+    <div class="alert yellow" role="status">
+        <strong>Cảnh báo kho: @Warnings.Count nguyên liệu sắp hết</strong>
+        <ul class="alert-list">
+            @foreach (var w in Warnings)
+            {
+                <li>@w.TenNguyenLieu chỉ còn @OrderFormat.Number(w.SoLuongTon) @w.DonViTinh (mức cảnh báo @OrderFormat.Number(w.MucCanhBaoToiThieu) @w.DonViTinh)</li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>Câu kết quả; null = không hiện.</summary>
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>Class màu của câu: "success" / "error".</summary>
+    [Parameter] public string Type { get; set; } = "success";
+
+    /// <summary>Nguyên liệu đang ở / dưới mức cảnh báo sau khi thu tiền.</summary>
+    [Parameter] public List<CanhBaoKho> Warnings { get; set; } = [];
+}

@@ -103,7 +103,12 @@
 
             @if (report is not null)
             {
-                <small>@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.Cash)) · @PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.QrTransfer))</small>
+                @* Q7: tiền hoàn trừ vào ngày hoàn — dòng này là tiền đã thu, thuần = đã thu − đã hoàn *@
+                <small>Đã thu — <span class="nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.Cash))</span> · <span class="nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.QrTransfer))</span></small>
+                @if (report.SoDonHoanTien > 0)
+                {
+                    <small>Đã hoàn tiền: −@Money(report.TienHoan) (@report.SoDonHoanTien đơn)</small>
+                }
             }
 
         </div>
@@ -126,7 +131,8 @@
 
             @if (report is not null)
             {
-                <small>Chờ thanh toán: @report.SoDonChoThanhToan · Đã hủy: @report.SoDonHuy</small>
+                @* Không có cột giờ hủy (P18): chờ thanh toán / đã hủy đếm theo giờ tạo đơn *@
+                <small>Đơn tạo trong kỳ: <span class="nowrap">chờ thanh toán @report.SoDonChoThanhToan</span> · <span class="nowrap">đã hủy @report.SoDonHuy</span></small>
             }
 
         </div>
@@ -162,6 +168,11 @@
         @if (range != "")
         {
             <span class="chart-range">@range</span>
+        }
+        @* Cột là tiền đã thu theo giờ thu (P16) — có hoàn tiền thì tổng cột lớn hơn thẻ Doanh thu thuần, ghi rõ để khỏi hiểu nhầm *@
+        @if (report is { SoDonHoanTien: > 0 })
+        {
+            <span class="chart-range">Tiền đã thu, chưa trừ hoàn tiền</span>
         }
     </div>
 
@@ -281,7 +292,7 @@
                         <td class="rank-col">@rank</td>
                         <td>@item.TenMon</td>
                         <td class="num">@item.SoLuong</td>
-                        <td class="num">@Money(item.DoanhThuGomTopping)</td>
+                        <td class="num">@Money(item.TongDoanhThu)</td>
                     </tr>
                 }
 

@@ -63,8 +63,8 @@ public static class TinhTrangKho
         : DuDung;
 
     /// <summary>
-    /// Tồn âm: backend chỉ kiểm tra tồn lúc đặt món (không tính các đơn đang chờ) và trừ kho lúc thu tiền không chặn âm,
-    /// nên giờ đông có thể bán vượt tồn. Vẫn hiển thị là "Hết hàng", kèm nhắc kiểm kê lại.
+    /// Tồn âm: từ 30/11/2026 kho trừ có điều kiện lúc bắt đầu pha và CSDL có CHECK (SoLuongTon >= 0) nên không còn phát sinh;
+    /// chỉ còn ở dữ liệu cũ trước khi chạy script vá (TruKhoLucPha_20261130.sql). Vẫn hiển thị là "Hết hàng", kèm nhắc kiểm kê lại.
     /// </summary>
     public static bool Am(NguyenLieu n) => n.SoLuongTon < 0;
 
@@ -146,7 +146,7 @@ public class LichSuKho
     public int? MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }
 
-    /// <summary>"NhapHang" | "XuatHuy" | "TieuHaoTheoDon"</summary>
+    /// <summary>"NhapHang" | "XuatHuy" | "TieuHaoTheoDon" | "HoanKhoHuyDon"</summary>
     public string LoaiGiaoDich { get; set; } = "";
 
     /// <summary>Dương khi nhập, âm khi xuất / tiêu hao.</summary>
@@ -162,11 +162,15 @@ public static class LoaiGiaoDichKho
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
 
+    /// <summary>Trả lại kho khi hủy đơn đã bị trừ kho mà chưa pha (chủ quán Q4, P14).</summary>
+    public const string HoanKhoHuyDon = "HoanKhoHuyDon";
+
     public static string Label(string? loai) => loai switch
     {
         NhapHang => "Nhập hàng",
         XuatHuy => "Xuất hủy",
         TieuHaoTheoDon => "Tiêu hao theo đơn",
+        HoanKhoHuyDon => "Hoàn kho do hủy đơn",
         _ => loai ?? ""
     };
 
@@ -174,6 +178,7 @@ public static class LoaiGiaoDichKho
     {
         NhapHang => "green",
         XuatHuy => "red",
+        HoanKhoHuyDon => "blue",
         _ => "yellow"
     };
 }

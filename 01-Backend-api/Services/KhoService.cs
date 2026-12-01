@@ -19,7 +19,8 @@ public class KhoService(AppDbContext db)
     {
         var tu = GioViet.Now.AddDays(-SoNgayThongKe);
         var tieuHao = await db.LichSuKhos
-            .Where(l => l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon && l.ThoiGian >= tu)
+            // Hoàn kho do hủy đơn (số dương) bù lại phần đã trừ của đơn đó → không tính là đã tiêu hao
+            .Where(l => (l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon || l.LoaiGiaoDich == LoaiGiaoDichs.HoanKhoHuyDon) && l.ThoiGian >= tu)
             .GroupBy(l => l.MaNguyenLieu)
             .Select(g => new { g.Key, Tong = -g.Sum(l => l.SoLuongThayDoi) })
             .ToDictionaryAsync(x => x.Key, x => x.Tong);

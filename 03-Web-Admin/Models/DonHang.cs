@@ -17,8 +17,8 @@ public class DonHang
 
     public decimal TongTien { get; set; }
 
-    /// <summary>"CASH" | "QR_TRANSFER"</summary>
-    public string PhuongThucThanhToan { get; set; } = PhuongThucThanhToans.Cash;
+    /// <summary>"CASH" | "QR_TRANSFER". Đơn chưa thu: lựa chọn của khách lúc đặt, null = chưa chọn.</summary>
+    public string? PhuongThucThanhToan { get; set; }
 
     /// <summary>"PENDING" | "PAID" | "CANCELLED"</summary>
     public string TrangThaiThanhToan { get; set; } = TrangThaiDon.Pending;
@@ -40,7 +40,7 @@ public class DonHang
     public int? SoNhanMon { get; set; }
 
     /// <summary>
-    /// "WAITING" | "PREPARING" | "SERVED". null (backend cũ) = WAITING.
+    /// "WAITING" | "PREPARING" | "SERVED". null = coi là WAITING (phòng thủ).
     /// </summary>
     public string? TrangThaiPhucVu { get; set; }
 
@@ -48,14 +48,14 @@ public class DonHang
 
     public bool DaHuy => TrangThaiThanhToan == TrangThaiDon.Cancelled;
 
-    /// <summary>Trạng thái phục vụ thực tế (backend cũ không trả trường này → coi là chờ phục vụ).</summary>
+    /// <summary>Trạng thái phục vụ thực tế (thiếu trường → coi là chờ phục vụ).</summary>
     public string PhucVu => TrangThaiPhucVu ?? TrangThaiPhucVus.Waiting;
 
     /// <summary>Đơn còn đang phục vụ (chưa xong, chưa hủy) → số nhận món đang bị khóa.</summary>
     public bool DangPhucVu => !DaHuy && PhucVu != TrangThaiPhucVus.Served;
 
-    /// <summary>Chỉ sửa món khi đơn chưa thanh toán, chưa hủy và chưa phục vụ.</summary>
-    public bool CoTheSua => TrangThaiThanhToan == TrangThaiDon.Pending && PhucVu != TrangThaiPhucVus.Served;
+    /// <summary>Chỉ sửa món khi đơn chưa thanh toán và chưa bắt đầu pha (chủ quán P15: đơn đang pha đã bị trừ kho theo món cũ).</summary>
+    public bool CoTheSua => TrangThaiThanhToan == TrangThaiDon.Pending && PhucVu == TrangThaiPhucVus.Waiting;
 }
 
 public class ChiTietDon
@@ -169,14 +169,6 @@ public static class TrangThaiDon
         Cancelled => "Đã hủy",
         _ => status ?? ""
     };
-
-    public static string Color(string? status) => status switch
-    {
-        Pending => "orange",
-        Paid => "green",
-        Cancelled => "red",
-        _ => "gray"
-    };
 }
 
 public static class PhuongThucThanhToans
@@ -210,8 +202,8 @@ public static class PhuongThucThanhToans
 
     /// <summary>
     /// Hình thức thanh toán đã là sự thật chưa: chỉ khi đơn đã thu (PAID) hoặc đã thu rồi hoàn tiền.
-    /// Đơn chưa thu thì <c>PhuongThucThanhToan</c> chỉ là lựa chọn của khách lúc đặt — hoặc giá trị
-    /// backend tự điền "CASH" khi không chọn — nên không được hiển thị như hình thức đã trả.
+    /// Đơn chưa thu thì <c>PhuongThucThanhToan</c> chỉ là lựa chọn của khách lúc đặt (null = chưa chọn)
+    /// nên không được hiển thị như hình thức đã trả.
     /// </summary>
     public static bool DaChot(DonHang d) =>
         d.TrangThaiThanhToan == TrangThaiDon.Paid || (d.DaHuy && d.DaHoanTien);
@@ -268,4 +260,8 @@ public static class SoNhanMons
 {
     public const int Min = 1;
     public const int Max = 50;
+
+    /// <summary>Câu lỗi khi số nằm ngoài bảng gỗ; null = hợp lệ (null = bỏ số, cũng hợp lệ).</summary>
+    public static string? KiemTra(int? so) =>
+        so is { } n && (n < Min || n > Max) ? $"Số nhận món phải từ {Min} đến {Max}." : null;
 }

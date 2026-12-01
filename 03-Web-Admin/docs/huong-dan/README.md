@@ -10,7 +10,7 @@ Bộ tài liệu này giúp trả lời nhanh câu hỏi kiểu **"Nút này em 
 |---|----------|----------|------------|
 | 1 | [01-dang-nhap.md](01-dang-nhap.md) | Đăng nhập, Đăng xuất, phân quyền | ✅ |
 | 2 | [02-tong-quan.md](02-tong-quan.md) | Tổng quan (bộ lọc ngày, doanh thu thuần, biểu đồ, xuất Excel) | ✅ |
-| 3 | [03-don-hang.md](03-don-hang.md) | Đơn hàng (lọc, chi tiết, tiếp nhận, thanh toán, tạo/sửa/hủy, Tablet) | ✅ |
+| 3 | [03-don-hang.md](03-don-hang.md) | Đơn hàng (lọc, số nhận món, phục vụ, thu tiền, in, tạo/sửa/hủy, Tablet) — viết lại 01/12/2026 | ✅ |
 | 4 | [04-mon.md](04-mon.md) | Món (Món / Danh mục / Topping, giá + công thức theo size) | ✅ |
 | 5–11 | *(sẽ viết tiếp)* | Kho nguyên liệu, Khuyến mãi, Tài khoản, Khung trang (sidebar/header), CSS & giao diện | ⏳ |
 
@@ -34,7 +34,7 @@ Trình duyệt (Blazor WASM)
 - **Bấm nút** trong `.razor` → gọi **hàm C#** (cùng tên trong `@code` hoặc `.razor.cs`) → (nếu có) gọi **Service** → **HttpClient** → `AuthHeaderHandler` → **backend thật**.
 
 > ⚠️ Hiện tại **chỉ luồng Đăng nhập** thật sự gọi Service → API.
-> Các trang Tổng quan, Đơn hàng, Món… **đang dùng dữ liệu mẫu viết sẵn trong trang** (chưa nối Service). Mỗi tài liệu đều ghi rõ điểm này để trả lời đúng.
+> Từ 24/11/2026 mọi trang đều gọi Service → backend thật (đã bỏ dữ liệu mẫu trong trang và API giả). Tài liệu nào còn nhắc "dữ liệu mẫu" là viết cho bản cũ — tra lại theo tên hàm.
 
 ---
 

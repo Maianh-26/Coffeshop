@@ -495,7 +495,7 @@ textarea {
 .chart-container {
     display: flex;
     padding-top: 8px;
-    transition: opacity 0.2s var(--ease);
+    transition: opacity var(--ease);
 }
 
     .chart-container.is-loading {
@@ -568,7 +568,7 @@ textarea {
     position: relative;
     height: 220px;
     border-radius: var(--r-sm) var(--r-sm) 0 0;
-    transition: background-color 0.15s var(--ease);
+    transition: background-color var(--ease);
 }
 
 .bar-column:hover .bar-value-area,
@@ -595,7 +595,7 @@ textarea {
     transform: translateX(-50%);
     border-radius: 3px 3px 0 0;
     background: var(--coffee-500);
-    transition: background-color 0.15s var(--ease);
+    transition: background-color var(--ease);
 }
 
 .bar-column:hover .bar,
@@ -2019,6 +2019,9 @@ tfoot td {
     border-radius: var(--r-sm);
     /* Cuộn ngang trên màn hẹp (trước là hidden → điện thoại không thấy Đơn giá / Thành tiền / nút Bỏ món) */
     overflow-x: auto;
+    /* Nhãn ẩn "Bỏ món" (.sr-only, position: absolute) định vị trong vùng cuộn này — thiếu dòng này nó bám lớp nền
+       hộp thoại, nằm ngoài bảng và làm cả hộp cuộn ngang ở 375px */
+    position: relative;
 }
 
 /* Nút Bỏ món (×): vùng bấm ≥ 44px cho màn cảm ứng */
@@ -2031,6 +2034,13 @@ tfoot td {
 .builder-items-table td {
     padding: 8px 12px;
     font-size: 12px;
+}
+
+/* Dòng "size · ghi chú": ô bảng đang nowrap → ghi chú dài (kể cả gõ liền không dấu cách) đẩy cột
+   SL / Thành tiền / Bỏ món ra ngoài hộp; cho riêng dòng này xuống dòng */
+.builder-items-table td .muted {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .badge.orange {
@@ -3161,6 +3171,12 @@ fieldset.field {
         justify-content: center;
     }
 
+/* Lý do nút "Xác nhận đã phục vụ" bị khóa (đơn chưa thu tiền — chủ quán Q5) */
+.serving-hint {
+    margin: 6px 0 0;
+    font-size: var(--fs-sm);
+}
+
 .pay-box-head {
     display: flex;
     align-items: center;
@@ -3168,11 +3184,7 @@ fieldset.field {
     gap: 8px;
 }
 
-.pay-box .text-button {
-    justify-self: center;
-}
-
-/* Hỏi lại ngay trong khung chi tiết (vd. phục vụ khi chưa thanh toán) */
+/* Hỏi lại ngay trong khung chi tiết (vd. bắt đầu chuẩn bị khi chưa có số nhận món) */
 .confirm-inline {
     display: grid;
     gap: 8px;
@@ -3395,14 +3407,55 @@ fieldset.field {
         font-weight: 600;
     }
 
-.orders-page .serving-box,
-.orders-page .pay-box {
+.orders-page .serving-box {
     margin: 0;
     padding: 14px 0;
     border: 0;
     border-top: 1px solid var(--line);
     border-radius: 0;
     background: none;
+}
+
+/* Khối thu tiền (5C.13): thẻ riêng, viền nhấn hổ phách bên trái → tách hẳn khỏi nền khung chi tiết.
+   Nút xác nhận được xuống dòng (màn hẹp: "Xác nhận đã nhận chuyển khoản" không tràn khỏi thẻ); ô chọn không xuống dòng */
+.orders-page .pay-box .btn-act-pay.btn-large {
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+}
+
+.orders-page .pay-box .choice-picker-option {
+    padding: 6px 8px;
+    white-space: nowrap;
+}
+
+.orders-page .pay-box {
+    margin: 14px 0 0;
+    padding: 14px;
+    border: 1px solid var(--line-strong);
+    border-left: 4px solid var(--action-warning);
+    border-radius: var(--r-md);
+    background: var(--surface-warm);
+    box-shadow: var(--shadow-sm);
+}
+
+    .orders-page .pay-box .pay-box-head span {
+        color: var(--muted);
+        font-size: var(--fs-sm);
+        font-weight: 600;
+    }
+
+    .orders-page .pay-box .pay-box-head strong {
+        color: var(--ink);
+        font-size: 20px;
+        font-variant-numeric: tabular-nums;
+    }
+
+/* Câu hỏi lại trước khi ghi thu tiền */
+.pay-confirm-question {
+    margin: 0 0 4px;
+    font-size: var(--fs-lg);
+    line-height: 1.5;
 }
 
 /* Phiếu order: món, số lượng, giá thẳng cột */
@@ -3460,6 +3513,7 @@ fieldset.field {
     color: var(--muted);
     font-size: var(--fs-sm);
     font-style: italic;
+    overflow-wrap: anywhere; /* ghi chú gõ liền không dấu cách (≤ 255 ký tự) không làm tràn ngang khung chi tiết */
 }
 
 .ticket-total {
@@ -3724,29 +3778,39 @@ fieldset.field {
     background: var(--orange);
 }
 
-/* Nút theo việc */
+/* Nút theo việc (5C.13): cùng cỡ, cùng độ đậm chữ. Hai bước phục vụ là nút nền nhạt (màu của trạng thái kế tiếp),
+   chỉ nút thu tiền là nút đặc — trong khung chi tiết chỉ có MỘT nút nổi bật nhất, không còn hai khối màu đậm tranh nhau */
+.btn.btn-act-prepare,
+.btn.btn-act-serve,
+.btn.btn-act-pay {
+    min-height: 44px;
+    border-width: 1.5px;
+    font-size: var(--fs-md);
+    font-weight: 700;
+}
+
 .btn.btn-act-prepare {
     border-color: var(--info);
-    background: var(--info);
-    color: var(--surface);
+    background: var(--info-bg);
+    color: var(--info);
 }
 
 .btn.btn-act-serve {
-    border-color: var(--action-success-line);
-    background: var(--action-success);
-    color: var(--surface);
+    border-color: var(--success);
+    background: var(--success-bg);
+    color: var(--success);
 }
 
 .btn.btn-act-pay {
     border-color: var(--action-warning-hover);
     background: var(--action-warning);
     color: var(--ink);
-    font-weight: 700;
 }
 
     .btn.btn-act-prepare:hover:not(:disabled),
     .btn.btn-act-serve:hover:not(:disabled) {
-        filter: brightness(0.92);
+        filter: brightness(0.95);
+        box-shadow: inset 0 0 0 1px currentColor;
     }
 
     /* Nút cam chữ tối: làm SÁNG hơn khi hover để chữ vẫn đủ tương phản */
@@ -4146,17 +4210,26 @@ fieldset.field {
         cursor: pointer;
     }
 
+    /* Lựa chọn đang chọn: nền nâu đậm chữ trắng (tương phản ~9:1) — không nhòe vào nút thu tiền hổ phách bên dưới */
     .choice-picker-option.is-selected {
         z-index: 1;
         border-color: var(--coffee-700);
-        background: var(--coffee-100);
-        color: var(--coffee-800);
-        box-shadow: inset 0 0 0 1px var(--coffee-700);
+        background: var(--coffee-700);
+        color: var(--surface);
     }
+
+        .choice-picker-option.is-selected:hover {
+            background: var(--coffee-800);
+        }
 
     .choice-picker-option:focus-within {
         z-index: 2;
-        box-shadow: var(--focus-ring);
+    }
+
+    /* Vòng focus bàn phím thấy rõ cả trên lựa chọn nền nâu đậm (đường viền đặc, tương phản ≥ 3:1 với nền kem) */
+    .choice-picker-option:has(input:focus-visible) {
+        outline: 2px solid var(--coffee-600);
+        outline-offset: 2px;
     }
 
 .choice-picker:disabled .choice-picker-option {

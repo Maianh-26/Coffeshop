@@ -57,16 +57,16 @@ sqlcmd -S . -E -C -d QuanCaPheDB_KiemThu -W -Q "SELECT TrangThaiThanhToan, Trang
 - [ ] **Thực đơn:** thêm một món có công thức → món hiện trong hộp tạo đơn tại quầy với đúng giá (kể cả khuyến mãi nếu món thuộc khuyến mãi đang chạy).
 - [ ] **Kho:** nguyên liệu của món ở bước "Luồng một đơn" giảm đúng định mức; lịch sử kho có dòng tương ứng.
 - [ ] **Đối soát kho:** chạy `sqlcmd -S . -E -C -I -f 65001 -d QuanCaPheDB_KiemThu -i tests\du-lieu-mau\doi-soat-kho.sql` (từ `03-Web-Admin`) → dòng cuối "KHỚP" (tồn kho mỗi nguyên liệu = tổng lịch sử kho).
-- [ ] **Tổng quan:** "Hôm nay" — doanh thu = tổng các đơn đã thu hôm nay (so với SQL dưới); "Xuất Excel" tải được file, mở được bằng Excel, 4 sheet.
+- [ ] **Tổng quan:** "Hôm nay" — các thẻ khớp đối soát SQL dưới (doanh thu thuần, dòng "Đã thu — Tiền mặt · Chuyển khoản", "Đã hoàn tiền", số đơn, trung bình); "Xuất Excel" tải được file, mở được bằng Excel, 4 sheet; trang Tổng hợp và Món bán chạy khớp đối soát.
 - [ ] **Màn hình:** mở trang Đơn hàng ở 375px, 768px, máy tính — không vỡ bố cục; console trình duyệt không có lỗi đỏ.
 
-Doanh thu hôm nay theo SQL (so với thẻ "Doanh thu thuần" trên Tổng quan):
+Đối soát báo cáo một ngày (việc 6.4 — tiền đã thu / tiền hoàn / thuần, số đơn, theo hình thức, món và topping bán chạy; dòng cuối "KHỚP"). Đổi `Ngay` thành ngày đang xem trên Tổng quan, chạy từ `03-Web-Admin`:
 
 ```powershell
-sqlcmd -S . -E -C -d QuanCaPheDB_KiemThu -W -Q "SELECT COUNT(*) AS SoDon, SUM(TongTien) AS DoanhThu FROM DonHang WHERE TrangThaiThanhToan = 'PAID' AND ThoiGianThanhToan >= CAST(DATEADD(HOUR, 7, SYSUTCDATETIME()) AS date)"
+sqlcmd -S . -E -C -I -f 65001 -W -d QuanCaPheDB_KiemThu -v Ngay="2026-12-01" -i tests\du-lieu-mau\doi-soat-bao-cao.sql
 ```
 
-> Việc 3.4 (đối soát tồn kho với lịch sử kho) và 6.4 (đối soát báo cáo) của kế hoạch sẽ thêm câu SQL đối soát đầy đủ vào mục này.
+Thử luật hoàn tiền trừ vào ngày hoàn (Q7): một đơn thu hôm qua bị hủy hoàn tiền hôm nay → chọn "Chọn khoảng ngày…" = hôm qua: số không đổi so với trước khi hủy; "Hôm nay": thẻ có dòng "Đã hoàn tiền", doanh thu thuần giảm đúng tổng tiền đơn đó.
 
 ## 3. Dọn dẹp
 

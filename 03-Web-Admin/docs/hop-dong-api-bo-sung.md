@@ -512,7 +512,7 @@ paths:
 ## 11. Tương thích ngược và thứ tự triển khai
 
 - Mọi thay đổi **chỉ thêm** trường response / tham số query / API mới. Tablet Flutter không phải sửa gì; `POST don-hang` của tablet giữ nguyên.
-- Web Admin **đã chịu được** backend cũ: thiếu `trangThaiPhucVu` → ẩn phần phục vụ; API mới trả 404 → báo "máy chủ chưa hỗ trợ"; `sapXep` bị bỏ qua → web tự sắp xếp *(chế độ này đã bỏ 23/11/2026 vì backend đã có `sapXep`)*. Vì vậy backend có thể **triển khai từng nhóm**, không cần làm hết một lần.
+- Web Admin **đã chịu được** backend cũ: thiếu `trangThaiPhucVu` → ẩn phần phục vụ; API mới trả 404 → báo "máy chủ chưa hỗ trợ" *(hai nhánh này đã bỏ 30/11/2026, việc 5B.1 — backend đã có đủ)*; `sapXep` bị bỏ qua → web tự sắp xếp *(chế độ này đã bỏ 23/11/2026 vì backend đã có `sapXep`)*. Vì vậy backend có thể **triển khai từng nhóm**, không cần làm hết một lần.
 
 **Thứ tự đề xuất:**
 

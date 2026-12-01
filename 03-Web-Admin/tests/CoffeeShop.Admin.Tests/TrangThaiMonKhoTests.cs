@@ -57,4 +57,15 @@ public class TrangThaiMonKhoTests
     {
         Assert.Equal(expected, TinhTrangKho.Am(new NguyenLieu { DangSuDung = true, SoLuongTon = ton }));
     }
+
+    [Theory]
+    [InlineData(LoaiGiaoDichKho.NhapHang, "Nhập hàng", "green")]
+    [InlineData(LoaiGiaoDichKho.XuatHuy, "Xuất hủy", "red")]
+    [InlineData(LoaiGiaoDichKho.TieuHaoTheoDon, "Tiêu hao theo đơn", "yellow")]
+    [InlineData(LoaiGiaoDichKho.HoanKhoHuyDon, "Hoàn kho do hủy đơn", "blue")]   // trả kho khi hủy đơn chưa pha (P14)
+    public void LoaiGiaoDich_NhanVaMau(string loai, string nhan, string mau)
+    {
+        Assert.Equal(nhan, LoaiGiaoDichKho.Label(loai));
+        Assert.Equal(mau, LoaiGiaoDichKho.Color(loai));
+    }
 }

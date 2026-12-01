@@ -110,7 +110,8 @@ public class ReportExporter
         sheet.Widths(34, 20, 14);
         Heading(sheet, "BÁO CÁO DOANH THU", data, shop, 3);
 
-        // 1. Doanh thu theo hình thức thanh toán; dòng Doanh thu thuần = tổng các hình thức
+        // 1. Tiền đã thu theo hình thức (theo giờ thu) → Tổng tiền đã thu − Tiền hoàn (theo giờ hoàn, Q7) = Doanh thu thuần.
+        //    Tỷ trọng của từng hình thức tính trên tổng tiền đã thu.
         var methods = new[] { PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer }
             .Concat(r.TheoPhuongThuc.Keys.Where(k => k is not (PhuongThucThanhToans.Cash or PhuongThucThanhToans.QrTransfer)).Order())
             .ToList();
@@ -129,13 +130,24 @@ public class ReportExporter
             sheet.Row(
                 XlsxCell.Str(PhuongThucThanhToans.Label(method)),
                 XlsxCell.Num(amount, XlsxStyle.Money),
-                XlsxCell.Calc($"IF({totalRef}=0,0,B{row}/{totalRef})", Share(amount, r.DoanhThu), XlsxStyle.Percent));
+                XlsxCell.Calc($"IF({totalRef}=0,0,B{row}/{totalRef})", Share(amount, r.TienDaThu), XlsxStyle.Percent));
         }
 
         sheet.Row(
+            XlsxCell.Str("Tổng tiền đã thu", XlsxStyle.TotalText),
+            XlsxCell.Sum($"B{first}:B{total - 1}", r.TienDaThu, XlsxStyle.TotalMoney),
+            XlsxCell.Calc($"IF({totalRef}=0,0,1)", r.TienDaThu == 0 ? 0 : 1, XlsxStyle.TotalPercent));
+
+        int refundRow = total + 1;
+        sheet.Row(
+            XlsxCell.Str("Trừ: tiền hoàn"),
+            XlsxCell.Num(r.TienHoan, XlsxStyle.Money),
+            XlsxCell.Empty(XlsxStyle.Text));
+
+        sheet.Row(
             XlsxCell.Str("Doanh thu thuần", XlsxStyle.TotalText),
-            XlsxCell.Sum($"B{first}:B{total - 1}", r.DoanhThu, XlsxStyle.TotalMoney),
-            XlsxCell.Calc($"IF({totalRef}=0,0,1)", r.DoanhThu == 0 ? 0 : 1, XlsxStyle.TotalPercent));
+            XlsxCell.Calc($"B{total}-B{refundRow}", r.DoanhThu, XlsxStyle.TotalMoney),
+            XlsxCell.Empty(XlsxStyle.TotalText));
 
         sheet.Row(
             XlsxCell.Str("Giá trị trung bình / đơn"),
@@ -148,9 +160,10 @@ public class ReportExporter
         sheet.Row(XlsxCell.Str("2. ĐƠN HÀNG", XlsxStyle.Section));
         sheet.Row(Header("Chỉ tiêu", "Số đơn"));
         sheet.Row(XlsxCell.Str("Đơn đã thanh toán"), XlsxCell.Num(r.SoDonDaThanhToan));
-        sheet.Row(XlsxCell.Str("Đơn chờ thanh toán"), XlsxCell.Num(r.SoDonChoThanhToan));
-        sheet.Row(XlsxCell.Str("Đơn đã hủy"), XlsxCell.Num(r.SoDonHuy));
-        sheet.Row(XlsxCell.Str("Đơn hoàn tiền"), XlsxCell.Num(r.SoDonHoanTien));
+        // Mốc đếm khác nhau (P18): chờ thanh toán / đã hủy theo giờ tạo đơn, hoàn tiền theo giờ hoàn
+        sheet.Row(XlsxCell.Str("Đơn chờ thanh toán (tạo trong kỳ)"), XlsxCell.Num(r.SoDonChoThanhToan));
+        sheet.Row(XlsxCell.Str("Đơn đã hủy (tạo trong kỳ)"), XlsxCell.Num(r.SoDonHuy));
+        sheet.Row(XlsxCell.Str("Đơn hoàn tiền trong kỳ"), XlsxCell.Num(r.SoDonHoanTien));
     }
 
     // -------------------------------------------------------------------------
@@ -162,12 +175,13 @@ public class ReportExporter
         bool monthly = data.DonVi == DonViMoc.Thang;
         bool hourly = data.DonVi == DonViMoc.Gio;
 
-        // Tháng: Tháng · Số đơn · Doanh thu thuần · TB/đơn
+        // Tháng: Tháng · Số đơn · Tiền đã thu · TB/đơn
         // Ngày:  Ngày · Thứ · ...   Giờ: Ngày · Khung giờ · ...
-        // Không có cột tỷ trọng (chủ quán 23/11/2026): cột doanh thu đã đủ để so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối.
+        // Tiền đã thu theo giờ thu (tiền hoàn trừ ở trang Tổng hợp, theo ngày hoàn — Q7) → mốc nào cũng không âm.
+        // Không có cột tỷ trọng (chủ quán 23/11/2026): cột tiền đã đủ để so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối.
         string[] titles = monthly
-            ? ["Tháng", "Số đơn", "Doanh thu thuần", "Trung bình / đơn"]
-            : ["Ngày", hourly ? "Khung giờ" : "Thứ", "Số đơn", "Doanh thu thuần", "Trung bình / đơn"];
+            ? ["Tháng", "Số đơn", "Tiền đã thu", "Trung bình / đơn"]
+            : ["Ngày", hourly ? "Khung giờ" : "Thứ", "Số đơn", "Tiền đã thu", "Trung bình / đơn"];
         int columns = titles.Length;
 
         sheet.Widths(monthly ? [14, 10, 20, 18] : [14, 15, 10, 20, 18]);
@@ -229,12 +243,13 @@ public class ReportExporter
 
     private static void DishesSheet(XlsxSheet sheet, BaoCaoXuat data, ThongTinQuan shop)
     {
-        decimal net = data.TongQuan.DoanhThu;
+        // Món bán chạy tính trên đơn đã thu theo giờ thu (P17) → tỷ trọng so với tổng tiền đã thu, không với doanh thu thuần
+        decimal collected = data.TongQuan.TienDaThu;
 
         sheet.Widths(7, 30, 11, 18, 20, 18, 16);
         Heading(sheet, "MÓN BÁN CHẠY", data, shop, 7);
 
-        sheet.Row(Header("Hạng", "Tên món", "Số lượng", "Doanh thu món", "Doanh thu topping kèm", "Tổng doanh thu", "Tỷ trọng / doanh thu thuần"));
+        sheet.Row(Header("Hạng", "Tên món", "Số lượng", "Doanh thu món", "Doanh thu topping kèm", "Tổng doanh thu", "Tỷ trọng / tiền đã thu"));
         sheet.FreezeRows(sheet.RowCount);
 
         if (data.Mon.Count == 0)
@@ -248,30 +263,30 @@ public class ReportExporter
         for (int i = 0; i < data.Mon.Count; i++)
         {
             var m = data.Mon[i];
-            decimal sum = m.DoanhThuGomTopping;
+            decimal sum = m.TongDoanhThu;
 
-            // Tỷ trọng so với doanh thu thuần cả kỳ (trang Tổng hợp)
+            // Tỷ trọng so với tổng tiền đã thu cả kỳ (trang Tổng hợp)
             sheet.Row(
                 XlsxCell.Num(i + 1),
                 XlsxCell.Str(m.TenMon),
                 XlsxCell.Num(m.SoLuong),
                 XlsxCell.Num(m.DoanhThu, XlsxStyle.Money),
-                XlsxCell.Num(sum - m.DoanhThu, XlsxStyle.Money),
+                XlsxCell.Num(m.DoanhThuTopping, XlsxStyle.Money),
                 XlsxCell.Num(sum, XlsxStyle.Money),
-                XlsxCell.Num(Share(sum, net), XlsxStyle.Percent));
+                XlsxCell.Num(Share(sum, collected), XlsxStyle.Percent));
         }
 
         int last = sheet.RowCount;
-        decimal dishesTotal = data.Mon.Sum(m => m.DoanhThuGomTopping);
+        decimal dishesTotal = data.Mon.Sum(m => m.TongDoanhThu);
 
         sheet.Row(
             XlsxCell.Empty(XlsxStyle.TotalText),
             XlsxCell.Str($"Tổng {data.Mon.Count} món", XlsxStyle.TotalText),
             XlsxCell.Sum($"C{first}:C{last}", data.Mon.Sum(m => m.SoLuong), XlsxStyle.TotalInteger),
             XlsxCell.Sum($"D{first}:D{last}", data.Mon.Sum(m => m.DoanhThu), XlsxStyle.TotalMoney),
-            XlsxCell.Sum($"E{first}:E{last}", data.Mon.Sum(m => m.DoanhThuGomTopping - m.DoanhThu), XlsxStyle.TotalMoney),
+            XlsxCell.Sum($"E{first}:E{last}", data.Mon.Sum(m => m.DoanhThuTopping), XlsxStyle.TotalMoney),
             XlsxCell.Sum($"F{first}:F{last}", dishesTotal, XlsxStyle.TotalMoney),
-            XlsxCell.Sum($"G{first}:G{last}", data.Mon.Sum(m => Share(m.DoanhThuGomTopping, net)), XlsxStyle.TotalPercent));
+            XlsxCell.Sum($"G{first}:G{last}", data.Mon.Sum(m => Share(m.TongDoanhThu, collected)), XlsxStyle.TotalPercent));
     }
 
     // -------------------------------------------------------------------------
@@ -287,12 +302,9 @@ public class ReportExporter
         sheet.Row(Header("Hạng", "Tên topping", "Số ly", "Doanh thu"));
         sheet.FreezeRows(sheet.RowCount);
 
-        if (data.Topping is null || data.Topping.Count == 0)
+        if (data.Topping.Count == 0)
         {
-            string message = data.Topping is null
-                ? "Máy chủ chưa hỗ trợ báo cáo topping"
-                : "Không có topping nào được bán trong kỳ báo cáo";
-            sheet.Row(XlsxCell.Empty(XlsxStyle.Text), XlsxCell.Str(message));
+            sheet.Row(XlsxCell.Empty(XlsxStyle.Text), XlsxCell.Str("Không có topping nào được bán trong kỳ báo cáo"));
             return;
         }
 

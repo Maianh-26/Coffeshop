@@ -2,164 +2,145 @@
 
 ← [Mục lục](README.md)
 
-> **Cập nhật 24/11/2026:** đã **xóa chế độ API giả** (`Services/Mock/`, `Api:UseMock`). Web luôn gọi backend thật `CoffeeShop.Api` tại `Api:BaseUrl` (`wwwroot/appsettings.json`, mặc định `http://localhost:3000/`), mọi route nằm dưới `api/v1/`. Một số số dòng, tên route cũ trong file này viết cho bản trước, khi cần thì tra lại bằng Ctrl+Shift+F.
+> **Viết lại 01/12/2026** theo code sau Module 5 (5B tách trang, 5C sửa nghiệp vụ). Tài liệu chỉ ghi **tên hàm / tên component**, không ghi số dòng — tìm bằng Ctrl+Shift+F.
 
-- **URL:** `/orders` · **Quyền:** cả **Admin** và **Nhân viên**. Trang không có `Roles`, chỉ cần đăng nhập (`[Authorize]` chung trong `Pages/_Imports.razor`). Đây là trang chính của nhân viên: đăng nhập xong vào thẳng đây (`Utilities/Roles.cs` → `HomeUrl`).
-- **Một file duy nhất:** `Pages/Orders/Orders.razor` (1374 dòng):
-  - Dòng **1–787**: giao diện.
-  - Dòng **789–1374**: khối `@code { }`, chứa toàn bộ logic C#. Trang này **không có** file `.razor.cs` riêng.
-- **Model:** `Models/Order.cs`, `Models/OrderItem.cs` (gồm `OrderItemTopping`).
+- **URL:** `/orders` · **Quyền:** cả **Quản lý** và **Nhân viên** (chỉ cần đăng nhập — `[Authorize]` chung trong `Pages/_Imports.razor`). Nhân viên đăng nhập xong vào thẳng đây (`Utilities/Roles.cs` → `HomeUrl`).
+- **Dữ liệu:** backend thật qua `Services/OrderService.cs` → các route `api/v1/don-hang/...`. **Model:** `Models/DonHang.cs` (`DonHang`, `ChiTietDon`, `DatMonRequest`, `ThanhToanResponse`…) cùng các lớp hằng `TrangThaiDon`, `TrangThaiPhucVus`, `PhuongThucThanhToans`.
+- **Thư mục `Pages/Orders/`** (tách ở việc 5B.2) — trang giữ danh sách, bộ lọc, đơn đang chọn; mỗi component làm một việc:
 
-> ⚠️ **Trạng thái hiện tại — cần nói đúng khi bị hỏi:**
-> Trang **chưa nối `OrderService`**. Danh sách đơn được tạo sẵn trong trang (`InitSampleOrders`, dòng 893). Mọi thao tác (tiếp nhận, thanh toán, hủy, tạo đơn) chỉ sửa danh sách trong bộ nhớ, **F5 là mất**.
-> Phần nối đã viết sẵn: `Services/OrderService.cs` (`AcceptOrderAsync` → `POST api/orders/{code}/accept`, `ConfirmPaymentAsync` → `POST api/orders/{code}/pay`, …), backend xử lý các route `api/v1/don-hang/...`.
+| File | Việc |
+|------|------|
+| `Orders.razor` + `Orders.razor.cs` | Trang: tải danh sách (`LoadOrders`), tự làm mới 3 giây (`AutoRefresh`), chọn đơn (`SelectOrder`), dò đơn mới (`CheckNewOrders`) / đơn treo (`CheckStalePending`), xử lý 409 một chỗ (`OnConflict`), mở / đóng các hộp thoại |
+| `OrderFilters.cs`, `OrderFilterBar.razor` | Bộ lọc (tìm số, thời gian, trạng thái phục vụ, thanh toán, sắp xếp) và thanh lọc |
+| `OrderTable.razor` | Bảng đơn, sắp xếp theo mã / tổng tiền, phân trang 20 đơn |
+| `NewOrderBanner.razor`, `StaleOrdersBanner.razor` | Thanh cam "đơn mới từ Tablet", thanh vàng "đơn treo" |
+| `OrderSummary.razor` | Phần món đã đặt, topping, ghi chú, tổng tiền trong khung chi tiết |
+| `ServingPanel.razor` | Số nhận món + 3 bước phục vụ (Chờ phục vụ → Đang chuẩn bị → Đã phục vụ) |
+| `PaymentBox.razor`, `PayConfirmModal.razor` | Khối chọn hình thức thu tiền + hộp hỏi lại trước khi ghi thu tiền |
+| `OrderFormModal.razor` | Hộp Tạo đơn tại quầy / Sửa đơn |
+| `CancelOrderModal.razor` | Hộp Hủy đơn (chỉ Quản lý) |
+| `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn), in qua `appHelpers.printReceipt` |
+| `ActionResult.razor` | Dòng kết quả thao tác + khung cảnh báo kho |
 
-**Luồng nghiệp vụ chính:** Tablet tạo đơn → backend lưu → web admin thấy đơn **Chờ tiếp nhận** → **Tiếp nhận** (Đang pha chế) → **Thu tiền** (Đã thanh toán) → **Hoàn thành**.
+Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`, `OrderFormModal`, `CancelOrderModal`) với `PageToken` của trang, rồi báo về trang qua `EventCallback` (`OnChanged`, `OnPaid`, `OnSaved`, `OnCancelled`, `OnConflict`). Các component còn lại chỉ vẽ.
 
 ---
 
-## 3.1. Bố cục trang (2 cột: danh sách – chi tiết)
+## 3.1. Luật nghiệp vụ (chủ quán chốt 28–30/11/2026)
+
+Đơn có **hai trạng thái độc lập**:
+- **Thanh toán** (`TrangThaiDon`): Chưa thu `PENDING` → Đã thu `PAID`, hoặc Đã hủy `CANCELLED`.
+- **Phục vụ** (`TrangThaiPhucVus`): Chờ phục vụ `WAITING` → Đang chuẩn bị `PREPARING` → Đã phục vụ `SERVED` (không bỏ bước, không lùi).
+
+| Luật | Ở web | Ở backend |
+|------|-------|-----------|
+| **Kho trừ lúc bấm "Bắt đầu chuẩn bị"** (Q3) | Thiếu nguyên liệu → khung đỏ liệt kê "Tên: cần a, còn b" dưới nút | `sp_BatDauPhaVaTruKho`; thiếu → 422 `HET_NGUYEN_LIEU`; tồn không bao giờ âm (`CHECK`) |
+| **Thu tiền không trừ kho**, chỉ ghi một lần (5C.1) | Hộp hỏi lại trước khi ghi (Q6) | `sp_ThanhToan` đổi PAID có điều kiện; lần thứ hai → 409 |
+| **Phải thu tiền trước khi "Đã phục vụ"** (Q5) | Nút khóa + dòng "Thu tiền trước khi xác nhận đã phục vụ." | 409 |
+| **Đơn đã phục vụ không hủy được** (Q5) | Nút Hủy đơn khóa | 409 |
+| **Chỉ sửa đơn chưa thu và Chờ phục vụ** (P15) | Nút Sửa đơn khóa, title nói lý do | 409 |
+| Hủy đơn Chờ phục vụ đã bị trừ kho theo luật cũ → **tự trả kho** (Q4, P14) | Hộp hủy giải thích ảnh hưởng kho theo từng trường hợp | Lịch sử kho loại "Hoàn kho do hủy đơn" |
+| Hủy đơn đã thu → đánh dấu **hoàn tiền** | Khung đỏ trong hộp hủy | `DaHoanTien`, `GioHoanTien` |
+| Đơn khách chưa chọn hình thức → lưu **trống** (5C.10) | Khối thu tiền gợi ý Tiền mặt | `PhuongThucThanhToan = null` |
+| **Hủy đơn chỉ Quản lý** | Nút chỉ hiện với Quản lý | 403 với Nhân viên |
+
+**Hai máy cùng thao tác một đơn:** backend cập nhật có điều kiện (`CapNhatCoDieuKien`) → chỉ một máy thắng, máy kia nhận 409. Web xử lý mọi 409 "đơn đổi ở máy khác" **một chỗ** — `Orders.OnConflict`: đóng hộp đang mở, hiện dòng đỏ "Đơn #N vừa được thay đổi ở máy khác…", tải lại đơn. Riêng số nhận món trùng thì báo ngay dưới ô số. Đã thử bằng `tests/du-lieu-mau/thu-dong-thoi.ps1` (5D.3, 5D.4).
+
+---
+
+## 3.2. Bố cục
 
 ```
-┌──────────────── .master-panel ─────────────────┐┌──── .detail-panel ───┐
-│ [▣ Đơn mới #40 từ Tablet… 57.600 đ  Xem  ×]    ││ Đơn hàng #40       × │
-│ (.new-order-alert — chỉ khi có đơn mới)        ││ trạng thái, thời gian│
-│ [🔍 Tìm…] [Thời gian▾] [Trạng thái▾] [TT▾] [↻] ││ món đã đặt, tổng     │
-│ [+ Tạo đơn tại quầy] [Sửa đơn] [Hủy đơn]       ││ số nhận món          │
-│ Đã gán số nhận món 49 cho đơn #40.             ││ phục vụ: 3 bước      │
-│ (dòng kết quả thao tác + khung vàng cảnh báo   ││ thu tiền / in hóa đơn│
-│  kho nếu có — như các trang khác)              ││                      │
-│ Bảng đơn hàng (.orders-table)                  ││                      │
-│ 20 đơn / trang · phân trang                    ││                      │
-└────────────────────────────────────────────────┘└──────────────────────┘
- Hộp thoại Tạo / Sửa đơn · Hộp thoại Hủy đơn (chỉ Quản lý)
+┌──────────────── danh sách ─────────────────────┐┌──── khung chi tiết ──┐
+│ [Đơn mới #40 từ Tablet… Xem ×]  (NewOrderBanner)││ Đơn hàng #40       × │
+│ [Còn 3 đơn chưa thu từ trước hôm nay…] (Stale…) ││ OrderSummary         │
+│ [Tìm số] [Thời gian▾] [Trạng thái▾] [TT▾] [↻]   ││ ServingPanel         │
+│ [+ Tạo đơn tại quầy] [Sửa đơn] [Hủy đơn]        ││ PaymentBox (chưa thu)│
+│ ActionResult (dòng kết quả + cảnh báo kho)      ││ [In hóa đơn]         │
+│ OrderTable — 20 đơn / trang                     ││                      │
+└─────────────────────────────────────────────────┘└──────────────────────┘
 ```
 
-- Khung chi tiết **chỉ hiện khi đã chọn một đơn**: `@if (SelectedOrderDetail != null)` (dòng 284). Lớp `has-detail` (dòng 19) đổi bố cục thành 2 cột.
-- Màn hình hẹp (≤ 1000px): khung chi tiết nằm **dưới** danh sách. Bấm một đơn thì trang tự cuộn xuống: `OnAfterRenderAsync` (dòng 1035) gọi JS `appHelpers.scrollIntoViewOnNarrow` (`wwwroot/js/app.js`).
-- CSS bố cục: `.master-detail-layout` `app.css:1478`.
-
-Biến chính (đầu khối `@code`): `orders`, `search`, `fromDate`, `toDate`, `statusFilter`, `paymentFilter`, `selectedId` (mã đơn đang chọn), `page`, `PageSize = 20`, `RefreshSeconds = 3`, `alertMessage`, `isOrderModalOpen`, `editingOrderId` (khác null = đang sửa đơn đó), `isCancelModalOpen`.
+- Khung chi tiết chỉ hiện khi đã chọn đơn. Màn ≤ 1000px: khung nằm **dưới** danh sách, bấm đơn thì trang tự cuộn xuống (`OnAfterRenderAsync` → JS `appHelpers.scrollIntoViewOnNarrow`). Đóng khung thì focus về đúng dòng vừa xem.
+- Màu: một màu một nghĩa — cam = mới, vàng = chờ / chưa thu, xanh dương = đang chuẩn bị, xanh lá = đã phục vụ / đã thu, đỏ = hủy / hoàn tiền.
 
 ---
 
-## 3.2. Bộ lọc & tìm kiếm
+## 3.3. Lọc, tìm, sắp xếp (`OrderFilters` + `OrderFilterBar`)
 
-| Ô | Code (razor) | Biến | Khi nào cập nhật |
-|---|--------------|------|------------------|
-| Tìm mã đơn, bàn, món… | dòng 32–35 `@bind="search" @bind:event="oninput"` | `search` | **Mỗi lần gõ phím** (nhờ `oninput`) |
-| Từ ngày – Đến ngày | dòng 39–51, `<input type="date">` | `fromDate`, `toDate` | Khi chọn ngày. Lịch là của trình duyệt (giải thích ở [02-tong-quan.md mục 2.2b](02-tong-quan.md)) |
-| Trạng thái đơn | dòng 53–59 `<select @bind="statusFilter">` | `statusFilter` | Khi đổi lựa chọn |
-| Trạng thái thanh toán | dòng 61–65 | `paymentFilter` | Khi đổi lựa chọn |
-| Nút **Lọc** | dòng 67 → `Filter()` (dòng 1052) | `page = 1` | |
-| Nút **Đặt lại** | dòng 75 → `Reset()` (dòng 1057) | xóa hết điều kiện, về trang 1 | |
+| Ô | Gửi lên máy chủ | Ghi chú |
+|---|-----------------|---------|
+| Tìm | `timKiem` | **Chỉ nhập số**: mã đơn bắt đầu bằng số đó, hoặc số nhận món bằng số đó. Chờ 350 ms sau phím cuối (`OnSearchInput` → `ReloadForSearch`) |
+| Thời gian | `tuNgay`, `denNgay` | Hôm nay (mặc định) · 24 giờ · 7 ngày · 30 ngày · Chọn khoảng ngày (bấm Áp dụng) — dùng chung `DatePresets` với Tổng quan |
+| Trạng thái | `trangThaiPhucVu` / đã hủy | Tất cả · Chờ phục vụ · Đang chuẩn bị · Đã phục vụ · Đã hủy |
+| Thanh toán | `trangThai` | Tất cả · Chưa thu · Đã thu |
+| Tiêu đề cột Mã / Tiền | `sapXep` (`maDonHang`, `-tongTien`…) | `ToggleSort`; mặc định mới nhất trước |
+| Nút ↻ | — | `RefreshAll`: bỏ mọi lọc / tìm / sắp xếp và tải lại; có chấm khi đang lọc |
 
-**Cơ chế lọc:** thuộc tính tính toán `FilteredOrders` (dòng 1002–1013) dùng LINQ `Where`:
-```csharp
-(search == "" || mã đơn / thu ngân / bàn / tên món chứa search, không phân biệt hoa thường)
-&& (fromDate rỗng || ngày tạo >= fromDate) && (toDate rỗng || ngày tạo <= toDate)
-&& (statusFilter == "" || Status == statusFilter)
-&& (paymentFilter == "" || PaymentStatus == paymentFilter)
-→ sắp xếp đơn mới nhất lên đầu (OrderByDescending CreatedAt)
-```
-> Thầy hỏi *"Nút Lọc làm gì?"*: "Danh sách **lọc ngay** khi đổi điều kiện, vì `FilteredOrders` là thuộc tính được tính lại mỗi lần Blazor vẽ trang. Nút Lọc chỉ đưa về **trang 1**, để không bị đứng ở trang 3 khi kết quả lọc chỉ còn 1 trang."
-
-**Phân trang** (dòng 1015–1022, 1067): `VisibleOrders = FilteredOrders.Skip((page-1)*10).Take(10)`. `Pages = ceil(số đơn / 10)`, nhỏ nhất là 1. Nút ‹ › gọi `Move(-1)` / `Move(1)`, không cho vượt quá trang đầu / cuối.
-
-> Chuỗi trạng thái phải **khớp từng ký tự** (có dấu) giữa trang, `Models/Order.cs` và backend: `Chờ tiếp nhận`, `Đang pha chế`, `Hoàn thành`, `Đã hủy`, `Chưa thanh toán`, `Đã thanh toán`.
+Lọc và phân trang làm **ở máy chủ** (`GET api/v1/don-hang`, trả `{ data, meta }`); trang chỉ giữ một trang 20 đơn.
 
 ---
 
-## 3.3. Bảng đơn hàng & chọn đơn
+## 3.4. Tự làm mới, đơn mới, đơn treo
 
-- Dòng 174–237: `@foreach (var order in VisibleOrders)` vẽ mỗi đơn một `<tr>`.
-- Bấm một dòng → `SelectOrder(order.Code)` (dòng 1027) → `selected = code` → khung chi tiết hiện ra. Dòng đang chọn có lớp `selected` để tô nền.
-- Cột **Nguồn**: badge tím nếu `Tablet`, xám nếu `Tại quầy`. Cột **Thanh toán**: xanh nếu đã thanh toán, vàng nếu chưa. Cột **Trạng thái**: màu theo `StatusBadgeColor` (dòng 840: Chờ tiếp nhận → cam, Đang pha chế → xanh dương, Hoàn thành → xanh lá, Đã hủy → đỏ).
-- CSS: `.orders-table` `app.css:2570`, `.badge` 765, `.selectable` (hover / chọn) 737, `.pagination` 808.
+| Thành phần | Hàm | Làm gì |
+|------------|-----|--------|
+| Làm mới 3 giây | `RefreshSeconds = 3`, `AutoRefresh` | Luôn bật, không có nút tắt. **Bỏ lượt** khi đang tải, đang mở hộp thoại, đang lưu / thu tiền / đổi bước, đang chờ ô tìm — để bảng không nhảy dưới tay |
+| Đơn mới từ Tablet | `CheckNewOrders` | Xem lại 30 đơn mới nhất; đơn mới (tạo không token, `MaNguoiDung = null`) → thanh cam + chip **Mới** trên dòng. Bấm Xem → `OpenFromBanner` |
+| Đơn treo | `CheckStalePending` (tối đa 60 giây / lần) | Đơn **chưa thu tạo trước hôm nay** → thanh vàng; "Xem các đơn này" → `ShowStalePending` lọc đúng các đơn đó |
+| Rời trang | `Dispose` | Hủy timer + `CancellationTokenSource` của trang |
 
----
-
-## 3.4. Khung chi tiết & các nút nghiệp vụ
-
-Khung chi tiết dòng 288–577 dùng biến `detail = SelectedOrderDetail` (dòng 837: `orders.FirstOrDefault(o => o.Code == selected)`).
-
-**Tiền trong đơn** (tính trong model, không tính ở trang):
-
-| Dòng hiển thị | Thuộc tính | Công thức (`Models/Order.cs`) |
-|---------------|-----------|-------------------------------|
-| Tạm tính | `SubTotal` (dòng 34) | Σ giá gốc × số lượng |
-| Phụ thu size / topping | `ToppingTotal` (dòng 39) | Σ (phụ thu size + Σ topping) × số lượng |
-| Giảm giá | `DiscountAmount` (dòng 44) | nhập tay khi tạo / sửa đơn |
-| **Tổng tiền** | `Total` (dòng 49) | Σ `TotalPrice` của từng món − giảm giá, không âm |
-
-Đơn giá một món: `OrderItem.UnitPrice = BasePrice + SizeExtraPrice + Σ Toppings.Price` (`OrderItem.cs:46–56`).
-
-**Nút nào hiện lúc nào** (điều kiện `@if` trong `.razor`):
-
-| Nút | Hiện khi | Dòng razor | Hàm | Kết quả |
-|-----|----------|------------|-----|---------|
-| **Tiếp nhận đơn hàng** | `Status == "Chờ tiếp nhận"` | 449–457 | `AcceptOrder` (1077) | → `Đang pha chế`, ghi `AcceptedAt` |
-| **Xác nhận đã thu tiền mặt** | chưa thanh toán, chưa hủy, `PaymentMethod == "Tiền mặt"` | 460–476 | `ConfirmCashPayment` (1084) | → `Đã thanh toán`; nếu đang chờ thì tự chuyển `Đang pha chế` |
-| **Hoàn thành đơn** | `Đang pha chế` **và** `Đã thanh toán` | 544–553 | `CompleteOrder` (1114) | → `Hoàn thành` |
-| **In hóa đơn** | luôn | 555–562 | `PrintReceipt` (1365) | JS `appHelpers.printReceipt` (dựng hóa đơn K80 trong iframe ẩn rồi in) |
-| **×** đóng chi tiết | luôn | 305–311 | lambda `selected = null` | ẩn khung chi tiết |
-
-Sau mỗi thao tác, `ShowAlert(...)` hiện một dòng thông báo **ngay dưới nhóm nút** Tạo đơn / Sửa / Hủy (giống các trang quản lý khác), không tự ẩn, thao tác kế tiếp thay nó; thu tiền có nguyên liệu sắp hết thì có thêm khung vàng liệt kê. Bấm Làm mới không báo gì. Màn ≤1000px đang mở khung chi tiết thì dòng kết quả hiện ở đầu khung chi tiết (khung nằm dưới danh sách). Thông báo đơn mới từ Tablet (màu cam, nút Xem / ×) nằm **ngay dưới tiêu đề trang, trên mục lọc**.
-
-> Thầy hỏi *"Nút Tiếp nhận em code ở đâu, gọi tới đâu?"*: "Nút ở `Orders.razor` dòng 449–457, chỉ hiện khi đơn đang `Chờ tiếp nhận`. Bấm thì gọi `AcceptOrder(detail)` ở dòng 1077, đổi `Status` thành `Đang pha chế` và ghi giờ tiếp nhận. Hiện trang đang chạy dữ liệu mẫu. Khi nối backend, hàm này sẽ gọi `OrderService.AcceptOrderAsync(code)` để gửi `POST api/orders/{code}/accept`. Backend trả **409** nếu đơn không còn ở trạng thái chờ."
+Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (Swagger `http://localhost:3000/docs`).
 
 ---
 
-## 3.5. Tạo đơn tại quầy / Sửa đơn / Hủy đơn
+## 3.5. Khung chi tiết
 
-### Tạo đơn — nút "+ Tạo đơn tại quầy" (dòng 92) → `OpenCreateOrder` (dòng 1175)
-1. Tạo `draftOrder` mới: mã `DH…`, `Chờ tiếp nhận`, `Chưa thanh toán`, nguồn `Tại quầy`.
-2. `isOrderModalOpen = true` → hiện `<Modal>` (dòng 583).
-3. **Thông tin đơn** (dòng 590–626): bàn / vị trí, hình thức thanh toán, thu ngân, giảm giá, ghi chú. Mỗi ô `@bind` thẳng vào `draftOrder.*`.
-4. **Bộ chọn món** (dòng 630–684): chọn món, size, số lượng, ghi chú, tick topping (`ToggleToppingInBuilder`, dòng 1258, lưu vào `HashSet selectedToppingCodes`). Bấm **"Thêm món này vào danh sách"** (dòng 681) → `AddItemToDraftOrder` (dòng 1267): ghép thành `OrderItem` rồi đưa vào `draftOrder.Items`.
-5. Bảng món đã thêm (dòng 688–750). Nút thùng rác bỏ một món: `draftOrder.Items.Remove(item)`.
-6. **Lưu** (dòng 761) → `SaveDraftOrder` (dòng 1302): chưa có món thì báo lỗi **ngay trong hộp thoại** (`orderModalError`, dòng 754–757). Có món thì chèn vào đầu danh sách, chọn đơn mới và hiện banner.
+**Số nhận món** (`ServingPanel` → `SavePickupNumber` → `PUT don-hang/{id}/so-nhan-mon`): số 1–50, gõ rồi Enter hoặc Lưu số; số đang được đơn chưa phục vụ khác giữ → lỗi dưới ô.
 
-Danh mục món / size / topping cho bộ chọn được tạo sẵn ở `InitCatalog` (dòng 864). Sau này nên lấy từ `ProductService` / `ToppingService`.
+**Phục vụ** (`ServingPanel.SetServing` → `PUT don-hang/{id}/trang-thai-phuc-vu`):
 
-### Sửa đơn — nút "Sửa đơn" (dòng 100–106) → `OpenEditOrder` (dòng 1196)
-- Nút bị khóa khi chưa chọn đơn: `disabled="@(selected == null)"`.
-- **Sao chép** đơn đang chọn sang `draftOrder` (copy từng món, từng topping), rồi sửa trên bản sao. Bấm Hủy thì đơn gốc không bị đổi. Bấm Lưu thì `SaveDraftOrder` mới chép ngược lại (nhánh `if (isEditing)`, dòng 1313).
+| Nút | Hiện / bật khi | Kết quả |
+|-----|----------------|---------|
+| Bắt đầu chuẩn bị | Chờ phục vụ, chưa hủy | Đang chuẩn bị + **trừ kho**; thiếu nguyên liệu → danh sách thiếu (`ShortageReader`), đơn giữ nguyên |
+| Xác nhận đã phục vụ | Đang chuẩn bị; **khóa** nếu chưa thu | Đã phục vụ |
 
-### Hủy đơn — nút "Hủy đơn" (dòng 109–115) → `OpenDeleteOrder` (dòng 1343)
-- Mở hộp thoại xác nhận (dòng 774–786). Hộp thoại ghi rõ mã đơn, bàn, tổng tiền.
-- "Xác nhận hủy đơn" → `ConfirmCancelOrder` (dòng 1349): **không xóa đơn**, chỉ đổi `Status = "Đã hủy"` để còn lưu lịch sử.
+**Thu tiền** (đơn chưa thu, chưa hủy): `PaymentBox` cho chọn Tiền mặt / Chuyển khoản (mặc định = lựa chọn của khách, chưa chọn → gợi ý Tiền mặt) → `OpenPayConfirm` mở `PayConfirmModal` ("Xác nhận đã thu X tiền mặt…?" / "Đã kiểm tra tài khoản nhận được X…?") → `POST don-hang/{id}/thanh-toan` → `OnPaid`: dòng kết quả + khung vàng các nguyên liệu đang ở / dưới mức cảnh báo (`canhBaoKho` của backend). Không có ô "tiền khách đưa".
+
+**In hóa đơn** (`PrintReceipt` → `OrderReceipt.PrintAsync` → JS `appHelpers.printReceipt`): dựng hóa đơn trong iframe ẩn đúng khổ giấy (`Receipt:PaperWidthMm` = 80 hoặc 58 trong `wwwroot/appsettings.json`) rồi mở hộp thoại in. Luôn tiêu đề **"HÓA ĐƠN THANH TOÁN"** (cả đơn chưa thu); bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; tổng + số tiền bằng chữ (`DocSoTien`); hình thức chỉ in khi đã thu; không in tên nhân viên. Header / footer của trình duyệt tắt bằng `@page { margin: 0 }`.
 
 ---
 
-## 3.6. Tự nhận đơn mới từ Tablet
+## 3.6. Tạo / Sửa / Hủy đơn
 
-Trang **luôn** tự làm mới; không có nút bật / tắt. Nút "Tự cập nhật" cũ đã bị bỏ ngày 25/11/2026, vì tắt nó là quầy mất báo đơn mới mà không hay biết.
+**Tạo đơn tại quầy** (`OpenCreateOrder` → `OrderFormModal`): tải thực đơn (`LoadMenu`: món còn bán, size, topping, giá sau khuyến mãi), chọn món – size – số lượng – topping – ghi chú (ô một dòng ≤ 255 ký tự) → **Thêm món này vào đơn** (`AddItemToDraft`) → **Lưu** (`Save` → `POST api/v1/don-hang`). Tổng chính thức do backend tính.
 
-| Thành phần | Ở đâu | Thực tế làm gì |
-|------------|-------|----------------|
-| Bộ hẹn giờ 3 giây | hằng `RefreshSeconds = 3`; tạo `Timer` ở cuối `OnInitializedAsync` | Mỗi 3 giây gọi `InvokeAsync(AutoRefresh)`. Phải dùng `InvokeAsync` vì timer chạy ngoài luồng giao diện |
-| hàm `AutoRefresh` | `@code` | Tải lại danh sách (`LoadOrders(quiet: true)`) và dò đơn mới. **Bỏ qua lượt** khi đang thao tác (đang tải, thu tiền, tạo / sửa / hủy đơn, đang mở hộp thoại) để bảng không nhảy dưới tay; lượt sau sẽ cập nhật |
-| Hủy timer khi rời trang | `@implements IDisposable` (dòng 2) + hàm `Dispose()` cuối file | Không để timer chạy ngầm sau khi đã rời trang |
-| Đơn mới từ Tablet | App tablet gửi `POST api/v1/don-hang` lên backend | Lượt làm mới kế tiếp (≤ 3 giây) thấy đơn và hiện thông báo đơn mới. Muốn thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** bằng Swagger `http://localhost:3000/docs` |
+**Sửa đơn** (`OpenEditOrder`): chỉ đơn chưa thu và Chờ phục vụ. Thay toàn bộ món (`PUT api/v1/don-hang/{id}`); giá khuyến mãi tính theo giờ tạo đơn.
 
-> Thầy hỏi *"Realtime là sao?"*: "Hiện tại là **làm mới định kỳ** (polling) mỗi 3 giây. Bước tiếp theo là backend đẩy tin qua SignalR để quầy nhận đơn dưới 1 giây — kế hoạch ở `docs/ke-hoach-dong-bo-thoi-gian-thuc.md`."
+**Hủy đơn** (`OpenCancelOrder` → `CancelOrderModal`, chỉ Quản lý): bắt buộc lý do; hộp nói rõ ảnh hưởng kho và hoàn tiền theo trạng thái đơn. Bấm xác nhận thì hộp **hỏi lại máy chủ** trạng thái đơn trước khi hủy — đơn vừa được thu / vừa bắt đầu pha ở máy khác thì không hủy, báo 409 như mục 3.1. Đơn không bị xóa, chỉ đổi Đã hủy + lý do.
+
+| Trạng thái khi hủy | Kho | Tiền |
+|---|---|---|
+| Chưa thu · Chờ phục vụ | không đổi (đơn trừ theo luật cũ thì trả lại) | không thu |
+| Chưa thu · Đang chuẩn bị | đã trừ lúc bắt đầu pha — không trả | không thu |
+| Đã thu · Chờ phục vụ | như dòng đầu | đánh dấu hoàn tiền |
+| Đã thu · Đang chuẩn bị | đã tiêu hao — không trả | đánh dấu hoàn tiền |
+| Đã phục vụ | **không hủy được** | — |
 
 ---
 
-## 3.7. Hướng nối service (gợi ý — chưa có trong code)
+## 3.7. Bảng route
 
-| Thao tác trên trang | Gọi | API |
-|---------------------|-----|-----|
-| Mở trang / mỗi nhịp timer | `OrderService.GetAllAsync()` | `GET api/orders` |
-| Tiếp nhận | `AcceptOrderAsync(code)` | `POST api/orders/{code}/accept` |
-| Thu tiền / QR | `ConfirmPaymentAsync(code, paymentMethod)` | `POST api/orders/{code}/pay` |
-| Tạo đơn | `CreateAsync(order)` | `POST api/orders` |
-| Sửa đơn / Hoàn thành / Hủy | `UpdateAsync(order)` | `PUT api/orders/{code}` |
-
-Khi nối: thêm `@inject OrderService Orders` và `ILogger`. Đổi các hàm sang `async Task` và bắt lỗi, hiện câu tiếng Việt cố định. Khóa nút trong lúc gửi (`disabled`). Tải dữ liệu trong `OnInitializedAsync`.
-
-> Phân quyền phía máy chủ: nhân viên được xem, thu tiền, đổi trạng thái phục vụ; **hủy đơn chỉ Quản lý** (backend trả 403).
+| Thao tác | `OrderService` | API |
+|----------|----------------|-----|
+| Danh sách (mở trang, lọc, mỗi 3 giây) | `GetPageAsync` | `GET api/v1/don-hang?page&limit&trangThai&trangThaiPhucVu&tuNgay&denNgay&sapXep&timKiem` |
+| Một đơn | `GetAsync` | `GET api/v1/don-hang/{id}` |
+| Tạo đơn | `CreateAsync` | `POST api/v1/don-hang` |
+| Sửa món | `UpdateAsync` | `PUT api/v1/don-hang/{id}` |
+| Số nhận món | `SetPickupNumberAsync` | `PUT api/v1/don-hang/{id}/so-nhan-mon` |
+| Bước phục vụ | `SetServingStatusAsync` | `PUT api/v1/don-hang/{id}/trang-thai-phuc-vu` |
+| Thu tiền | `PayAsync` | `POST api/v1/don-hang/{id}/thanh-toan` |
+| Hủy | `CancelAsync` | `POST api/v1/don-hang/{id}/huy` |
 
 ---
 
@@ -167,11 +148,12 @@ Khi nối: thêm `@inject OrderService Orders` và `ILogger`. Đổi các hàm s
 
 | Muốn tìm | Gõ Ctrl+Shift+F |
 |----------|-----------------|
-| Nút Tiếp nhận | `Tiếp nhận đơn hàng` hoặc `AcceptOrder` |
-| Thu tiền | `ConfirmCashPayment` |
-| Điều kiện lọc | `FilteredOrders` |
-| Màu badge trạng thái | `StatusBadgeColor` |
-| Hộp thoại tạo / sửa | `isOrderModalOpen`, `SaveDraftOrder` |
-| Timer realtime | `autoRefreshTimer` |
-| Dữ liệu mẫu | `InitSampleOrders`, `InitCatalog` |
-| API đơn hàng | `api/v1/don-hang` (trong `OrderService.cs`) |
+| Xử lý 409 "đổi ở máy khác" | `OnConflict` |
+| Bắt đầu chuẩn bị / Đã phục vụ | `SetServing` |
+| Thu tiền | `PayConfirmModal`, `OnPaid` |
+| Điều kiện khóa nút Sửa / Hủy | `CoTheSua` (model `DonHang`), `CoTheHuy` (trang) |
+| Lọc / sắp xếp | `OrderFilters`, `ToggleSort` |
+| Tự làm mới | `AutoRefresh`, `RefreshSeconds` |
+| Đơn mới / đơn treo | `CheckNewOrders`, `CheckStalePending` |
+| Mẫu hóa đơn / in | `OrderReceipt`, `buildReceiptFrame` |
+| Kịch bản kiểm thử tay | `docs/kiem-thu/kich-ban-don-hang.md` |

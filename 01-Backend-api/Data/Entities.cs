@@ -97,7 +97,7 @@ public class DonHang
     public int MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }                // null: khách tự order trên tablet
     public decimal TongTien { get; set; }
-    public string PhuongThucThanhToan { get; set; } = "CASH";       // CASH | QR_TRANSFER
+    public string? PhuongThucThanhToan { get; set; }                // CASH | QR_TRANSFER; null = khách chưa chọn (đơn chưa thu)
     public string TrangThaiThanhToan { get; set; } = TrangThais.Pending; // PENDING | PAID | CANCELLED
     public DateTime ThoiGianTao { get; set; }
     public string? LyDoHuy { get; set; }
@@ -105,7 +105,7 @@ public class DonHang
     public DateTime? GioHoanTien { get; set; }
     public int? SoNhanMon { get; set; }                  // Số trên bảng gỗ đưa khách (1–50), null = chưa nhập
     public string TrangThaiPhucVu { get; set; } = TrangThaiPhucVus.Waiting; // WAITING → PREPARING → SERVED
-    public DateTime? ThoiGianThanhToan { get; set; }    // Lúc chuyển PAID — do sp_ThanhToanVaTruKho ghi
+    public DateTime? ThoiGianThanhToan { get; set; }    // Lúc chuyển PAID — do sp_ThanhToan ghi
     public int? MaNguoiThu { get; set; }                 // Người bấm thu tiền (null: đơn cũ / thu tự động)
 
     public NguoiDung? NguoiDung { get; set; }            // Người tạo đơn (MaNguoiDung)
@@ -163,7 +163,7 @@ public class LichSuKho
     public int MaNguyenLieu { get; set; }
     public int? MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }
-    public string LoaiGiaoDich { get; set; } = "";       // NhapHang | XuatHuy | TieuHaoTheoDon
+    public string LoaiGiaoDich { get; set; } = "";       // NhapHang | XuatHuy | TieuHaoTheoDon | HoanKhoHuyDon
     public decimal SoLuongThayDoi { get; set; }          // (+) nhập, (-) tiêu hao / hủy
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
@@ -199,4 +199,6 @@ public static class LoaiGiaoDichs
     public const string NhapHang = "NhapHang";
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
+    /// <summary>Trả lại kho khi hủy đơn đã bị trừ mà chưa pha (chủ quán Q4, P14).</summary>
+    public const string HoanKhoHuyDon = "HoanKhoHuyDon";
 }
