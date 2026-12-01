@@ -8,24 +8,28 @@ using Microsoft.JSInterop;
 namespace CoffeeShop.Admin.Pages.Orders;
 
 /// <summary>
-/// Trang Đơn hàng: danh sách đơn (lọc, tìm, sắp xếp, phân trang ở máy chủ, tự làm mới 3 giây), báo đơn mới từ Tablet
-/// và đơn treo, khung chi tiết của đơn đang chọn. Các khối nghiệp vụ nằm ở component riêng trong thư mục này:
+/// Trang Đơn hàng: danh sách đơn (lọc, tìm, sắp xếp, phân trang ở máy chủ), nhận đơn và thay đổi của đơn ngay khi có
+/// qua kênh SignalR (<see cref="OrderRealtime"/>; tự tải lại định kỳ làm dự phòng), báo đơn mới từ Tablet (thông báo,
+/// thông báo nổi, âm báo) và đơn treo, khung chi tiết của đơn đang chọn. Các khối nghiệp vụ nằm ở component riêng trong thư mục này:
 /// phục vụ (<see cref="ServingPanel"/>), thu tiền (<see cref="PaymentBox"/>), tạo / sửa đơn (<see cref="OrderFormModal"/>),
 /// hủy đơn (<see cref="CancelOrderModal"/>), hóa đơn in (<see cref="OrderReceipt"/>). API: api/v1/don-hang.
 /// </summary>
-public partial class Orders : IDisposable
+public partial class Orders : IAsyncDisposable
 {
     [Inject] private OrderService OrderApi { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<Orders> Logger { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
 
     private const int PageSize = 20;
     // Luôn tự làm mới để nhận đơn từ Tablet (không có nút tắt — quầy không được bỏ lỡ đơn).
-    // Giai đoạn 3 của docs/ke-hoach-dong-bo-thoi-gian-thuc.md thay bằng kênh đẩy SignalR.
+    // Đồng hồ chạy mỗi 3 giây: đang nối kênh trực tiếp thì chỉ tải khi có chuông hoặc đã quá 30 giây (bù chuông rơi);
+    // mất kết nối thì tải mỗi 3 giây như trước.
     private const int RefreshSeconds = 3;
+    private static readonly TimeSpan LiveFallbackRefresh = TimeSpan.FromSeconds(30);
 
     private readonly CancellationTokenSource pageCts = new();
 
@@ -42,6 +46,13 @@ public partial class Orders : IDisposable
     private CancellationTokenSource? loadCts;
     private Timer? autoRefreshTimer;
     private bool isAdmin;
+
+    // Kênh trực tiếp: chuông chưa xử lý (đang mở hộp / đang tải thì để lượt đồng hồ kế tiếp tải) và lần tải nền gần nhất
+    private OrderRealtime? realtime;
+    private bool liveConnected;
+    private bool liveEverConnected;     // đã từng nối được: phân biệt "Đang kết nối…" (lần đầu) với "Đang nối lại…"
+    private bool bellPending;
+    private DateTime lastAutoRefreshUtc = DateTime.UtcNow;
 
     // Bộ lọc / tìm kiếm / sắp xếp (thanh lọc sửa trực tiếp)
     private readonly OrderFilters filters = new();
@@ -106,9 +117,41 @@ public partial class Orders : IDisposable
         // Rời trang khi lần tải đầu chưa xong → Dispose đã chạy, không tạo timer nữa
         if (pageCts.IsCancellationRequested) return;
 
-        autoRefreshTimer = new Timer(_ => _ = InvokeAsync(AutoRefresh), null,
+        autoRefreshTimer = new Timer(_ => _ = InvokeAsync(OnRefreshTick), null,
             TimeSpan.FromSeconds(RefreshSeconds), TimeSpan.FromSeconds(RefreshSeconds));
+
+        realtime = ActivatorUtilities.CreateInstance<OrderRealtime>(Services);
+        realtime.Bell += OnBell;
+        realtime.StateChanged += OnLiveStateChanged;
+        realtime.Start();
     }
+
+    // =========================================================================
+    // NHẬN ĐƠN TRỰC TIẾP (SignalR)
+    // =========================================================================
+
+    /// <summary>
+    /// Máy chủ báo có đơn mới / đơn đổi → tải lại ngay (đang thao tác thì lượt đồng hồ kế tiếp sẽ tải).
+    /// Không chờ lượt tải: client SignalR xử lý tin lần lượt, chờ ở đây thì một lượt tải chậm chặn các chuông sau.
+    /// </summary>
+    private Task OnBell() => InvokeAsync(() =>
+    {
+        bellPending = true;
+        _ = AutoRefresh();
+    });
+
+    private Task OnLiveStateChanged() => InvokeAsync(() =>
+    {
+        liveConnected = realtime?.IsConnected == true;
+        liveEverConnected |= liveConnected;
+        StateHasChanged();
+    });
+
+    /// <summary>Lượt đồng hồ 3 giây: đang nhận trực tiếp mà không có chuông thì chỉ tải dự phòng mỗi 30 giây.</summary>
+    private Task OnRefreshTick() =>
+        liveConnected && !bellPending && DateTime.UtcNow - lastAutoRefreshUtc < LiveFallbackRefresh
+            ? Task.CompletedTask
+            : AutoRefresh();
 
     // =========================================================================
     // TÌM KIẾM
@@ -371,6 +414,8 @@ public partial class Orders : IDisposable
             return;
         }
 
+        bellPending = false;
+        lastAutoRefreshUtc = DateTime.UtcNow;
         await LoadOrders(quiet: true);
         StateHasChanged();
     }
@@ -579,6 +624,7 @@ public partial class Orders : IDisposable
             {
                 foreach (var o in arrived) newOrderIds.Add(o.MaDonHang);
                 newBannerHidden = false; // có đơn mới nữa → hiện lại thông báo dù trước đó đã ẩn
+                await AnnounceNewOrders(arrived);
             }
         }
 
@@ -599,6 +645,68 @@ public partial class Orders : IDisposable
         lastSeenOrderId = Math.Max(lastSeenOrderId, maxId);
         newOrdersInitialized = true;
     }
+
+    // Thông báo nổi + âm báo khi đơn mới tới (chủ quán tắt được tiếng, nhớ theo trình duyệt)
+    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(5);
+    private string? toastText;
+    private CancellationTokenSource? toastCts;
+    private bool soundMuted;
+
+    /// <summary>Hiện thông báo nổi vài giây và phát âm báo (nếu không tắt tiếng) cho các đơn vừa tới.</summary>
+    private async Task AnnounceNewOrders(List<DonHang> arrived)
+    {
+        if (pageCts.IsCancellationRequested) return;   // vừa rời trang trong lúc dò: không báo, không kêu
+
+        toastText = arrived.Count == 1
+            ? $"Đơn mới #{arrived[0].MaDonHang} từ Tablet"
+            : $"{arrived.Count} đơn mới từ Tablet";
+        _ = HideToastLater();
+
+        if (soundMuted) return;
+        try
+        {
+            await JS.InvokeVoidAsync(JsPlayNewOrderSound);
+        }
+        catch (JSException)
+        {
+            // Âm báo chỉ là tiện ích: trình duyệt chặn / còn app.js cũ thì bỏ qua
+        }
+    }
+
+    private async Task HideToastLater()
+    {
+        toastCts?.Cancel();
+        toastCts?.Dispose();
+        toastCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
+        try
+        {
+            await Task.Delay(ToastDuration, toastCts.Token);
+            toastText = null;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // Có đơn mới nữa (đếm lại từ đầu) hoặc rời trang
+        }
+    }
+
+    private async Task ToggleSound()
+    {
+        soundMuted = !soundMuted;
+        try
+        {
+            await JS.InvokeVoidAsync(JsSetNewOrderSoundMuted, soundMuted);
+            if (!soundMuted) await JS.InvokeVoidAsync(JsPlayNewOrderSound);   // bật lại thì kêu thử một lần
+        }
+        catch (JSException)
+        {
+            // Không lưu được lựa chọn thì vẫn áp dụng trong lần mở trang này
+        }
+    }
+
+    private const string JsPlayNewOrderSound = "appHelpers.playNewOrderSound";
+    private const string JsSetNewOrderSoundMuted = "appHelpers.setNewOrderSoundMuted";
+    private const string JsIsNewOrderSoundMuted = "appHelpers.isNewOrderSoundMuted";
 
     /// <summary>Đơn mới chưa xem, cũ nhất trước (đơn đến trước xử lý trước).</summary>
     private List<DonHang> UnseenNewOrders =>
@@ -846,6 +954,19 @@ public partial class Orders : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            try
+            {
+                soundMuted = await JS.InvokeAsync<bool>(JsIsNewOrderSoundMuted);
+                if (soundMuted) StateHasChanged();
+            }
+            catch (JSException)
+            {
+                // app.js cũ trong cache: coi như đang bật tiếng
+            }
+        }
+
         if (focusRowId is { } rowId)
         {
             focusRowId = null;
@@ -891,12 +1012,22 @@ public partial class Orders : IDisposable
         }
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
+        // Gỡ chuông trước tiên: trong lúc kết nối đang đóng, tin đến muộn không còn gọi vào trang đã hủy
+        if (realtime is not null)
+        {
+            realtime.Bell -= OnBell;
+            realtime.StateChanged -= OnLiveStateChanged;
+        }
+
         autoRefreshTimer?.Dispose();
         loadCts?.Cancel();
         loadCts?.Dispose();
+        toastCts?.Cancel();
+        toastCts?.Dispose();
         pageCts.Cancel();
         pageCts.Dispose();
+        if (realtime is not null) await realtime.DisposeAsync();
     }
 }

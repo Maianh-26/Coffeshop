@@ -1,5 +1,5 @@
 @page "/orders"
-@implements IDisposable
+@implements IAsyncDisposable
 
 <PageTitle>Đơn hàng - Coffee Shop</PageTitle>
 
@@ -70,6 +70,27 @@
 
                         </button>
                     }
+
+                </div>
+
+                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới. Chữ trạng thái luôn hiện, không chỉ dựa vào màu chấm *@
+                <div class="action-group live-group">
+
+                    <span role="status"
+                          class="live-status @(liveConnected ? "is-live" : "is-offline")"
+                          title="@(liveConnected ? "Đơn mới và thay đổi của đơn hiện ngay khi có" : "Chưa nối được kênh trực tiếp: trang tự tải lại mỗi 3 giây trong lúc chờ")">
+                        <span class="live-dot" aria-hidden="true"></span>
+                        @(liveConnected ? "Nhận đơn trực tiếp" : liveEverConnected ? "Đang nối lại…" : "Đang kết nối…")
+                    </span>
+
+                    <button type="button"
+                            class="icon-button sound-toggle"
+                            aria-pressed="@(soundMuted ? "true" : "false")"
+                            aria-label="Tắt tiếng âm báo đơn mới"
+                            title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
+                            @onclick="ToggleSound">
+                        <Icon Name="@(soundMuted ? "volume-off" : "volume")" Size="18" />
+                    </button>
 
                 </div>
 
@@ -195,4 +216,14 @@
 @if (selectedOrder is { } receipt)
 {
     <OrderReceipt @ref="orderReceipt" Order="receipt" />
+}
+
+@* Thông báo nổi khi có đơn mới từ Tablet: chỉ để nhìn thấy ngay cả khi đang cuộn xuống dưới, tự ẩn sau vài giây.
+   aria-hidden vì thông báo đơn mới (NewOrderBanner, aria-live) đã đọc cho trình đọc màn hình — tránh đọc hai lần. *@
+@if (toastText is not null)
+{
+    <div class="order-toast" aria-hidden="true">
+        <Icon Name="orders" Size="18" />
+        <span>@toastText</span>
+    </div>
 }
