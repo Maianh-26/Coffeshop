@@ -74,6 +74,20 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 - `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
 - `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
 
+**T1.2 — thử `READ_COMMITTED_SNAPSHOT` (RCSI): không bật.** `thu-tai.py` chạy 90 giây, đọc và ghi cùng lúc trên DB thử đã có index T1.1 (`thu-tai-rcsi-*.tsv`). Số liệu p50 (ms), tắt → bật:
+
+| Kịch bản | Đặt món | Bắt đầu pha | Thu tiền | Dashboard doanh thu năm | Deadlock |
+|---|---|---|---|---|---|
+| Áp lực: 6 quầy liên tục + 3 người xem dashboard năm | 161 → 189 | 134 → 160 | 127 → 149 | 1.189 → 1.394 | 0 / 0 |
+| Quán đông: 10 quầy nghỉ 0–6 s + 1 người xem dashboard năm | 104 → 120 | 59 → 63 | 56 → 67 | 447 → 532 | 0 / 0 |
+
+- Không lỗi, không deadlock ở cả hai chế độ. Deadlock của đợt 23/11 (code trước Module 5) **không tái hiện được** trên schema hiện tại (index 23/11 + T1.1); nguyên nhân gốc lúc đó chưa xác định rõ.
+- Lượt bật chậm hơn lượt tắt khoảng 7–20% (lịch sử kho ~40%). Mỗi chế độ chỉ một lượt, chạy nối tiếp, DB lớn dần qua các lượt → chênh lệch này chưa tách khỏi nhiễu; kết luận chắc chắn là **không thấy lợi** → không đưa vào script vá.
+- Giới hạn: ở kịch bản áp lực CPU máy đã bão hòa (bắt đầu pha 134 ms so với 19 ms khi chạy một mình) nên chờ khóa có thể bị CPU che. **Xem lại RCSI khi:** log backend có lỗi deadlock (SQL 1205) / hết giờ chờ, đơn hàng chậm rõ lúc chủ quán mở báo cáo dài, hoặc báo cáo vượt ~5 s (dữ liệu nhiều năm). Đo lại thì chạy xen kẽ tắt / bật / tắt.
+- Sau T1.2 DB thử đã khác mốc T0.1 (thêm vài nghìn đơn, mỗi nguyên liệu nhập bù 6 × 1.000.000) → trước khi đo T5 so với mốc, dựng lại DB thử.
+- Lượt đầu tiên lúc tắt (`thu-tai-rcsi-tat.tsv`: đặt món p50 47 ms, 2.333 vòng) không lặp lại được (lượt sau 161 ms, 1.173 vòng) → coi là ngoại lệ, chỉ so các lượt `-2` / `-thuc` chạy liền nhau.
+- Đo lại khi tải đổi nhiều (thêm chi nhánh, nhiều máy đọc báo cáo cùng lúc): `python -X utf8 thu-tai.py <nhãn> --giay 90 --ghi 6 --doc 3 [--nghi 6]`.
+
 ## Làm lại phép đo
 1. Dựng DB thử từ DB thật: `BACKUP DATABASE QuanCaPheDB TO DISK = ... WITH COPY_ONLY`, rồi `RESTORE ... QuanCaPheDB_Bench WITH MOVE ...` (xóa bản thử cũ trước). Chạy các script vá chính thức (ví dụ `ToiUuHieuNang_20261123.sql`, đổi dòng `USE` sang `QuanCaPheDB_Bench`) để DB thử có đúng schema đang dùng.
 2. **Tắt API trỏ vào DB thử**, rồi từ thư mục này: `sqlcmd -S . -E -C -I -f 65001 -i sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`; khoảng 10 phút; chỉ chạy một lần trên DB vừa dựng). Chạy `sqlcmd` từ đúng thư mục và dùng đường dẫn tương đối: `sqlcmd` hiểu `/` trong `C:/...` là tùy chọn.
