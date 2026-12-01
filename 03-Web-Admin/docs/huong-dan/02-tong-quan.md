@@ -73,7 +73,7 @@ Tự vẽ bằng HTML/CSS, không dùng thư viện. Tên cố định **"Biểu
 
 | Thành phần | Cách hoạt động |
 |------------|----------------|
-| Trục tiền (trái) | `AxisScale.For(max)`: tự co giãn theo mốc cao nhất, bước tròn 1 / 2 / 2,5 / 5 × 10ⁿ đ, tối đa 5 khoảng. Không có doanh thu → chỉ còn "0 đ" và dòng "Chưa có doanh thu trong khoảng thời gian này". Nhãn gọn: `200k đ`, `1,5tr đ` |
+| Trục tiền (trái) | `Utilities/AxisScale.For(max)` (có test `AxisScaleTests`, 7.5): tự co giãn theo mốc cao nhất, bước tròn 1 / 2 / 2,5 / 5 × 10ⁿ đ, tối đa 5 khoảng. Không có doanh thu → chỉ còn "0 đ" và dòng "Chưa có doanh thu trong khoảng thời gian này". Nhãn gọn: `200k đ`, `1,5tr đ` |
 | Cột | Mảnh (tối đa 28px), giữa ô; chiều cao = doanh thu ÷ đỉnh trục. Không ghi số trên đầu cột |
 | Thẻ số liệu | Rê chuột / chạm / Tab vào cột → tô nền ô và hiện mốc + doanh thu + số đơn, đặt ngay trên đỉnh cột; 1/3 số cột mỗi mép canh vào trong để không tràn khung |
 | Nhãn thời gian | Giờ `HH:mm`, ngày `dd/MM`, tháng `MM/yyyy`; nhiều cột thì thưa nhãn (màn hình rộng ≤ ~15 nhãn, vùng vẽ hẹp ≤ ~6 nhãn — CSS container query) |
@@ -119,6 +119,6 @@ File là **báo cáo số liệu** — không có chữ giải thích cách tín
 | Mốc mặc định / danh sách lựa chọn | `DefaultPreset` (= `DatePresets.Default`), `DatePresets.Options` |
 | Khoảng thời gian của từng mốc | `RangeOf` |
 | Chữ khoảng ngày cạnh tiêu đề biểu đồ | `Describe` |
-| Trục tiền | `AxisScale`, `AxisLabel` |
+| Trục tiền | `Utilities/AxisScale` (`For`, `Compact`, `Label`) |
 | Cột / thẻ số liệu biểu đồ | `bar-column`, `bar-tip`, `TipSide` |
 | Xuất Excel | `ExportExcel`, `ReportExporter.Build`, `XlsxWriter` |
