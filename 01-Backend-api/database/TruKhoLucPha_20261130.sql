@@ -8,8 +8,6 @@
 --
 -- THỨ TỰ CÀI: tắt backend cũ → chạy SAU ThuTienMotLan_20261130.sql và HinhThucChuaChon_20261130.sql → chạy script này
 -- → chạy backend mới. (Backend cũ còn gọi sp_ThanhToanVaTruKho; script này xóa thủ tục đó.)
--- CHÚ Ý (01/12/2026): CSDL đã chạy ToiUuDuLieuLon_20261201.sql mà chạy lại script này thì sp_ThanhToan mất gợi ý
--- OPTION (LOOP JOIN) → thu tiền chậm vài giây. Chạy lại ToiUuDuLieuLon_20261201.sql ngay sau đó.
 --
 -- Script làm:
 --   1. (P13) Trừ kho bù MỘT LẦN cho đơn CHƯA THU mà đã Đang chuẩn bị / Đã phục vụ theo luật cũ (luật cũ chỉ trừ lúc thu tiền,

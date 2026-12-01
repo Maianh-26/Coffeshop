@@ -74,10 +74,26 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 
 **T2.2 — lịch sử kho khoảng dài: plan của câu đếm bị dùng lại.** EF 8 đã cắt trang trước khi nối bảng nên tải 2 bước không giúp. Chỗ chậm là `COUNT(*)` (5,1 triệu dòng): plan lập cho "Hôm nay" bị dùng lại cho "1 năm" → 1.250 ms, plan đúng → 226 ms (`sys.dm_exec_query_stats`). Sửa: `Common/RecompileInterceptor.cs` + `TagWith` cho câu đếm. Sau sửa (xóa bộ đệm plan, mở Hôm nay trước): 1 năm trang 1 1.184–1.282 → **250 ms**, trang 10.000 1.567 → 614 ms, Hôm nay 10–14 → 19–24 ms (lập plan mỗi lần).
 
-**T3.1 — indexed view cho báo cáo (`vw_BC_DoanhThuGio`, `vw_BC_MonNgay`, `vw_BC_ToppingNgay`).** Khớp bảng gốc từng dòng (0 lệch, cả trước và sau thử tải), dựng 9 s, cả 3 view ~1,3 MB.
+**T3.1 / T3.2 — indexed view cho báo cáo. Kết quả cuối (Q-10 = B): chỉ giữ `vw_BC_DoanhThuGio`** (xem cuối mục). Diễn biến:
+
+**T3.1 — lần đầu 3 view (`vw_BC_DoanhThuGio`, `vw_BC_MonNgay`, `vw_BC_ToppingNgay`).** Khớp bảng gốc từng dòng (0 lệch, cả trước và sau thử tải), dựng 9 s, cả 3 view ~1,3 MB.
 - Lần đầu thử tải (`thu-tai-view-*.tsv`): thu tiền p50 127 ms → **12–20 s**, dashboard năm → 16–24 s; RCSI không chữa (thu tiền vẫn ~20–22 s) (`thu-tai-view-rcsi-*.tsv`). Nguyên nhân: khi biết mã đơn cụ thể (tham số của `sp_ThanhToan`), plan cập nhật view nối toàn bộ `ChiTietDonHang` × `ChiTietDonHang_Topping` rồi mới lọc → ~2,6 s mỗi lần thu (lần thử lúc lập kế hoạch dùng biến cục bộ nên không lộ). Cập nhật thống kê / thêm INCLUDE không chữa.
 - Sửa (người dùng chọn Q-9 = A): `OPTION (LOOP JOIN)` cho câu UPDATE của `sp_ThanhToan` → thu tiền 1–2 ms (không tải, plan đã có; lần đầu ~100 ms do biên dịch); sửa món / đặt món / hủy / hoàn tiền đo với tham số cụ thể: 0–2 ms.
 - Thử tải sau sửa (`thu-tai-view-loop-*.tsv`), p50 ms, so với T1.2 chưa có view: áp lực — đặt món 161 → 165, pha 134 → 142, **thu tiền 127 → 224**, 1.173 → 958 vòng; quán đông — 104 → 118, 59 → 67, **56 → 101**, 264 → 262 vòng; 0 lỗi, 0 deadlock. Dưới áp lực các báo cáo năm (vẫn đọc bảng gốc tới T3.2) cũng chậm thêm: món 3.898 → 4.138, topping 1.936 → 2.083, lịch sử kho 514 → 637 ms. Thu tiền dưới tải chậm hơn ~45–100 ms — **chưa đạt đích "không chậm hơn mốc quá 10%"**, chấp nhận theo Q-9 do các lần thu cùng giờ cập nhật chung một dòng tổng của view; đo lại ở T5 sau khi báo cáo chuyển sang đọc view (T3.2).
+- **T3.2, thử tải lộ ra `LOOP JOIN` không ổn định** (`thu-tai-t32-*.tsv`): plan của `sp_ThanhToan` do API biên dịch với mã đơn mới nhất quét toàn bộ `ChiTietDonHang` cho view topping và ước lượng 1,3 triệu dòng món cho 1 đơn → mỗi lần thu 7–30 s (trung bình 17,6 s, 5 triệu trang). Gợi ý chỉ ép kiểu nối, không ép cách tìm dòng. → **Bỏ 2 view có nối bảng và gợi ý** (Q-10 = B); script vá xóa 2 view nếu đã có.
+- **Kết quả cuối (B):** `sp_ThanhToan` bản gốc ổn định — buộc biên dịch lại với 5 mã đơn khác nhau (3 mới nhất, 2 cũ nhất): lần đầu 31–37 ms, dùng lại 0–1 ms; sau 90 s tải: trung bình 12 ms, 33 trang / lần. Thử tải (`thu-tai-t32b-*.tsv`) p50: áp lực — thu tiền **133 ms** (chưa có view 127), giờ cao điểm năm 28 ms (trước ~500); quán đông — thu tiền **75 ms** (56), giờ cao điểm năm 42 ms; 0 lỗi, 0 deadlock. Báo cáo không tải: giờ cao điểm năm ~31 ms, doanh thu năm 460–770 ms (còn phần đếm đơn theo giờ tạo đọc bảng gốc, xem kế hoạch Q-11).
+- **Đúng số liệu T3.2:** 15 khoảng × 4 API so với code cũ: 60/60 giống hệt (lúc chưa có đơn mới); sau thử tải, 39 kết quả của khoảng quá khứ vẫn khớp, 21 của khoảng có hôm nay khác do đơn mới — doanh thu + giờ cao điểm 15/15 khoảng khớp SQL tính trực tiếp trên bảng gốc. Đơn thu đúng 00:00:00.000: mốc `.999` tính đơn đó, `.997` không — khớp SQL.
+- **Chưa thể nói báo cáo năm dưới tải đã tốt hơn.** So với bản 3 view có gợi ý (`thu-tai-view-loop-*`), p50 dưới tải của các báo cáo vẫn đọc bảng gốc lại chậm hơn:
+
+| Báo cáo 1 năm (p50 ms) | Áp lực: 3 view → B | Quán đông: 3 view → B |
+|---|---:|---:|
+| Doanh thu | 1.290 → 1.549 (p95 1.861 → 6.382) | 475 → 773 |
+| Món bán chạy | 4.138 → 10.942 | 1.401 → 3.701 |
+| Topping bán chạy | 2.083 → 2.772 | 783 → 1.070 |
+| Giờ cao điểm | 596 → **28** | 176 → **42** |
+
+  Nguyên nhân khả dĩ: món / topping không còn view nên đọc bảng gốc như trước 3 view, cộng với plan bị dùng lại (số 3.701 ms trùng đúng số "plan lập cho Hôm nay" ở dưới); doanh thu còn phần đếm đơn theo giờ tạo (Q-11). Đo lại ở T5 sau khi gắn RECOMPILE.
+- **Plan dùng lại ở món / topping bán chạy (có từ trước, để T5):** 1 năm khi plan lập cho 1 năm: món 1,35–1,4 s, topping 0,66–0,83 s; khi plan lập cho "Hôm nay" rồi dùng lại: món 3,7 s, topping 1,0–1,1 s.
 
 **T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
 - `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.

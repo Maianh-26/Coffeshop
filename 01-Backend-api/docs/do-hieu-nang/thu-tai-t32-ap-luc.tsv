@@ -1,0 +1,10 @@
+thao_tac	so_lan	p50_ms	p95_ms	max_ms	loi
+Tablet: đặt món	36	104	728	729	0
+Quầy: bắt đầu pha	36	44	176	344	0
+Dashboard: doanh thu 1 năm	15	21548	30100	30100	6
+Dashboard: món bán chạy 1 năm	15	62	83	83	0
+Dashboard: topping 1 năm	15	36	94	94	0
+Dashboard: giờ cao điểm 1 năm	15	115	306	306	0
+Lịch sử kho 1 năm	15	955	1016	1016	0
+Quầy: thu tiền	36	15670	22242	22254	0
+Deadlock SQL Server	0				
