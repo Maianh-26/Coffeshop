@@ -5,6 +5,14 @@ info:
   description: |
     **Thời gian:** mọi mốc giờ (thoiGianTao, thoiGianThanhToan, gioHoanTien, thoiGian của lịch sử kho, hetHan…) là **giờ Việt Nam (UTC+7)**,
     dạng `yyyy-MM-ddTHH:mm:ss` **không kèm múi giờ**, không phụ thuộc múi giờ của máy chủ. Tham số lọc tuNgay / denNgay cũng hiểu theo giờ Việt Nam.
+
+    **Kênh đẩy SignalR** `/hubs/don-hang` (ngoài `/api/v1`, không phải REST nên không liệt kê ở paths). Tin đẩy chỉ là chuông, dữ liệu luôn đọc lại qua REST:
+    - `ReceiveNewOrder` `{ maDonHang, tuTablet }` — tới web admin sau `POST /don-hang` thành công.
+    - `OrderPaymentConfirmed` `{ maDonHang, phuongThucThanhToan }` — tới web admin và tablet theo dõi đơn đó, sau khi thu tiền.
+    - `OrderUpdated` `{ maDonHang }` — tới web admin và tablet theo dõi đơn đó, sau sửa món / hủy / số nhận món / phục vụ / đổi hình thức.
+
+    Kết nối có token NhanVien / QuanLy (gửi qua `?access_token=`, chỉ nhận ở đường dẫn hub) nhận mọi đơn; token bị từ chối thì máy chủ cắt kết nối.
+    Kết nối không token gọi phương thức hub `TheoDoiDon(maDonHang)` để nhận tin của riêng đơn đó (tablet chờ thanh toán; mỗi kết nối một đơn).
 servers:
   - url: http://localhost:3000/api/v1
     description: Local

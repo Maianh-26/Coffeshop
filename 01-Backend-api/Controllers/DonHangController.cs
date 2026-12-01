@@ -1,6 +1,7 @@
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
+using CoffeeShop.Api.Hubs;
 using CoffeeShop.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,10 +10,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace CoffeeShop.Api.Controllers;
 
-/// <summary>Bảng DonHang + ChiTietDonHang + ChiTietDonHang_Topping</summary>
+/// <summary>
+/// Bảng DonHang + ChiTietDonHang + ChiTietDonHang_Topping.
+/// Mỗi thao tác ghi thành công rung chuông qua <see cref="DonHangNotifier"/> (sau khi đã lưu).
+/// </summary>
 [ApiController]
 [Route("api/v1/don-hang")]
-public class DonHangController(DonHangService service) : ControllerBase
+public class DonHangController(DonHangService service, DonHangNotifier notifier) : ControllerBase
 {
     /// <summary>
     /// POST /don-hang — đặt món.
@@ -20,8 +24,12 @@ public class DonHangController(DonHangService service) : ControllerBase
     /// Nhân viên order hộ tại quầy: gửi token → MaNguoiDung = nhân viên.
     /// </summary>
     [HttpPost, AllowAnonymous]
-    public async Task<IActionResult> DatMon(DatMonRequest req) =>
-        StatusCode(201, (await service.DatMon(req, User.MaNguoiDung())).ToDto());
+    public async Task<IActionResult> DatMon(DatMonRequest req)
+    {
+        var don = await service.DatMon(req, User.MaNguoiDung());
+        await notifier.DonMoi(don);
+        return StatusCode(201, don.ToDto());
+    }
 
     /// <summary>GET /don-hang — danh sách đơn (lọc trạng thái, thời gian, tìm mã đơn / số nhận món, sắp xếp)</summary>
     [HttpGet, Authorize(Roles = VaiTros.TatCa)]
@@ -63,11 +71,11 @@ public class DonHangController(DonHangService service) : ControllerBase
 
     /// <summary>PUT /don-hang/{id} — sửa món của đơn chưa thanh toán, chưa phục vụ (body giống POST /don-hang)</summary>
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
-    public async Task<DonHangDto> SuaMon(int id, DatMonRequest req) => (await service.SuaMon(id, req)).ToDto();
+    public async Task<DonHangDto> SuaMon(int id, DatMonRequest req) => await DaDoi(await service.SuaMon(id, req));
 
     /// <summary>POST /don-hang/{id}/thanh-toan — gọi sp_ThanhToan (PAID + hình thức + giờ/người thu tiền; không trừ kho)</summary>
     [HttpPost("{id:int}/thanh-toan"), Authorize(Roles = VaiTros.TatCa)]
-    public Task<ThanhToanResponse> ThanhToan(int id, ThanhToanRequest req) => service.ThanhToan(id, req, User.MaNguoiDung());
+    public Task<ThanhToanResponse> ThanhToan(int id, ThanhToanRequest req) => ThuTien(id, req);
 
     /// <summary>
     /// POST /don-hang/{id}/xac-nhan-tien-mat — nút "Xác nhận đã thanh toán tiền mặt" trên web admin.
@@ -76,9 +84,7 @@ public class DonHangController(DonHangService service) : ControllerBase
     [HttpPost("{id:int}/xac-nhan-tien-mat"), Authorize(Roles = VaiTros.TatCa)]
     public Task<ThanhToanResponse> XacNhanTienMat(
         int id, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] XacNhanTienMatRequest? req) =>
-        service.ThanhToan(id,
-            new ThanhToanRequest { PhuongThucThanhToan = "CASH", TienKhachDua = req?.TienKhachDua },
-            User.MaNguoiDung());
+        ThuTien(id, new ThanhToanRequest { PhuongThucThanhToan = "CASH", TienKhachDua = req?.TienKhachDua });
 
     /// <summary>
     /// GET /don-hang/{id}/trang-thai — công khai cho tablet hỏi định kỳ "đã thanh toán chưa, bằng cách nào".
@@ -89,20 +95,39 @@ public class DonHangController(DonHangService service) : ControllerBase
 
     /// <summary>PUT /don-hang/{id}/phuong-thuc-thanh-toan — công khai: khách đổi QR ↔ tiền mặt khi đơn còn PENDING</summary>
     [HttpPut("{id:int}/phuong-thuc-thanh-toan"), AllowAnonymous]
-    public async Task<TrangThaiDonDto> DoiPhuongThuc(int id, DoiPhuongThucRequest req) =>
-        TrangThaiDonDto.Of(await service.DoiPhuongThuc(id, req.PhuongThucThanhToan));
+    public async Task<TrangThaiDonDto> DoiPhuongThuc(int id, DoiPhuongThucRequest req)
+    {
+        var don = await service.DoiPhuongThuc(id, req.PhuongThucThanhToan);
+        await notifier.DaDoi(don.MaDonHang);
+        return TrangThaiDonDto.Of(don);
+    }
 
     /// <summary>POST /don-hang/{id}/huy — quản lý hủy đơn (đơn đã PAID sẽ được đánh dấu hoàn tiền)</summary>
     [HttpPost("{id:int}/huy"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<DonHangDto> Huy(int id, HuyDonRequest req) => (await service.Huy(id, req.LyDoHuy)).ToDto();
+    public async Task<DonHangDto> Huy(int id, HuyDonRequest req) => await DaDoi(await service.Huy(id, req.LyDoHuy));
 
     /// <summary>PUT /don-hang/{id}/so-nhan-mon — gán / đổi / bỏ số trên bảng gỗ đưa khách</summary>
     [HttpPut("{id:int}/so-nhan-mon"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<DonHangDto> SoNhanMon(int id, SoNhanMonRequest req) =>
-        (await service.GanSoNhanMon(id, req.SoNhanMon)).ToDto();
+        await DaDoi(await service.GanSoNhanMon(id, req.SoNhanMon));
 
     /// <summary>PUT /don-hang/{id}/trang-thai-phuc-vu — WAITING → PREPARING → SERVED</summary>
     [HttpPut("{id:int}/trang-thai-phuc-vu"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<DonHangDto> TrangThaiPhucVu(int id, TrangThaiPhucVuRequest req) =>
-        (await service.DoiTrangThaiPhucVu(id, req.TrangThaiPhucVu)).ToDto();
+        await DaDoi(await service.DoiTrangThaiPhucVu(id, req.TrangThaiPhucVu));
+
+    /// <summary>Thu tiền (chung cho /thanh-toan và /xac-nhan-tien-mat) rồi báo "đã thanh toán" cho web và tablet</summary>
+    private async Task<ThanhToanResponse> ThuTien(int id, ThanhToanRequest req)
+    {
+        var kq = await service.ThanhToan(id, req, User.MaNguoiDung());
+        await notifier.DaThanhToan(id, req.PhuongThucThanhToan);
+        return kq;
+    }
+
+    /// <summary>Báo "đơn vừa đổi" rồi trả DTO của đơn</summary>
+    private async Task<DonHangDto> DaDoi(DonHang don)
+    {
+        await notifier.DaDoi(don.MaDonHang);
+        return don.ToDto();
+    }
 }

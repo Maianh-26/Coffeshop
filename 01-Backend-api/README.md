@@ -168,6 +168,16 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 
 JSON vào/ra chi tiết của **từng** endpoint: xem Swagger `/docs` (có ví dụ) hoặc `CoffeeShop.Api.http`.
 
+**Kênh đẩy SignalR** `http://localhost:3000/hubs/don-hang` (ngoài prefix `/api/v1`, không có trong Swagger; client SignalR tự nâng lên WebSocket). Tin đẩy chỉ là chuông báo "đơn vừa đổi", client đọc lại dữ liệu bằng REST:
+
+| Sự kiện | Gửi tới | Nội dung | Khi nào |
+|---|---|---|---|
+| `ReceiveNewOrder` | web admin (kết nối có token NhanVien / QuanLy) | `{ maDonHang, tuTablet }` | `POST /don-hang` thành công |
+| `OrderPaymentConfirmed` | web admin + tablet đang theo dõi đơn đó | `{ maDonHang, phuongThucThanhToan }` | thu tiền thành công |
+| `OrderUpdated` | web admin + tablet đang theo dõi đơn đó | `{ maDonHang }` | sửa món, hủy, số nhận món, phục vụ, đổi hình thức |
+
+Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub); token bị từ chối (hết hạn, tài khoản bị xóa / khóa / đổi vai trò / đổi mật khẩu) thì máy chủ cắt kết nối. Tablet kết nối không cần token rồi gọi phương thức hub `TheoDoiDon(maDonHang)` để nhận tin của đơn mình.
+
 ---
 
 ## 4. JSON mẫu của luồng chính
