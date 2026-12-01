@@ -289,11 +289,11 @@ public partial class Orders : IAsyncDisposable
             bool unfilteredFirstPage = page == 1 && filters.StatusFilter == "" && filters.PaymentFilter == ""
                                        && openEndedPreset && requestedSort is null && filters.Search.Length == 0;
 
-            // Lần tải đầu luôn dò bằng request riêng KHÔNG lọc: mốc "đơn đã thấy" phải là mã lớn nhất toàn hệ thống,
-            // không phải của danh sách "Hôm nay" (hôm nay chưa có đơn → mốc 0 → mọi đơn cũ bị báo là đơn mới)
+            // Lần tải đầu luôn dò bằng request riêng (ScanNewest), không dùng danh sách đang xem: mốc "đơn đã thấy" là mã lớn nhất
+            // trong cửa sổ dò (đơn tạo trước cửa sổ không bao giờ là mới), không phải của danh sách đang lọc
             Task<PagedResult<DonHang>>? scanTask = unfilteredFirstPage && newOrdersInitialized
                 ? null
-                : OrderApi.GetPageAsync(1, NewOrderScan, ct: cts.Token);
+                : ScanNewest(cts.Token);
 
             // Request chính lỗi / bị hủy thì scanTask không được await → "quan sát" lỗi của nó để không thành lỗi bị bỏ rơi
             _ = scanTask?.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
@@ -590,6 +590,22 @@ public partial class Orders : IAsyncDisposable
     private int lastSeenOrderId;
 
     /// <summary>
+    /// Request dò đơn mới: <see cref="NewOrderScan"/> đơn mới nhất kể từ <see cref="ScanFrom"/>. Không dò trên cả bảng:
+    /// máy chủ phải đếm tổng mọi đơn (đo trên 1 triệu đơn: 259 ms → 17 ms). Danh sách sắp "mới nhất trước" theo giờ tạo và
+    /// cửa sổ lọc cùng cột đó → các đơn đầu của cửa sổ trùng các đơn mới nhất toàn hệ thống.
+    /// </summary>
+    private Task<PagedResult<DonHang>> ScanNewest(CancellationToken ct) =>
+        OrderApi.GetPageAsync(1, NewOrderScan, tuNgay: ScanFrom(), ct: ct);
+
+    /// <summary>
+    /// Đầu cửa sổ dò: 00:00 hôm qua (rộng hơn "Hôm nay" để đồng hồ máy khách lệch máy chủ không làm sót đơn), lùi xa hơn
+    /// nếu còn đơn "Mới" cũ hơn — bản lưu của đơn "Mới" chỉ được cập nhật (và bỏ khi đơn đã phục vụ / hủy ở máy khác) từ
+    /// kết quả dò, nên mọi đơn "Mới" phải luôn nằm trong cửa sổ. Tính lại mỗi lần dò.
+    /// </summary>
+    private DateTime ScanFrom() =>
+        newOrderCache.Values.Select(o => o.ThoiGianTao).Append(GioViet.Today.AddDays(-1)).Min();
+
+    /// <summary>
     /// Dò đơn mới từ Tablet trên toàn bộ dữ liệu (không theo trang / bộ lọc đang xem).
     /// <paramref name="newestFirst"/> = trang 1 không lọc vừa tải (dùng lại, khỏi gọi thêm); null = hỏi riêng máy chủ.
     /// Lần đầu chỉ ghi nhận mã đơn lớn nhất, không báo (đơn có sẵn khi mở trang không tính là "mới").
@@ -600,7 +616,7 @@ public partial class Orders : IAsyncDisposable
         {
             if (newestFirst is null)
             {
-                newestFirst = (await (scanTask ?? OrderApi.GetPageAsync(1, NewOrderScan, ct: ct))).Data;
+                newestFirst = (await (scanTask ?? ScanNewest(ct))).Data;
             }
             else if (scanTask is not null)
             {
