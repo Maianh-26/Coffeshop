@@ -181,6 +181,54 @@ window.appHelpers = {
             var lost = !document.activeElement || document.activeElement === document.body;
             if (el && el.isConnected && !el.disabled && lost) el.focus();
         }, 0);
+    },
+
+    /** Âm báo đơn mới đang tắt không (nhớ theo trình duyệt; đọc lỗi → coi như đang bật tiếng). */
+    isNewOrderSoundMuted: function () {
+        try { return localStorage.getItem('coffeeshop.newOrderSoundMuted') === '1'; } catch (e) { return false; }
+    },
+
+    setNewOrderSoundMuted: function (muted) {
+        try { localStorage.setItem('coffeeshop.newOrderSoundMuted', muted ? '1' : '0'); } catch (e) { /* bỏ qua */ }
+    },
+
+    /**
+     * Âm báo đơn mới "tinh tinh": hai nốt ngắn tạo bằng Web Audio (không cần file âm thanh).
+     * Trình duyệt chỉ cho phát sau lần bấm / chạm đầu tiên trên trang — bộ nghe pointerdown bên dưới mở khóa sẵn.
+     */
+    playNewOrderSound: function () {
+        var ctx = window.appHelpers._audioContext();
+        if (!ctx) return;
+        if (ctx.state === 'suspended') ctx.resume();
+        var start = ctx.currentTime + 0.02;
+        [[1318.5, 0], [1760, 0.18]].forEach(function (note) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            var t = start + note[1];
+            osc.type = 'sine';
+            osc.frequency.value = note[0];
+            gain.gain.setValueAtTime(0.0001, t);
+            gain.gain.exponentialRampToValueAtTime(0.25, t + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.5);
+        });
+    },
+
+    _audioContext: function () {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!window.appHelpers._audio) window.appHelpers._audio = new AudioCtx();
+        return window.appHelpers._audio;
     }
 };
+
+// Mở khóa âm thanh ở lần bấm / chạm đầu tiên (chính sách tự phát của trình duyệt), để âm báo đơn mới kêu được
+document.addEventListener('pointerdown', function () {
+    try {
+        var ctx = window.appHelpers._audioContext();
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+    } catch (e) { /* không có âm thanh thì thôi */ }
+}, { once: true, capture: true });
 

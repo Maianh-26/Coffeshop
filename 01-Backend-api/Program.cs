@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
+using CoffeeShop.Api.Hubs;
 using CoffeeShop.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ if (jwt.Secret.Length < 32) throw new InvalidOperationException("Jwt:Secret ph�
 builder.Services.AddSingleton(jwt);
 // Đánh dấu trong HttpContext.Items: token bị từ chối vì tài khoản không còn hiệu lực (để trả message rõ ràng)
 const string PhienHetHieuLuc = "CoffeeShop.PhienHetHieuLuc";
+const string DuongDanHub = "/hubs/don-hang";
 
 // ---------------------------------------------------------------- Database: SQL Server — QuanCaPheDB
 builder.Services.AddDbContext<AppDbContext>(o =>
@@ -25,6 +27,10 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<DonHangService>();
 builder.Services.AddScoped<KhoService>();
+
+// ---------------------------------------------------------------- Kênh đẩy SignalR (chuông "đơn vừa đổi", Hubs/DonHangHub.cs)
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<DonHangNotifier>();
 
 // ---------------------------------------------------------------- Controllers + JSON theo hợp đồng
 builder.Services.AddControllers()
@@ -52,6 +58,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // 401/403 cũng trả JSON đúng định dạng lỗi chung
         o.Events = new JwtBearerEvents
         {
+            // Trình duyệt không gắn được header Authorization khi mở WebSocket → client SignalR gửi token
+            // qua query ?access_token=…; chỉ nhận cách này cho đường dẫn hub, REST vẫn bắt buộc header.
+            OnMessageReceived = ctx =>
+            {
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments(DuongDanHub))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            },
             // Token hợp lệ về chữ ký vẫn bị từ chối nếu tài khoản đã bị xóa / khóa, hoặc vai trò trong token
             // khác vai trò hiện tại (bị hạ / nâng quyền) → 401, client đăng nhập lại để nhận quyền mới.
             // Một truy vấn khóa chính mỗi request có token; endpoint ẩn danh (tablet đặt món) không bị chặn.
@@ -125,6 +140,7 @@ app.UseSwaggerUI(o =>
 app.MapGet("/", () => Results.Redirect("/docs"));
 
 app.MapControllers();
+app.MapHub<DonHangHub>(DuongDanHub);
 app.MapFallback(ctx => ErrorHandlingMiddleware.Write(ctx, 404, "NOT_FOUND", $"Không có endpoint {ctx.Request.Method} {ctx.Request.Path}"));
 
 app.Run();

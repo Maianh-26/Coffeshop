@@ -1,0 +1,203 @@
+# Kế hoạch tối ưu dữ liệu lớn (~1 triệu đơn / năm) — bản 2
+
+Ngày lập: 01/12/2026 · Nhánh: `web-admin` (02cf690) · Áp dụng cho `01-Backend-api` + `03-Web-Admin`.
+Thay cho mục "Kế hoạch cải thiện" của báo cáo chịu tải 23/11 (đo trên code **trước** Module 3–7).
+
+---
+
+## 0. Nguyên tắc (người dùng chốt 01/12/2026)
+
+1. **Tối ưu thật, logic rõ, code sạch.** Mỗi đầu việc nhỏ nhất có thể, không code thừa / code chết / hàm trùng. Ưu tiên thay đổi ở CSDL (index, view) khi nó giải quyết được mà không phải viết thêm C#.
+2. **Không tự đổi chức năng.** Đầu việc nào làm khác đi kết quả người dùng thấy (số liệu, câu chữ, nhịp làm mới, giới hạn mới, API mới) → **dừng, hỏi**, ghi ở mục 6. Đầu việc trong kế hoạch được đánh dấu rõ: **Không đổi chức năng** hoặc **Cần duyệt**.
+3. **Kiểm chứng trước, làm sau.** Mọi lựa chọn kỹ thuật dưới đây đã thử trên DB thử 1 triệu đơn (mục 2). Mỗi đầu việc có **số đích** và **cách đối soát**; không đạt số đích thì không commit, quay lại phân tích kế hoạch thực thi chứ không đoán.
+4. Quy trình mỗi đầu việc giữ như `ke-hoach-cai-tien-chuc-nang.md`: skill → làm → build 0 lỗi 0 cảnh báo → agent review → kịch bản kiểm thử → commit một dòng + push.
+
+Tài liệu tham chiếu đã đọc:
+- Skill `dotnet-data:optimizing-ef-core-queries` (phân trang, index theo thứ tự cột, không bọc hàm quanh cột, tách truy vấn khi `Include` lặp, `ExecuteUpdate`, DbContext không chạy chồng).
+- Microsoft Learn: *Efficient querying* (EF Core), *Pagination*, *Single vs split queries*; SQL Server: *Create indexed views* (điều kiện SET, `NOEXPAND` ở bản không phải Enterprise), *Transaction locking and row versioning guide* (RCSI: lệnh UPDATE vẫn lấy khóa U trên dòng cần sửa → cập nhật có điều kiện vẫn đúng).
+
+---
+
+## 1. Nghiệp vụ phải giữ nguyên (đối chiếu mỗi đầu việc)
+
+| Mã | Luật | Chỗ trong code |
+|---|---|---|
+| Q3 | Trừ kho lúc **bắt đầu pha**, một transaction, thiếu thì không trừ gì; đơn đã trừ theo luật cũ không trừ lần hai | `sp_BatDauPhaVaTruKho` |
+| Q4/P14 | Hủy đơn Chờ phục vụ đã bị trừ (luật cũ) → trả kho, ghi `HoanKhoHuyDon` | `DonHangService.HoanKho` |
+| 5C.1/5C.2 | Thu tiền / hủy / đổi trạng thái = cập nhật **có điều kiện**, 0 dòng → 409 | `sp_ThanhToan`, `CapNhatCoDieuKien` |
+| Q7/P16–P18 | Tiền đã thu theo **giờ thu**, gồm cả đơn sau đó hoàn; tiền hoàn trừ vào **ngày hoàn**; đơn tạo/chờ/hủy đếm theo **giờ tạo** | `BaoCaoController` |
+| Kho | Dự báo = tiêu hao 7 ngày gần nhất (trừ phần hoàn kho), "sắp hết" = tồn ≤ mức cảnh báo hoặc còn ≤ 2 ngày | `KhoService.DanhSach` |
+| Đơn mới | Mốc "đơn đã thấy" = mã đơn lớn nhất; báo đơn tablet (`maNguoiDung = null`) có mã lớn hơn mốc | `Orders.CheckNewOrders` |
+| Lọc | Bộ lọc thời gian dùng chung: Hôm nay · 24 giờ · 7 ngày · 30 ngày · Chọn khoảng (không có "Tất cả") | `DatePresets` |
+
+---
+
+## 2. Bằng chứng đã đo (DB thử `QuanCaPheDB_Bench`, 1.005.413 đơn, 5.063.946 dòng kho, 01/12/2026)
+
+| Thử nghiệm | Trước | Sau | Kết luận |
+|---|---|---|---|
+| Tra `LichSuKho` theo mã đơn (thủ tục bắt đầu pha, hoàn kho) | 98.475 trang đọc · 1,9 s nguội / 0,4 s nóng | 6–12 trang · ~1 ms | Index gọn `(MaDonHang) WHERE MaDonHang IS NOT NULL`: **69 MB**. Bản có `LoaiGiaoDich` + INCLUDE nặng 290 MB mà không nhanh hơn → bỏ |
+| Dự báo kho 7 ngày (`LoaiGiaoDich IN (2 loại) AND ThoiGian >= …`) với index cũ `(LoaiGiaoDich, ThoiGian DESC, MaLichSu DESC) INCLUDE (MaNguyenLieu, SoLuongThayDoi)` | 39.809 trang · 1,4 s | — | **Index cũ không dùng được cho `IN`**: kế hoạch thực thi chỉ tìm theo `LoaiGiaoDich`, `ThoiGian` thành điều kiện lọc dần trên cả 5 triệu dòng. Cùng index, lọc **1** loại thì 761 trang → lỗi nằm ở tổ hợp `IN` + cột giảm dần, không phải thiếu INCLUDE |
+| Cùng truy vấn `IN`, index `(LoaiGiaoDich, ThoiGian)` **tăng dần**, INCLUDE giống hệt | — | 761 trang · 45 ms | Đổi chiều cột là đủ, **không sửa code C#**. Viết lại thành `UNION ALL` 2 loại cũng đạt 765 trang nhưng phải sửa code → không chọn |
+| Indexed view doanh thu (ngày, giờ, hình thức) — 365 ngày | 5.147 trang · 671 ms | 74 trang · 10 ms | Khớp bảng gốc từng đồng: 113.105.591.850 đ / 951.030 đơn |
+| Indexed view món theo ngày — top món 365 ngày | 2,4–9,4 s (đo 23/11) | 27 trang · 5 ms | 4.384 dòng / năm |
+| Chi phí ghi khi thu tiền (có 2 view) | — | +8 trang, ~5 ms | Không đáng kể |
+| Dựng view lần đầu trên 1 triệu đơn | — | 1,2 s + 4 s | Chạy một lần trong script vá |
+| Ghi vào `DonHang` khi có view, phiên `ARITHABORT OFF` (giống kết nối của EF) | — | Ghi được | `DonHang` vốn đã có index lọc đòi `QUOTED_IDENTIFIER ON` → view không thêm ràng buộc mới |
+
+Trạng thái CSDL thật `QuanCaPheDB` (01/12): **chưa chạy** `ToiUuHieuNang_20261123.sql`, `READ_COMMITTED_SNAPSHOT` tắt, `LichSuKho` không có index phụ.
+DB thử còn schema cũ (`sp_ThanhToanVaTruKho`), đã có 3 index kho cũ + `IX_LichSuKho_MaDonHang` (bản gọn, tạo 01/12).
+
+---
+
+## 3. Bảng đầu việc
+
+| Mã | Việc | Phía | Đổi chức năng? | Phụ thuộc | Trạng thái |
+|---|---|---|---|---|---|
+| T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | Chưa làm |
+| T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | Chưa làm |
+| T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | Chưa làm |
+| T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1, T1.2 | **Cần người dùng cho phép lúc chạy** |
+| T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu | API | Không | T1.1 | Chưa làm |
+| T2.2 | Lịch sử kho tải 2 bước | API | Không | T1.1 | Chỉ làm nếu số đo sau T1.1 cần |
+| T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
+| T3.2 | Báo cáo đọc view cho ngày trọn vẹn | API | Không | T3.1 | Chưa làm (Q-1 đã duyệt 01/12) |
+| T4.1 | Request dò đơn mới chỉ lọc 2 ngày gần nhất | Web | Không | — | Chưa làm |
+| T5 | Đo lại toàn bộ, cập nhật tài liệu | Script đo + docs | Không | Tất cả | Chưa làm |
+
+Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) T3.1 → T3.2 → T5 → T1.3 (gom một lần chạy lên DB thật, hoặc chạy sớm sau T1.2 nếu người dùng muốn).
+
+---
+
+## 4. Chi tiết từng đầu việc
+
+### T0.1 — Dựng lại DB thử và đo mốc
+- **Vì sao:** số đo 23/11 là của luật cũ (trừ kho lúc thu tiền). Không có mốc mới thì không biết đầu việc nào thật sự có lợi.
+- **Làm:**
+  1. Sao `QuanCaPheDB` (đã có Module 5) thành `QuanCaPheDB_Bench` mới (DROP bản cũ).
+  2. Sửa `docs/do-hieu-nang/sinh-1-trieu-don.sql` theo luật mới: dòng `TieuHaoTheoDon` sinh theo **giờ bắt đầu pha** và có `MaDonHang`; đơn hủy lúc Chờ phục vụ không có dòng kho; khoảng 2% đơn có hoàn tiền (`DaHoanTien`, `GioHoanTien`).
+  3. `do-api.sh`: thêm thao tác `PUT trang-thai-phuc-vu` (PREPARING), `POST huy`, `GET nguyen-lieu`, `GET nguyen-lieu/{id}`, `POST nhap-kho`, `GET lich-su-kho` (Hôm nay / 30 ngày / 1 nguyên liệu / 1 loại / trang xa), và **thực đơn tablet sắp theo bán chạy** `GET mon?sapXep=ban_chay` (`MenuService` cộng chi tiết đơn 30 ngày theo giờ tạo — truy vấn đường nóng của tablet, đợt trước chưa đo).
+  4. Mốc đo phải là DB **không có** index tự tạo tay của đợt 23/11 (DB sao mới từ DB thật thì tự sạch).
+- **Xong khi:** có bảng mốc `ket-qua-moc-20261201.tsv`; `doi-soat-bao-cao.sql` và `doi-soat-kho.sql` chạy trên DB thử khớp.
+- **Không** chạy script sinh dữ liệu lên DB thật (script tự chặn theo tên DB).
+
+### T1.1 — Index cho `LichSuKho` · Không đổi chức năng
+- **Vấn đề:** mỗi lần bắt đầu pha / hủy đơn quét cả bảng kho **trong transaction** (mục 2); trang kho và lịch sử kho sắp xếp / lọc trên 5 triệu dòng.
+- **Làm:** script vá mới `database/ToiUuKho_<ngày>.sql` (chạy lại được, `IF NOT EXISTS`) + ghi y hệt vào `QuanCaPheDB.sql`:
+  ```sql
+  -- Tra theo đơn: sp_BatDauPhaVaTruKho (đã trừ chưa), DonHangService.HoanKho (trả kho khi hủy)
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang) WHERE MaDonHang IS NOT NULL;
+  -- Dự báo 7 ngày (IN 2 loại) + lọc theo loại ở Lịch sử kho. Thứ tự TĂNG: bản DESC không tìm được theo thời gian khi lọc IN
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_Loai_ThoiGian ON LichSuKho (LoaiGiaoDich, ThoiGian) INCLUDE (MaNguyenLieu, SoLuongThayDoi);
+  -- Lịch sử kho lọc 1 nguyên liệu; dự báo của 1 nguyên liệu (T2.1) — INCLUDE quyết định bằng số đo ở T1.1
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_NguyenLieu_ThoiGian ON LichSuKho (MaNguyenLieu, ThoiGian) INCLUDE (LoaiGiaoDich, SoLuongThayDoi);
+  -- Lịch sử kho không lọc loại / nguyên liệu (mặc định Hôm nay), đếm tổng theo khoảng ngày
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_ThoiGian ON LichSuKho (ThoiGian);
+  ```
+  (Khóa chính `MaLichSu` tự nằm cuối khóa của mọi index phụ → `ORDER BY ThoiGian DESC, MaLichSu DESC` đọc ngược index, không cần sắp xếp.)
+- Script phải xóa rồi tạo lại index nếu **cùng tên nhưng khác định nghĩa** (DB thử còn bản DESC của 23/11), không chỉ `IF NOT EXISTS`.
+- **Không sửa C#.**
+- **Chốt INCLUDE của `NguyenLieu_ThoiGian` bằng số đo:** so dự báo 1 nguyên liệu khi có / không có INCLUDE; INCLUDE thêm ~nửa dung lượng index đó — chỉ giữ nếu nhanh hơn rõ.
+- **Thực đơn tablet `ban_chay`:** đo ở T0.1; nếu > 100 ms thì đo thêm phương án INCLUDE `(MaChiTietMon, SoLuong)` cho `IX_ChiTietDonHang_MaDonHang` (không sửa code). View món của T3 **không** dùng được ở đây (tablet tính theo giờ tạo, bỏ đơn hủy; báo cáo tính theo giờ thu).
+- **Số đích (DB thử):** bắt đầu pha ≤ 30 ms phía SQL; dự báo kho ≤ 60 ms; lịch sử kho trang 1 ≤ 100 ms; nhập kho 1 nguyên liệu không chậm hơn mốc quá 10%.
+- **Đối soát:** kịch bản khói + `doi-soat-kho.sql` KHỚP; `thu-dong-thoi.ps1` 25/25.
+- **Rủi ro:** thêm ~4 index → mỗi dòng kho ghi thêm 4 lần; đơn ~9 dòng kho → không đáng kể (đo lại ở T5). Dung lượng index ~580 MB / năm trên bảng 750 MB (nếu thấy nặng: xem Q-4).
+
+### T1.2 — Bật `READ_COMMITTED_SNAPSHOT` · Không đổi chức năng
+- **Vấn đề:** đợt 23/11 đo được deadlock giữa báo cáo dài và đặt món / thu tiền (15 deadlock ở kịch bản áp lực, 0 khi bật).
+- **Làm:** thêm vào cùng script vá: `ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;` (`ROLLBACK IMMEDIATE` hủy mọi request đang chạy → **tắt backend trước**, chạy lúc quán đóng cửa).
+- Đã rà: các chỗ đọc rồi mới kiểm tra (`DatMon` báo thiếu trước, `TimThieu`, `KiemTraCoTheNgungDung`) vốn không giữ khóa nên không đổi; `sp_BatDauPhaVaTruKho` và `Huy` đều khóa dòng đơn bằng UPDATE có điều kiện **trước** khi đọc `LichSuKho`.
+- **Vì sao không đổi luật:** mọi chỗ chống tranh chấp đều là `UPDATE … WHERE <điều kiện>` + đếm dòng. Dưới RCSI, câu UPDATE vẫn khóa dòng cần sửa và đọc bản mới nhất đã commit → hai máy thu / pha cùng lúc vẫn chỉ một máy qua.
+- **Đối soát bắt buộc:** chạy `tests/du-lieu-mau/thu-dong-thoi.ps1` trên `QuanCaPheDB_KiemThu` **đã bật RCSI** → 25/25 ĐẠT; đối soát kho KHỚP. Không đạt → không bật, ghi lại nguyên nhân.
+
+### T1.3 — Chạy lên CSDL thật · Cần người dùng cho phép lúc chạy
+1. Sao lưu `QuanCaPheDB_truoc_ToiUu_<ngày>.bak`.
+2. `sqlcmd -S . -E -C -I -f 65001 -i database\ToiUuHieuNang_20261123.sql` (index `DonHang` còn thiếu).
+3. Script của T1.1 + T1.2 (và T3.1 nếu đã duyệt).
+4. Kiểm tra: `sys.indexes` đủ, RCSI = 1, chạy kịch bản khói.
+- Dữ liệu thật hiện 58 đơn → vài giây. Ghi kết quả vào memory `local-real-backend-setup`.
+
+### T2.1 — `KhoService.Mot(id)` chỉ tính 1 nguyên liệu · Không đổi chức năng
+- **Vấn đề:** `Mot(id)` gọi `DanhSach(null, null)` (tính dự báo **mọi** nguyên liệu) rồi lọc lấy 1. Mọi thao tác Thêm / Sửa / Nhập / Xuất hủy đều trả về qua `Mot` → mỗi lần ghi kho cộng 7 ngày tiêu hao của cả kho.
+- **Làm (gọn nhất, không trùng logic):** thêm tham số tùy chọn `int? maNguyenLieu = null` cho `DanhSach`, lọc ở **cả hai** truy vấn (tiêu hao 7 ngày và bảng nguyên liệu); `Mot(id)` gọi `DanhSach(null, null, id)`. Controller giữ nguyên. Công thức dự báo / "sắp hết" vẫn một chỗ.
+- **Số đích:** `GET nguyen-lieu/{id}` và nhập kho ≤ 30 ms phía API trên DB thử (phụ thuộc INCLUDE chốt ở T1.1; không đạt thì ghi số thật, không thêm code).
+- **Đối soát:** so JSON `GET nguyen-lieu` và `GET nguyen-lieu/{id}` của mọi nguyên liệu trước / sau → giống hệt (`tieuHaoTrungBinhNgay`, `soNgayConLai`, `sapHet`).
+
+### T2.2 — `GET lich-su-kho` tải 2 bước · Không đổi chức năng · **Chỉ làm nếu số đo sau T1.1 cần**
+- **Vấn đề thật:** phần đếm không bị ảnh hưởng (EF bỏ `Include` khi `CountAsync`). Chỗ tốn là truy vấn trang: nối 3 bảng và đọc các cột không nằm trong index cho **mọi dòng bị OFFSET bỏ qua** → trang xa chậm (4,7 s ở trang 10.000 ngày 23/11).
+- **Quyết định:** sau T1.1 đo trang 1 và trang xa. Đạt số đích → **không làm** (không thêm code khi không cần).
+- **Làm (nếu cần):** giống `DonHangController.DanhSach`: bước 1 lọc + sắp xếp + `Skip/Take` chỉ lấy `MaLichSu` trên bảng trơn (đọc trọn trong index); bước 2 `Where(ids.Contains).Include(NguyenLieu).Include(NguoiDung)` (đúng 2 navigation `ToDto` cần), giữ thứ tự bước 1. Không thêm tham số, không đổi DTO.
+- **Số đích:** trang 1 "Hôm nay" ≤ 50 ms; "Chọn khoảng" 1 năm không lọc ≤ 400 ms (phần đếm 5 triệu dòng là giới hạn còn lại — xem mục 7).
+- **Đối soát:** cùng bộ lọc, trang 1 / trang giữa / trang cuối trả về giống hệt trước khi sửa (so JSON).
+
+### T3.1 — Indexed view cho báo cáo · Q-1 đã duyệt 01/12/2026
+- **Vấn đề:** báo cáo dài cộng lại cả triệu dòng mỗi lần mở; nút Xuất Excel chạy lại cùng truy vấn với top 50.
+- **Vì sao chọn view thay cho bảng tổng hợp (đề xuất 23/11):** SQL Server tự cập nhật view trong cùng transaction với lệnh thu tiền → **không lệch được**, không phải sửa `sp_ThanhToan` hay `DonHangService.Huy`, không cần script dựng lại. Luật hoàn tiền Q7 giữ nguyên (tiền hoàn vẫn đọc từ `IX_DonHang_GioHoanTien`, vài dòng).
+- **Làm:** thêm vào script vá + `QuanCaPheDB.sql` (`WITH SCHEMABINDING`, `COUNT_BIG(*)`, unique clustered index):
+  1. `vw_BC_DoanhThuGio (Ngay, Gio, PhuongThucThanhToan) → SoDon, TongTien` — doanh thu + giờ cao điểm.
+  2. `vw_BC_MonNgay (Ngay, MaChiTietMon) → SoLuong, DoanhThu` — món bán chạy (gom theo `MaTenMon` lúc đọc qua `ChiTietMon`, bảng nhỏ).
+  3. `vw_BC_ToppingNgay (Ngay, MaTopping, MaChiTietMon) → SoLy, DoanhThu` — topping bán chạy và tiền topping theo món.
+  Tất cả `WHERE ThoiGianThanhToan IS NOT NULL`, `Ngay = CAST(ThoiGianThanhToan AS date)`.
+- **Điều kiện kỹ thuật:** bản Developer/Express phải đọc bằng `WITH (NOEXPAND)`. Từ đây **mọi script ghi vào `DonHang`, `ChiTietDonHang`, `ChiTietDonHang_Topping`** (dữ liệu mẫu `tests/du-lieu-mau/*`, `sinh-1-trieu-don.sql`) phải chạy bằng `sqlcmd -I` — `DonHang` vốn đã đòi điều này (index lọc), hai bảng chi tiết là ràng buộc **mới**; ghi vào CLAUDE.md hai phía. Kết nối của EF (SqlClient) đã đúng sẵn.
+- **Số đích:** đọc view 365 ngày ≤ 20 ms mỗi báo cáo; thu tiền không chậm hơn mốc quá 10%.
+
+### T3.2 — Báo cáo đọc view cho phần ngày trọn vẹn · Q-1 đã duyệt 01/12/2026
+- **Quy tắc tách khoảng (một hàm thuần duy nhất, có unit test):** khoảng `[tuNgay, denNgay]` →
+  - **phần view:** các ngày **trọn vẹn** trong khoảng: ngày d trọn vẹn khi `tuNgay ≤ d 00:00` và (`denNgay` rỗng hoặc `denNgay ≥ d 23:59:59.997`). Không cần điều kiện "trước hôm nay": view cập nhật trong cùng transaction nên luôn đúng.
+  - **phần gốc:** phần lẻ đầu / cuối, viết thành khoảng **nửa mở** `[tuNgay, ngày trọn đầu tiên)` và `[sau ngày trọn cuối, denNgay]` để ranh giới ngày không bị cộng 2 lần (giờ cao điểm, doanh thu theo ngày).
+  - Mốc so sánh xử lý **giống kiểu `datetime` của SQL** (làm tròn 3,33 ms: `.999` thành 00:00 hôm sau) — test cả `.997` (web gửi) và `.999`.
+  - Kết quả = cộng hai phần **rồi** mới tính trung bình / sắp xếp / lấy top N (món, topping: cộng theo `MaTenMon` / `MaTopping` trước, `Take` sau cùng — không `Take` trong từng phần). "Hôm nay" và "24 giờ" không có ngày trọn → chạy y như bây giờ.
+- **Phần không dùng view:** số đơn tạo / chờ thu / đã hủy (theo **giờ tạo**, trạng thái đổi theo thời gian) và tiền hoàn (theo giờ hoàn) vẫn đọc bảng gốc. Đo riêng phần đếm theo trạng thái cả năm ở T0.1; nếu nó phá số đích dashboard thì báo lại, không tự đổi cách đếm.
+- **Đọc view:** ánh xạ 3 kiểu kết quả không khóa (keyless) và đọc bằng `FromSql($"SELECT … FROM vw_… WITH (NOEXPAND) WHERE Ngay BETWEEN {tu} AND {den}")` (tham số hóa), rồi `GroupBy` trong SQL.
+- **Không làm `OPTION (RECOMPILE)`** (đề xuất cũ): khi khoảng dài đã sang view, truy vấn bảng gốc chỉ còn khoảng ngắn → kế hoạch dùng lại không còn lệch lớn. Đo lại ở T5; chỉ thêm nếu số đo chứng minh cần.
+- **Tiêu chí so top N:** code hiện tại không cố định thứ tự khi bằng `SoLuong` và `DoanhThu` → so **tập món / topping và số liệu từng dòng**; nhóm bằng nhau ở biên top N được phép đổi chỗ. Không thêm tiêu chí sắp mới (sẽ đổi thứ tự người dùng thấy).
+- **Đối soát bắt buộc:** `doi-soat-bao-cao.sql` = API **từng đồng** cho: Hôm nay, 24 giờ, 7 ngày, 30 ngày, 1 năm, khoảng tùy chọn bắt đầu / kết thúc giữa ngày, khoảng có đơn hoàn tiền khác ngày thu; Excel = trang Tổng quan.
+- **Số đích:** dashboard 365 ngày (4 API song song) ≤ 300 ms; Excel 365 ngày ≤ 500 ms.
+
+### T4.1 — Dò đơn mới chỉ trong 2 ngày gần nhất · Không đổi chức năng
+- **Vấn đề:** mỗi lượt tải trang Đơn hàng gọi thêm `GET don-hang?page=1&limit=30` **không lọc** → backend đếm cả 1 triệu đơn (~190 ms) chỉ để trả tổng không dùng. Lặp lại theo mỗi chuông SignalR × số màn hình, và 3 giây / lần khi mất kết nối.
+- **Vì sao lọc được mà không sai:** request dò sắp theo `ThoiGianTao DESC, MaDonHang DESC` và cửa sổ cũng lọc theo `ThoiGianTao` → khi cửa sổ có ≥ 30 đơn, 30 đơn đầu **trùng** 30 đơn mới nhất toàn hệ thống; khi < 30 đơn thì trả về mọi đơn có thể là "mới". Mọi lượt dò dùng cùng quy tắc cửa sổ → đơn cũ không lọt vào, không có rủi ro "mốc = 0".
+- **Bẫy đã tìm ra khi rà (phải xử lý):** danh sách đơn đang gắn nhãn "Mới" (`newOrderIds` / `newOrderCache`) chỉ được cập nhật — và chỉ được bỏ khi đơn đã phục vụ / hủy — **từ kết quả dò**. Nếu cửa sổ cố định 2 ngày, một đơn "Mới" chưa ai mở mà cũ hơn 2 ngày sẽ đứng yên mãi (kể cả khi đã hủy ở máy khác) → đổi hành vi.
+- **Làm:** một hàm duy nhất tính mốc cửa sổ, gọi lại mỗi lượt (không phải hằng số): `tuNgay = min(đầu ngày hôm qua, ThoiGianTao nhỏ nhất trong newOrderCache)`. Như vậy mọi đơn "Mới" luôn nằm trong cửa sổ → kết quả giống hệt request không lọc. Dùng cho cả 2 chỗ gọi dò; nhánh dùng lại "trang 1 không lọc" giữ nguyên. Không đổi API. Lấy "hôm qua" theo `GioViet.Now` như các bộ lọc khác (đồng hồ máy khách lệch > 1 ngày mới ảnh hưởng — ghi chú trong code).
+- **Đối soát:** kịch bản `kich-ban-don-hang.md` phần đơn mới (thông báo nổi, âm báo, nhãn "Mới", mở trang khi hôm nay chưa có đơn, qua nửa đêm, **đơn "Mới" bị hủy ở máy khác thì mất nhãn**) giống hệt trước.
+- **Số đích:** request dò ≤ 20 ms phía API trên DB thử.
+
+### T5 — Đo lại và cập nhật tài liệu
+- Chạy lại toàn bộ `do-api.sh` + kịch bản quán đông (có bước **bắt đầu pha** và **thu tiền** song song với dashboard năm).
+- Ghi bảng mốc → sau từng đầu việc vào `01-Backend-api/docs/do-hieu-nang/README.md`; cập nhật CLAUDE.md của backend (index / view mới), memory `perf-benchmark-1m-orders`.
+- Đầu việc nào không đạt số đích → ghi rõ, phân tích kế hoạch thực thi, không "tối ưu lại" bằng đoán.
+
+---
+
+## 5. Phía Blazor WebAssembly — hiện trạng đã rà
+
+| Trang | Cách tải | Đánh giá |
+|---|---|---|
+| Đơn hàng | Máy chủ lọc / sắp xếp / phân trang, 20 đơn / lần; hủy lượt tải cũ khi đổi lọc; SignalR + dự phòng | Đúng mẫu. Chỉ còn T4.1 |
+| Lịch sử kho | Máy chủ phân trang, mặc định Hôm nay | Đúng mẫu; nặng ở backend (T1.1, T2.2) |
+| Tổng quan | 4 API gọi song song, mỗi request một DbContext ở backend | Đúng; nặng ở backend (T3) |
+| Món, Topping, Danh mục, Khuyến mãi, Tài khoản, Nguyên liệu | Tải hết rồi phân trang ở trình duyệt | Bảng nhỏ (chục–trăm dòng), **không phụ thuộc số đơn** → giữ nguyên |
+
+Nguyên tắc giữ cho web: không bao giờ tải toàn bộ bảng lớn (đơn, chi tiết đơn, lịch sử kho) về trình duyệt; mọi lọc / sắp xếp / đếm trên bảng lớn làm ở máy chủ; chỉ dùng `Virtualize` khi một trang phải hiện hàng trăm dòng (hiện không có).
+
+---
+
+## 6. Câu hỏi cần người dùng / chủ quán trả lời trước khi làm
+
+| Mã | Câu hỏi | Ảnh hưởng | Đề xuất |
+|---|---|---|---|
+| Q-1 | Cho thêm **3 indexed view** vào CSDL và cho API báo cáo đọc từ đó (T3.1, T3.2)? Số liệu không đổi, chỉ đổi cách tính | Thêm đối tượng CSDL; mọi script sửa `DonHang` phải chạy với `sqlcmd -I` (đã là quy ước hiện nay) | **Người dùng duyệt 01/12/2026** |
+| Q-2 | Khi mất SignalR, trang Đơn hàng đang tải lại **3 giây / lần**: giãn ra **10 giây**? | Đơn mới hiện chậm hơn tối đa ~7 s khi mất kết nối | Tùy chủ quán; T4.1 đã giảm phần lớn chi phí nên không bắt buộc |
+| Q-3 | Bỏ câu ghi chú tự sinh "Tự động trừ kho khi bắt đầu pha đơn hàng #N" / "Hoàn kho do hủy đơn hàng #N" (khoảng 350 MB / năm)? Cột "Đơn" đã hiện `#N` | Cột Ghi chú của dòng tự động thành "—"; dữ liệu cũ giữ nguyên | Đồng ý, làm sau T5 |
+| Q-4 | Đổi `LichSuKho.LoaiGiaoDich` từ `NVARCHAR(50)` sang mã ngắn (ví dụ `VARCHAR(20)`) để index kho nhẹ ~40%? | Đổi schema, tablet / web không đổi (vẫn chuỗi) | Chưa cần; xem lại sau T5 nếu dung lượng là vấn đề |
+| Q-5 | API trả kèm cờ bỏ đếm tổng (`boQuaDem`) hoặc chuông SignalR gửi sẵn mã đơn để web khỏi dò? | Đổi hợp đồng API (tablet không ảnh hưởng) | Không làm; T4.1 đủ |
+| Q-6 | Sao lưu tự động (Full hằng ngày + Log 15 phút), bật Query Store trên máy quán? | Vận hành, không đổi code | Nên làm khi triển khai thật |
+
+Đã bỏ khỏi kế hoạch (không cần sau khi kiểm chứng): giới hạn độ dài "Chọn khoảng ngày" (view làm báo cáo năm còn vài ms), `OPTION (RECOMPILE)` (mục T3.2), bảng tổng hợp tự cập nhật (thay bằng view).
+
+---
+
+## 7. Giới hạn chấp nhận (không làm, ghi rõ)
+- Trang rất xa (OFFSET lớn) ~0,9 s: phân trang keyset sẽ bỏ khả năng nhảy tới trang N → đổi chức năng, không làm.
+- Đếm tổng khi "Chọn khoảng" cả năm không lọc (~200–300 ms trên 5 triệu dòng kho / 1 triệu đơn): chấp nhận.
+- Chuyển dữ liệu cũ sang bảng lưu trữ, chi nhánh thứ hai: chỉ khi dữ liệu vượt nhiều năm (SQL Express giới hạn 10 GB / DB, ước tính đủ ~7 năm).

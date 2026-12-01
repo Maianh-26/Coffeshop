@@ -1,5 +1,7 @@
 # Kế hoạch triển khai: đồng bộ đơn hàng thời gian thực (Tablet → Backend → Web admin)
 
+> **Trạng thái 01/12/2026:** người dùng chọn **bản gọn theo yêu cầu Tuần 8** thay cho thiết kế đầy đủ bên dưới. Đã làm: hub SignalR `/hubs/don-hang` + 3 sự kiện chuông (`ReceiveNewOrder`, `OrderPaymentConfirmed`, `OrderUpdated`), web nghe chuông rồi tải lại qua REST, làm mới dự phòng 30 giây (3 giây khi mất kết nối), thông báo nổi + âm báo có nút tắt tiếng. **Chưa làm** (vẫn là đề xuất): cột `PhienBan` / con trỏ `rowversion`, `GET don-hang/thay-doi`, khóa chống trùng `Idempotency-Key` cho tablet, mở mạng LAN, phía tablet nghe chuông. Cách dùng hiện tại: `docs/huong-dan/03-don-hang.md` mục 3.4.
+
 > **Bản 3.0, 25/11/2026.** Thu gọn phía web theo yêu cầu: bỏ âm báo (tạm chưa phát triển); chỉ làm phần lõi là nhận đơn và thay đổi đơn tức thời trên trang Đơn hàng. Mỗi file mới đều phải nêu lý do (mục 6.0): phía web chỉ còn **1 file mới** (`Services/OrderRealtime.cs`).
 > Bản 2.0 (24/11/2026) đã thêm phần kiến thức nền (mục 2), chi tiết từng giai đoạn (mục 6), và bỏ mọi chỗ dựa vào API giả. Chế độ mock của web admin đã bị xóa ngày 24/11/2026, nên web luôn chạy với backend thật.
 > **IP tĩnh / mạng LAN (mục 6.2.1) để sau**, khi nhóm thống nhất môi trường chạy (LAN ở quán, đường hầm hay cloud). Không việc nào phía web phụ thuộc vào nó, vì địa chỉ máy chủ nằm trong `Api:BaseUrl`.

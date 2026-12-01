@@ -10,7 +10,7 @@
 
 | File | Việc |
 |------|------|
-| `Orders.razor` + `Orders.razor.cs` | Trang: tải danh sách (`LoadOrders`), tự làm mới 3 giây (`AutoRefresh`), chọn đơn (`SelectOrder`), dò đơn mới (`CheckNewOrders`) / đơn treo (`CheckStalePending`), xử lý 409 một chỗ (`OnConflict`), mở / đóng các hộp thoại |
+| `Orders.razor` + `Orders.razor.cs` | Trang: tải danh sách (`LoadOrders`), nhận đơn trực tiếp + tự làm mới dự phòng (`OnBell`, `OnRefreshTick`, `AutoRefresh`), chọn đơn (`SelectOrder`), dò đơn mới (`CheckNewOrders`) / đơn treo (`CheckStalePending`), xử lý 409 một chỗ (`OnConflict`), mở / đóng các hộp thoại |
 | `OrderFilters.cs`, `OrderFilterBar.razor` | Bộ lọc (tìm số, thời gian, trạng thái phục vụ, thanh toán, sắp xếp) và thanh lọc |
 | `OrderTable.razor` | Bảng đơn, sắp xếp theo mã / tổng tiền, phân trang 20 đơn |
 | `NewOrderBanner.razor`, `StaleOrdersBanner.razor` | Thanh cam "đơn mới từ Tablet", thanh vàng "đơn treo" |
@@ -21,6 +21,7 @@
 | `CancelOrderModal.razor` | Hộp Hủy đơn (chỉ Quản lý) |
 | `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn), in qua `appHelpers.printReceipt` |
 | `ActionResult.razor` | Dòng kết quả thao tác (bản sao ở đầu khung chi tiết chỉ hiện khi nói về đơn đang xem — 7.3) |
+| `Services/OrderRealtime.cs` | Kết nối SignalR tới `hubs/don-hang` (trang tạo khi mở, hủy khi rời trang; tự nối lại mãi) |
 
 Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`, `OrderFormModal`, `CancelOrderModal`) với `PageToken` của trang, rồi báo về trang qua `EventCallback` (`OnChanged`, `OnPaid`, `OnSaved`, `OnCancelled`, `OnConflict`). Các component còn lại chỉ vẽ.
 
@@ -113,14 +114,18 @@ Lọc và phân trang làm **ở máy chủ** (`GET api/v1/don-hang`, trả `{ d
 
 ---
 
-## 3.4. Tự làm mới, đơn mới, đơn treo
+## 3.4. Nhận đơn trực tiếp, đơn mới, đơn treo
+
+> **Từ 01/12/2026 (Tuần 8, bản gọn):** backend rung "chuông" qua SignalR (`hubs/don-hang`) ngay sau mỗi lần lưu đơn; trang nghe chuông thì **tải lại qua REST** (dữ liệu vẫn đọc từ API, chuông chỉ báo "có đổi"). Không đổi CSDL, không có API mới. Bản đầy đủ (con trỏ `rowversion`, `GET don-hang/thay-doi`, khóa chống trùng) trong `docs/ke-hoach-dong-bo-thoi-gian-thuc.md` **không làm**.
 
 | Thành phần | Hàm | Làm gì |
 |------------|-----|--------|
-| Làm mới 3 giây | `RefreshSeconds = 3`, `AutoRefresh` | Luôn bật, không có nút tắt. **Bỏ lượt** khi đang tải, đang mở hộp thoại, đang lưu / thu tiền / đổi bước, đang chờ ô tìm — để bảng không nhảy dưới tay |
-| Đơn mới từ Tablet | `CheckNewOrders` | Xem lại 30 đơn mới nhất; đơn mới (tạo không token, `MaNguoiDung = null`) → thanh cam + chip **Mới** trên dòng. Bấm Xem → `OpenFromBanner` |
+| Kênh trực tiếp | `OrderRealtime`, `OnBell`, `OnLiveStateChanged` | Nối khi mở trang (token gửi qua `?access_token=`), tự nối lại mãi. Chuông `ReceiveNewOrder` / `OrderPaymentConfirmed` / `OrderUpdated` → tải lại ngay (đơn mới hiện **dưới 1 giây**, kể cả thay đổi do máy khác làm). Chữ trạng thái bên phải thanh nút: **Đang kết nối… → Nhận đơn trực tiếp**, mất kết nối thì **Đang nối lại…** |
+| Làm mới dự phòng | `OnRefreshTick` (đồng hồ 3 giây), `AutoRefresh` | Luôn bật, không có nút tắt. Đang nối kênh trực tiếp: chỉ tải khi có chuông hoặc đã quá **30 giây** (bù chuông rơi); mất kết nối: tải **mỗi 3 giây** như trước. **Bỏ lượt** khi đang tải, đang mở hộp thoại, đang lưu / thu tiền / đổi bước, đang chờ ô tìm — chuông rơi vào lúc đó được tải ở lượt 3 giây kế tiếp |
+| Đơn mới từ Tablet | `CheckNewOrders`, `AnnounceNewOrders` | Xem lại 30 đơn mới nhất; đơn mới (tạo không token, `MaNguoiDung = null`) → thanh cam + chip **Mới** trên dòng + **thông báo nổi** giữa thanh tiêu đề 5 giây + **âm báo "tinh tinh"**. Bấm Xem trên thanh cam → `OpenFromBanner` |
+| Âm báo | `ToggleSound`, `appHelpers.playNewOrderSound` | Nút loa cạnh chữ trạng thái: tắt / bật tiếng (nhớ theo **trình duyệt của máy đó**, dùng chung cho mọi tài khoản đăng nhập trên máy — phù hợp máy quầy). Chỉ tắt **tiếng**, không tắt việc nhận đơn. Trình duyệt chỉ cho phát âm sau lần bấm / chạm đầu tiên trên trang (mở trang bằng F5 thì bấm một chỗ bất kỳ trước) |
 | Đơn treo | `CheckStalePending` (tối đa 60 giây / lần) | Đơn **chưa thu tạo trước hôm nay** → thanh vàng; "Xem các đơn này" → `ShowStalePending` lọc đúng các đơn đó |
-| Rời trang | `Dispose` | Hủy timer + `CancellationTokenSource` của trang |
+| Rời trang | `DisposeAsync` | Hủy timer, `CancellationTokenSource` của trang và đóng kết nối trực tiếp |
 
 Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (Swagger `http://localhost:3000/docs`).
 
@@ -165,7 +170,7 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 
 | Thao tác | `OrderService` | API |
 |----------|----------------|-----|
-| Danh sách (mở trang, lọc, mỗi 3 giây) | `GetPageAsync` | `GET api/v1/don-hang?page&limit&trangThai&trangThaiPhucVu&tuNgay&denNgay&sapXep&timKiem` |
+| Danh sách (mở trang, lọc, khi có chuông / làm mới dự phòng) | `GetPageAsync` | `GET api/v1/don-hang?page&limit&trangThai&trangThaiPhucVu&tuNgay&denNgay&sapXep&timKiem` |
 | Một đơn | `GetAsync` | `GET api/v1/don-hang/{id}` |
 | Tạo đơn | `CreateAsync` | `POST api/v1/don-hang` |
 | Sửa món | `UpdateAsync` | `PUT api/v1/don-hang/{id}` |
@@ -173,6 +178,7 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 | Bước phục vụ | `SetServingStatusAsync` | `PUT api/v1/don-hang/{id}/trang-thai-phuc-vu` |
 | Thu tiền | `PayAsync` | `POST api/v1/don-hang/{id}/thanh-toan` |
 | Hủy | `CancelAsync` | `POST api/v1/don-hang/{id}/huy` |
+| Nhận chuông "đơn vừa đổi" | `OrderRealtime` | SignalR `hubs/don-hang` (ngoài `api/v1`): `ReceiveNewOrder`, `OrderPaymentConfirmed`, `OrderUpdated` |
 
 ---
 
@@ -185,7 +191,8 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 | Thu tiền | `PayConfirmModal`, `OnPaid` |
 | Điều kiện khóa nút Sửa / Hủy | `CoTheSua` (model `DonHang`), `CoTheHuy` (trang) |
 | Lọc / sắp xếp | `OrderFilters`, `ToggleSort` |
-| Tự làm mới | `AutoRefresh`, `RefreshSeconds` |
+| Nhận đơn trực tiếp / tự làm mới | `OrderRealtime`, `OnBell`, `OnRefreshTick`, `AutoRefresh` |
+| Thông báo nổi / âm báo | `AnnounceNewOrders`, `ToggleSound`, `.order-toast` |
 | Đơn mới / đơn treo | `CheckNewOrders`, `CheckStalePending` |
 | Mẫu hóa đơn / in | `OrderReceipt`, `buildReceiptFrame` |
 | Kịch bản kiểm thử tay | `docs/kiem-thu/kich-ban-don-hang.md` |
