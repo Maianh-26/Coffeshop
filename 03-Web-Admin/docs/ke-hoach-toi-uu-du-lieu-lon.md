@@ -56,8 +56,8 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 |---|---|---|---|---|---|
 | T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | **Xong 01/12**: mốc ở `01-Backend-api/docs/do-hieu-nang/README.md` (Đợt 3), `ket-qua-moc-20261201.tsv`; đối soát kho KHỚP, báo cáo 30/11 = API |
 | T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | **Xong 01/12**: `ToiUuDuLieuLon_20261201.sql`; pha 426 → 19 ms, hủy 410 → 13, lịch sử kho Hôm nay 799 → 10; đồng thời 25/25 ĐẠT |
-| T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | Chưa làm |
-| T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1, T1.2 | **Cần người dùng cho phép lúc chạy** |
+| T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | **Không làm (đo 01/12)**: 0 deadlock, 0 lỗi cả khi tắt; bật không thấy lợi (lượt bật còn chậm hơn 7–20%) |
+| T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1 | **Cần người dùng cho phép lúc chạy** |
 | T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng; đổi thành tham số sẽ quét ~41 nghìn trang) | API | Không | T1.1 | Chưa làm |
 | T2.2 | Lịch sử kho tải 2 bước | API | Không | T1.1 | Chỉ làm nếu số đo sau T1.1 cần |
 | T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
@@ -65,7 +65,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T4.1 | Request dò đơn mới chỉ lọc 2 ngày gần nhất | Web | Không | — | Chưa làm |
 | T5 | Đo lại toàn bộ, cập nhật tài liệu | Script đo + docs | Không | Tất cả | Chưa làm |
 
-Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) T3.1 → T3.2 → T5 → T1.3 (gom một lần chạy lên DB thật, hoặc chạy sớm sau T1.2 nếu người dùng muốn).
+Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) T3.1 → T3.2 → T5 → T1.3 (gom một lần chạy lên DB thật, hoặc chạy sớm sau T1.2 nếu người dùng muốn).
 
 ---
 
@@ -83,7 +83,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) 
 
 ### T1.1 — Index cho `LichSuKho` · Không đổi chức năng
 - **Vấn đề:** mỗi lần bắt đầu pha / hủy đơn quét cả bảng kho **trong transaction** (mục 2); trang kho và lịch sử kho sắp xếp / lọc trên 5 triệu dòng.
-- **Làm:** script vá mới `database/ToiUuDuLieuLon_20261201.sql` (T1.2 ghi tiếp vào cùng file) (chạy lại được, `IF NOT EXISTS`) + ghi y hệt vào `QuanCaPheDB.sql`:
+- **Làm:** script vá mới `database/ToiUuDuLieuLon_20261201.sql` (T3.1 ghi tiếp vào cùng file) (chạy lại được, `IF NOT EXISTS`) + ghi y hệt vào `QuanCaPheDB.sql`:
   ```sql
   -- Tra theo đơn: sp_BatDauPhaVaTruKho (đã trừ chưa), DonHangService.HoanKho (trả kho khi hủy)
   CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang);   -- không lọc IS NOT NULL (review T1.1)
@@ -109,13 +109,14 @@ Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) 
 - **Làm:** thêm vào cùng script vá: `ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;` (`ROLLBACK IMMEDIATE` hủy mọi request đang chạy → **tắt backend trước**, chạy lúc quán đóng cửa).
 - Đã rà: các chỗ đọc rồi mới kiểm tra (`DatMon` báo thiếu trước, `TimThieu`, `KiemTraCoTheNgungDung`) vốn không giữ khóa nên không đổi; `sp_BatDauPhaVaTruKho` và `Huy` đều khóa dòng đơn bằng UPDATE có điều kiện **trước** khi đọc `LichSuKho`.
 - **Vì sao không đổi luật:** mọi chỗ chống tranh chấp đều là `UPDATE … WHERE <điều kiện>` + đếm dòng. Dưới RCSI, câu UPDATE vẫn khóa dòng cần sửa và đọc bản mới nhất đã commit → hai máy thu / pha cùng lúc vẫn chỉ một máy qua.
-- **Đối soát bắt buộc:** chạy `tests/du-lieu-mau/thu-dong-thoi.ps1` trên `QuanCaPheDB_KiemThu` **đã bật RCSI** → 25/25 ĐẠT; đối soát kho KHỚP. Không đạt → không bật, ghi lại nguyên nhân.
+- ~~**Đối soát bắt buộc:** chạy `thu-dong-thoi.ps1` trên CSDL kiểm thử đã bật RCSI~~ — không áp dụng vì không bật.
+- **Kết quả (01/12): không bật.** Thử tải đọc + ghi cùng lúc 90 giây (`01-Backend-api/docs/do-hieu-nang/thu-tai.py`) trên DB thử đã có index T1.1: **0 deadlock, 0 lỗi** cả khi tắt. Lượt bật không nhanh hơn ở đâu, còn chậm hơn 7–20% (áp lực: đặt món p50 161 → 189 ms; quán đông: 104 → 120 ms) — mỗi chế độ một lượt nên chỉ kết luận **không thấy lợi**. Deadlock đợt 23/11 (code trước Module 5) không tái hiện trên schema hiện tại; nguyên nhân gốc lúc đó chưa xác định. **Xem lại RCSI khi:** có lỗi deadlock (1205) / hết giờ chờ trong log, đơn chậm rõ lúc mở báo cáo dài, hoặc báo cáo vượt ~5 s. Số liệu: README đo hiệu năng, mục T1.2.
 
 ### T1.3 — Chạy lên CSDL thật · Cần người dùng cho phép lúc chạy
 1. Sao lưu `QuanCaPheDB_truoc_ToiUu_<ngày>.bak`.
 2. `sqlcmd -S . -E -C -I -f 65001 -i database\ToiUuHieuNang_20261123.sql` (index `DonHang` còn thiếu).
-3. Script của T1.1 + T1.2 (và T3.1 nếu đã duyệt).
-4. Kiểm tra: `sys.indexes` đủ, RCSI = 1, chạy kịch bản khói.
+3. `ToiUuDuLieuLon_20261201.sql` (T1.1; sau này thêm T3.1). Không có RCSI (T1.2 không làm) → không cần ngắt kết nối, nhưng vẫn nên chạy lúc vắng khách vì tạo index trên bảng đang dùng.
+4. Kiểm tra: `sys.indexes` đủ, chạy kịch bản khói.
 - Dữ liệu thật hiện 58 đơn → vài giây. Ghi kết quả vào memory `local-real-backend-setup`.
 
 ### T2.1 — `KhoService.Mot(id)` chỉ tính 1 nguyên liệu · Không đổi chức năng
