@@ -222,6 +222,13 @@ CREATE TABLE LichSuKho (
     CONSTRAINT FK_LichSuKho_DonHang FOREIGN KEY (MaDonHang) REFERENCES DonHang(MaDonHang),
     CONSTRAINT FK_LichSuKho_NguoiDung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung)
 );
+-- Hiệu năng (xem database/ToiUuDuLieuLon_20261201.sql). Cột khóa TĂNG DẦN: bản ThoiGian DESC không tìm theo thời gian khi lọc
+-- LoaiGiaoDich IN (...). Khóa chính MaLichSu nằm cuối mọi index phụ → ORDER BY ThoiGian DESC, MaLichSu DESC đọc ngược index.
+CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang);                            -- bắt đầu pha, hoàn kho
+CREATE NONCLUSTERED INDEX IX_LichSuKho_Loai_ThoiGian ON LichSuKho (LoaiGiaoDich, ThoiGian)
+    INCLUDE (MaNguyenLieu, SoLuongThayDoi);                                                              -- dự báo kho, lọc theo loại
+CREATE NONCLUSTERED INDEX IX_LichSuKho_NguyenLieu_ThoiGian ON LichSuKho (MaNguyenLieu, ThoiGian);      -- lọc 1 nguyên liệu
+CREATE NONCLUSTERED INDEX IX_LichSuKho_ThoiGian ON LichSuKho (ThoiGian);                               -- lịch sử kho theo ngày
 GO
 
 -- ----------------------------------------------------------------------------

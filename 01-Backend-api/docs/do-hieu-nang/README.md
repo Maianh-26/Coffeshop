@@ -51,24 +51,28 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 
 **Đối soát trên DB thử:** `doi-soat-kho.sql` KHỚP; `doi-soat-bao-cao.sql` ngày 30/11 = API từng số (doanh thu thuần 294.403.400 đ, hoàn 6.863.000 đ, 2.524 đơn đã thu, 59 đơn hoàn).
 
-**Kết quả mốc** (`ket-qua-moc-20261201.tsv`, ms trung vị của 5 lần, API Release cổng 3100):
+**Kết quả** (ms trung vị của 5 lần, API Release cổng 3100; mốc `ket-qua-moc-20261201.tsv`, sau từng việc `ket-qua-sau-<việc>.tsv`):
 
-| Thao tác | ms | Việc xử lý |
-|---|---:|---|
-| Bắt đầu pha (trừ kho) | 426 | T1.1 (tra `LichSuKho` theo mã đơn) |
-| Hủy đơn chờ phục vụ | 410 | T1.1 (như trên, trong `HoanKho`) |
-| Nhập kho 1 nguyên liệu | 572 | T1.1 + T2.1 (`Mot` tính cả kho) |
-| Kho: danh sách nguyên liệu / 1 nguyên liệu | 617 / 572 | T1.1 + T2.1 |
-| Lịch sử kho Hôm nay / 30 ngày / 1 năm (trang 1) | 799 / 1.320 / 3.736 | T1.1 (+ T2.2 nếu cần) |
-| Lịch sử kho 1 năm trang 10.000 | 3.929 | T1.1, T2.2 |
-| Lịch sử kho 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 885 / 1.811 | T1.1 |
-| Dò đơn mới không lọc → lọc từ hôm qua | 259 → 17 | T4.1 (đã chứng minh mức lợi) |
-| Tablet: thực đơn sắp bán chạy 30 ngày | 355 | Đo phương án INCLUDE ở T1.1 |
-| Đơn: chờ phục vụ | 91 | Theo dõi |
-| Báo cáo doanh thu 1 năm / món 1 năm / topping 1 năm | 2.403 / 1.394 / 755 | T3 |
-| Báo cáo doanh thu Hôm nay / 30 ngày, giờ cao điểm 1 năm | 196 / 373 / 156 | — |
-| Đơn: trang 1 Hôm nay, lọc 7 ngày, tìm mã, chi tiết | 7–20 | Tốt |
-| Đơn: trang 25.000 | 897 | Chấp nhận (OFFSET, mục 7 của kế hoạch) |
+| Thao tác | Mốc | Sau T1.1 | Việc xử lý |
+|---|---:|---:|---|
+| Bắt đầu pha (trừ kho) | 426 | **19** | T1.1 (tra `LichSuKho` theo mã đơn) |
+| Hủy đơn chờ phục vụ | 410 | **13** | T1.1 (như trên, trong `HoanKho`) |
+| Nhập kho 1 nguyên liệu | 572 | **110** | T1.1, còn T2.1 (`Mot` tính cả kho) |
+| Kho: danh sách nguyên liệu / 1 nguyên liệu | 617 / 572 | **95 / 102** | T1.1, còn T2.1 |
+| Lịch sử kho Hôm nay / 30 ngày (trang 1) | 799 / 1.320 | **10 / 103** | T1.1 |
+| Lịch sử kho 1 năm trang 1 / trang 10.000 | 3.736 / 3.929 | 1.304 / 1.664 | T2.2 |
+| Lịch sử kho 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 885 / 1.811 | **24 / 8** | T1.1 |
+| Dò đơn mới không lọc → lọc từ hôm qua | 259 → 17 | 174 → 23 | T4.1 |
+| Tablet: thực đơn sắp bán chạy 30 ngày | 355 | 334 | Xem dưới |
+| Đơn: chờ phục vụ | 91 | 110 | Theo dõi |
+| Báo cáo doanh thu 1 năm / món 1 năm / topping 1 năm | 2.403 / 1.394 / 755 | 2.550 / 1.394 / 779 | T3 |
+| Báo cáo doanh thu Hôm nay / 30 ngày, giờ cao điểm 1 năm | 196 / 373 / 156 | 203 / 381 / 152 | — |
+| Đơn: trang 1 Hôm nay, lọc 7 ngày, tìm mã, chi tiết | 7–20 | 8–28 | Tốt (chênh lệch là nhiễu đo) |
+| Đơn: trang 25.000 | 897 | 853 | Chấp nhận (OFFSET) |
+
+**T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
+- `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
+- `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
 
 ## Làm lại phép đo
 1. Dựng DB thử từ DB thật: `BACKUP DATABASE QuanCaPheDB TO DISK = ... WITH COPY_ONLY`, rồi `RESTORE ... QuanCaPheDB_Bench WITH MOVE ...` (xóa bản thử cũ trước). Chạy các script vá chính thức (ví dụ `ToiUuHieuNang_20261123.sql`, đổi dòng `USE` sang `QuanCaPheDB_Bench`) để DB thử có đúng schema đang dùng.
