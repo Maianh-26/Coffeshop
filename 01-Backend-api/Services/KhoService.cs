@@ -14,19 +14,30 @@ public class KhoService(AppDbContext db)
     private static string SoVn(decimal so) => so.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"));
     private const decimal NguongNgayConLai = 2; // còn ≤ 2 ngày dùng → coi như sắp hết
 
-    /// <summary>Danh sách nguyên liệu kèm dự báo số ngày còn dùng được (dựa trên LichSuKho 7 ngày gần nhất).</summary>
-    public async Task<List<NguyenLieuDto>> DanhSach(bool? sapHet, bool? dangSuDung)
+    /// <summary>
+    /// Danh sách nguyên liệu kèm dự báo số ngày còn dùng được (dựa trên LichSuKho 7 ngày gần nhất).
+    /// <paramref name="maNguyenLieu"/> = chỉ tính cho một nguyên liệu (<see cref="Mot"/>).
+    /// </summary>
+    public async Task<List<NguyenLieuDto>> DanhSach(bool? sapHet, bool? dangSuDung, int? maNguyenLieu = null)
     {
         var tu = GioViet.Now.AddDays(-SoNgayThongKe);
-        var tieuHao = await db.LichSuKhos
-            // Hoàn kho do hủy đơn (số dương) bù lại phần đã trừ của đơn đó → không tính là đã tiêu hao
-            .Where(l => (l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon || l.LoaiGiaoDich == LoaiGiaoDichs.HoanKhoHuyDon) && l.ThoiGian >= tu)
+        var lichSu = db.LichSuKhos
+            // Hoàn kho do hủy đơn (số dương) bù lại phần đã trừ của đơn đó → không tính là đã tiêu hao.
+            // Hai loại là hằng → SQL nhận IN (N'…', N'…'); danh sách cả kho nhờ vậy tìm thẳng trên IX_LichSuKho_Loai_ThoiGian.
+            // Đổi thành tham số thì SQL không còn tìm theo thời gian được và quét cả index (~40 nghìn trang / năm dữ liệu).
+            .Where(l => (l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon || l.LoaiGiaoDich == LoaiGiaoDichs.HoanKhoHuyDon) && l.ThoiGian >= tu);
+        var q = db.NguyenLieus.AsQueryable();
+        if (maNguyenLieu is { } id)
+        {
+            lichSu = lichSu.Where(l => l.MaNguyenLieu == id);
+            q = q.Where(n => n.MaNguyenLieu == id);
+        }
+        if (dangSuDung is { } d) q = q.Where(n => n.DangSuDung == d);
+
+        var tieuHao = await lichSu
             .GroupBy(l => l.MaNguyenLieu)
             .Select(g => new { g.Key, Tong = -g.Sum(l => l.SoLuongThayDoi) })
             .ToDictionaryAsync(x => x.Key, x => x.Tong);
-
-        var q = db.NguyenLieus.AsQueryable();
-        if (dangSuDung is { } d) q = q.Where(n => n.DangSuDung == d);
 
         var list = (await q.OrderBy(n => n.TenNguyenLieu).ToListAsync()).Select(n =>
         {
@@ -41,7 +52,7 @@ public class KhoService(AppDbContext db)
     }
 
     public async Task<NguyenLieuDto> Mot(int id) =>
-        (await DanhSach(null, null)).FirstOrDefault(n => n.MaNguyenLieu == id) ?? throw ApiException.NotFound("Nguyên liệu");
+        (await DanhSach(null, null, id)).SingleOrDefault() ?? throw ApiException.NotFound("Nguyên liệu");
 
     /// <summary>
     /// Chủ quán chốt P7: không cho ngừng sử dụng nguyên liệu còn nằm trong công thức của món-size đang bán
