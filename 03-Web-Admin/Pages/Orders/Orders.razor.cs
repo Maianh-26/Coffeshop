@@ -51,10 +51,10 @@ public partial class Orders : IDisposable
     private int? selectedId;
     private DonHang? selectedOrder;
 
-    // Kết quả thao tác (dòng dưới nhóm nút + khung cảnh báo kho)
+    // Kết quả thao tác (dòng dưới nhóm nút) và đơn mà nó nói tới
     private string? alertMessage;
     private string alertType = "success";
-    private List<CanhBaoKho> stockWarnings = [];
+    private int? alertOrderId;
 
     // Hộp tạo / sửa đơn (editingOrder != null = đang sửa đơn đó) và hộp hủy đơn
     private bool isOrderModalOpen;
@@ -385,7 +385,7 @@ public partial class Orders : IDisposable
         editingOrder = null;
         isCancelModalOpen = false;
         payConfirmMethod = null;
-        ShowAlert($"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
+        ShowAlert(maDonHang, $"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
         if (selectedId == maDonHang) focusDetailHeading = true;   // hộp vừa đóng → focus về tiêu đề chi tiết, không rơi về <body>
         await LoadOrders();
     }
@@ -677,7 +677,7 @@ public partial class Orders : IDisposable
     private void OnServingChanged(ServingChange change)
     {
         Replace(change.Order);
-        ShowAlert(change.Message, "success");
+        ShowAlert(change.Order.MaDonHang, change.Message, "success");
         if (change.FocusHeading && selectedId == change.Order.MaDonHang) focusDetailHeading = true;
     }
 
@@ -701,11 +701,13 @@ public partial class Orders : IDisposable
         Replace(paid);
         staleCheckedAt = DateTime.MinValue;   // lượt tải sau đếm lại đơn treo
 
-        ShowAlert($"Đơn #{paid.MaDonHang} đã thanh toán {OrderFormat.Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).",
-            "success", result.CanhBaoKho);
+        // Chủ quán P19: không hiện khung "Cảnh báo kho" sau thu tiền (thu tiền không trừ kho; xem sắp hết ở trang Kho)
+        ShowAlert(paid.MaDonHang,
+            $"Đơn #{paid.MaDonHang} đã thanh toán {OrderFormat.Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).",
+            "success");
 
         // Khối thanh toán vừa biến mất → đưa tiêu điểm về tiêu đề chi tiết (không rơi về <body>);
-        // màn hẹp: tiêu đề cuộn vào tầm nhìn, ngay dưới là dòng kết quả + cảnh báo kho
+        // màn hẹp: tiêu đề cuộn vào tầm nhìn, ngay dưới là dòng kết quả
         if (selectedId == paid.MaDonHang) focusDetailHeading = true;
     }
 
@@ -741,11 +743,11 @@ public partial class Orders : IDisposable
         {
             Replace(saved);
             if (selectedId == saved.MaDonHang) paymentBox?.ResetMethod(saved.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash);
-            ShowAlert($"Đã cập nhật đơn #{saved.MaDonHang} — tổng mới {OrderFormat.Money(saved.TongTien)}.", "success");
+            ShowAlert(saved.MaDonHang, $"Đã cập nhật đơn #{saved.MaDonHang} — tổng mới {OrderFormat.Money(saved.TongTien)}.", "success");
             return;
         }
 
-        ShowAlert($"Đã tạo đơn #{saved.MaDonHang} — tổng {OrderFormat.Money(saved.TongTien)}.", "success");
+        ShowAlert(saved.MaDonHang, $"Đã tạo đơn #{saved.MaDonHang} — tổng {OrderFormat.Money(saved.TongTien)}.", "success");
 
         page = 1;
         await LoadOrders();
@@ -757,6 +759,24 @@ public partial class Orders : IDisposable
 
     /// <summary>Hủy được: đơn chưa hủy và chưa phục vụ (chủ quán Q5: đơn đã phục vụ không hủy được).</summary>
     private bool CoTheHuy => selectedOrder is { DaHuy: false } order && order.PhucVu != TrangThaiPhucVus.Served;
+
+    /// <summary>
+    /// Lý do nút Sửa đơn / Hủy đơn đang khóa với đơn đang chọn, hiện thành dòng chữ dưới nhóm nút
+    /// (title không đọc được trên điện thoại / bằng bàn phím). null = không có nút nào bị khóa.
+    /// </summary>
+    private string? ActionBlockedReason
+    {
+        get
+        {
+            if (selectedOrder is not { } order) return null;
+            if (order.DaHuy) return $"Đơn #{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
+
+            var reasons = new List<string>(2);
+            if (!order.CoTheSua) reasons.Add("chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha");
+            if (isAdmin && !CoTheHuy) reasons.Add("đơn đã phục vụ thì không hủy được");
+            return reasons.Count == 0 ? null : $"Đơn #{order.MaDonHang}: {string.Join("; ", reasons)}.";
+        }
+    }
 
     private void OpenCancelOrder()
     {
@@ -778,7 +798,7 @@ public partial class Orders : IDisposable
         isCancelModalOpen = false;
         if (selectedId == updated.MaDonHang) focusDetailHeading = true;   // nút Hủy đơn vừa bị khóa → focus về tiêu đề chi tiết
         staleCheckedAt = DateTime.MinValue;
-        ShowAlert(updated.DaHoanTien
+        ShowAlert(updated.MaDonHang, updated.DaHoanTien
             ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {OrderFormat.Money(updated.TongTien)} cho khách."
             : $"Đã hủy đơn #{updated.MaDonHang}.", "success");
     }
@@ -788,7 +808,7 @@ public partial class Orders : IDisposable
     {
         if (orderReceipt is not null && !await orderReceipt.PrintAsync())
         {
-            ShowAlert("Không mở được hộp thoại in. Hãy tải lại trang rồi thử lại.", "error");
+            ShowAlert(selectedId, "Không mở được hộp thoại in. Hãy tải lại trang rồi thử lại.", "error");
         }
     }
 
@@ -798,20 +818,19 @@ public partial class Orders : IDisposable
 
     /// <summary>
     /// Hiện kết quả thao tác (dòng thông báo dưới nhóm nút, như các trang khác). Không tự ẩn: thao tác kế tiếp thay nó.
-    /// <paramref name="warnings"/> = nguyên liệu sắp hết sau khi thu tiền (hiện danh sách ngay dưới).
+    /// <paramref name="maDonHang"/> = đơn mà câu báo nói tới — bản sao ở đầu khung chi tiết chỉ hiện khi đang xem đúng đơn đó.
     /// </summary>
-    private void ShowAlert(string msg, string type, List<CanhBaoKho>? warnings = null)
+    private void ShowAlert(int? maDonHang, string msg, string type)
     {
+        alertOrderId = maDonHang;
         alertMessage = msg;
         alertType = type;
-        stockWarnings = warnings ?? [];
     }
 
-    private void ClearAlert()
-    {
-        alertMessage = null;
-        stockWarnings = [];
-    }
+    private void ClearAlert() => alertMessage = null;
+
+    /// <summary>Câu kết quả cho bản sao ở đầu khung chi tiết: chỉ khi nói về đơn đang xem (≤1000px không lẫn sang đơn khác).</summary>
+    private string? DetailAlert(DonHang detail) => alertOrderId == detail.MaDonHang ? alertMessage : null;
 
     // =========================================================================
     // FOCUS SAU KHI VẼ LẠI

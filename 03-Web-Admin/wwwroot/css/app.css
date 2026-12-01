@@ -3525,23 +3525,6 @@ fieldset.field {
     font-weight: 800;
 }
 
-/* Thanh tiến trình phục vụ: nền trung tính; bước hiện tại tô màu trạng thái ở khối "4 MÀU" cuối file */
-.orders-page .serving-steps li {
-    background: var(--surface-muted);
-    color: var(--muted);
-}
-
-    .orders-page .serving-steps li.done {
-        background: var(--surface-muted);
-        color: var(--muted);
-        text-decoration: line-through;
-    }
-
-    .orders-page .serving-steps li.current {
-        background: var(--surface);
-        color: var(--ink);
-        box-shadow: inset 0 0 0 2px var(--coffee-600);
-    }
 
 /* Máy tính bảng / khi mở khung chi tiết: bảng đơn hàng vừa khung, chữ dài (thanh toán) được xuống dòng */
 @media (max-width: 1000px) {
@@ -3606,14 +3589,10 @@ fieldset.field {
     white-space: nowrap;
 }
 
-/* Bước đã xong: dấu ✓, không gạch ngang (gạch ngang dành cho "Đã hủy") */
-.orders-page .serving-steps li.done {
-    text-decoration: none;
+/* Bước đã xong: dấu ✓ */
+.orders-page .serving-steps li.done::before {
+    content: "✓ ";
 }
-
-    .orders-page .serving-steps li.done::before {
-        content: "✓ ";
-    }
 
 /* Bộ lọc: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc" */
 .filters-toggle {
@@ -3742,6 +3721,12 @@ fieldset.field {
     }
 }
 
+/* Lý do nút Sửa đơn / Hủy đơn đang khóa: dòng chữ nhỏ ngay dưới nhóm nút */
+.orders-toolbar .action-reason {
+    margin: 8px 0 0;
+    font-size: var(--fs-sm);
+}
+
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
 .action-result .alert {
     margin: 12px 0 0;
@@ -3819,21 +3804,29 @@ fieldset.field {
         box-shadow: inset 0 0 0 2px var(--action-warning-hover);
     }
 
-/* Thanh tiến trình: bước hiện tại mang màu của trạng thái */
-.orders-page .serving-steps li.current.step-waiting {
-    background: var(--warning-bg);
-    color: var(--warning);
-    box-shadow: inset 0 0 0 2px var(--warning);
-}
-
-.orders-page .serving-steps li.current.step-preparing {
-    background: var(--info-bg);
-    color: var(--info);
-    box-shadow: inset 0 0 0 2px var(--info);
+/* Thanh tiến trình (chỉ để xem, không bấm được): mỗi bước là một vạch màu phía trên chữ, không khung / không nền
+   (khung viền trông như nút — sổ 30/11). Bước đã xong vạch xanh lá, bước hiện tại vạch + chữ màu của trạng thái */
+.orders-page .serving-steps li {
+    padding: 6px 2px 0;
+    border-top: 4px solid var(--line-strong);
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
 }
 
 .orders-page .serving-steps li.done {
+    border-top-color: var(--success);
     color: var(--success);
+}
+
+.orders-page .serving-steps li.current.step-waiting {
+    border-top-color: var(--warning);
+    color: var(--warning);
+}
+
+.orders-page .serving-steps li.current.step-preparing {
+    border-top-color: var(--info);
+    color: var(--info);
 }
 
 
