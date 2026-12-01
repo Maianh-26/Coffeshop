@@ -4597,7 +4597,8 @@ fieldset.field {
     }
 }
 
-/* Khuyến mãi ≤650px: mã dài ("KHAITRUONG10") và nhãn trạng thái được xuống dòng → bảng không cuộn ngang */
+/* Khuyến mãi ≤650px: mã dài và nhãn trạng thái được xuống dòng → bảng không cuộn ngang.
+   Mã ưu tiên xuống dòng sau dấu _ / - (<wbr> trong trang); mã liền không dấu mới cắt giữa chữ */
 @media (max-width: 650px) {
     .promo-table td:first-child {
         overflow-wrap: anywhere;
