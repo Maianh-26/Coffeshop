@@ -59,7 +59,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | **Không làm (đo 01/12)**: 0 deadlock, 0 lỗi cả khi tắt; bật không thấy lợi (lượt bật còn chậm hơn 7–20%) |
 | T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1 | **Cần người dùng cho phép lúc chạy** |
 | T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng) | API | Không | T1.1 | **Xong 01/12**: 1 nguyên liệu 102 → 39 ms (đích 30 chưa đạt, chấp nhận), nhập kho 110 → 51 ms; JSON khớp 9/9 |
-| T2.2 | Lịch sử kho tải 2 bước | API | Không | T1.1 | Chỉ làm nếu số đo sau T1.1 cần |
+| T2.2 | Lịch sử kho: câu đếm lập plan riêng mỗi lần (Q-8 = A) | API | Không | T1.1 | **Xong 01/12**: interceptor `OPTION (RECOMPILE)`; 1 năm trang 1 (mở sau Hôm nay) 1.250 → 250 ms, Hôm nay +~8 ms; JSON khớp 7/7 |
 | T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
 | T3.2 | Báo cáo đọc view cho ngày trọn vẹn | API | Không | T3.1 | Chưa làm (Q-1 đã duyệt 01/12) |
 | T4.1 | Request dò đơn mới chỉ lọc 2 ngày gần nhất | Web | Không | — | Chưa làm |
@@ -126,10 +126,17 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 - **Kết quả (01/12):** 1 nguyên liệu 102 → **39 ms**, nhập kho 110 → **51 ms** — chưa tới 30 ms vì truy vấn tiêu hao 7 ngày còn ~29 ms ở SQL (INCLUDE đã loại ở T1.1) → chấp nhận. Đối soát: JSON từng nguyên liệu = dòng trong danh sách 9/9; trước / sau chỉ lệch `tieuHaoTrungBinhNgay` do cửa sổ 7 ngày trôi theo giờ, giá trị mới khớp SQL tính lại 9/9; mã không tồn tại vẫn 404.
 - **Đối soát:** so JSON `GET nguyen-lieu` và `GET nguyen-lieu/{id}` của mọi nguyên liệu trước / sau → giống hệt (`tieuHaoTrungBinhNgay`, `soNgayConLai`, `sapHet`).
 
-### T2.2 — `GET lich-su-kho` tải 2 bước · Không đổi chức năng · **Chỉ làm nếu số đo sau T1.1 cần**
+### T2.2 — Lịch sử kho khoảng dài · Không đổi chức năng · Người dùng chọn Q-8 = (A) ngày 01/12/2026
 - **Vấn đề thật:** phần đếm không bị ảnh hưởng (EF bỏ `Include` khi `CountAsync`). Chỗ tốn là truy vấn trang: nối 3 bảng và đọc các cột không nằm trong index cho **mọi dòng bị OFFSET bỏ qua** → trang xa chậm (4,7 s ở trang 10.000 ngày 23/11).
 - **Quyết định:** sau T1.1 đo trang 1 và trang xa. Đạt số đích → **không làm** (không thêm code khi không cần).
-- **Làm (nếu cần):** giống `DonHangController.DanhSach`: bước 1 lọc + sắp xếp + `Skip/Take` chỉ lấy `MaLichSu` trên bảng trơn (đọc trọn trong index); bước 2 `Where(ids.Contains).Include(NguyenLieu).Include(NguoiDung)` (đúng 2 navigation `ToDto` cần), giữ thứ tự bước 1. Không thêm tham số, không đổi DTO.
+- **Phân tích 01/12 (SQL thật của EF lấy từ `sys.dm_exec_query_stats`, DB thử):**
+  - EF 8 **đã tự cắt trang trong truy vấn con trước khi nối** `NguyenLieu` / `NguoiDung` → tách 2 bước không bớt phép nối nào; chỉ bớt đọc ngược bảng cho các dòng OFFSET bỏ qua (trang 10.000: ~200 ms).
+  - Chỗ chậm của "1 năm" là **câu đếm** `COUNT(*)` 5,1 triệu dòng, và nó **phụ thuộc plan nào được lập trước** (parameter sniffing): lập cho "1 năm" trước → đếm 226 ms; lập cho "Hôm nay" trước (thứ tự thường gặp: trang mở mặc định Hôm nay) → plan một luồng bị dùng lại, đếm **1.250 ms**. Con số 1.304 ms đo sau T1.1 chính là trường hợp này.
+  - Thử `OPTION (RECOMPILE)` cho câu đếm (SQL, tham số như EF gửi): 1 năm 1.251 → **219–277 ms** dù plan Hôm nay đã có; Hôm nay 1 → ~10 ms (chi phí biên dịch).
+  - EF Core không có cách gắn `OPTION` → cần một interceptor nhỏ (đánh dấu truy vấn bằng `TagWith`, interceptor nối `OPTION (RECOMPILE)` vào câu có dấu đó). Đây là hạ tầng mới, kế hoạch ghi "không làm RECOMPILE" → **hỏi trước (Q-8)**.
+- **Đã làm (A):** `Common/RecompileInterceptor.cs` (nối `OPTION (RECOMPILE)` vào câu có dấu `TagWith(RecompileInterceptor.Tag)`), đăng ký trong `Program.cs`, gắn cho câu đếm của `KhoController.LichSu`. Không làm tải 2 bước.
+- **Kết quả (01/12, DB thử, xóa bộ đệm plan rồi mở Hôm nay trước):** 1 năm trang 1 **250 ms** (trước 1.184–1.282), trang 10.000 614 ms (trước 1.567), 30 ngày 92 ms, Hôm nay 19–24 ms (trước 10–14, chi phí lập plan). Bộ đệm không còn plan của câu đếm → hint đã áp dụng. JSON 7 trường hợp (trang đầu / giữa / vượt quá, lọc nguyên liệu, lọc loại, khoảng rỗng) giống hệt trước.
+- *(Phương án cũ, không làm — EF đã cắt trang trước khi nối)* ~~Tải 2 bước: giống `DonHangController.DanhSach`: bước 1 lọc + sắp xếp + `Skip/Take` chỉ lấy `MaLichSu` trên bảng trơn (đọc trọn trong index); bước 2 `Where(ids.Contains).Include(NguyenLieu).Include(NguoiDung)` (đúng 2 navigation `ToDto` cần), giữ thứ tự bước 1. Không thêm tham số, không đổi DTO.~~
 - **Số đích:** trang 1 "Hôm nay" ≤ 50 ms; "Chọn khoảng" 1 năm không lọc ≤ 400 ms (phần đếm 5 triệu dòng là giới hạn còn lại — xem mục 7).
 - **Đối soát:** cùng bộ lọc, trang 1 / trang giữa / trang cuối trả về giống hệt trước khi sửa (so JSON).
 
@@ -152,7 +159,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
   - Kết quả = cộng hai phần **rồi** mới tính trung bình / sắp xếp / lấy top N (món, topping: cộng theo `MaTenMon` / `MaTopping` trước, `Take` sau cùng — không `Take` trong từng phần). "Hôm nay" và "24 giờ" không có ngày trọn → chạy y như bây giờ.
 - **Phần không dùng view:** số đơn tạo / chờ thu / đã hủy (theo **giờ tạo**, trạng thái đổi theo thời gian) và tiền hoàn (theo giờ hoàn) vẫn đọc bảng gốc. Đo riêng phần đếm theo trạng thái cả năm ở T0.1; nếu nó phá số đích dashboard thì báo lại, không tự đổi cách đếm.
 - **Đọc view:** ánh xạ 3 kiểu kết quả không khóa (keyless) và đọc bằng `FromSql($"SELECT … FROM vw_… WITH (NOEXPAND) WHERE Ngay BETWEEN {tu} AND {den}")` (tham số hóa), rồi `GroupBy` trong SQL.
-- **Không làm `OPTION (RECOMPILE)`** (đề xuất cũ): khi khoảng dài đã sang view, truy vấn bảng gốc chỉ còn khoảng ngắn → kế hoạch dùng lại không còn lệch lớn. Đo lại ở T5; chỉ thêm nếu số đo chứng minh cần.
+- **Mặc định không gắn `OPTION (RECOMPILE)`**: khi khoảng dài đã sang view, truy vấn bảng gốc chỉ còn khoảng ngắn → plan dùng lại không còn lệch lớn. Nếu số đo T5 vẫn thấy lệch do plan dùng lại thì chỉ cần thêm `.TagWith(RecompileInterceptor.Tag)` (đã có từ T2.2), không viết thêm hạ tầng.
 - **Tiêu chí so top N:** code hiện tại không cố định thứ tự khi bằng `SoLuong` và `DoanhThu` → so **tập món / topping và số liệu từng dòng**; nhóm bằng nhau ở biên top N được phép đổi chỗ. Không thêm tiêu chí sắp mới (sẽ đổi thứ tự người dùng thấy).
 - **Đối soát bắt buộc:** `doi-soat-bao-cao.sql` = API **từng đồng** cho: Hôm nay, 24 giờ, 7 ngày, 30 ngày, 1 năm, khoảng tùy chọn bắt đầu / kết thúc giữa ngày, khoảng có đơn hoàn tiền khác ngày thu; Excel = trang Tổng quan.
 - **Số đích:** dashboard 365 ngày (4 API song song) ≤ 300 ms; Excel 365 ngày ≤ 500 ms.
@@ -169,6 +176,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 - Chạy lại toàn bộ `do-api.sh` + kịch bản quán đông (có bước **bắt đầu pha** và **thu tiền** song song với dashboard năm).
 - Ghi bảng mốc → sau từng đầu việc vào `01-Backend-api/docs/do-hieu-nang/README.md`; cập nhật CLAUDE.md của backend (index / view mới), memory `perf-benchmark-1m-orders`.
 - Đầu việc nào không đạt số đích → ghi rõ, phân tích kế hoạch thực thi, không "tối ưu lại" bằng đoán.
+- **Đo thêm plan bị dùng lại** (review T2.2): mở khoảng nhỏ trước rồi khoảng dài ở `DonHangController.DanhSach` (câu đếm theo `ThoiGianTao`), `BaoCaoController` (các câu theo khoảng ngày), `MenuService.SoLuongDaBan`. Chỗ nào lệch rõ thì chỉ cần thêm `.TagWith(RecompileInterceptor.Tag)` — ghi số trước / sau.
 
 ---
 
@@ -195,6 +203,7 @@ Nguyên tắc giữ cho web: không bao giờ tải toàn bộ bảng lớn (đ�
 | Q-4 | Đổi `LichSuKho.LoaiGiaoDich` từ `NVARCHAR(50)` sang mã ngắn (ví dụ `VARCHAR(20)`) để index kho nhẹ ~40%? | Đổi schema, tablet / web không đổi (vẫn chuỗi) | Chưa cần; xem lại sau T5 nếu dung lượng là vấn đề |
 | Q-5 | API trả kèm cờ bỏ đếm tổng (`boQuaDem`) hoặc chuông SignalR gửi sẵn mã đơn để web khỏi dò? | Đổi hợp đồng API (tablet không ảnh hưởng) | Không làm; T4.1 đủ |
 | Q-7 | Thực đơn tablet sắp "bán chạy" (`GET mon?sapXep=ban_chay`) cộng lại 30 ngày chi tiết đơn **mỗi lần tablet mở thực đơn**: ~330 ms API, ~860 ms CPU SQL trên dữ liệu 1 năm; index không giúp được. Cho thêm 1 indexed view món theo **ngày tạo** (bỏ đơn hủy) và cho `MenuService.SoLuongDaBan` đọc từ đó (dùng chung hàm tách khoảng của T3.2)? Kết quả sắp xếp không đổi | Thêm 1 view + sửa 1 hàm backend; mọi script ghi `DonHang` / `ChiTietDonHang` đã phải dùng `sqlcmd -I` (T3.1) | Đồng ý, làm cùng T3 |
+| Q-8 | Lịch sử kho chọn khoảng dài (ví dụ 1 năm) chậm 0,25–1,3 s tùy trang nào được mở trước (plan của câu đếm bị dùng lại). Chọn: **(A)** interceptor ~25 dòng, chỉ thêm `OPTION (RECOMPILE)` cho câu đếm của lịch sử kho (1 năm ổn định ~0,25 s, Hôm nay +~8 ms; dùng lại được cho báo cáo T3.2 / Q-7 nếu cần), **(B)** không làm gì, **(C)** tải 2 bước như kế hoạch cũ (chỉ giúp trang xa ~0,2 s, không chữa câu đếm) | Không đổi chức năng, không đổi API; (A) thêm 1 lớp hạ tầng EF | **Người dùng chọn (A) 01/12/2026** — xong ở T2.2 |
 | Q-6 | Sao lưu tự động (Full hằng ngày + Log 15 phút), bật Query Store trên máy quán? | Vận hành, không đổi code | Nên làm khi triển khai thật |
 
 Đã bỏ khỏi kế hoạch (không cần sau khi kiểm chứng): giới hạn độ dài "Chọn khoảng ngày" (view làm báo cáo năm còn vài ms), `OPTION (RECOMPILE)` (mục T3.2), bảng tổng hợp tự cập nhật (thay bằng view).
