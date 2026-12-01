@@ -1040,6 +1040,9 @@ tfoot td {
 
 .recipe-table {
     margin: 20px 0;
+    /* Nhãn ẩn "Xóa dòng" (.sr-only, position: absolute) định vị trong vùng cuộn này — thiếu dòng này nó bám lớp nền
+       hộp thoại, nằm ngoài bảng và làm cả hộp cuộn ngang khi bảng rộng hơn hộp (481–700px; cùng cách sửa hộp Sửa đơn ở 5D.2) */
+    position: relative;
 }
 
     .recipe-table select {
