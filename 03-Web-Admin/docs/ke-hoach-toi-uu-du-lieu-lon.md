@@ -36,7 +36,7 @@ Tài liệu tham chiếu đã đọc:
 
 | Thử nghiệm | Trước | Sau | Kết luận |
 |---|---|---|---|
-| Tra `LichSuKho` theo mã đơn (thủ tục bắt đầu pha, hoàn kho) | 98.475 trang đọc · 1,9 s nguội / 0,4 s nóng | 6–12 trang · ~1 ms | Index gọn `(MaDonHang) WHERE MaDonHang IS NOT NULL`: **69 MB**. Bản có `LoaiGiaoDich` + INCLUDE nặng 290 MB mà không nhanh hơn → bỏ |
+| Tra `LichSuKho` theo mã đơn (thủ tục bắt đầu pha, hoàn kho) | 98.475 trang đọc · 1,9 s nguội / 0,4 s nóng | 6–12 trang · ~1 ms | Index gọn `(MaDonHang)`: **~70 MB**/năm (đo lúc còn bộ lọc IS NOT NULL; bỏ lọc ở review T1.1 vì không bớt dòng). Bản có `LoaiGiaoDich` + INCLUDE nặng 290 MB mà không nhanh hơn → bỏ |
 | Dự báo kho 7 ngày (`LoaiGiaoDich IN (2 loại) AND ThoiGian >= …`) với index cũ `(LoaiGiaoDich, ThoiGian DESC, MaLichSu DESC) INCLUDE (MaNguyenLieu, SoLuongThayDoi)` | 39.809 trang · 1,4 s | — | **Index cũ không dùng được cho `IN`**: kế hoạch thực thi chỉ tìm theo `LoaiGiaoDich`, `ThoiGian` thành điều kiện lọc dần trên cả 5 triệu dòng. Cùng index, lọc **1** loại thì 761 trang → lỗi nằm ở tổ hợp `IN` + cột giảm dần, không phải thiếu INCLUDE |
 | Cùng truy vấn `IN`, index `(LoaiGiaoDich, ThoiGian)` **tăng dần**, INCLUDE giống hệt | — | 761 trang · 45 ms | Đổi chiều cột là đủ, **không sửa code C#**. Viết lại thành `UNION ALL` 2 loại cũng đạt 765 trang nhưng phải sửa code → không chọn |
 | Indexed view doanh thu (ngày, giờ, hình thức) — 365 ngày | 5.147 trang · 671 ms | 74 trang · 10 ms | Khớp bảng gốc từng đồng: 113.105.591.850 đ / 951.030 đơn |
@@ -46,7 +46,7 @@ Tài liệu tham chiếu đã đọc:
 | Ghi vào `DonHang` khi có view, phiên `ARITHABORT OFF` (giống kết nối của EF) | — | Ghi được | `DonHang` vốn đã có index lọc đòi `QUOTED_IDENTIFIER ON` → view không thêm ràng buộc mới |
 
 Trạng thái CSDL thật `QuanCaPheDB` (01/12): **chưa chạy** `ToiUuHieuNang_20261123.sql`, `READ_COMMITTED_SNAPSHOT` tắt, `LichSuKho` không có index phụ.
-DB thử còn schema cũ (`sp_ThanhToanVaTruKho`), đã có 3 index kho cũ + `IX_LichSuKho_MaDonHang` (bản gọn, tạo 01/12).
+DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaVaTruKho`); từ T1.1 có đúng 4 index `LichSuKho` của kế hoạch.
 
 ---
 
@@ -55,10 +55,10 @@ DB thử còn schema cũ (`sp_ThanhToanVaTruKho`), đã có 3 index kho cũ + `I
 | Mã | Việc | Phía | Đổi chức năng? | Phụ thuộc | Trạng thái |
 |---|---|---|---|---|---|
 | T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | **Xong 01/12**: mốc ở `01-Backend-api/docs/do-hieu-nang/README.md` (Đợt 3), `ket-qua-moc-20261201.tsv`; đối soát kho KHỚP, báo cáo 30/11 = API |
-| T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | Chưa làm |
+| T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | **Xong 01/12**: `ToiUuDuLieuLon_20261201.sql`; pha 426 → 19 ms, hủy 410 → 13, lịch sử kho Hôm nay 799 → 10; đồng thời 25/25 ĐẠT |
 | T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | Chưa làm |
 | T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1, T1.2 | **Cần người dùng cho phép lúc chạy** |
-| T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu | API | Không | T1.1 | Chưa làm |
+| T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng; đổi thành tham số sẽ quét ~41 nghìn trang) | API | Không | T1.1 | Chưa làm |
 | T2.2 | Lịch sử kho tải 2 bước | API | Không | T1.1 | Chỉ làm nếu số đo sau T1.1 cần |
 | T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
 | T3.2 | Báo cáo đọc view cho ngày trọn vẹn | API | Không | T3.1 | Chưa làm (Q-1 đã duyệt 01/12) |
@@ -83,14 +83,14 @@ Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) 
 
 ### T1.1 — Index cho `LichSuKho` · Không đổi chức năng
 - **Vấn đề:** mỗi lần bắt đầu pha / hủy đơn quét cả bảng kho **trong transaction** (mục 2); trang kho và lịch sử kho sắp xếp / lọc trên 5 triệu dòng.
-- **Làm:** script vá mới `database/ToiUuKho_<ngày>.sql` (chạy lại được, `IF NOT EXISTS`) + ghi y hệt vào `QuanCaPheDB.sql`:
+- **Làm:** script vá mới `database/ToiUuDuLieuLon_20261201.sql` (T1.2 ghi tiếp vào cùng file) (chạy lại được, `IF NOT EXISTS`) + ghi y hệt vào `QuanCaPheDB.sql`:
   ```sql
   -- Tra theo đơn: sp_BatDauPhaVaTruKho (đã trừ chưa), DonHangService.HoanKho (trả kho khi hủy)
-  CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang) WHERE MaDonHang IS NOT NULL;
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang);   -- không lọc IS NOT NULL (review T1.1)
   -- Dự báo 7 ngày (IN 2 loại) + lọc theo loại ở Lịch sử kho. Thứ tự TĂNG: bản DESC không tìm được theo thời gian khi lọc IN
   CREATE NONCLUSTERED INDEX IX_LichSuKho_Loai_ThoiGian ON LichSuKho (LoaiGiaoDich, ThoiGian) INCLUDE (MaNguyenLieu, SoLuongThayDoi);
-  -- Lịch sử kho lọc 1 nguyên liệu; dự báo của 1 nguyên liệu (T2.1) — INCLUDE quyết định bằng số đo ở T1.1
-  CREATE NONCLUSTERED INDEX IX_LichSuKho_NguyenLieu_ThoiGian ON LichSuKho (MaNguyenLieu, ThoiGian) INCLUDE (LoaiGiaoDich, SoLuongThayDoi);
+  -- Lịch sử kho lọc 1 nguyên liệu; dự báo của 1 nguyên liệu (T2.1). Không INCLUDE (đã đo, xem kết quả dưới)
+  CREATE NONCLUSTERED INDEX IX_LichSuKho_NguyenLieu_ThoiGian ON LichSuKho (MaNguyenLieu, ThoiGian);
   -- Lịch sử kho không lọc loại / nguyên liệu (mặc định Hôm nay), đếm tổng theo khoảng ngày
   CREATE NONCLUSTERED INDEX IX_LichSuKho_ThoiGian ON LichSuKho (ThoiGian);
   ```
@@ -101,6 +101,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) 
 - **Thực đơn tablet `ban_chay`:** đo ở T0.1; nếu > 100 ms thì đo thêm phương án INCLUDE `(MaChiTietMon, SoLuong)` cho `IX_ChiTietDonHang_MaDonHang` (không sửa code). View món của T3 **không** dùng được ở đây (tablet tính theo giờ tạo, bỏ đơn hủy; báo cáo tính theo giờ thu).
 - **Số đích (DB thử):** bắt đầu pha ≤ 30 ms phía SQL; dự báo kho ≤ 60 ms; lịch sử kho trang 1 ≤ 100 ms; nhập kho 1 nguyên liệu không chậm hơn mốc quá 10%.
 - **Đối soát:** kịch bản khói + `doi-soat-kho.sql` KHỚP; `thu-dong-thoi.ps1` 25/25.
+- **Kết quả (01/12, ms API):** bắt đầu pha 19 (đích ≤ 30 ✓), dự báo cả kho ~42 phía SQL (đích ≤ 60 ✓) nhưng API danh sách kho 95 / 1 nguyên liệu 102 (còn phần `Mot` tính cả kho → T2.1); lịch sử kho Hôm nay 10 ✓, 30 ngày **103** (sát đích 100), 1 năm **1.304** (chưa đạt → T2.2); nhập kho 572 → 110 ✓. INCLUDE cho `NguyenLieu_ThoiGian`: 29 → 13 ms nhưng +200 MB/năm → **bỏ**. INCLUDE cho `IX_ChiTietDonHang_MaDonHang` (tablet bán chạy): không nhanh hơn (~860 ms SQL, nối băm 2,5 triệu dòng) → **bỏ**, chuyển thành Q-7. `QuanCaPheDB.sql` tạo DB mới sạch; script chạy lại 2 lần không lỗi, tự tạo lại index cùng tên còn cột giảm dần. CSDL kiểm thử tạo mới + 30 đơn mẫu + `thu-dong-thoi.ps1`: TẤT CẢ ĐẠT. Chi tiết: `01-Backend-api/docs/do-hieu-nang/README.md`.
 - **Rủi ro:** thêm ~4 index → mỗi dòng kho ghi thêm 4 lần; đơn ~9 dòng kho → không đáng kể (đo lại ở T5). Dung lượng index ~580 MB / năm trên bảng 750 MB (nếu thấy nặng: xem Q-4).
 
 ### T1.2 — Bật `READ_COMMITTED_SNAPSHOT` · Không đổi chức năng
@@ -191,6 +192,7 @@ Nguyên tắc giữ cho web: không bao giờ tải toàn bộ bảng lớn (đ�
 | Q-3 | Bỏ câu ghi chú tự sinh "Tự động trừ kho khi bắt đầu pha đơn hàng #N" / "Hoàn kho do hủy đơn hàng #N" (khoảng 350 MB / năm)? Cột "Đơn" đã hiện `#N` | Cột Ghi chú của dòng tự động thành "—"; dữ liệu cũ giữ nguyên | Đồng ý, làm sau T5 |
 | Q-4 | Đổi `LichSuKho.LoaiGiaoDich` từ `NVARCHAR(50)` sang mã ngắn (ví dụ `VARCHAR(20)`) để index kho nhẹ ~40%? | Đổi schema, tablet / web không đổi (vẫn chuỗi) | Chưa cần; xem lại sau T5 nếu dung lượng là vấn đề |
 | Q-5 | API trả kèm cờ bỏ đếm tổng (`boQuaDem`) hoặc chuông SignalR gửi sẵn mã đơn để web khỏi dò? | Đổi hợp đồng API (tablet không ảnh hưởng) | Không làm; T4.1 đủ |
+| Q-7 | Thực đơn tablet sắp "bán chạy" (`GET mon?sapXep=ban_chay`) cộng lại 30 ngày chi tiết đơn **mỗi lần tablet mở thực đơn**: ~330 ms API, ~860 ms CPU SQL trên dữ liệu 1 năm; index không giúp được. Cho thêm 1 indexed view món theo **ngày tạo** (bỏ đơn hủy) và cho `MenuService.SoLuongDaBan` đọc từ đó (dùng chung hàm tách khoảng của T3.2)? Kết quả sắp xếp không đổi | Thêm 1 view + sửa 1 hàm backend; mọi script ghi `DonHang` / `ChiTietDonHang` đã phải dùng `sqlcmd -I` (T3.1) | Đồng ý, làm cùng T3 |
 | Q-6 | Sao lưu tự động (Full hằng ngày + Log 15 phút), bật Query Store trên máy quán? | Vận hành, không đổi code | Nên làm khi triển khai thật |
 
 Đã bỏ khỏi kế hoạch (không cần sau khi kiểm chứng): giới hạn độ dài "Chọn khoảng ngày" (view làm báo cáo năm còn vài ms), `OPTION (RECOMPILE)` (mục T3.2), bảng tổng hợp tự cập nhật (thay bằng view).
