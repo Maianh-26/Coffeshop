@@ -58,7 +58,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | **Xong 01/12**: `ToiUuDuLieuLon_20261201.sql`; pha 426 → 19 ms, hủy 410 → 13, lịch sử kho Hôm nay 799 → 10; đồng thời 25/25 ĐẠT |
 | T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | **Không làm (đo 01/12)**: 0 deadlock, 0 lỗi cả khi tắt; bật không thấy lợi (lượt bật còn chậm hơn 7–20%) |
 | T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1 | **Cần người dùng cho phép lúc chạy** |
-| T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng; đổi thành tham số sẽ quét ~41 nghìn trang) | API | Không | T1.1 | Chưa làm |
+| T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng) | API | Không | T1.1 | **Xong 01/12**: 1 nguyên liệu 102 → 39 ms (đích 30 chưa đạt, chấp nhận), nhập kho 110 → 51 ms; JSON khớp 9/9 |
 | T2.2 | Lịch sử kho tải 2 bước | API | Không | T1.1 | Chỉ làm nếu số đo sau T1.1 cần |
 | T3.1 | 3 indexed view báo cáo | CSDL | Không (thêm đối tượng CSDL) | T0.1 | Chưa làm (Q-1 đã duyệt 01/12) |
 | T3.2 | Báo cáo đọc view cho ngày trọn vẹn | API | Không | T3.1 | Chưa làm (Q-1 đã duyệt 01/12) |
@@ -123,6 +123,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 - **Vấn đề:** `Mot(id)` gọi `DanhSach(null, null)` (tính dự báo **mọi** nguyên liệu) rồi lọc lấy 1. Mọi thao tác Thêm / Sửa / Nhập / Xuất hủy đều trả về qua `Mot` → mỗi lần ghi kho cộng 7 ngày tiêu hao của cả kho.
 - **Làm (gọn nhất, không trùng logic):** thêm tham số tùy chọn `int? maNguyenLieu = null` cho `DanhSach`, lọc ở **cả hai** truy vấn (tiêu hao 7 ngày và bảng nguyên liệu); `Mot(id)` gọi `DanhSach(null, null, id)`. Controller giữ nguyên. Công thức dự báo / "sắp hết" vẫn một chỗ.
 - **Số đích:** `GET nguyen-lieu/{id}` và nhập kho ≤ 30 ms phía API trên DB thử (phụ thuộc INCLUDE chốt ở T1.1; không đạt thì ghi số thật, không thêm code).
+- **Kết quả (01/12):** 1 nguyên liệu 102 → **39 ms**, nhập kho 110 → **51 ms** — chưa tới 30 ms vì truy vấn tiêu hao 7 ngày còn ~29 ms ở SQL (INCLUDE đã loại ở T1.1) → chấp nhận. Đối soát: JSON từng nguyên liệu = dòng trong danh sách 9/9; trước / sau chỉ lệch `tieuHaoTrungBinhNgay` do cửa sổ 7 ngày trôi theo giờ, giá trị mới khớp SQL tính lại 9/9; mã không tồn tại vẫn 404.
 - **Đối soát:** so JSON `GET nguyen-lieu` và `GET nguyen-lieu/{id}` của mọi nguyên liệu trước / sau → giống hệt (`tieuHaoTrungBinhNgay`, `soNgayConLai`, `sapHet`).
 
 ### T2.2 — `GET lich-su-kho` tải 2 bước · Không đổi chức năng · **Chỉ làm nếu số đo sau T1.1 cần**
