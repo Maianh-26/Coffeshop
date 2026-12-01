@@ -70,7 +70,8 @@ public partial class Dashboard : IDisposable
         ? "Làm mới và về hôm nay"
         : "Làm mới báo cáo";
 
-    private static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
+    // Khoảng trắng không ngắt: số tiền không bị tách khỏi "đ" khi xuống dòng
+    private static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
 
     protected override Task OnInitializedAsync() => LoadAsync();
 

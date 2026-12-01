@@ -1,7 +1,8 @@
 namespace CoffeeShop.Admin.Models;
 
 // ==========================================================
-// Báo cáo — api/v1/bao-cao/* (chỉ QuanLy). Doanh thu = tổng đơn PAID.
+// Báo cáo — api/v1/bao-cao/* (chỉ QuanLy). Chủ quán Q7, P16–P18: tiền đã thu tính theo giờ thu (kể cả đơn sau đó
+// hoàn tiền), tiền hoàn trừ vào ngày hoàn → số của ngày đã qua không đổi về sau.
 // ==========================================================
 
 public class BaoCaoDoanhThu
@@ -12,11 +13,21 @@ public class BaoCaoDoanhThu
     public int SoDonDaThanhToan { get; set; }
     public int SoDonChoThanhToan { get; set; }
     public int SoDonHuy { get; set; }
+    /// <summary>Số đơn hoàn tiền theo giờ hoàn (SoDonChoThanhToan, SoDonHuy đếm theo giờ tạo đơn — P18).</summary>
     public int SoDonHoanTien { get; set; }
+
+    /// <summary>Doanh thu thuần = <see cref="TienDaThu"/> − <see cref="TienHoan"/>.</summary>
     public decimal DoanhThu { get; set; }
+
+    /// <summary>Tổng tiền các đơn hoàn tiền có giờ hoàn trong khoảng.</summary>
+    public decimal TienHoan { get; set; }
+
+    /// <summary>Tiền đã thu theo giờ thu (= tổng <see cref="TheoPhuongThuc"/> = tổng <see cref="TheoNgay"/>).</summary>
+    public decimal TienDaThu => DoanhThu + TienHoan;
+
     public decimal GiaTriDonTrungBinh { get; set; }
 
-    /// <summary>Doanh thu theo phương thức: "CASH" / "QR_TRANSFER" → tiền.</summary>
+    /// <summary>Tiền đã thu theo phương thức: "CASH" / "QR_TRANSFER" → tiền.</summary>
     public Dictionary<string, decimal> TheoPhuongThuc { get; set; } = [];
 
     public List<DoanhThuNgay> TheoNgay { get; set; } = [];
@@ -48,7 +59,7 @@ public class MonBanChay
     public decimal DoanhThuGomTopping => Math.Max(TongDoanhThu, DoanhThu);
 }
 
-/// <summary>GET api/v1/bao-cao/topping-ban-chay — chỉ tính đơn đã thanh toán.</summary>
+/// <summary>GET api/v1/bao-cao/topping-ban-chay — đơn đã thu theo giờ thu, kể cả đơn sau đó hoàn tiền (P17).</summary>
 public class ToppingBanChay
 {
     public int MaTopping { get; set; }
