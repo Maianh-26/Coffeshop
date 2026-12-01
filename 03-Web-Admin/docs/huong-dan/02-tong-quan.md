@@ -55,13 +55,15 @@ Tất cả lấy từ một lần gọi `GET api/v1/bao-cao/doanh-thu` (backend 
 
 | Thẻ | Công thức | Dòng phụ |
 |-----|-----------|----------|
-| **Doanh thu thuần** | Σ tổng tiền các đơn **đã thanh toán** (`PAID`) có **giờ thu tiền** trong khoảng | Tiền mặt · QR (doanh thu chia theo cách trả) |
-| **Đơn đã thanh toán** | Số đơn `PAID` có giờ thu tiền trong khoảng | Chờ thanh toán (`PENDING`) · Đã hủy (`CANCELLED`) — đếm theo **giờ tạo đơn** |
-| **Giá trị đơn trung bình** | Doanh thu thuần ÷ số đơn đã thanh toán, làm tròn đồng (0 đơn → 0 đ) | Không có (đã bỏ dòng "X đ ÷ N đơn": chỉ lặp lại 2 số của thẻ 1 và 2) |
+| **Doanh thu thuần** | **Tiền đã thu** (Σ tổng tiền các đơn có **giờ thu tiền** trong khoảng, kể cả đơn sau đó bị hủy hoàn tiền) − **tiền hoàn** (Σ tổng tiền các đơn có **giờ hoàn tiền** trong khoảng) | Tiền mặt · Chuyển khoản (tiền đã thu chia theo cách trả); có hoàn tiền thì thêm dòng "Đã hoàn tiền: −X (n đơn)" |
+| **Đơn đã thanh toán** | Số đơn có giờ thu tiền trong khoảng (kể cả đơn sau đó hoàn tiền) | "Đơn tạo trong kỳ: chờ thanh toán · đã hủy" — đếm theo **giờ tạo đơn** (không có cột giờ hủy — P18) |
+| **Giá trị đơn trung bình** | Tiền đã thu ÷ số đơn đã thanh toán, làm tròn đồng (0 đơn → 0 đ) | Không có |
 
-**Vì sao gọi là "doanh thu thuần"** (chủ quán đã xác nhận định nghĩa này ngày 23/11/2026): doanh thu thuần = doanh thu bán hàng − các khoản giảm trừ (giảm giá, hàng bán bị trả lại). Ở đây giá món đã trừ khuyến mãi, quán không thu thuế / phí dịch vụ, không có giảm giá theo cả đơn, và đơn hoàn tiền đã chuyển sang `CANCELLED` nên không được cộng → tổng tiền các đơn đã thanh toán chính là doanh thu thuần. Đây **không** phải lợi nhuận (backend không có giá vốn nguyên liệu).
+**Hoàn tiền trừ vào ngày hoàn** (chủ quán Q7, P16–P17, 01/12/2026): đơn thu hôm qua, hôm nay hủy hoàn tiền → báo cáo **hôm qua không đổi** (vẫn tính tiền đã thu, món bán chạy, giờ cao điểm), báo cáo **hôm nay** trừ khoản hoàn. Nhờ vậy số của ngày đã chốt sổ không tự thay đổi về sau. Biểu đồ, bảng theo ngày / giờ, món bán chạy và theo hình thức đều là **tiền đã thu** (không âm); chỉ thẻ Doanh thu thuần và trang Tổng hợp của file Excel trừ tiền hoàn.
 
-Ví dụ: 6 đơn đã thanh toán, cộng 277.850 đ (tiền mặt 220.250 đ + QR 57.600 đ) → trung bình 277.850 ÷ 6 = 46.308 đ.
+**Vì sao gọi là "doanh thu thuần"** (chủ quán xác nhận 23/11/2026): doanh thu bán hàng − các khoản giảm trừ (ở đây là tiền hoàn). Giá món đã trừ khuyến mãi, quán không thu thuế / phí dịch vụ, không giảm giá theo cả đơn. Đây **không** phải lợi nhuận (backend không có giá vốn nguyên liệu).
+
+Ví dụ: hôm nay thu 6 đơn = 277.850 đ (tiền mặt 220.250 đ + chuyển khoản 57.600 đ), hoàn 1 đơn thu từ hôm qua 45.000 đ → doanh thu thuần 232.850 đ; trung bình 277.850 ÷ 6 = 46.308 đ.
 
 ---
 
@@ -95,15 +97,15 @@ File là **báo cáo số liệu** — không có chữ giải thích cách tín
 
 | Trang tính | Cột / nội dung |
 |------------|----------------|
-| Tổng hợp | **1. Doanh thu**: Khoản mục · Số tiền · Tỷ trọng — Tiền mặt, Chuyển khoản, **Doanh thu thuần** (dòng tổng), Giá trị trung bình / đơn. **2. Đơn hàng**: đã thanh toán, chờ thanh toán, đã hủy, hoàn tiền |
-| Doanh thu theo ngày | Ngày · Thứ · Số đơn · Doanh thu thuần · Trung bình / đơn + dòng Tổng |
-| Doanh thu theo giờ | Ngày · Khung giờ (09:00 – 10:00) · Số đơn · Doanh thu thuần · Trung bình / đơn + dòng Tổng |
-| Doanh thu theo tháng | Tháng · Số đơn · Doanh thu thuần · Trung bình / đơn + dòng Tổng |
-| Món bán chạy | Hạng · Tên món · Số lượng · Doanh thu món · Doanh thu topping kèm · Tổng doanh thu · Tỷ trọng (so với doanh thu thuần cả kỳ) + dòng Tổng |
+| Tổng hợp | **1. Doanh thu**: Khoản mục · Số tiền · Tỷ trọng — Tiền mặt, Chuyển khoản, **Tổng tiền đã thu** (dòng tổng), Tiền hoàn, **Doanh thu thuần** (= đã thu − hoàn), Giá trị trung bình / đơn. **2. Đơn hàng**: đã thanh toán, chờ thanh toán (tạo trong kỳ), đã hủy (tạo trong kỳ), hoàn tiền trong kỳ |
+| Doanh thu theo ngày | Ngày · Thứ · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
+| Doanh thu theo giờ | Ngày · Khung giờ (09:00 – 10:00) · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
+| Doanh thu theo tháng | Tháng · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
+| Món bán chạy | Hạng · Tên món · Số lượng · Doanh thu món · Doanh thu topping kèm · Tổng doanh thu · Tỷ trọng (so với tổng tiền đã thu cả kỳ) + dòng Tổng |
 | Topping bán chạy | Hạng · Tên topping · Số ly · Doanh thu + dòng Tổng; backend cũ chưa có báo cáo topping → "Máy chủ chưa hỗ trợ báo cáo topping" |
 
 - Số tiền là **số thật** (`#,##0 đ`), ngày / tháng là **ô ngày thật** (`dd/mm/yyyy`, `mm/yyyy`) → lọc, sắp xếp, vẽ biểu đồ trong Excel được.
-- **Tỷ trọng** (`0.0%`) chỉ có ở Tổng hợp (cơ cấu tiền mặt / chuyển khoản) và Món bán chạy (món đóng góp bao nhiêu % doanh thu thuần). Không có ở trang theo giờ / ngày / tháng (cột doanh thu đã đủ so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối) và trang Topping (tiền topping đã nằm trong doanh thu món → cộng tỷ trọng 2 trang sẽ trùng) — chủ quán chọn 23/11/2026.
+- **Tỷ trọng** (`0.0%`) chỉ có ở Tổng hợp (cơ cấu tiền mặt / chuyển khoản) và Món bán chạy (món đóng góp bao nhiêu % tiền đã thu). Không có ở trang theo giờ / ngày / tháng (cột doanh thu đã đủ so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối) và trang Topping (tiền topping đã nằm trong doanh thu món → cộng tỷ trọng 2 trang sẽ trùng) — chủ quán chọn 23/11/2026.
 - Dòng Tổng, cột Trung bình / đơn ở trang theo mốc và tỷ trọng ở Tổng hợp là **công thức** (`SUM`, `ROUND`, `IF`) → sửa số thì Excel tự tính lại.
 - Dòng tiêu đề cột được cố định khi cuộn.
 - `XlsxWriter` tự dựng file Office Open XML bằng `System.IO.Compression` (không thêm thư viện). Đã kiểm tra: `OpenXmlValidator` của Microsoft 0 lỗi, mở đúng trong WPS Spreadsheets và Microsoft Excel (chủ quán mở thử bản báo cáo số liệu 23/11/2026).

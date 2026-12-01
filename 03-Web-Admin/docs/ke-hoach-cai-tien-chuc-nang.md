@@ -116,8 +116,8 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 | 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; PR #20 đã gộp vào `main` (29/11) | PR #20 |
 | 3 | Kho nguyên liệu | 2 | S | **XONG** việc 3.1, 3.3–3.8 (29/11; 3.2 chuyển sang 5C.7 theo P6): kịch bản tay + đối soát đã chạy, code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #21 đã gộp vào `main` (29/11) | PR #21 |
 | 4 | Khuyến mãi | 2 | S | **XONG** việc 4.1–4.8 (29/11): kịch bản kiểm thử tay (API + giao diện 375/768/1366) và kịch bản khói đã chạy trên CSDL kiểm thử tạo mới, đối soát kho KHỚP; code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #22 đã gộp vào `main` (29/11), sửa `openapi.yaml` ở PR #23. DB thật: chạy `KhuyenMaiMon_20261129.sql` rồi `BoGioVang_20261129.sql` | PR #22, #23 |
-| 5 | Đơn hàng | 2, 3, 4 | L | **XONG** (01/12): 5A, 5B, 5C (30/11), 5D.2–5D.4 (01/12; `thu-dong-thoi.ps1`); **5D.1 hoãn** (chưa có máy in). Build 2 phía sạch, 155 test qua, kịch bản khói đạt trên CSDL kiểm thử mới, lần đầu chạy đủ cả bước Thêm món có công thức và Xuất Excel (4 sheet); đối soát kho KHỚP, doanh thu Tổng quan = SQL, `docs/huong-dan/03-don-hang.md` viết lại. DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | |
-| 6 | Tổng quan & Báo cáo | 5 | M | CHƯA LÀM | |
+| 5 | Đơn hàng | 2, 3, 4 | L | **XONG** (01/12): 5A, 5B, 5C (30/11), 5D.2–5D.4 (01/12; `thu-dong-thoi.ps1`); **5D.1 hoãn** (chưa có máy in). Build 2 phía sạch, 155 test qua, kịch bản khói đạt trên CSDL kiểm thử mới, lần đầu chạy đủ cả bước Thêm món có công thức và Xuất Excel (4 sheet); đối soát kho KHỚP, doanh thu Tổng quan = SQL, `docs/huong-dan/03-don-hang.md` viết lại. DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | PR #24 |
+| 6 | Tổng quan & Báo cáo | 5 | M | **ĐANG LÀM** (mở 01/12; `main` không có commit mới cần gộp) | |
 | 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM | |
 
 Trạng thái: `CHƯA LÀM` · `ĐANG LÀM` · `TẠM DỪNG (biên bản)` · `XONG`.
@@ -190,6 +190,9 @@ Thực đơn ──► Kho ──┐
 | P12 | Dữ liệu cũ trước luật 4.2: DB thật có KHAITRUONG10 (09/11–10/12) trùng ngày 11-11 (đã kết thúc) → sửa KHAITRUONG10 bị chặn; KHAITRUONG10 kết thúc lúc 00:00 ngày 10/12 trong khi web hiểu là hết ngày | 4.2 | Chỉ kiểm khi đổi ngày; chuẩn hóa thành hết ngày | **29/11: chỉ kiểm trùng khi đổi ngày** (tạo mới vẫn kiểm); **chuẩn hóa giờ kết thúc cũ thành 23:59:59** (script `BoGioVang_20261129.sql`) |
 | P13 | Đổi luật trừ kho (5C.4): đơn **chưa thu** nhưng đã Đang chuẩn bị / Đã phục vụ từ trước khi đổi luật chưa hề bị trừ kho, và luật mới thu tiền không trừ → các đơn này không bao giờ bị trừ | 5C.4 | Script vá trừ một lần | **30/11: script vá trừ kho một lần** cho các đơn đó lúc cài bản mới (ghi Lịch sử kho "Tiêu hao theo đơn"); code mới không có nhánh riêng |
 | P14 | 5C.5 trả nguyên liệu lại kho khi hủy đơn đã bị trừ theo luật cũ mà chưa pha: dòng Lịch sử kho ghi loại gì? | 5C.5 | Loại mới | **30/11: thêm loại giao dịch "Hoàn kho do hủy đơn"** (một giá trị loại, không thêm bảng) |
+| P16 | 6.1: hoàn tiền trừ vào ngày hoàn thì API cần cho web biết tiền hoàn | 6.1, 6.2 | Thêm `tienHoan` (B5) | **01/12: thêm `tienHoan`** vào `bao-cao/doanh-thu` (tổng tiền đơn hoàn theo giờ hoàn); `doanhThu` = tiền đã thu theo giờ thu (kể cả đơn sau này hoàn) − `tienHoan`; `theoNgay` / `theoPhuongThuc` giữ tiền đã thu (không âm); thẻ Doanh thu thuần thêm dòng "Đã hoàn"; Excel Tổng hợp có gộp / hoàn / thuần |
+| P17 | Món / topping bán chạy, giờ cao điểm đang bỏ đơn đã hoàn → số ngày cũ đổi về sau | 6.1 | Tính vào ngày thu | **01/12: tính mọi đơn đã thu theo giờ thu** (kể cả đơn sau đó hoàn tiền) — số của ngày đã chốt không đổi |
+| P18 | Không có cột giờ hủy → `soDonHuy` không cùng mốc với `soDonHoanTien` được | 6.1 | Giữ giờ tạo, ghi rõ nhãn | **01/12: giữ đếm theo giờ tạo đơn**, web ghi rõ nhãn; không đổi CSDL |
 | P15 | Sau 5C.4 kho bị trừ lúc bắt đầu pha, nhưng nút Sửa đơn vẫn cho sửa món của đơn Đang chuẩn bị chưa thu → kho đã trừ theo món cũ | 5C.4 | Chỉ sửa đơn Chờ phục vụ | **30/11: chỉ sửa đơn chưa thu và Chờ phục vụ** (web khóa nút + nói lý do, backend 409); muốn đổi món của đơn đang pha thì hủy rồi tạo đơn mới |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
@@ -344,8 +347,8 @@ Làm **đúng thứ tự 5A → 5D**.
 
 | Mã | Việc | Phía | Ghi chú |
 |---|---|---|---|
-| 6.1 | **B5 / Q7:** `bao-cao/doanh-thu` giữ doanh thu gốc ở ngày thu, tiền hoàn tính ở **ngày hoàn**; `soDonHuy` và `soDonHoanTien` cùng một mốc thời gian | API | Sửa cách tính của báo cáo đang có |
-| 6.2 | Thẻ "Doanh thu thuần" và sheet "Tổng hợp" của file Excel tính theo 6.1 (hiện số của ngày cũ tự giảm khi có hoàn tiền về sau) | Web | |
+| 6.1 | **B5 / Q7:** `bao-cao/doanh-thu` giữ doanh thu gốc ở ngày thu, tiền hoàn tính ở **ngày hoàn**; `soDonHuy` và `soDonHoanTien` cùng một mốc thời gian | API | **Xong 01/12** (P16–P18): "đơn đã thu" = có giờ thu tiền (kể cả đơn sau đó hoàn) cho doanh thu, món / topping bán chạy, giờ cao điểm; thêm `tienHoan` (theo giờ hoàn), `doanhThu` = đã thu − hoàn; `soDonHuy` giữ giờ tạo (P18). Thử: đơn thu hôm qua hoàn hôm nay → hôm qua không đổi, hôm nay trừ đúng, gộp 2 ngày khớp SQL |
+| 6.2 | Thẻ "Doanh thu thuần" và sheet "Tổng hợp" của file Excel tính theo 6.1 (hiện số của ngày cũ tự giảm khi có hoàn tiền về sau) | Web | **Xong 01/12:** thẻ ghi "Đã thu — Tiền mặt · Chuyển khoản" + dòng "Đã hoàn tiền: −X (n đơn)"; biểu đồ ghi "Tiền đã thu, chưa trừ hoàn tiền" khi có hoàn; Excel Tổng hợp: Tổng tiền đã thu / Trừ: tiền hoàn / Doanh thu thuần (công thức), cột theo mốc "Tiền đã thu", tỷ trọng món trên tiền đã thu; nhãn đơn chờ / hủy "tạo trong kỳ" |
 | 6.3 | ~~B7 / Q8: gom giờ cao điểm theo giờ đặt~~ — **không làm**: chủ quán giữ giờ thu tiền (Q8) | — | |
 | 6.4 | Đối soát: script SQL tính doanh thu / số đơn / top món của một ngày mẫu → so với web và file Excel, khớp từng đồng → đưa vào kịch bản khói | Web (script kiểm thử) | |
 | 6.5 | Test tự động: `ReportExporter.Build` (đủ 4 sheet, tổng khớp dữ liệu vào), `XlsxWriter` | Web | |
