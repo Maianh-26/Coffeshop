@@ -252,22 +252,6 @@ public partial class Dashboard : IDisposable
         }
     }
 
-    /// <summary>
-    /// Topping bán chạy cho file Excel. Backend cũ chưa có route này (404) → null, file ghi "máy chủ chưa hỗ trợ"
-    /// thay vì làm hỏng cả lần xuất.
-    /// </summary>
-    private async Task<List<ToppingBanChay>?> BestToppingsOrNull(DashboardFilter filter, CancellationToken token)
-    {
-        try
-        {
-            return await Reports.GetBestToppingsAsync(filter, ExportTop, token);
-        }
-        catch (ApiException ex) when (ex.Status is 404 or 405)
-        {
-            return null;
-        }
-    }
-
     /// <summary>Hôm nay (hoặc chọn đúng ngày hôm nay): chỉ tới giờ hiện tại — không vẽ các giờ chưa tới. Còn lại 24 giờ.</summary>
     private static int HourCount(string preset, DashboardFilter f) =>
         preset != DatePresets.Last24h && f.From is { } from && from.Date == GioViet.Today
@@ -362,7 +346,7 @@ public partial class Dashboard : IDisposable
             var revenueTask = Reports.GetRevenueAsync(filter, token);
             var hoursTask = hourly ? Reports.GetPeakHoursAsync(filter, token) : Task.FromResult(new List<GioCaoDiem>());
             var dishesTask = Reports.GetBestSellersAsync(filter, ExportTop, token);
-            var toppingsTask = BestToppingsOrNull(filter, token);
+            var toppingsTask = Reports.GetBestToppingsAsync(filter, ExportTop, token);
 
             await Task.WhenAll(revenueTask, hoursTask, dishesTask, toppingsTask);
 

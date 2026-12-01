@@ -3,7 +3,7 @@ using CoffeeShop.Admin.Models;
 namespace CoffeeShop.Admin.Services;
 
 /// <summary>
-/// Báo cáo cho chủ quán — api/v1/bao-cao/*. Doanh thu chỉ tính đơn đã thanh toán.
+/// Báo cáo cho chủ quán — api/v1/bao-cao/*. Tiền đã thu tính theo giờ thu (kể cả đơn sau đó hoàn tiền), tiền hoàn trừ vào ngày hoàn (chủ quán Q7, P16–P18).
 /// </summary>
 public class DashboardService
 {

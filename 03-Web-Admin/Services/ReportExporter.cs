@@ -263,7 +263,7 @@ public class ReportExporter
         for (int i = 0; i < data.Mon.Count; i++)
         {
             var m = data.Mon[i];
-            decimal sum = m.DoanhThuGomTopping;
+            decimal sum = m.TongDoanhThu;
 
             // Tỷ trọng so với tổng tiền đã thu cả kỳ (trang Tổng hợp)
             sheet.Row(
@@ -271,22 +271,22 @@ public class ReportExporter
                 XlsxCell.Str(m.TenMon),
                 XlsxCell.Num(m.SoLuong),
                 XlsxCell.Num(m.DoanhThu, XlsxStyle.Money),
-                XlsxCell.Num(sum - m.DoanhThu, XlsxStyle.Money),
+                XlsxCell.Num(m.DoanhThuTopping, XlsxStyle.Money),
                 XlsxCell.Num(sum, XlsxStyle.Money),
                 XlsxCell.Num(Share(sum, collected), XlsxStyle.Percent));
         }
 
         int last = sheet.RowCount;
-        decimal dishesTotal = data.Mon.Sum(m => m.DoanhThuGomTopping);
+        decimal dishesTotal = data.Mon.Sum(m => m.TongDoanhThu);
 
         sheet.Row(
             XlsxCell.Empty(XlsxStyle.TotalText),
             XlsxCell.Str($"Tổng {data.Mon.Count} món", XlsxStyle.TotalText),
             XlsxCell.Sum($"C{first}:C{last}", data.Mon.Sum(m => m.SoLuong), XlsxStyle.TotalInteger),
             XlsxCell.Sum($"D{first}:D{last}", data.Mon.Sum(m => m.DoanhThu), XlsxStyle.TotalMoney),
-            XlsxCell.Sum($"E{first}:E{last}", data.Mon.Sum(m => m.DoanhThuGomTopping - m.DoanhThu), XlsxStyle.TotalMoney),
+            XlsxCell.Sum($"E{first}:E{last}", data.Mon.Sum(m => m.DoanhThuTopping), XlsxStyle.TotalMoney),
             XlsxCell.Sum($"F{first}:F{last}", dishesTotal, XlsxStyle.TotalMoney),
-            XlsxCell.Sum($"G{first}:G{last}", data.Mon.Sum(m => Share(m.DoanhThuGomTopping, collected)), XlsxStyle.TotalPercent));
+            XlsxCell.Sum($"G{first}:G{last}", data.Mon.Sum(m => Share(m.TongDoanhThu, collected)), XlsxStyle.TotalPercent));
     }
 
     // -------------------------------------------------------------------------
@@ -302,12 +302,9 @@ public class ReportExporter
         sheet.Row(Header("Hạng", "Tên topping", "Số ly", "Doanh thu"));
         sheet.FreezeRows(sheet.RowCount);
 
-        if (data.Topping is null || data.Topping.Count == 0)
+        if (data.Topping.Count == 0)
         {
-            string message = data.Topping is null
-                ? "Máy chủ chưa hỗ trợ báo cáo topping"
-                : "Không có topping nào được bán trong kỳ báo cáo";
-            sheet.Row(XlsxCell.Empty(XlsxStyle.Text), XlsxCell.Str(message));
+            sheet.Row(XlsxCell.Empty(XlsxStyle.Text), XlsxCell.Str("Không có topping nào được bán trong kỳ báo cáo"));
             return;
         }
 

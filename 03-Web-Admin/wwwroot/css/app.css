@@ -495,7 +495,7 @@ textarea {
 .chart-container {
     display: flex;
     padding-top: 8px;
-    transition: opacity 0.2s var(--ease);
+    transition: opacity var(--ease);
 }
 
     .chart-container.is-loading {
@@ -568,7 +568,7 @@ textarea {
     position: relative;
     height: 220px;
     border-radius: var(--r-sm) var(--r-sm) 0 0;
-    transition: background-color 0.15s var(--ease);
+    transition: background-color var(--ease);
 }
 
 .bar-column:hover .bar-value-area,
@@ -595,7 +595,7 @@ textarea {
     transform: translateX(-50%);
     border-radius: 3px 3px 0 0;
     background: var(--coffee-500);
-    transition: background-color 0.15s var(--ease);
+    transition: background-color var(--ease);
 }
 
 .bar-column:hover .bar,

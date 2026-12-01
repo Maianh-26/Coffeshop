@@ -52,11 +52,8 @@ public class MonBanChay
     /// <summary>Tiền topping gọi kèm món này.</summary>
     public decimal DoanhThuTopping { get; set; }
 
-    /// <summary>DoanhThu + DoanhThuTopping (backend cũ không trả → 0).</summary>
+    /// <summary>DoanhThu + DoanhThuTopping — doanh thu hiển thị của món.</summary>
     public decimal TongDoanhThu { get; set; }
-
-    /// <summary>Doanh thu hiển thị: gồm topping; backend cũ chưa trả TongDoanhThu thì dùng tiền món.</summary>
-    public decimal DoanhThuGomTopping => Math.Max(TongDoanhThu, DoanhThu);
 }
 
 /// <summary>GET api/v1/bao-cao/topping-ban-chay — đơn đã thu theo giờ thu, kể cả đơn sau đó hoàn tiền (P17).</summary>
@@ -92,7 +89,7 @@ public enum DonViMoc { Gio, Ngay, Thang }
 /// <summary>
 /// Dữ liệu một lần xuất file Excel của trang Tổng quan.
 /// TuLuc / DenLuc: kỳ báo cáo chính xác (DenLuc không vượt quá lúc xuất); DonVi + TheoMoc: đủ mọi mốc như biểu đồ
-/// (kể cả mốc 0 đ); Topping = null khi máy chủ chưa hỗ trợ báo cáo topping.
+/// (kể cả mốc 0 đ); Mon / Topping: top món / topping bán chạy của kỳ.
 /// </summary>
 public sealed record BaoCaoXuat(
     DateTime TuLuc,
@@ -102,7 +99,7 @@ public sealed record BaoCaoXuat(
     DonViMoc DonVi,
     IReadOnlyList<DongBaoCao> TheoMoc,
     IReadOnlyList<MonBanChay> Mon,
-    IReadOnlyList<ToppingBanChay>? Topping);
+    IReadOnlyList<ToppingBanChay> Topping);
 
 /// <summary>
 /// Khoảng thời gian gửi lên api/v1/bao-cao/*: mốc chính xác tới từng giây.
