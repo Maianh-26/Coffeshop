@@ -117,8 +117,8 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 | 3 | Kho nguyên liệu | 2 | S | **XONG** việc 3.1, 3.3–3.8 (29/11; 3.2 chuyển sang 5C.7 theo P6): kịch bản tay + đối soát đã chạy, code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #21 đã gộp vào `main` (29/11) | PR #21 |
 | 4 | Khuyến mãi | 2 | S | **XONG** việc 4.1–4.8 (29/11): kịch bản kiểm thử tay (API + giao diện 375/768/1366) và kịch bản khói đã chạy trên CSDL kiểm thử tạo mới, đối soát kho KHỚP; code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #22 đã gộp vào `main` (29/11), sửa `openapi.yaml` ở PR #23. DB thật: chạy `KhuyenMaiMon_20261129.sql` rồi `BoGioVang_20261129.sql` | PR #22, #23 |
 | 5 | Đơn hàng | 2, 3, 4 | L | **XONG** (01/12): 5A, 5B, 5C (30/11), 5D.2–5D.4 (01/12; `thu-dong-thoi.ps1`); **5D.1 hoãn** (chưa có máy in). Build 2 phía sạch, 155 test qua, kịch bản khói đạt trên CSDL kiểm thử mới, lần đầu chạy đủ cả bước Thêm món có công thức và Xuất Excel (4 sheet); đối soát kho KHỚP, doanh thu Tổng quan = SQL, `docs/huong-dan/03-don-hang.md` viết lại. DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | PR #24 |
-| 6 | Tổng quan & Báo cáo | 5 | M | **ĐANG LÀM** (mở 01/12; `main` không có commit mới cần gộp) | |
-| 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM | |
+| 6 | Tổng quan & Báo cáo | 5 | M | **XONG** (01/12): 6.1, 6.2, 6.4–6.6 (6.3 không làm — Q8). Build 2 phía sạch, 162 test qua; kịch bản khói đạt trên CSDL kiểm thử mới; kịch bản tay: đơn thu hôm qua hoàn hôm nay → hôm qua không đổi, hôm nay trừ đúng; Hôm nay / 24 giờ / 7 / 30 ngày / chọn ngày khớp SQL; Tổng quan = Excel = `doi-soat-bao-cao.sql` từng đồng; Nhân viên gọi báo cáo → 403. code-reviewer + ui-ux-reviewer: đã sửa hết mục nên sửa. DB thật: không cần script vá | PR #24 (chung với Module 5 — cùng nhánh) |
+| 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM (mở được: Module 1–6 đã xong) | |
 
 Trạng thái: `CHƯA LÀM` · `ĐANG LÀM` · `TẠM DỪNG (biên bản)` · `XONG`.
 
