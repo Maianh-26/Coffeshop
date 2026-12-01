@@ -2019,6 +2019,9 @@ tfoot td {
     border-radius: var(--r-sm);
     /* Cuộn ngang trên màn hẹp (trước là hidden → điện thoại không thấy Đơn giá / Thành tiền / nút Bỏ món) */
     overflow-x: auto;
+    /* Nhãn ẩn "Bỏ món" (.sr-only, position: absolute) định vị trong vùng cuộn này — thiếu dòng này nó bám lớp nền
+       hộp thoại, nằm ngoài bảng và làm cả hộp cuộn ngang ở 375px */
+    position: relative;
 }
 
 /* Nút Bỏ món (×): vùng bấm ≥ 44px cho màn cảm ứng */
@@ -2031,6 +2034,13 @@ tfoot td {
 .builder-items-table td {
     padding: 8px 12px;
     font-size: 12px;
+}
+
+/* Dòng "size · ghi chú": ô bảng đang nowrap → ghi chú dài (kể cả gõ liền không dấu cách) đẩy cột
+   SL / Thành tiền / Bỏ món ra ngoài hộp; cho riêng dòng này xuống dòng */
+.builder-items-table td .muted {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .badge.orange {
@@ -3503,6 +3513,7 @@ fieldset.field {
     color: var(--muted);
     font-size: var(--fs-sm);
     font-style: italic;
+    overflow-wrap: anywhere; /* ghi chú gõ liền không dấu cách (≤ 255 ký tự) không làm tràn ngang khung chi tiết */
 }
 
 .ticket-total {
