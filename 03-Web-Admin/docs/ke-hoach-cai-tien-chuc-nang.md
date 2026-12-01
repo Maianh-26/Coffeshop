@@ -118,7 +118,7 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 | 4 | Khuyến mãi | 2 | S | **XONG** việc 4.1–4.8 (29/11): kịch bản kiểm thử tay (API + giao diện 375/768/1366) và kịch bản khói đã chạy trên CSDL kiểm thử tạo mới, đối soát kho KHỚP; code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #22 đã gộp vào `main` (29/11), sửa `openapi.yaml` ở PR #23. DB thật: chạy `KhuyenMaiMon_20261129.sql` rồi `BoGioVang_20261129.sql` | PR #22, #23 |
 | 5 | Đơn hàng | 2, 3, 4 | L | **XONG** (01/12): 5A, 5B, 5C (30/11), 5D.2–5D.4 (01/12; `thu-dong-thoi.ps1`); **5D.1 hoãn** (chưa có máy in). Build 2 phía sạch, 155 test qua, kịch bản khói đạt trên CSDL kiểm thử mới, lần đầu chạy đủ cả bước Thêm món có công thức và Xuất Excel (4 sheet); đối soát kho KHỚP, doanh thu Tổng quan = SQL, `docs/huong-dan/03-don-hang.md` viết lại. DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | PR #24 — đã gộp vào `main` 01/12 |
 | 6 | Tổng quan & Báo cáo | 5 | M | **XONG** (01/12): 6.1, 6.2, 6.4–6.6 (6.3 không làm — Q8). Build 2 phía sạch, 162 test qua; kịch bản khói đạt trên CSDL kiểm thử mới; kịch bản tay: đơn thu hôm qua hoàn hôm nay → hôm qua không đổi, hôm nay trừ đúng; Hôm nay / 24 giờ / 7 / 30 ngày / chọn ngày khớp SQL; Tổng quan = Excel = `doi-soat-bao-cao.sql` từng đồng; Nhân viên gọi báo cáo → 403. code-reviewer + ui-ux-reviewer: đã sửa hết mục nên sửa. DB thật: không cần script vá | PR #24 (chung với Module 5) — đã gộp vào `main` 01/12 |
-| 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM (mở được: Module 1–6 đã xong) | |
+| 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | **ĐANG LÀM** (mở 01/12; việc 7.1–7.8 ở mục 11) | |
 
 Trạng thái: `CHƯA LÀM` · `ĐANG LÀM` · `TẠM DỪNG (biên bản)` · `XONG`.
 
@@ -193,6 +193,10 @@ Thực đơn ──► Kho ──┐
 | P16 | 6.1: hoàn tiền trừ vào ngày hoàn thì API cần cho web biết tiền hoàn | 6.1, 6.2 | Thêm `tienHoan` (B5) | **01/12: thêm `tienHoan`** vào `bao-cao/doanh-thu` (tổng tiền đơn hoàn theo giờ hoàn); `doanhThu` = tiền đã thu theo giờ thu (kể cả đơn sau này hoàn) − `tienHoan`; `theoNgay` / `theoPhuongThuc` giữ tiền đã thu (không âm); thẻ Doanh thu thuần thêm dòng "Đã hoàn"; Excel Tổng hợp có gộp / hoàn / thuần |
 | P17 | Món / topping bán chạy, giờ cao điểm đang bỏ đơn đã hoàn → số ngày cũ đổi về sau | 6.1 | Tính vào ngày thu | **01/12: tính mọi đơn đã thu theo giờ thu** (kể cả đơn sau đó hoàn tiền) — số của ngày đã chốt không đổi |
 | P18 | Không có cột giờ hủy → `soDonHuy` không cùng mốc với `soDonHoanTien` được | 6.1 | Giữ giờ tạo, ghi rõ nhãn | **01/12: giữ đếm theo giờ tạo đơn**, web ghi rõ nhãn; không đổi CSDL |
+| P19 | Sau thu tiền, khung "Cảnh báo kho" liệt kê mọi nguyên liệu sắp hết (DH-73) trong khi thu tiền không còn trừ kho | 7.x | Bỏ khung | **01/12: bỏ khung cảnh báo kho sau thu tiền** (web bỏ hiển thị, API giữ `canhBaoKho`); xem sắp hết ở trang Kho |
+| P20 | Hủy đơn còn khe vài ms giữa lần hỏi lại máy chủ và lần hủy — thêm `trangThaiMongDoi` vào `POST huy`? | 7.x | Giữ | **01/12: giữ như hiện tại**, không thêm trường API (kết quả vẫn đúng sổ sách: hủy đơn đã thu luôn có cờ hoàn tiền) |
+| P21 | Sửa `03-Web-Admin/.claude/agents/code-reviewer.md` thêm `LoaiGiaoDichKho.HoanKhoHuyDon` | 7.x | Cho sửa | **01/12: cho sửa** (chỉ thêm hằng này) |
+| P22 | Khuyến mãi: gọi thẳng API gửi giờ khác 00:00 / 23:59:59; tạo trùng ngày song song | 7.x | Backend chuẩn hóa giờ | **01/12: backend chuẩn hóa** ngày bắt đầu → 00:00, ngày kết thúc → 23:59:59 khi lưu; **không** thêm khóa CSDL (một chủ quán, rủi ro thấp) |
 | P15 | Sau 5C.4 kho bị trừ lúc bắt đầu pha, nhưng nút Sửa đơn vẫn cho sửa món của đơn Đang chuẩn bị chưa thu → kho đã trừ theo món cũ | 5C.4 | Chỉ sửa đơn Chờ phục vụ | **30/11: chỉ sửa đơn chưa thu và Chờ phục vụ** (web khóa nút + nói lý do, backend 409); muốn đổi món của đơn đang pha thì hủy rồi tạo đơn mới |
 
 ### 4.3. Phân tích: xác nhận tiền mặt / chuyển khoản (Q6)
@@ -359,6 +363,23 @@ Làm **đúng thứ tự 5A → 5D**.
 ---
 
 ## 11. Module 7 — Hồi quy toàn hệ thống & bàn giao
+
+**Mở 01/12/2026.** Danh sách việc (chốt lúc mở, từ Sổ việc phát sinh mục 13 + P19–P22):
+
+| Mã | Việc | Phía | Ghi chú |
+|---|---|---|---|
+| 7.1 | **Kho (giao diện):** hộp Xóa sau 409 vẫn bấm được Xóa; sau lỗi 422 của phiếu nhập / xuất focus rơi ra ngoài hộp (Escape không đóng); cột Ghi chú Lịch sử kho dài làm bảng cuộn ngang xa | Web | Sổ 29/11, 01/12. Chặn xuất quá tồn phía client: backend đã chặn 422 — chỉ báo sớm nếu dễ |
+| 7.2 | **Khuyến mãi:** backend chuẩn hóa giờ 00:00 / 23:59:59 khi lưu (P22); mã khuyến mãi dài ngắt dòng xấu ở 375px | API + Web | |
+| 7.3 | **Đơn hàng:** bỏ khung "Cảnh báo kho" sau thu tiền (P19); lý do khóa nút Sửa / Hủy chỉ có trong `title` → hiện được trên điện thoại / bàn phím; dòng kết quả của đơn trước còn hiện khi xem đơn khác (≤ 1000px); ô bước "1. Chờ phục vụ" trông như nút; 1366×768 phải cuộn trong khung mới thấy nút thu tiền | Web | Sổ 30/11 (Review 5C giao diện). P20: không thêm `trangThaiMongDoi` |
+| 7.4 | **Thực đơn:** hộp công thức (`RecipeEditor`, nhãn ẩn "Xóa dòng" `.sr-only`) có thể làm cuộn ngang ở 375px — kiểm và sửa như 5D.2 (`position: relative` cho vùng cuộn) | Web | Sổ 01/12 |
+| 7.5 | **Tổng quan:** chuyển `AxisScale` / `Compact` sang `Utilities/` + test biên (999.950 đ, bước 2,5) | Web | Sổ 01/12 |
+| 7.6 | Sửa `.claude/agents/code-reviewer.md` thêm `LoaiGiaoDichKho.HoanKhoHuyDon` (P21) | Web | |
+| 7.7 | **Hồi quy:** chạy toàn bộ kịch bản tay Module 1–6 trên dữ liệu mẫu sạch, 3 khổ màn hình, 2 vai trò; kịch bản khói; `thu-dong-thoi.ps1`; đối soát kho + `doi-soat-bao-cao.sql` khớp 100% | Web | |
+| 7.8 | **Bàn giao:** cập nhật `docs/huong-dan/*` (Kho, Khuyến mãi, Tài khoản còn thiếu / lỗi thời; 01, 02, 04 rà lại), `de-xuat-api-nghiep-vu-kho-bao-cao.md` (đánh dấu B1–B14 đã làm), rà mọi commit của đợt đúng mẫu 1.6; PR `web-admin` → `main` | Web | |
+
+Không làm (đã quyết): ghi chú món có xuống dòng (chỉ gặp khi gọi thẳng API — sổ 01/12); khóa CSDL chống khuyến mãi trùng ngày song song (P22); `trangThaiMongDoi` (P20).
+
+### Phạm vi hồi quy (từ kế hoạch gốc)
 
 - Chạy **toàn bộ** kịch bản tay của Module 1–6 trên dữ liệu mẫu sạch, 3 khổ màn hình, 2 vai trò.
 - Đối soát SQL kho + báo cáo khớp 100%.
