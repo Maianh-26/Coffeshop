@@ -116,7 +116,7 @@ Tiêu chí: **code đơn giản, dễ hiểu, logic rõ, không có code rác.**
 | 2 | Thực đơn: Món · Danh mục · Topping · Công thức | 0 | M | **XONG** việc 2.1–2.9 (29/11): kịch bản kiểm thử tay đã chạy (API + giao diện 375/768/1366), code-reviewer + ui-ux-reviewer đã sửa hết mục "nên sửa"; PR #20 đã gộp vào `main` (29/11) | PR #20 |
 | 3 | Kho nguyên liệu | 2 | S | **XONG** việc 3.1, 3.3–3.8 (29/11; 3.2 chuyển sang 5C.7 theo P6): kịch bản tay + đối soát đã chạy, code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #21 đã gộp vào `main` (29/11) | PR #21 |
 | 4 | Khuyến mãi | 2 | S | **XONG** việc 4.1–4.8 (29/11): kịch bản kiểm thử tay (API + giao diện 375/768/1366) và kịch bản khói đã chạy trên CSDL kiểm thử tạo mới, đối soát kho KHỚP; code-reviewer + ui-ux-reviewer đã sửa mục "nên sửa"; PR #22 đã gộp vào `main` (29/11), sửa `openapi.yaml` ở PR #23. DB thật: chạy `KhuyenMaiMon_20261129.sql` rồi `BoGioVang_20261129.sql` | PR #22, #23 |
-| 5 | Đơn hàng | 2, 3, 4 | L | **ĐANG LÀM** (mở 30/11): xong 5A, 5B, 5C (30/11; code-reviewer + ui-ux-reviewer đã sửa mục nghiêm trọng / nên sửa); còn **5D** (máy in thật, tranh chấp, giờ đông). DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | |
+| 5 | Đơn hàng | 2, 3, 4 | L | **ĐANG LÀM** (mở 30/11): xong 5A, 5B, 5C (30/11; code-reviewer + ui-ux-reviewer đã sửa mục nghiêm trọng / nên sửa); 5D.3, 5D.4 xong 01/12 (tranh chấp, giờ đông: `thu-dong-thoi.ps1`); còn **5D.1** (máy in thật — cần chủ quán), **5D.2** (ghi chú món trên phiếu). DB thật: tắt backend → `ThuTienMotLan_20261130.sql` → `HinhThucChuaChon_20261130.sql` → `TruKhoLucPha_20261130.sql` → chạy backend mới | |
 | 6 | Tổng quan & Báo cáo | 5 | M | CHƯA LÀM | |
 | 7 | Hồi quy toàn hệ thống & bàn giao | 1–6 | S | CHƯA LÀM | |
 
@@ -319,12 +319,12 @@ Làm **đúng thứ tự 5A → 5D**.
 
 ### 5D. Kiểm thử thực tế
 
-| Mã | Việc | Phía |
-|---|---|---|
-| 5D.1 | In thử hóa đơn trên **máy in nhiệt thật** của quán (K80/K58), chỉnh `Receipt:PaperWidthMm` | Web + Chủ quán |
-| 5D.2 | Kiểm thử dòng ghi chú món trên phiếu (chưa từng thử với dữ liệu thật) | Web |
-| 5D.3 | **Tranh chấp:** 2 trình duyệt cùng thu tiền / cùng hủy / thu + hủy cùng lúc / cùng gán một số nhận món → chỉ một thao tác thắng, máy kia nhận 409 rõ ràng, kho chỉ trừ 1 lần | Web |
-| 5D.4 | Giờ đông: tạo ~30 đơn liên tiếp khi nguyên liệu gần hết → không tồn âm | Web |
+| Mã | Việc | Phía | Ghi chú |
+|---|---|---|---|
+| 5D.1 | In thử hóa đơn trên **máy in nhiệt thật** của quán (K80/K58), chỉnh `Receipt:PaperWidthMm` | Web + Chủ quán | |
+| 5D.2 | Kiểm thử dòng ghi chú món trên phiếu (chưa từng thử với dữ liệu thật) | Web | |
+| 5D.3 | **Tranh chấp:** 2 trình duyệt cùng thu tiền / cùng hủy / thu + hủy cùng lúc / cùng gán một số nhận món → chỉ một thao tác thắng, máy kia nhận 409 rõ ràng, kho chỉ trừ 1 lần | Web | **Xong 01/12:** script `tests/du-lieu-mau/thu-dong-thoi.ps1` gửi hai yêu cầu cùng lúc, 8 ca (thu+thu, hủy+hủy, thu+hủy, cùng số, pha+pha, hủy+pha, sửa+pha, sửa+thu) × 10 vòng, chạy 5 lượt (2 lượt với bản sau review): mọi cặp đúng 1×200 + 1×409, hình thức không bị ghi đè, kho trừ đúng 1 lần theo món cuối. Giao diện (máy kia = gọi API): thu tiền, hủy đơn → dòng đỏ "…thay đổi ở máy khác…" + tải lại; cùng số → lỗi dưới ô số |
+| 5D.4 | Giờ đông: tạo ~30 đơn liên tiếp khi nguyên liệu gần hết → không tồn âm | Web | **Xong 01/12:** cùng script — Cà phê hạt đủ 10,5 ly, tạo 30 đơn cùng lúc (201×30), bắt đầu pha 30 đơn cùng lúc → 200×10 + 422 `HET_NGUYEN_LIEU`×20, tồn còn 10 g (không âm), đặt thêm → 422; thu + phục vụ 10 đơn, hủy 20 đơn; đối soát kho KHỚP |
 
 **DoD riêng Module 5:** ngoài 1.7, **đối soát SQL kho (3.4) khớp 100%** sau toàn bộ 5D; bảng dưới cho đúng kết quả mọi trường hợp.
 
