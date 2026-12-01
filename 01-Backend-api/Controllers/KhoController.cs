@@ -90,7 +90,8 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);
         if (q.DenNgay is { } den) query = query.Where(l => l.ThoiGian <= den);
-        var total = await query.CountAsync();
+        // Plan lập cho "Hôm nay" dùng lại cho 1 năm: 1,25 s → 0,23 s (xem RecompileInterceptor)
+        var total = await query.TagWith(RecompileInterceptor.Tag).CountAsync();
         var rows = await query.OrderByDescending(l => l.ThoiGian).ThenByDescending(l => l.MaLichSu)
             .Skip(q.Skip).Take(q.Limit).ToListAsync();
         return new Paged<LichSuKhoDto>(rows.Select(l => l.ToDto()).ToList(), PhanTrang.Of(q.Page, q.Limit, total));

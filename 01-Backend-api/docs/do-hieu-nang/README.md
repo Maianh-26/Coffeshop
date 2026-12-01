@@ -72,6 +72,8 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 
 **T2.1 — `KhoService.Mot` chỉ tính 1 nguyên liệu** (trung vị 5 lần, API Release; DB thử sau T1.2): xem 1 nguyên liệu 102 → **39 ms**, nhập kho 1 nguyên liệu 110 → **51 ms**; danh sách cả kho không đổi đường code (~95–117 ms). Đích ≤ 30 ms chưa đạt: phần còn lại là truy vấn tiêu hao 7 ngày của nguyên liệu đó (~29 ms SQL) — chấp nhận, không thêm index (xem INCLUDE đã loại ở T1.1). JSON `GET nguyen-lieu/{id}` khớp dòng tương ứng của `GET nguyen-lieu` 9/9; tiêu hao trung bình ngày khớp SQL tính lại 9/9.
 
+**T2.2 — lịch sử kho khoảng dài: plan của câu đếm bị dùng lại.** EF 8 đã cắt trang trước khi nối bảng nên tải 2 bước không giúp. Chỗ chậm là `COUNT(*)` (5,1 triệu dòng): plan lập cho "Hôm nay" bị dùng lại cho "1 năm" → 1.250 ms, plan đúng → 226 ms (`sys.dm_exec_query_stats`). Sửa: `Common/RecompileInterceptor.cs` + `TagWith` cho câu đếm. Sau sửa (xóa bộ đệm plan, mở Hôm nay trước): 1 năm trang 1 1.184–1.282 → **250 ms**, trang 10.000 1.567 → 614 ms, Hôm nay 10–14 → 19–24 ms (lập plan mỗi lần).
+
 **T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
 - `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
 - `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
