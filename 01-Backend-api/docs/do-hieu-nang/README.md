@@ -43,9 +43,37 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 - Báo cáo cả năm, món và topping bán chạy phải cộng gần 1 triệu dòng mỗi lần mở (0,8–1,6 giây). Muốn nhanh hơn thì cần bảng tổng hợp theo ngày, cập nhật khi thanh toán.
 - Trang rất xa (OFFSET lớn) khoảng 0,9 giây; phân trang keyset sẽ xử lý, nhưng đổi hợp đồng API (không nhảy thẳng được tới trang N).
 
+## Đợt 3 — mốc đo theo luật hiện tại (01/12/2026, việc T0.1)
+
+Đợt 23/11 đo trên code trước Module 5 (trừ kho lúc thu tiền). Từ 01/12, DB thử được dựng lại theo schema hiện tại để làm **mốc** cho kế hoạch `03-Web-Admin/docs/ke-hoach-toi-uu-du-lieu-lon.md`.
+
+**Dữ liệu:** bản sao `QuanCaPheDB` (đã có Module 5) + `ToiUuHieuNang_20261123.sql`, **không** có index phụ của `LichSuKho`, RCSI tắt (đúng như DB thật sẽ có khi chạy đủ script chính thức). Sinh 999.708 đơn trong 365 ngày tới lúc chạy theo luật mới: trừ kho lúc bắt đầu pha; 90% thu + phục vụ, 2% thu rồi hủy hoàn tiền (một nửa hoàn sang hôm sau), 5% hủy chưa thu (40% trong số đó đã pha), đơn chờ trong 2 ngày gần nhất. 2.499.333 dòng món, 999.717 dòng topping, khoảng 5,12 triệu dòng lịch sử kho, khoảng 1,4 GB. Sinh mất ~10 phút.
+
+**Đối soát trên DB thử:** `doi-soat-kho.sql` KHỚP; `doi-soat-bao-cao.sql` ngày 30/11 = API từng số (doanh thu thuần 294.403.400 đ, hoàn 6.863.000 đ, 2.524 đơn đã thu, 59 đơn hoàn).
+
+**Kết quả mốc** (`ket-qua-moc-20261201.tsv`, ms trung vị của 5 lần, API Release cổng 3100):
+
+| Thao tác | ms | Việc xử lý |
+|---|---:|---|
+| Bắt đầu pha (trừ kho) | 426 | T1.1 (tra `LichSuKho` theo mã đơn) |
+| Hủy đơn chờ phục vụ | 410 | T1.1 (như trên, trong `HoanKho`) |
+| Nhập kho 1 nguyên liệu | 572 | T1.1 + T2.1 (`Mot` tính cả kho) |
+| Kho: danh sách nguyên liệu / 1 nguyên liệu | 617 / 572 | T1.1 + T2.1 |
+| Lịch sử kho Hôm nay / 30 ngày / 1 năm (trang 1) | 799 / 1.320 / 3.736 | T1.1 (+ T2.2 nếu cần) |
+| Lịch sử kho 1 năm trang 10.000 | 3.929 | T1.1, T2.2 |
+| Lịch sử kho 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 885 / 1.811 | T1.1 |
+| Dò đơn mới không lọc → lọc từ hôm qua | 259 → 17 | T4.1 (đã chứng minh mức lợi) |
+| Tablet: thực đơn sắp bán chạy 30 ngày | 355 | Đo phương án INCLUDE ở T1.1 |
+| Đơn: chờ phục vụ | 91 | Theo dõi |
+| Báo cáo doanh thu 1 năm / món 1 năm / topping 1 năm | 2.403 / 1.394 / 755 | T3 |
+| Báo cáo doanh thu Hôm nay / 30 ngày, giờ cao điểm 1 năm | 196 / 373 / 156 | — |
+| Đơn: trang 1 Hôm nay, lọc 7 ngày, tìm mã, chi tiết | 7–20 | Tốt |
+| Đơn: trang 25.000 | 897 | Chấp nhận (OFFSET, mục 7 của kế hoạch) |
+
 ## Làm lại phép đo
-1. Chép DB thật sang bản thử: `BACKUP DATABASE QuanCaPheDB ... WITH COPY_ONLY`, rồi `RESTORE ... AS QuanCaPheDB_Bench WITH MOVE ...`.
-2. `sqlcmd -S . -E -C -I -f 65001 -i docs\do-hieu-nang\sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`). Chạy mất khoảng 2,5 phút.
-3. Chạy API trỏ vào bản thử ở cổng 3100, rồi `bash docs/do-hieu-nang/do-api.sh <nhãn>`.
-4. `python -X utf8 docs/do-hieu-nang/doi-chieu-api-sql.py`: so kết quả API với SQL (tìm kiếm, sắp xếp, món/topping, doanh thu).
+1. Dựng DB thử từ DB thật: `BACKUP DATABASE QuanCaPheDB TO DISK = ... WITH COPY_ONLY`, rồi `RESTORE ... QuanCaPheDB_Bench WITH MOVE ...` (xóa bản thử cũ trước). Chạy các script vá chính thức (ví dụ `ToiUuHieuNang_20261123.sql`, đổi dòng `USE` sang `QuanCaPheDB_Bench`) để DB thử có đúng schema đang dùng.
+2. **Tắt API trỏ vào DB thử**, rồi từ thư mục này: `sqlcmd -S . -E -C -I -f 65001 -i sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`; khoảng 10 phút; chỉ chạy một lần trên DB vừa dựng). Chạy `sqlcmd` từ đúng thư mục và dùng đường dẫn tương đối: `sqlcmd` hiểu `/` trong `C:/...` là tùy chọn.
+3. Chạy API trỏ vào bản thử ở cổng 3100 (từ `01-Backend-api`): `dotnet run -c Release --no-launch-profile -- --urls http://localhost:3100 "--ConnectionStrings:QuanCaPheDB=Server=.;Database=QuanCaPheDB_Bench;Trusted_Connection=True;TrustServerCertificate=True" --SeedSampleData=false`, rồi từ thư mục này `bash do-api.sh <nhãn>` → `ket-qua-<nhãn>.tsv`. Script có cả thao tác ghi (bắt đầu pha, hủy, nhập kho) nên mỗi lần chạy dùng thêm vài đơn chờ của DB thử.
+   - Ngày trong `do-api.sh` tính theo hôm nay → chỉ so được với mốc khi đo **cùng ngày sinh dữ liệu**; đo ngày khác thì dựng lại DB thử. DB thử chỉ có khoảng 110 đơn chờ, mỗi lần chạy dùng 12 → đo được khoảng 7 lần rồi phải dựng lại.
+4. Đối soát: `03-Web-Admin/tests/du-lieu-mau/doi-soat-kho.sql` (phải KHỚP) và `doi-soat-bao-cao.sql -v Ngay=...` so với `GET bao-cao/doanh-thu` cùng ngày.
 5. Xong thì xóa bản thử: `DROP DATABASE QuanCaPheDB_Bench`.
