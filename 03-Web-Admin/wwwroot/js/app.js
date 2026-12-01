@@ -151,6 +151,15 @@ window.appHelpers = {
         if (!el) return;
         var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    },
+
+    /**
+     * Đưa focus về phần tử khi focus đã rơi ra ngoài nó (ví dụ nút vừa bấm bị khóa lúc đang lưu → focus về body).
+     * Focus còn nằm trong phần tử (người dùng đang ở một ô nhập) thì giữ nguyên.
+     * @param {HTMLElement} el Phần tử cần giữ focus bên trong
+     */
+    focusIfOutside: function (el) {
+        if (el && !el.contains(document.activeElement)) el.focus();
     }
 };
 

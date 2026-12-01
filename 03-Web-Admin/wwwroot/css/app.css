@@ -4397,6 +4397,23 @@ fieldset.field {
     }
 }
 
+/* Lịch sử kho: ghi chú dài (≤ 255 ký tự) xuống dòng trong cột thay vì kéo bảng cuộn ngang rất xa */
+.stock-history-table td.history-note {
+    white-space: normal;
+    max-width: 320px;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 1001px) {
+    .stock-history-table td.history-note {
+        min-width: 160px;
+    }
+}
+
+.stock-history-table .stock-sub {
+    overflow-wrap: anywhere;
+}
+
 @media (max-width: 1000px) {
     .table-wrap .inventory-table {
         min-width: 0;
@@ -4447,6 +4464,12 @@ fieldset.field {
 
     .stock-history-table .stock-sub {
         display: block;
+    }
+
+    /* Nhãn loại dài ("Tiêu hao theo đơn") xuống dòng để bảng vừa 375px, không cuộn ngang */
+    .stock-history-table .badge {
+        white-space: normal;
+        text-align: center;
     }
 
     .inventory-table th,
