@@ -1,4 +1,6 @@
-﻿<div class="coffee-modal-overlay"
+﻿@implements IAsyncDisposable
+
+<div class="coffee-modal-overlay"
      @onclick="CloseFromBackdrop">
 
     @* Chốt giữ focus: Tab / Shift+Tab ra khỏi hộp thì quay lại khung hộp (focus không lọt ra trang phía sau lớp nền tối,
@@ -82,9 +84,10 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && FocusWindow)
+        if (firstRender)
         {
-            await windowRef.FocusAsync();
+            await CallJs("appHelpers.rememberFocus");   // thường là nút đã mở hộp — trả focus về đó khi đóng
+            if (FocusWindow) await windowRef.FocusAsync();
         }
 
         if (refocusAfterBusy)
@@ -95,15 +98,26 @@
     }
 
     /// <summary>Đưa focus về khung hộp nếu focus đang ở ngoài (Escape đóng được, Tab đi tiếp trong hộp).</summary>
-    private async Task KeepFocusInDialog()
+    private Task KeepFocusInDialog() => CallJs("appHelpers.focusIfOutside", windowRef);
+
+    /// <summary>
+    /// Hộp đóng: trả focus về nút đã mở hộp (bàn phím không phải Tab lại từ đầu trang). JS chỉ làm khi focus đang rơi về
+    /// &lt;body&gt; và nút còn bấm được — trang tự đưa focus đi chỗ khác sau khi đóng hộp thì giữ nguyên.
+    /// </summary>
+    public async ValueTask DisposeAsync() => await CallJs("appHelpers.restoreFocus");
+
+    /// <summary>Gọi hàm focus trong app.js; lỗi JS không quan trọng (hộp vừa bị gỡ, app.js cũ) — chỉ mất bước đưa focus.</summary>
+    private async Task CallJs(string fn, params object?[] args)
     {
         try
         {
-            await JS.InvokeVoidAsync("appHelpers.focusIfOutside", windowRef);
+            await JS.InvokeVoidAsync(fn, args);
         }
         catch (JSException)
         {
-            // Không quan trọng: hộp vừa bị gỡ hoặc trình duyệt còn app.js cũ — chỉ mất bước đưa focus về
+        }
+        catch (JSDisconnectedException)
+        {
         }
     }
 

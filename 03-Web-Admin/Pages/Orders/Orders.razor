@@ -46,7 +46,7 @@
                             title="@(selectedOrder switch
                                    {
                                        null => "Chọn một đơn để sửa",
-                                       { CoTheSua: false } => "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha",
+                                       { CoTheSua: false } => "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị",
                                        _ => "Sửa món trong đơn đang chọn"
                                    })"
                             @onclick="OpenEditOrder">

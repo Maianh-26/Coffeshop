@@ -160,6 +160,27 @@ window.appHelpers = {
      */
     focusIfOutside: function (el) {
         if (el && !el.contains(document.activeElement)) el.focus();
+    },
+
+    /**
+     * Nhớ phần tử đang có focus ngay trước khi mở hộp thoại (thường là nút đã mở hộp).
+     * Chỉ nhớ MỘT phần tử: web không mở hộp lồng trong hộp — nếu sau này có thì đổi sang ngăn xếp.
+     */
+    rememberFocus: function () {
+        window.appHelpers._focusBeforeDialog = document.activeElement;
+    },
+
+    /**
+     * Sau khi hộp thoại đóng: trả focus về phần tử đã nhớ nếu nó còn trên trang và bấm được, và chưa có gì khác nhận focus
+     * (trang tự đưa focus đi chỗ khác thì giữ nguyên). Chạy sau khi DOM cập nhật xong nên dùng setTimeout.
+     */
+    restoreFocus: function () {
+        var el = window.appHelpers._focusBeforeDialog;
+        window.appHelpers._focusBeforeDialog = null;
+        setTimeout(function () {
+            var lost = !document.activeElement || document.activeElement === document.body;
+            if (el && el.isConnected && !el.disabled && lost) el.focus();
+        }, 0);
     }
 };
 

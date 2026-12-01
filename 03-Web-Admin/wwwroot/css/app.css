@@ -3056,12 +3056,15 @@ fieldset.field {
     white-space: normal;   /* cột hẹp (điện thoại): chữ xuống dòng thay vì làm bảng tràn ngang */
 }
 
-/* Điện thoại: mỗi dòng công thức thành 2 hàng (nguyên liệu | định lượng · đơn vị · xóa), không tràn ngang hộp thoại */
 @media (max-width: 480px) {
     .size-block.is-on {
         padding: 8px;
     }
+}
 
+/* Màn hẹp (≤700px, hộp thoại không đủ rộng cho bảng 650px): mỗi dòng công thức thành 2 hàng
+   (nguyên liệu | định lượng · đơn vị · xóa) — không phải kéo ngang mới thấy cột Đơn vị / nút Xóa dòng (7.4) */
+@media (max-width: 700px) {
     .recipe-table thead {
         display: none;
     }
@@ -3070,9 +3073,10 @@ fieldset.field {
         min-width: 0;
     }
 
+    /* Cột đơn vị rộng cố định → ô định lượng thẳng hàng giữa các dòng ("gram" / "ml") */
     .recipe-table tbody tr {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) 3.5em auto;
         align-items: center;
         gap: 4px 8px;
         padding: 6px 0;
@@ -3093,6 +3097,11 @@ fieldset.field {
     .recipe-table input {
         width: 100%;
         min-width: 0;
+    }
+
+    /* Hộp Công thức chỉ xem (không có ô nhập, không có nút xóa): số và đơn vị đứng liền nhau dưới tên nguyên liệu */
+    .recipe-view .recipe-table tbody tr {
+        grid-template-columns: auto minmax(0, 1fr);
     }
 }
 
@@ -3433,7 +3442,7 @@ fieldset.field {
 }
 
 .orders-page .pay-box {
-    margin: 14px 0 0;
+    margin: 0;   /* khoảng cách trên đã có ở .order-action-group (giữ vị trí khối, chỉ bớt khoảng trống — 7.3, phương án C) */
     padding: 14px;
     border: 1px solid var(--line-strong);
     border-left: 4px solid var(--warning);

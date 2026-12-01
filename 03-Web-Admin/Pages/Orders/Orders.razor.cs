@@ -772,7 +772,7 @@ public partial class Orders : IDisposable
             if (order.DaHuy) return $"Đơn #{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
 
             var reasons = new List<string>(2);
-            if (!order.CoTheSua) reasons.Add("chỉ sửa được đơn chưa thanh toán và chưa bắt đầu pha");
+            if (!order.CoTheSua) reasons.Add("chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị");
             if (isAdmin && !CoTheHuy) reasons.Add("đơn đã phục vụ thì không hủy được");
             return reasons.Count == 0 ? null : $"Đơn #{order.MaDonHang}: {string.Join("; ", reasons)}.";
         }
