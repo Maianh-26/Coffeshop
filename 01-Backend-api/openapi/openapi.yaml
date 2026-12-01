@@ -926,13 +926,15 @@ paths:
   /bao-cao/doanh-thu:
     get:
       tags: [Báo cáo]
-      summary: Doanh thu — chỉ tính đơn PAID, theo giờ thu tiền
+      summary: Doanh thu — tiền đã thu theo giờ thu tiền, trừ tiền hoàn theo giờ hoàn
       description: |
         Mỗi số liệu lọc theo mốc thời gian riêng (`tuNgay` so sánh `>=`, `denNgay` so sánh `<=`):
-        - `doanhThu`, `soDonDaThanhToan`, `giaTriDonTrungBinh`, `theoPhuongThuc`, `theoNgay` → **`thoiGianThanhToan`** của đơn PAID
-          (đơn tạo 23:50, thu tiền 00:10 hôm sau → tính vào hôm sau).
-        - `tongSoDon`, `soDonChoThanhToan`, `soDonHuy` → `thoiGianTao`.
-        - `soDonHoanTien` → `gioHoanTien`.
+        - "Đơn đã thu" = đơn có **`thoiGianThanhToan`** trong khoảng, gồm cả đơn sau đó bị hủy hoàn tiền (chủ quán Q7, P17):
+          số của ngày đã thu không đổi về sau. Đơn tạo 23:50, thu tiền 00:10 hôm sau → tính vào hôm sau.
+          `soDonDaThanhToan`, `giaTriDonTrungBinh`, `theoPhuongThuc`, `theoNgay` tính trên các đơn này (tiền đã thu, không âm).
+        - `tienHoan`, `soDonHoanTien` → **`gioHoanTien`** (tiền hoàn trừ vào ngày hoàn).
+        - `doanhThu` = Σ tiền đơn đã thu − `tienHoan` (doanh thu thuần; có thể âm nếu khoảng chỉ có ngày hoàn).
+        - `tongSoDon`, `soDonChoThanhToan`, `soDonHuy` → `thoiGianTao` (không có cột giờ hủy — P18).
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BaoCaoDoanhThu' } } } }
@@ -941,7 +943,7 @@ paths:
   /bao-cao/mon-ban-chay:
     get:
       tags: [Báo cáo]
-      summary: Món bán chạy — đơn PAID, lọc theo giờ thu tiền
+      summary: Món bán chạy — đơn đã thu (kể cả đơn sau đó hoàn tiền), lọc theo giờ thu tiền
       parameters:
         - $ref: '#/components/parameters/TuNgay'
         - $ref: '#/components/parameters/DenNgay'
@@ -966,7 +968,7 @@ paths:
   /bao-cao/topping-ban-chay:
     get:
       tags: [Báo cáo]
-      summary: Topping bán chạy — đơn PAID, lọc theo giờ thu tiền
+      summary: Topping bán chạy — đơn đã thu (kể cả đơn sau đó hoàn tiền), lọc theo giờ thu tiền
       description: '`soLuong` = tổng số ly có gọi topping; `doanhThu` = Σ donGiaTopping × số ly. Gom theo mã topping, `tenTopping` là tên hiện tại.'
       parameters:
         - $ref: '#/components/parameters/TuNgay'
@@ -985,7 +987,7 @@ paths:
   /bao-cao/gio-cao-diem:
     get:
       tags: [Báo cáo]
-      summary: Số đơn & doanh thu theo 24 giờ (giờ thu tiền) — xếp ca
+      summary: Số đơn & tiền đã thu theo 24 giờ (giờ thu tiền, kể cả đơn sau đó hoàn tiền) — xếp ca
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200':
@@ -999,7 +1001,7 @@ paths:
                   properties:
                     gio: { type: integer, minimum: 0, maximum: 23 }
                     soDon: { type: integer }
-                    doanhThu: { type: number }
+                    doanhThu: { type: number, description: 'Tiền đã thu trong khung giờ (chưa trừ hoàn tiền)' }
 
 # ================================================================== COMPONENTS
 components:
@@ -1419,9 +1421,10 @@ components:
         soDonChoThanhToan: { type: integer }
         soDonHuy: { type: integer }
         soDonHoanTien: { type: integer }
-        doanhThu: { type: number }
-        giaTriDonTrungBinh: { type: number }
-        theoPhuongThuc: { type: object, additionalProperties: { type: number }, example: { CASH: 250000, QR_TRANSFER: 120000 } }
+        doanhThu: { type: number, description: 'Doanh thu thuần = Σ tiền đơn đã thu (theo giờ thu) − tienHoan' }
+        tienHoan: { type: number, description: 'Σ tổng tiền các đơn hoàn tiền có gioHoanTien trong khoảng' }
+        giaTriDonTrungBinh: { type: number, description: 'Σ tiền đơn đã thu / soDonDaThanhToan' }
+        theoPhuongThuc: { type: object, description: 'Tiền đã thu theo hình thức (chưa trừ hoàn tiền)', additionalProperties: { type: number }, example: { CASH: 250000, QR_TRANSFER: 120000 } }
         theoNgay:
           type: array
           items:
@@ -1429,4 +1432,4 @@ components:
             properties:
               ngay: { type: string, format: date }
               soDon: { type: integer }
-              doanhThu: { type: number }
+              doanhThu: { type: number, description: 'Tiền đã thu trong ngày theo giờ thu (chưa trừ hoàn tiền)' }

@@ -337,9 +337,10 @@ public class HuyDonRequest
 
 // ================================================================== BÁO CÁO
 public record DoanhThuNgayDto(DateOnly Ngay, int SoDon, decimal DoanhThu);
+/// <summary>DoanhThu = tiền đơn đã thu (theo giờ thu) − TienHoan (theo giờ hoàn) — chủ quán Q7, P16.</summary>
 public record BaoCaoDoanhThuDto(
     DateTime? TuNgay, DateTime? DenNgay, int TongSoDon, int SoDonDaThanhToan, int SoDonChoThanhToan, int SoDonHuy,
-    int SoDonHoanTien, decimal DoanhThu, decimal GiaTriDonTrungBinh,
+    int SoDonHoanTien, decimal DoanhThu, decimal TienHoan, decimal GiaTriDonTrungBinh,
     Dictionary<string, decimal> TheoPhuongThuc, IReadOnlyList<DoanhThuNgayDto> TheoNgay);
 
 /// <summary>DoanhThu = tiền món (không gồm topping); TongDoanhThu = DoanhThu + DoanhThuTopping.</summary>
