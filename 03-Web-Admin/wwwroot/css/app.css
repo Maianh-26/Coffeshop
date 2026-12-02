@@ -127,6 +127,7 @@ a {
     min-height: 0;
     padding: 0;
     vertical-align: baseline;
+    color: var(--coffee-700);
 }
 
     /* Bootstrap chặn chuột trên nút bị khóa → giữ lại để thấy chú thích (title) lý do bị khóa */
@@ -172,10 +173,6 @@ a {
         color: var(--info);
     }
 
-.btn-link {
-    color: var(--coffee-700);
-}
-
     .btn-link:hover {
         color: var(--coffee-800);
     }
@@ -202,11 +199,11 @@ a {
     height: 100dvh;
     position: sticky;
     top: 0;
-    /* padding-top 14px + logo 48px → tâm logo (38px) thẳng tâm thanh tiêu đề cao 76px */
     padding: 14px 14px 18px;
     background: var(--coffee-100);
     z-index: 30;
     overflow-y: auto;
+    border-right: 1px solid var(--coffee-200);
 }
 
 .brand {
@@ -234,16 +231,19 @@ a {
 
 .sidebar nav {
     display: grid;
-    gap: 14px;
+    gap: 4px;
 }
 
 .nav-item {
     display: flex;
     align-items: center;
     gap: 13px;
-    min-height: 49px;
-    padding: 13px 14px;
-    border-radius: var(--r-sm);
+    min-height: 44px;
+    padding: 11px 14px;
+    border-radius: var(--r-md);
+    color: var(--ink-soft);
+    font-weight: 500;
+    transition: background-color var(--ease), color var(--ease);
 }
 
     .nav-item .bi {
@@ -263,6 +263,7 @@ a {
 
     .nav-item:hover:not(.active) {
         background: var(--coffee-200);
+        color: var(--ink);
     }
 
 .main-area {
@@ -278,12 +279,17 @@ a {
     gap: 15px;
     padding: 0 30px;
     background: var(--surface-warm);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    border-bottom: 1px solid var(--line);
 }
 
     .header h1 {
         margin: 0;
         font-size: 28px;
         outline: none;
+        font-weight: 700;
     }
 
 .account {
@@ -300,6 +306,13 @@ a {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: var(--r-md);
+        font-size: var(--fs-sm);
+        transition: background-color var(--ease);
     }
 
 .page-content {
@@ -327,6 +340,7 @@ a {
     .panel h2 {
         margin: 0 0 15px;
         font-size: 17px;
+        font-weight: 700;
     }
 
 /* Ô nhập liệu */
@@ -342,6 +356,7 @@ textarea {
     border-radius: var(--r-sm);
     background: white;
     color: var(--ink-soft);
+    border-color: var(--line-strong);
 }
 
     input:focus,
@@ -432,11 +447,15 @@ textarea {
 .stat-card p {
     margin: 0 0 8px;
     font-size: 13px;
+    color: var(--ink-soft);
+    font-weight: 500;
 }
 
 .stat-card strong {
     display: block;
     font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
 }
 
 .stat-card small {
@@ -518,8 +537,10 @@ td {
 }
 
 th {
-    background: var(--coffee-50);
     font-size: 12px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    background: var(--coffee-50);
 }
 
 tfoot td {
@@ -554,6 +575,8 @@ tfoot td {
     height: 55px;
     margin-bottom: 20px;
     border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    scrollbar-width: none;
 }
 
 .tab {
@@ -566,6 +589,10 @@ tfoot td {
     background: transparent;
     color: var(--muted);
     font-size: 15px;
+    font-weight: 500;
+    transition: color var(--ease), border-color var(--ease);
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
     .tab.active {
@@ -599,6 +626,7 @@ tfoot td {
     .search-field input {
         width: 100%;
         padding-left: 42px;
+        text-overflow: ellipsis;
     }
 
 .filter-row select {
@@ -625,7 +653,7 @@ tfoot td {
 }
 
     .selectable:hover {
-        background: var(--page);
+        background: var(--surface-warm);
     }
 
 .selected,
@@ -649,10 +677,15 @@ tfoot td {
 }
 
 .badge {
-    display: inline-block;
-    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
     border-radius: var(--r-pill);
-    font-size: 12px;
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
 }
 
 .green {
@@ -710,15 +743,16 @@ tfoot td {
 }
 
     .field label {
-        font-size: 12px;
         font-weight: 600;
+        font-size: var(--fs-sm);
+        color: var(--ink-soft);
     }
 
     .field input,
     .field select,
     .field textarea {
         width: 100%;
-        font-size: 12px;
+        font-size: var(--fs-md);
     }
 
 .image-preview {
@@ -775,6 +809,7 @@ tfoot td {
     border-radius: var(--r-md);
     background: white;
     color: var(--coffee-600);
+    text-align: center;
 }
 
     .placeholder-page .bi {
@@ -794,15 +829,18 @@ tfoot td {
     z-index: 2000;
     padding: 15px;
     background: var(--warning-bg);
+    color: var(--warning);
+    font-weight: 500;
+    box-shadow: 0 -4px 16px rgba(43, 33, 28, 0.12);
 }
 
 /* Giao diện đăng nhập */
 
 .auth-shell {
     display: grid;
-    grid-template-columns: 42% 58%;
     min-height: 100dvh;
     background: var(--surface-warm);
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
 }
 
 .auth-brand {
@@ -839,18 +877,19 @@ tfoot td {
 }
 
 .auth-card {
-    width: 500px;
-    max-width: 100%;
     padding: 38px 40px;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
     background: white;
+    width: 100%;
+    max-width: 500px;
 }
 
     .auth-card h1 {
         font-size: 32px;
         margin: 0 0 24px;
         outline: none;
+        font-weight: 700;
     }
 
 .auth-card .field label {
@@ -873,7 +912,9 @@ tfoot td {
     .password-field button {
         position: absolute;
         right: 13px;
-        top: 15px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--coffee-600);
     }
 
 .auth-submit {
@@ -1087,8 +1128,10 @@ tfoot td {
     flex-direction: column;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: var(--r-lg);
     overflow: hidden;
+    border-color: var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
 }
 
 /* Tiêu đề và nút đóng */
@@ -1105,8 +1148,8 @@ tfoot td {
     .coffee-modal-header h2 {
         margin: 0;
         color: var(--ink);
-        font-size: 23px;
         font-weight: 700;
+        font-size: 20px;
     }
 
 /* Nội dung cuộn bên trong cửa sổ */
@@ -1214,6 +1257,7 @@ tfoot td {
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     background: white;
+    scroll-margin-top: 84px;
 }
 
 @media (max-width: 1000px) {
@@ -1386,12 +1430,6 @@ h4 {
     outline: none;
 }
 
-input,
-select,
-textarea {
-    border-color: var(--line-strong);
-}
-
     input:disabled,
     select:disabled,
     textarea:disabled {
@@ -1399,17 +1437,6 @@ textarea {
         color: var(--muted);
         cursor: not-allowed;
     }
-
-.field input,
-.field select,
-.field textarea {
-    font-size: var(--fs-md);
-}
-
-.field label {
-    font-size: var(--fs-sm);
-    color: var(--ink-soft);
-}
 
 .invalid,
 .invalid:hover {
@@ -1422,57 +1449,14 @@ textarea {
     display: none;
 }
 
-.header {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    border-bottom: 1px solid var(--line);
-}
-
-    .header h1 {
-        font-weight: 700;
-    }
-
 @media (min-width: 901px) {
     .header h1 {
         font-size: 24px;
     }
 }
 
-.account a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 10px;
-    border-radius: var(--r-md);
-    font-size: var(--fs-sm);
-    transition: background-color var(--ease);
-}
-
     .account a:hover {
         background: var(--coffee-50);
-    }
-
-.sidebar {
-    border-right: 1px solid var(--coffee-200);
-}
-
-    .sidebar nav {
-        gap: 4px;
-    }
-
-.nav-item {
-    min-height: 44px;
-    padding: 11px 14px;
-    border-radius: var(--r-md);
-    color: var(--ink-soft);
-    font-weight: 500;
-    transition: background-color var(--ease), color var(--ease);
-}
-
-    .nav-item:hover:not(.active) {
-        background: var(--coffee-200);
-        color: var(--ink);
     }
 
 /* Khung nội dung */
@@ -1482,37 +1466,10 @@ textarea {
     border-radius: var(--r-lg);
 }
 
-    .panel h2 {
-        font-weight: 700;
-    }
-
-.stat-card p {
-    color: var(--ink-soft);
-    font-weight: 500;
-}
-
-.stat-card strong {
-    font-weight: 700;
-    color: var(--ink);
-}
-
-/* Tab */
-.tab {
-    font-weight: 500;
-    transition: color var(--ease), border-color var(--ease);
-}
-
     .tab:hover:not(.active) {
         color: var(--ink);
         border-bottom-color: var(--coffee-200);
     }
-
-/* Bảng */
-th {
-    color: var(--ink-soft);
-    font-weight: 600;
-    background: var(--coffee-50);
-}
 
     th:first-child {
         border-top-left-radius: var(--r-md);
@@ -1524,55 +1481,6 @@ th {
 
 tbody tr {
     transition: background-color var(--ease);
-}
-
-.selectable:hover {
-    background: var(--surface-warm);
-}
-
-.selected,
-.selected:hover {
-    background: var(--surface-muted);
-}
-
-/* Huy hiệu trạng thái */
-.badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: var(--r-pill);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    line-height: 1.4;
-    white-space: nowrap;
-}
-
-/* Hộp thoại */
-.coffee-modal-window {
-    border-color: var(--line);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-lg);
-}
-
-.coffee-modal-header h2 {
-    font-size: 20px;
-}
-
-/* Đăng nhập */
-.auth-card {
-    /* Thẻ phẳng, chỉ viền + bóng rất nhẹ — hợp với panel logo nền đặc bên trái */
-}
-
-    .auth-card h1 {
-        font-weight: 700;
-    }
-
-/* Lỗi hệ thống của Blazor */
-#blazor-error-ui {
-    color: var(--warning);
-    font-weight: 500;
-    box-shadow: 0 -4px 16px rgba(43, 33, 28, 0.12);
 }
 
 /* Màn hình nhỏ */
@@ -1606,16 +1514,6 @@ tbody tr {
    SỬA LỖI SAU REVIEW (ui-ux-reviewer / code-reviewer)
    ========================================================== */
 
-/* Đăng nhập: cột lưới không bị thẻ 500px kéo giãn → hết tràn ngang ở máy tính bảng/điện thoại */
-.auth-shell {
-    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
-}
-
-.auth-card {
-    width: 100%;
-    max-width: 500px;
-}
-
 /* Edge tự chèn nút "hiện mật khẩu" (mắt đen) và nút xóa vào ô nhập → trùng với nút mắt nâu của app.
    Ẩn đi để mọi ô mật khẩu chỉ còn một nút ẩn/hiện. */
 input::-ms-reveal,
@@ -1631,18 +1529,6 @@ input:-webkit-autofill:focus {
     -webkit-text-fill-color: var(--ink);
     caret-color: var(--ink);
     transition: background-color 600000s 0s, color 600000s 0s;
-}
-
-/* Nút ẩn/hiện mật khẩu luôn nằm giữa ô theo chiều dọc, kể cả khi vùng bấm được nới lên 44px */
-.password-field button {
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--coffee-600);
-}
-
-/* Khi tự cuộn tới khung chi tiết, chừa chỗ cho header đang dính trên đầu trang */
-.detail-panel {
-    scroll-margin-top: 84px;
 }
 
 /* Tiêu đề khung chi tiết: huy hiệu được xuống dòng, nút đóng không bị đẩy ra ngoài */
@@ -1664,20 +1550,9 @@ input:-webkit-autofill:focus {
     margin: 16px 0 0;
 }
 
-/* Tab: không xuống dòng, cuộn ngang khi chật */
-.tabs {
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
     .tabs::-webkit-scrollbar {
         display: none;
     }
-
-.tab {
-    flex-shrink: 0;
-    white-space: nowrap;
-}
 
 /* Đơn hàng: khi mở khung chi tiết bên cạnh, ẩn cột phụ Thời gian tạo (đã có trong khung chi tiết)
    để Tổng tiền / Số nhận món / Thanh toán / Trạng thái không bị đẩy khuất */
@@ -1902,11 +1777,6 @@ html {
 /* ==========================================================
    SỬA LỖI SAU REVIEW: phân quyền nhân viên
    ========================================================== */
-
-/* Trang thông báo (không có quyền / không tìm thấy): căn giữa cả đoạn mô tả */
-.placeholder-page {
-    text-align: center;
-}
 
 /* Máy tính bảng: ẩn cột phụ của bảng đơn hàng (Thời gian tạo) để thấy Số nhận món / Thanh toán / Trạng thái */
 @media (max-width: 1000px) {
@@ -2406,9 +2276,12 @@ fieldset.field {
 
 .new-mark {
     margin-left: 6px;
-    color: var(--coffee-700);
     font-size: var(--fs-xs);
     font-weight: 700;
+    padding: 1px 6px;
+    border-radius: var(--r-sm);
+    color: var(--surface);
+    background: var(--orange);
 }
 
 .page-of {
@@ -2772,13 +2645,6 @@ fieldset.field {
     box-shadow: inset 4px 0 0 var(--orange);
 }
 
-.new-mark {
-    padding: 1px 6px;
-    border-radius: var(--r-sm);
-    color: var(--surface);
-    background: var(--orange);
-}
-
 /* Thanh tiến trình (chỉ để xem, không bấm được): mỗi bước là một vạch màu phía trên chữ, không khung / không nền
    (khung viền trông như nút — sổ 30/11). Bước đã xong vạch xanh lá, bước hiện tại vạch + chữ màu của trạng thái */
 .orders-page .serving-steps li {
@@ -2989,11 +2855,6 @@ fieldset.field {
     white-space: nowrap;
 }
 
-/* Placeholder dài của ô tìm kiếm: hiện "…" thay vì cắt ngang chữ trên màn hình hẹp */
-.search-field input {
-    text-overflow: ellipsis;
-}
-
 /* Điện thoại: chip "Mới" nằm dưới mã đơn (không đứng cạnh) để cột Mã đơn không phình ra,
    tránh ép nhãn trạng thái ("Chờ phục vụ", "Chưa thu") xuống 2 dòng */
 @media (max-width: 650px) {
@@ -3022,6 +2883,7 @@ fieldset.field {
     font: inherit;
     text-align: inherit;
     cursor: pointer;
+    white-space: nowrap;
 }
 
     .sort-button:hover {
@@ -3144,11 +3006,6 @@ fieldset.field {
     .choice-picker-option {
         min-height: 44px;
     }
-}
-
-/* Tiêu đề cột không xuống dòng ("Mã đơn" thành 2 dòng trên điện thoại) */
-.sort-button {
-    white-space: nowrap;
 }
 
 /* Nút sắp xếp tổng tiền phụ: chỉ hiện trên điện thoại (cột Tổng tiền bị ẩn ở ≤650px) */
