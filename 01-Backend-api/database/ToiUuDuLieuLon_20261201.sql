@@ -96,8 +96,8 @@ GO
 
 -- Dọn bản 01/12 đầu tiên (commit f3c3625): 2 view NỐI bảng (món, topping) làm mỗi lần thu tiền có lúc quét cả ChiTietDonHang
 -- (7–30 s, kể cả khi thêm gợi ý LOOP JOIN — SQL Server ước lượng sai khi cập nhật view có nối bảng với mã đơn mới). Chủ dự án chọn
--- bỏ (Q-10 = B). CSDL đã chạy bản đó còn gợi ý LOOP JOIN trong sp_ThanhToan: vô hại khi không còn view nối bảng; muốn về đúng bản
--- gốc thì chạy lại TruKhoLucPha_20261130.sql.
+-- bỏ (Q-10 = B). CSDL đã chạy bản đó còn gợi ý LOOP JOIN trong sp_ThanhToan: vô hại khi không còn view nối bảng; bản hiện hành
+-- của sp_ThanhToan nằm ở TongHopBanChay_20261202.sql (chạy script đó là thay luôn bản có gợi ý).
 DROP VIEW IF EXISTS dbo.vw_BC_MonNgay;
 DROP VIEW IF EXISTS dbo.vw_BC_ToppingNgay;
 GO

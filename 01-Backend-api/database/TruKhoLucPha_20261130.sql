@@ -17,6 +17,9 @@
 --   3. Kiểm tra thủ tục tạo với QUOTED_IDENTIFIER ON.
 --   4. (5C.7 / P6) Thêm CHECK (SoLuongTon >= 0). Nếu đang có nguyên liệu tồn âm: liệt kê, KHÔNG thêm ràng buộc —
 --      nhập kho bù ở trang Kho rồi chạy lại script này.
+--
+-- CẢNH BÁO (02/12/2026): sp_ThanhToan ở đây là bản CŨ, không cộng dồn bảng tổng hợp món / topping bán chạy. CSDL đã chạy
+-- TongHopBanChay_20261202.sql mà chạy lại script này thì PHẢI chạy lại TongHopBanChay_20261202.sql ngay sau đó.
 -- ============================================================================
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;
@@ -199,4 +202,7 @@ ELSE
     PRINT N'  CK_NguyenLieu_SoLuongTon đã có';
 GO
 SET NOEXEC OFF;
+GO
+IF OBJECT_ID('BC_MonNgay') IS NOT NULL
+    PRINT N'CẢNH BÁO: sp_ThanhToan vừa về bản không cộng dồn bảng tổng hợp món / topping → chạy lại TongHopBanChay_20261202.sql ngay.';
 GO

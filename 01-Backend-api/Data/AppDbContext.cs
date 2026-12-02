@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CongThucMon> CongThucMons => Set<CongThucMon>();
     public DbSet<LichSuKho> LichSuKhos => Set<LichSuKho>();
     public DbSet<BcDoanhThuGio> BcDoanhThuGios => Set<BcDoanhThuGio>();
+    public DbSet<BcMonNgay> BcMonNgays => Set<BcMonNgay>();
+    public DbSet<BcToppingNgay> BcToppingNgays => Set<BcToppingNgay>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -137,6 +139,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Ngay).HasColumnType("date");
             e.Property(x => x.PhuongThucThanhToan).HasMaxLength(20).IsUnicode(false);
             e.Property(x => x.TongTien).HasColumnType("decimal(38,0)");
+        });
+
+        // Bảng tổng hợp món / topping theo ngày thu tiền: chỉ sp_ThanhToan ghi, API chỉ đọc (BaoCaoController)
+        b.Entity<BcMonNgay>(e =>
+        {
+            e.ToTable("BC_MonNgay").HasKey(x => new { x.Ngay, x.MaTenMon });
+            e.Property(x => x.Ngay).HasColumnType("date");
+            e.Property(x => x.DoanhThu).HasColumnType("decimal(18,0)");
+            e.Property(x => x.TienTopping).HasColumnType("decimal(18,0)");
+        });
+        b.Entity<BcToppingNgay>(e =>
+        {
+            e.ToTable("BC_ToppingNgay").HasKey(x => new { x.Ngay, x.MaTopping });
+            e.Property(x => x.Ngay).HasColumnType("date");
+            e.Property(x => x.DoanhThu).HasColumnType("decimal(18,0)");
         });
     }
 }

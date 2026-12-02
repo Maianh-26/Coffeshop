@@ -247,8 +247,28 @@ GO
 CREATE UNIQUE CLUSTERED INDEX CX_vw_BC_DoanhThuGio ON dbo.vw_BC_DoanhThuGio (Ngay, Gio, PhuongThucThanhToan);
 GO
 
+-- Món / topping bán chạy theo NGÀY THU TIỀN (TongHopBanChay_20261202.sql): sp_ThanhToan cộng dồn đơn vừa thu trong cùng transaction.
+-- Không dùng indexed view vì view nối ChiTietDonHang làm thu tiền chậm thất thường. Lệch thì chạy lại script vá để dựng lại.
+CREATE TABLE BC_MonNgay (
+    Ngay DATE NOT NULL,
+    MaTenMon INT NOT NULL,
+    SoLuong INT NOT NULL,
+    DoanhThu DECIMAL(18, 0) NOT NULL,      -- Σ đơn giá bán × số lượng
+    TienTopping DECIMAL(18, 0) NOT NULL,   -- Σ giá topping của ly × số lượng
+    CONSTRAINT PK_BC_MonNgay PRIMARY KEY (Ngay, MaTenMon)
+);
+CREATE TABLE BC_ToppingNgay (
+    Ngay DATE NOT NULL,
+    MaTopping INT NOT NULL,
+    SoLuong INT NOT NULL,                  -- số ly có gọi topping
+    DoanhThu DECIMAL(18, 0) NOT NULL,      -- Σ giá topping × số ly
+    CONSTRAINT PK_BC_ToppingNgay PRIMARY KEY (Ngay, MaTopping)
+);
+GO
+
 -- ----------------------------------------------------------------------------
--- THU TIỀN: chuyển PAID, ghi hình thức + giờ + người thu tiền. KHÔNG trừ kho (chủ quán Q3: kho trừ lúc bắt đầu pha).
+-- THU TIỀN: chuyển PAID, ghi hình thức + giờ + người thu tiền, cộng dồn BC_MonNgay / BC_ToppingNgay.
+-- KHÔNG trừ kho (chủ quán Q3: kho trừ lúc bắt đầu pha).
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_ThanhToan
     @MaDonHang INT,
@@ -260,6 +280,9 @@ BEGIN
     SET XACT_ABORT ON;   -- lỗi / client hủy giữa chừng → tự rollback, không giữ khóa dòng
     -- Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ SQL
     DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
+    DECLARE @Ngay DATE = CAST(@Now AS DATE);
+
+    BEGIN TRANSACTION;
 
     -- Chuyển PAID CÓ ĐIỀU KIỆN (chỉ đơn còn PENDING) trong một câu: hai lần thu cùng lúc → lần sau chờ khóa dòng
     -- của lần trước rồi thấy đơn đã PAID → 0 dòng → báo lỗi, không ghi đè hình thức thanh toán.
@@ -271,7 +294,43 @@ BEGIN
     WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
 
     IF @@ROWCOUNT = 0
-        THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
+        THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409); XACT_ABORT rollback
+
+    -- Tổng của RIÊNG đơn này (tìm theo IX_ChiTietDonHang_MaDonHang). Khóa chính của biến bảng → cập nhật bảng tổng hợp
+    -- theo thứ tự mã tăng dần ở mọi lần thu → hai lần thu cùng lúc không khóa chéo nhau.
+    DECLARE @Mon TABLE (MaTenMon INT PRIMARY KEY, SoLuong INT, DoanhThu DECIMAL(18, 0), TienTopping DECIMAL(18, 0));
+    INSERT @Mon (MaTenMon, SoLuong, DoanhThu, TienTopping)
+    SELECT cm.MaTenMon, SUM(ct.SoLuong), SUM(ct.DonGiaBan * ct.SoLuong), SUM(ISNULL(tp.Tien, 0) * ct.SoLuong)
+    FROM ChiTietDonHang ct
+    JOIN ChiTietMon cm ON cm.MaChiTietMon = ct.MaChiTietMon
+    OUTER APPLY (SELECT SUM(t.DonGiaTopping) AS Tien FROM ChiTietDonHang_Topping t WHERE t.MaChiTietDon = ct.MaChiTietDon) tp
+    WHERE ct.MaDonHang = @MaDonHang
+    GROUP BY cm.MaTenMon;
+
+    DECLARE @Topping TABLE (MaTopping INT PRIMARY KEY, SoLuong INT, DoanhThu DECIMAL(18, 0));
+    INSERT @Topping (MaTopping, SoLuong, DoanhThu)
+    SELECT t.MaTopping, SUM(ct.SoLuong), SUM(t.DonGiaTopping * ct.SoLuong)
+    FROM ChiTietDonHang ct
+    JOIN ChiTietDonHang_Topping t ON t.MaChiTietDon = ct.MaChiTietDon
+    WHERE ct.MaDonHang = @MaDonHang
+    GROUP BY t.MaTopping;
+
+    -- Tạo dòng còn thiếu của hôm nay (UPDLOCK + HOLDLOCK: hai lần thu cùng món mới chỉ một lần tạo), rồi cộng dồn
+    INSERT BC_MonNgay (Ngay, MaTenMon, SoLuong, DoanhThu, TienTopping)
+    SELECT @Ngay, m.MaTenMon, 0, 0, 0 FROM @Mon m
+    WHERE NOT EXISTS (SELECT 1 FROM BC_MonNgay b WITH (UPDLOCK, HOLDLOCK) WHERE b.Ngay = @Ngay AND b.MaTenMon = m.MaTenMon);
+    UPDATE b
+    SET SoLuong = b.SoLuong + m.SoLuong, DoanhThu = b.DoanhThu + m.DoanhThu, TienTopping = b.TienTopping + m.TienTopping
+    FROM BC_MonNgay b JOIN @Mon m ON b.Ngay = @Ngay AND b.MaTenMon = m.MaTenMon;
+
+    INSERT BC_ToppingNgay (Ngay, MaTopping, SoLuong, DoanhThu)
+    SELECT @Ngay, t.MaTopping, 0, 0 FROM @Topping t
+    WHERE NOT EXISTS (SELECT 1 FROM BC_ToppingNgay b WITH (UPDLOCK, HOLDLOCK) WHERE b.Ngay = @Ngay AND b.MaTopping = t.MaTopping);
+    UPDATE b
+    SET SoLuong = b.SoLuong + t.SoLuong, DoanhThu = b.DoanhThu + t.DoanhThu
+    FROM BC_ToppingNgay b JOIN @Topping t ON b.Ngay = @Ngay AND b.MaTopping = t.MaTopping;
+
+    COMMIT TRANSACTION;
 END;
 GO
 
