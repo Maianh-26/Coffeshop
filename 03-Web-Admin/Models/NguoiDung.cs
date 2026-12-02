@@ -95,6 +95,24 @@ public class NguoiDungForm
     [RequiredWhenNew(ErrorMessage = "Nhập mật khẩu (tối thiểu 6 ký tự).")]
     [StringLength(100, MinimumLength = 6, ErrorMessage = "Mật khẩu từ 6 đến 100 ký tự.")]
     public string? MatKhau { get; set; }
+
+    /// <summary>Gõ lại mật khẩu (chỉ ở web, không gửi backend): gõ nhầm một lần là nhân viên không đăng nhập được (T1).</summary>
+    [KhopMatKhau(ErrorMessage = "Hai ô mật khẩu chưa giống nhau — gõ lại cho khớp.")]
+    public string? NhapLaiMatKhau { get; set; }
+}
+
+/// <summary>
+/// Ô "Nhập lại mật khẩu" phải giống ô Mật khẩu; ô trống và null coi như nhau (sửa tài khoản, để trống = giữ mật khẩu cũ).
+/// Kiểm tra ở mức ô như <see cref="RequiredWhenNewAttribute"/> để lỗi hiện cùng lúc với các ô khác.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KhopMatKhauAttribute : ValidationAttribute
+{
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+        validationContext.ObjectInstance is NguoiDungForm form
+        && !string.Equals(form.MatKhau ?? "", value as string ?? "", StringComparison.Ordinal)
+            ? new ValidationResult(ErrorMessage, validationContext.MemberName is { } member ? [member] : null)
+            : ValidationResult.Success;
 }
 
 /// <summary>

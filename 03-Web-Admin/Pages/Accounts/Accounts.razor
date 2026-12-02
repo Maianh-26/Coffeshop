@@ -118,6 +118,7 @@
         @if (dialog == "form")
         {
             <EditForm Model="model"
+                      Context="formContext"
                       OnValidSubmit="Save">
 
                 <DataAnnotationsValidator />
@@ -167,13 +168,37 @@
 
                     <div class="field">
                         <label class="form-label" for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
-                        <InputText class="form-control" id="a-password"
-                                   type="password"
-                                   @bind-Value="model.MatKhau"
-                                   placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
-                                   title="@(editingSelf ? "Đổi mật khẩu của chính mình: lưu xong phải đăng nhập lại" : null)"
-                                   autocomplete="new-password" />
+                        <div class="input-group">
+                            <InputText class="form-control" id="a-password"
+                                       type="@(showPassword ? "text" : "password")"
+                                       @bind-Value="model.MatKhau"
+                                       @bind-Value:after="() => RecheckConfirm(formContext)"
+                                       placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
+                                       title="@(editingSelf ? "Đổi mật khẩu của chính mình: lưu xong phải đăng nhập lại" : null)"
+                                       autocomplete="new-password" />
+                            @* Hiện / ẩn cả hai ô mật khẩu để chủ quán đọc lại trước khi lưu (T1) *@
+                            @* Nút bật / tắt: nhãn cố định + aria-pressed (trình đọc màn hình: "Hiện mật khẩu, đã nhấn") *@
+                            <button type="button" class="btn btn-outline-secondary pw-toggle"
+                                    aria-pressed="@(showPassword ? "true" : "false")"
+                                    aria-label="Hiện mật khẩu"
+                                    aria-controls="a-password a-password2"
+                                    title="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
+                                    @onclick="() => showPassword = !showPassword">
+                                <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         <ValidationMessage For="@(() => model.MatKhau)" />
+                    </div>
+
+                    <div class="field">
+                        <label class="form-label" for="a-password2">@(editing ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *")</label>
+                        @* Cập nhật theo từng phím: lỗi "chưa giống nhau" mất ngay khi gõ khớp *@
+                        <InputTextLive class="form-control" id="a-password2"
+                                   type="@(showPassword ? "text" : "password")"
+                                   @bind-Value="model.NhapLaiMatKhau"
+                                   placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Gõ lại đúng mật khẩu trên")"
+                                   autocomplete="new-password" />
+                        <ValidationMessage For="@(() => model.NhapLaiMatKhau)" />
                     </div>
 
                 </div>
@@ -252,6 +277,7 @@
     private string dialog = "";
     private bool editing;
     private bool editingLocked;   // đang sửa tài khoản bị khóa → hiện ô Trạng thái để mở khóa
+    private bool showPassword;    // nút con mắt: hiện chữ ở hai ô mật khẩu
     private bool editingSelf;     // đang sửa tài khoản đang đăng nhập → khóa ô Vai trò
     private bool loading;
     private bool saving;
@@ -382,6 +408,7 @@
         error = null;
         message = null;
         model = new NguoiDungForm { VaiTro = Roles.Staff, IsNew = true };
+        showPassword = false;
         dialog = "form";
     }
 
@@ -402,6 +429,7 @@
         };
         editingLocked = !source.TrangThai;
         editingSelf = IsMe(source);
+        showPassword = false;
         dialog = "form";
     }
 
@@ -412,6 +440,16 @@
         error = null;
         message = null;
         dialog = "delete";
+    }
+
+    /// <summary>
+    /// Ô Mật khẩu đổi → kiểm lại ô Nhập lại (lỗi "chưa giống nhau" tự mất / hiện ngay, không chờ bấm Lưu).
+    /// Ô Nhập lại còn trống thì chưa kiểm — tránh báo lỗi khi người dùng chưa kịp gõ ô thứ hai.
+    /// </summary>
+    private void RecheckConfirm(EditContext context)
+    {
+        if (!string.IsNullOrEmpty(model.NhapLaiMatKhau))
+            context.NotifyFieldChanged(context.Field(nameof(NguoiDungForm.NhapLaiMatKhau)));
     }
 
     private void Close()
