@@ -171,6 +171,19 @@ public class LichSuKho
     public NguoiDung? NguoiDung { get; set; }            // Người thực hiện (null: TieuHaoTheoDon do hệ thống ghi)
 }
 
+// ============================================================ BÁO CÁO: indexed view (chỉ đọc, FromSql … WITH (NOEXPAND))
+// Tổng theo NGÀY THU TIỀN do SQL Server tự cập nhật — xem database/ToiUuDuLieuLon_20261201.sql (T3.1), dùng ở BaoCaoController.
+
+/// <summary>vw_BC_DoanhThuGio: số đơn đã thu + tiền theo ngày, giờ, hình thức thanh toán.</summary>
+public class BcDoanhThuGio
+{
+    public DateTime Ngay { get; set; }
+    public int Gio { get; set; }
+    public string? PhuongThucThanhToan { get; set; }
+    public long SoDon { get; set; }
+    public decimal TongTien { get; set; }
+}
+
 // ============================================================ HẰNG SỐ
 public static class VaiTros
 {

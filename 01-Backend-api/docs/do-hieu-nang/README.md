@@ -43,9 +43,82 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 - Báo cáo cả năm, món và topping bán chạy phải cộng gần 1 triệu dòng mỗi lần mở (0,8–1,6 giây). Muốn nhanh hơn thì cần bảng tổng hợp theo ngày, cập nhật khi thanh toán.
 - Trang rất xa (OFFSET lớn) khoảng 0,9 giây; phân trang keyset sẽ xử lý, nhưng đổi hợp đồng API (không nhảy thẳng được tới trang N).
 
+## Đợt 3 — mốc đo theo luật hiện tại (01/12/2026, việc T0.1)
+
+Đợt 23/11 đo trên code trước Module 5 (trừ kho lúc thu tiền). Từ 01/12, DB thử được dựng lại theo schema hiện tại để làm **mốc** cho kế hoạch `03-Web-Admin/docs/ke-hoach-toi-uu-du-lieu-lon.md`.
+
+**Dữ liệu:** bản sao `QuanCaPheDB` (đã có Module 5) + `ToiUuHieuNang_20261123.sql`, **không** có index phụ của `LichSuKho`, RCSI tắt (đúng như DB thật sẽ có khi chạy đủ script chính thức). Sinh 999.708 đơn trong 365 ngày tới lúc chạy theo luật mới: trừ kho lúc bắt đầu pha; 90% thu + phục vụ, 2% thu rồi hủy hoàn tiền (một nửa hoàn sang hôm sau), 5% hủy chưa thu (40% trong số đó đã pha), đơn chờ trong 2 ngày gần nhất. 2.499.333 dòng món, 999.717 dòng topping, khoảng 5,12 triệu dòng lịch sử kho, khoảng 1,4 GB. Sinh mất ~10 phút.
+
+**Đối soát trên DB thử:** `doi-soat-kho.sql` KHỚP; `doi-soat-bao-cao.sql` ngày 30/11 = API từng số (doanh thu thuần 294.403.400 đ, hoàn 6.863.000 đ, 2.524 đơn đã thu, 59 đơn hoàn).
+
+**Kết quả** (ms trung vị của 5 lần, API Release cổng 3100; mốc `ket-qua-moc-20261201.tsv`, sau từng việc `ket-qua-sau-<việc>.tsv`):
+
+| Thao tác | Mốc | Sau T1.1 | Việc xử lý |
+|---|---:|---:|---|
+| Bắt đầu pha (trừ kho) | 426 | **19** | T1.1 (tra `LichSuKho` theo mã đơn) |
+| Hủy đơn chờ phục vụ | 410 | **13** | T1.1 (như trên, trong `HoanKho`) |
+| Nhập kho 1 nguyên liệu | 572 | **110** | T1.1, còn T2.1 (`Mot` tính cả kho) |
+| Kho: danh sách nguyên liệu / 1 nguyên liệu | 617 / 572 | **95 / 102** | T1.1, còn T2.1 |
+| Lịch sử kho Hôm nay / 30 ngày (trang 1) | 799 / 1.320 | **10 / 103** | T1.1 |
+| Lịch sử kho 1 năm trang 1 / trang 10.000 | 3.736 / 3.929 | 1.304 / 1.664 | T2.2 |
+| Lịch sử kho 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 885 / 1.811 | **24 / 8** | T1.1 |
+| Dò đơn mới không lọc → lọc từ hôm qua | 259 → 17 | 174 → 23 | T4.1 |
+| Tablet: thực đơn sắp bán chạy 30 ngày | 355 | 334 | Xem dưới |
+| Đơn: chờ phục vụ | 91 | 110 | Theo dõi |
+| Báo cáo doanh thu 1 năm / món 1 năm / topping 1 năm | 2.403 / 1.394 / 755 | 2.550 / 1.394 / 779 | T3 |
+| Báo cáo doanh thu Hôm nay / 30 ngày, giờ cao điểm 1 năm | 196 / 373 / 156 | 203 / 381 / 152 | — |
+| Đơn: trang 1 Hôm nay, lọc 7 ngày, tìm mã, chi tiết | 7–20 | 8–28 | Tốt (chênh lệch là nhiễu đo) |
+| Đơn: trang 25.000 | 897 | 853 | Chấp nhận (OFFSET) |
+
+**T2.1 — `KhoService.Mot` chỉ tính 1 nguyên liệu** (trung vị 5 lần, API Release; DB thử sau T1.2): xem 1 nguyên liệu 102 → **39 ms**, nhập kho 1 nguyên liệu 110 → **51 ms**; danh sách cả kho không đổi đường code (~95–117 ms). Đích ≤ 30 ms chưa đạt: phần còn lại là truy vấn tiêu hao 7 ngày của nguyên liệu đó (~29 ms SQL) — chấp nhận, không thêm index (xem INCLUDE đã loại ở T1.1). JSON `GET nguyen-lieu/{id}` khớp dòng tương ứng của `GET nguyen-lieu` 9/9; tiêu hao trung bình ngày khớp SQL tính lại 9/9.
+
+**T2.2 — lịch sử kho khoảng dài: plan của câu đếm bị dùng lại.** EF 8 đã cắt trang trước khi nối bảng nên tải 2 bước không giúp. Chỗ chậm là `COUNT(*)` (5,1 triệu dòng): plan lập cho "Hôm nay" bị dùng lại cho "1 năm" → 1.250 ms, plan đúng → 226 ms (`sys.dm_exec_query_stats`). Sửa: `Common/RecompileInterceptor.cs` + `TagWith` cho câu đếm. Sau sửa (xóa bộ đệm plan, mở Hôm nay trước): 1 năm trang 1 1.184–1.282 → **250 ms**, trang 10.000 1.567 → 614 ms, Hôm nay 10–14 → 19–24 ms (lập plan mỗi lần).
+
+**T3.1 / T3.2 — indexed view cho báo cáo. Kết quả cuối (Q-10 = B): chỉ giữ `vw_BC_DoanhThuGio`** (xem cuối mục). Diễn biến:
+
+**T3.1 — lần đầu 3 view (`vw_BC_DoanhThuGio`, `vw_BC_MonNgay`, `vw_BC_ToppingNgay`).** Khớp bảng gốc từng dòng (0 lệch, cả trước và sau thử tải), dựng 9 s, cả 3 view ~1,3 MB.
+- Lần đầu thử tải (`thu-tai-view-*.tsv`): thu tiền p50 127 ms → **12–20 s**, dashboard năm → 16–24 s; RCSI không chữa (thu tiền vẫn ~20–22 s) (`thu-tai-view-rcsi-*.tsv`). Nguyên nhân: khi biết mã đơn cụ thể (tham số của `sp_ThanhToan`), plan cập nhật view nối toàn bộ `ChiTietDonHang` × `ChiTietDonHang_Topping` rồi mới lọc → ~2,6 s mỗi lần thu (lần thử lúc lập kế hoạch dùng biến cục bộ nên không lộ). Cập nhật thống kê / thêm INCLUDE không chữa.
+- Sửa (người dùng chọn Q-9 = A): `OPTION (LOOP JOIN)` cho câu UPDATE của `sp_ThanhToan` → thu tiền 1–2 ms (không tải, plan đã có; lần đầu ~100 ms do biên dịch); sửa món / đặt món / hủy / hoàn tiền đo với tham số cụ thể: 0–2 ms.
+- Thử tải sau sửa (`thu-tai-view-loop-*.tsv`), p50 ms, so với T1.2 chưa có view: áp lực — đặt món 161 → 165, pha 134 → 142, **thu tiền 127 → 224**, 1.173 → 958 vòng; quán đông — 104 → 118, 59 → 67, **56 → 101**, 264 → 262 vòng; 0 lỗi, 0 deadlock. Dưới áp lực các báo cáo năm (vẫn đọc bảng gốc tới T3.2) cũng chậm thêm: món 3.898 → 4.138, topping 1.936 → 2.083, lịch sử kho 514 → 637 ms. Thu tiền dưới tải chậm hơn ~45–100 ms — **chưa đạt đích "không chậm hơn mốc quá 10%"**, chấp nhận theo Q-9 do các lần thu cùng giờ cập nhật chung một dòng tổng của view; đo lại ở T5 sau khi báo cáo chuyển sang đọc view (T3.2).
+- **T3.2, thử tải lộ ra `LOOP JOIN` không ổn định** (`thu-tai-t32-*.tsv`): plan của `sp_ThanhToan` do API biên dịch với mã đơn mới nhất quét toàn bộ `ChiTietDonHang` cho view topping và ước lượng 1,3 triệu dòng món cho 1 đơn → mỗi lần thu 7–30 s (trung bình 17,6 s, 5 triệu trang). Gợi ý chỉ ép kiểu nối, không ép cách tìm dòng. → **Bỏ 2 view có nối bảng và gợi ý** (Q-10 = B); script vá xóa 2 view nếu đã có.
+- **Kết quả cuối (B):** `sp_ThanhToan` bản gốc ổn định — buộc biên dịch lại với 5 mã đơn khác nhau (3 mới nhất, 2 cũ nhất): lần đầu 31–37 ms, dùng lại 0–1 ms; sau 90 s tải: trung bình 12 ms, 33 trang / lần. Thử tải (`thu-tai-t32b-*.tsv`) p50: áp lực — thu tiền **133 ms** (chưa có view 127), giờ cao điểm năm 28 ms (trước ~500); quán đông — thu tiền **75 ms** (56), giờ cao điểm năm 42 ms; 0 lỗi, 0 deadlock. Báo cáo không tải: giờ cao điểm năm ~31 ms, doanh thu năm 460–770 ms (còn phần đếm đơn theo giờ tạo đọc bảng gốc, xem kế hoạch Q-11).
+- **Đúng số liệu T3.2:** 15 khoảng × 4 API so với code cũ: 60/60 giống hệt (lúc chưa có đơn mới); sau thử tải, 39 kết quả của khoảng quá khứ vẫn khớp, 21 của khoảng có hôm nay khác do đơn mới — doanh thu + giờ cao điểm 15/15 khoảng khớp SQL tính trực tiếp trên bảng gốc. Đơn thu đúng 00:00:00.000: mốc `.999` tính đơn đó, `.997` không — khớp SQL.
+- **Chưa thể nói báo cáo năm dưới tải đã tốt hơn.** So với bản 3 view có gợi ý (`thu-tai-view-loop-*`), p50 dưới tải của các báo cáo vẫn đọc bảng gốc lại chậm hơn:
+
+| Báo cáo 1 năm (p50 ms) | Áp lực: 3 view → B | Quán đông: 3 view → B |
+|---|---:|---:|
+| Doanh thu | 1.290 → 1.549 (p95 1.861 → 6.382) | 475 → 773 |
+| Món bán chạy | 4.138 → 10.942 | 1.401 → 3.701 |
+| Topping bán chạy | 2.083 → 2.772 | 783 → 1.070 |
+| Giờ cao điểm | 596 → **28** | 176 → **42** |
+
+  Nguyên nhân khả dĩ: món / topping không còn view nên đọc bảng gốc như trước 3 view, cộng với plan bị dùng lại (số 3.701 ms trùng đúng số "plan lập cho Hôm nay" ở dưới); doanh thu còn phần đếm đơn theo giờ tạo (Q-11 — đã xử lý 02/12, xem mục Q-11). Món / topping đo lại ở T5 sau khi gắn RECOMPILE.
+- **Plan dùng lại ở món / topping bán chạy (có từ trước, để T5):** 1 năm khi plan lập cho 1 năm: món 1,35–1,4 s, topping 0,66–0,83 s; khi plan lập cho "Hôm nay" rồi dùng lại: món 3,7 s, topping 1,0–1,1 s.
+
+**Q-11 (02/12) — đếm đơn theo giờ tạo trong báo cáo doanh thu.** `IX_DonHang_ThoiGianTao` thêm INCLUDE `(TrangThaiThanhToan)` + `TagWith(RecompileInterceptor.Tag)` cho câu đếm. Câu đếm (SQL, tốt nhất 3 lần) 1 / 7 / 30 / 365 ngày: trước 157 / 154 / 174 / 435 ms (plan lập cho 1 ngày, trường hợp thường gặp) → sau **8 / 15 / 48 / 172 ms**. Chỉ INCLUDE mà không RECOMPILE thì 1 năm chậm đi (761 ms) → bắt buộc đi kèm. API doanh thu: 1 ngày 228 → 22 ms, 7 ngày → 29, 30 ngày 243 → 71, 1 năm 731 → **265 ms**. Index 17,8 → 25,9 MB. Thu tiền: 0,69 vs 0,77 ms / lần (SQL, có / không INCLUDE — như nhau); dưới tải quán đông p50 123 ms rồi 70 ms ở lượt lặp lại (`thu-tai-q11-thuc*.tsv`) → nhiễu. Đối chiếu: 59/60 báo cáo giống hệt trước, 1 khác thứ tự 2 topping bằng nhau tuyệt đối; danh sách đơn (lọc ngày, lọc trạng thái) và thực đơn tablet "bán chạy" giống hệt. Dashboard năm (4 API gọi song song bằng curl, không tải, ngay sau bước đối chiếu gọi khoảng nhỏ trước) còn ~4,8 s: gần hết là món bán chạy chạy với plan lập cho khoảng nhỏ (3,7 s — xem "Plan dùng lại" ở trên); con số ~0,9 s ở câu Q-11 của kế hoạch là lúc plan món lập cho 1 năm. Dưới tải quán đông, món bán chạy năm p50 3.488 ms (lượt 1) / 1.411 ms (lượt 2) — cũng tùy plan. Xử lý ở T5.
+
+**T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
+- `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
+- `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
+
+**T1.2 — thử `READ_COMMITTED_SNAPSHOT` (RCSI): không bật.** `thu-tai.py` chạy 90 giây, đọc và ghi cùng lúc trên DB thử đã có index T1.1 (`thu-tai-rcsi-*.tsv`). Số liệu p50 (ms), tắt → bật:
+
+| Kịch bản | Đặt món | Bắt đầu pha | Thu tiền | Dashboard doanh thu năm | Deadlock |
+|---|---|---|---|---|---|
+| Áp lực: 6 quầy liên tục + 3 người xem dashboard năm | 161 → 189 | 134 → 160 | 127 → 149 | 1.189 → 1.394 | 0 / 0 |
+| Quán đông: 10 quầy nghỉ 0–6 s + 1 người xem dashboard năm | 104 → 120 | 59 → 63 | 56 → 67 | 447 → 532 | 0 / 0 |
+
+- Không lỗi, không deadlock ở cả hai chế độ. Deadlock của đợt 23/11 (code trước Module 5) **không tái hiện được** trên schema hiện tại (index 23/11 + T1.1); nguyên nhân gốc lúc đó chưa xác định rõ.
+- Lượt bật chậm hơn lượt tắt khoảng 7–20% (lịch sử kho ~40%). Mỗi chế độ chỉ một lượt, chạy nối tiếp, DB lớn dần qua các lượt → chênh lệch này chưa tách khỏi nhiễu; kết luận chắc chắn là **không thấy lợi** → không đưa vào script vá.
+- Giới hạn: ở kịch bản áp lực CPU máy đã bão hòa (bắt đầu pha 134 ms so với 19 ms khi chạy một mình) nên chờ khóa có thể bị CPU che. **Xem lại RCSI khi:** log backend có lỗi deadlock (SQL 1205) / hết giờ chờ, đơn hàng chậm rõ lúc chủ quán mở báo cáo dài, hoặc báo cáo vượt ~5 s (dữ liệu nhiều năm). Đo lại thì chạy xen kẽ tắt / bật / tắt.
+- Sau T1.2 DB thử đã khác mốc T0.1 (thêm vài nghìn đơn, mỗi nguyên liệu nhập bù 6 × 1.000.000) → trước khi đo T5 so với mốc, dựng lại DB thử.
+- Lượt đầu tiên lúc tắt (`thu-tai-rcsi-tat.tsv`: đặt món p50 47 ms, 2.333 vòng) không lặp lại được (lượt sau 161 ms, 1.173 vòng) → coi là ngoại lệ, chỉ so các lượt `-2` / `-thuc` chạy liền nhau.
+- Đo lại khi tải đổi nhiều (thêm chi nhánh, nhiều máy đọc báo cáo cùng lúc): `python -X utf8 thu-tai.py <nhãn> --giay 90 --ghi 6 --doc 3 [--nghi 6]`.
+
 ## Làm lại phép đo
-1. Chép DB thật sang bản thử: `BACKUP DATABASE QuanCaPheDB ... WITH COPY_ONLY`, rồi `RESTORE ... AS QuanCaPheDB_Bench WITH MOVE ...`.
-2. `sqlcmd -S . -E -C -I -f 65001 -i docs\do-hieu-nang\sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`). Chạy mất khoảng 2,5 phút.
-3. Chạy API trỏ vào bản thử ở cổng 3100, rồi `bash docs/do-hieu-nang/do-api.sh <nhãn>`.
-4. `python -X utf8 docs/do-hieu-nang/doi-chieu-api-sql.py`: so kết quả API với SQL (tìm kiếm, sắp xếp, món/topping, doanh thu).
+1. Dựng DB thử từ DB thật: `BACKUP DATABASE QuanCaPheDB TO DISK = ... WITH COPY_ONLY`, rồi `RESTORE ... QuanCaPheDB_Bench WITH MOVE ...` (xóa bản thử cũ trước). Chạy các script vá chính thức (ví dụ `ToiUuHieuNang_20261123.sql`, đổi dòng `USE` sang `QuanCaPheDB_Bench`) để DB thử có đúng schema đang dùng.
+2. **Tắt API trỏ vào DB thử**, rồi từ thư mục này: `sqlcmd -S . -E -C -I -f 65001 -i sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`; khoảng 10 phút; chỉ chạy một lần trên DB vừa dựng). Chạy `sqlcmd` từ đúng thư mục và dùng đường dẫn tương đối: `sqlcmd` hiểu `/` trong `C:/...` là tùy chọn.
+3. Chạy API trỏ vào bản thử ở cổng 3100 (từ `01-Backend-api`): `dotnet run -c Release --no-launch-profile -- --urls http://localhost:3100 "--ConnectionStrings:QuanCaPheDB=Server=.;Database=QuanCaPheDB_Bench;Trusted_Connection=True;TrustServerCertificate=True" --SeedSampleData=false`, rồi từ thư mục này `bash do-api.sh <nhãn>` → `ket-qua-<nhãn>.tsv`. Script có cả thao tác ghi (bắt đầu pha, hủy, nhập kho) nên mỗi lần chạy dùng thêm vài đơn chờ của DB thử.
+   - Ngày trong `do-api.sh` tính theo hôm nay → chỉ so được với mốc khi đo **cùng ngày sinh dữ liệu**; đo ngày khác thì dựng lại DB thử. DB thử chỉ có khoảng 110 đơn chờ, mỗi lần chạy dùng 12 → đo được khoảng 7 lần rồi phải dựng lại.
+4. Đối soát: `03-Web-Admin/tests/du-lieu-mau/doi-soat-kho.sql` (phải KHỚP) và `doi-soat-bao-cao.sql -v Ngay=...` so với `GET bao-cao/doanh-thu` cùng ngày.
 5. Xong thì xóa bản thử: `DROP DATABASE QuanCaPheDB_Bench`.

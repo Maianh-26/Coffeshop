@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<NguyenLieu> NguyenLieus => Set<NguyenLieu>();
     public DbSet<CongThucMon> CongThucMons => Set<CongThucMon>();
     public DbSet<LichSuKho> LichSuKhos => Set<LichSuKho>();
+    public DbSet<BcDoanhThuGio> BcDoanhThuGios => Set<BcDoanhThuGio>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -127,6 +128,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ThoiGian).HasColumnType("datetime");
             e.HasOne(x => x.NguyenLieu).WithMany().HasForeignKey(x => x.MaNguyenLieu);
             e.HasOne(x => x.NguoiDung).WithMany().HasForeignKey(x => x.MaNguoiDung); // FK_LichSuKho_NguoiDung (đã có trong DB)
+        });
+
+        // Indexed view báo cáo doanh thu: không khóa, chỉ đọc bằng FromSql … WITH (NOEXPAND) (BaoCaoController)
+        b.Entity<BcDoanhThuGio>(e =>
+        {
+            e.HasNoKey().ToView("vw_BC_DoanhThuGio");
+            e.Property(x => x.Ngay).HasColumnType("date");
+            e.Property(x => x.PhuongThucThanhToan).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.TongTien).HasColumnType("decimal(38,0)");
         });
     }
 }

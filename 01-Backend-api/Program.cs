@@ -20,7 +20,8 @@ const string DuongDanHub = "/hubs/don-hang";
 
 // ---------------------------------------------------------------- Database: SQL Server — QuanCaPheDB
 builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(config.GetConnectionString("QuanCaPheDB")));
+    o.UseSqlServer(config.GetConnectionString("QuanCaPheDB"))
+     .AddInterceptors(new RecompileInterceptor()));   // OPTION (RECOMPILE) cho truy vấn đánh dấu TagWith
 
 // ---------------------------------------------------------------- Services
 builder.Services.AddScoped<TokenService>();

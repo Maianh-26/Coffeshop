@@ -143,7 +143,8 @@ CREATE NONCLUSTERED INDEX IX_DonHang_TrangThaiPhucVu ON DonHang (TrangThaiPhucVu
 CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianThanhToan ON DonHang (ThoiGianThanhToan)
     INCLUDE (TrangThaiThanhToan, PhuongThucThanhToan, TongTien) WHERE ThoiGianThanhToan IS NOT NULL;
 -- Hiệu năng danh sách đơn (xem database/ToiUuHieuNang_20261123.sql)
-CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC);
+CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC)
+    INCLUDE (TrangThaiThanhToan);                                   -- báo cáo đếm đơn theo giờ tạo + trạng thái (ToiUuDuLieuLon_20261201.sql)
 CREATE NONCLUSTERED INDEX IX_DonHang_TongTien ON DonHang (TongTien, MaDonHang);                 -- sapXep=-tongTien (đọc ngược)
 CREATE NONCLUSTERED INDEX IX_DonHang_TongTien_MaGiam ON DonHang (TongTien, MaDonHang DESC);     -- sapXep=tongTien
 CREATE NONCLUSTERED INDEX IX_DonHang_TrangThai_ThoiGianTao ON DonHang (TrangThaiThanhToan, ThoiGianTao DESC, MaDonHang DESC);
@@ -222,6 +223,28 @@ CREATE TABLE LichSuKho (
     CONSTRAINT FK_LichSuKho_DonHang FOREIGN KEY (MaDonHang) REFERENCES DonHang(MaDonHang),
     CONSTRAINT FK_LichSuKho_NguoiDung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung)
 );
+-- Hiệu năng (xem database/ToiUuDuLieuLon_20261201.sql). Cột khóa TĂNG DẦN: bản ThoiGian DESC không tìm theo thời gian khi lọc
+-- LoaiGiaoDich IN (...). Khóa chính MaLichSu nằm cuối mọi index phụ → ORDER BY ThoiGian DESC, MaLichSu DESC đọc ngược index.
+CREATE NONCLUSTERED INDEX IX_LichSuKho_MaDonHang ON LichSuKho (MaDonHang);                            -- bắt đầu pha, hoàn kho
+CREATE NONCLUSTERED INDEX IX_LichSuKho_Loai_ThoiGian ON LichSuKho (LoaiGiaoDich, ThoiGian)
+    INCLUDE (MaNguyenLieu, SoLuongThayDoi);                                                              -- dự báo kho, lọc theo loại
+CREATE NONCLUSTERED INDEX IX_LichSuKho_NguyenLieu_ThoiGian ON LichSuKho (MaNguyenLieu, ThoiGian);      -- lọc 1 nguyên liệu
+CREATE NONCLUSTERED INDEX IX_LichSuKho_ThoiGian ON LichSuKho (ThoiGian);                               -- lịch sử kho theo ngày
+GO
+
+-- ----------------------------------------------------------------------------
+-- BÁO CÁO: indexed view giữ sẵn số đơn + tiền đã thu theo NGÀY, GIỜ THU TIỀN, hình thức (luật Q7); SQL Server tự cập nhật khi
+-- thu tiền. Đọc bằng WITH (NOEXPAND). Mọi phiên ghi DonHang phải bật QUOTED_IDENTIFIER, ANSI_NULLS, ANSI_WARNINGS (EF đã bật;
+-- sqlcmd cần -I). Chỉ một bảng, không nối: view nối ChiTietDonHang từng làm thu tiền chậm vài giây (ToiUuDuLieuLon_20261201.sql).
+-- ----------------------------------------------------------------------------
+CREATE VIEW dbo.vw_BC_DoanhThuGio WITH SCHEMABINDING AS            -- doanh thu + giờ cao điểm
+SELECT CAST(ThoiGianThanhToan AS date) AS Ngay, DATEPART(HOUR, ThoiGianThanhToan) AS Gio, PhuongThucThanhToan,
+       COUNT_BIG(*) AS SoDon, SUM(TongTien) AS TongTien
+FROM dbo.DonHang
+WHERE ThoiGianThanhToan IS NOT NULL
+GROUP BY CAST(ThoiGianThanhToan AS date), DATEPART(HOUR, ThoiGianThanhToan), PhuongThucThanhToan;
+GO
+CREATE UNIQUE CLUSTERED INDEX CX_vw_BC_DoanhThuGio ON dbo.vw_BC_DoanhThuGio (Ngay, Gio, PhuongThucThanhToan);
 GO
 
 -- ----------------------------------------------------------------------------

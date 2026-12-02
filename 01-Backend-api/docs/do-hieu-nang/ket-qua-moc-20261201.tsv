@@ -1,0 +1,30 @@
+thao_tac	ms_trung_vi	ms_min	ms_max	byte	http
+Đơn: trang 1 Hôm nay (mặc định web)	16	16	18	16455	200
+Đơn: dò đơn mới, không lọc, 30 đơn	259	250	270	24761	200
+Đơn: dò đơn mới, từ hôm qua, 30 đơn	17	16	19	24757	200
+Đơn: trang 1 không lọc	265	257	282	16459	200
+Đơn: sắp tổng tiền thấp→cao	259	247	272	10403	200
+Đơn: trang 25.000	897	852	913	16492	200
+Đơn: lọc PAID 7 ngày	20	16	21	16626	200
+Đơn: chờ phục vụ	91	80	110	19435	200
+Đơn: tìm mã 523456	15	13	18	654	200
+Đơn: chi tiết #523456	7	6	21	589	200
+Tablet: thực đơn sắp bán chạy (30 ngày)	355	332	450	2972	200
+Tablet: thực đơn mặc định	10	9	13	2972	200
+Kho: danh sách nguyên liệu + dự báo	617	595	712	1841	200
+Kho: 1 nguyên liệu (#4)	572	565	598	206	200
+Lịch sử kho: Hôm nay trang 1	799	785	819	2621	200
+Lịch sử kho: 30 ngày trang 1	1320	1038	2275	2623	200
+Lịch sử kho: 1 năm trang 1	3736	3620	4107	2625	200
+Lịch sử kho: 1 năm trang 10.000	3929	3832	4281	2986	200
+Lịch sử kho: 1 nguyên liệu 30 ngày	885	845	891	2619	200
+Lịch sử kho: xuất hủy 1 năm	1811	1404	2514	2662	200
+Báo cáo doanh thu Hôm nay	196	185	209	362	200
+Báo cáo doanh thu 30 ngày	373	351	401	1998	200
+Báo cáo doanh thu 1 năm	2403	2369	2449	20767	200
+Món bán chạy 1 năm (top 50, như Excel)	1394	1376	1432	818	200
+Topping bán chạy 1 năm (top 50)	755	736	762	259	200
+Giờ cao điểm 1 năm	156	151	208	1002	200
+Ghi: bắt đầu pha (trừ kho)	426	390	457	877	200
+Ghi: hủy đơn chờ phục vụ	410	355	429	880	200
+Ghi: nhập kho 1 nguyên liệu	572	542	589	206	200
