@@ -103,6 +103,40 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 - **Danh sách đơn (`DonHangController.DanhSach`) — không gắn.** Câu đếm theo `ThoiGianTao` (1 luồng), Query Store: plan lập cho 1 ngày trung bình 143 ms / tối đa 253 ms, plan lập cho 1 năm 78 / 136 ms (trung bình gồm cả các lần gọi 1 ngày, 1–2 ms ở cả hai plan); API 1 năm 131–285 ↔ 97–229 ms. Lệch ~60–100 ms chỉ ở khoảng 1 năm (hiếm), còn đây là đường nóng (trang mặc định Hôm nay + dò đơn mới mỗi chuông) — `OPTION (RECOMPILE)` sẽ thêm chi phí biên dịch cho mọi lượt dò → giữ nguyên. Lọc `PAID` tương tự (128 / 220 ↔ 81 / 131 ms).
 - **Thực đơn tablet bán chạy (`MenuService.SoLuongDaBan`) — không gắn.** Chỉ được gọi với đúng 30 ngày gần nhất (`MonController`), độ rộng khoảng không đổi → không có lệch giữa khoảng nhỏ / lớn. Chậm (~330 ms) là do phải cộng 30 ngày chi tiết đơn (Q-7, chưa trả lời).
 
+**T5 (02/12) — đo lại toàn bộ trên DB thử dựng mới.** Dựng lại từ DB thật (sao `COPY_ONLY`) + `ToiUuHieuNang_20261123.sql` + `ToiUuDuLieuLon_20261201.sql` (đủ schema sẽ chạy lên DB thật ở T1.3), rồi sinh 997.873 đơn, 2.494.591 dòng món, 5.271.276 dòng kho (13,5 phút). Đối soát: `doi-soat-kho.sql` KHỚP; ngày 01/12 API = `doi-soat-bao-cao.sql` từng số (doanh thu thuần 298.399.600 đ, hoàn 4.669.000 đ, 2.530 đơn đã thu, 59 đơn hoàn, 6 món, 3 topping). Kết quả `ket-qua-t5.tsv` (trung vị 5 lần, ms):
+
+| Thao tác | Mốc T0.1 | Sau T1.1 | **T5** |
+|---|---:|---:|---:|
+| Bắt đầu pha / hủy đơn chờ / nhập kho 1 nguyên liệu | 426 / 410 / 572 | 19 / 13 / 110 | **16 / 13 / 62** |
+| Kho: danh sách / 1 nguyên liệu | 617 / 572 | 95 / 102 | **111 / 42** |
+| Lịch sử kho Hôm nay / 30 ngày / 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 799 / 1.320 / 885 / 1.811 | 10 / 103 / 24 / 8 | **9 / 109 / 26 / 14** |
+| Lịch sử kho 1 năm trang 1 / trang 10.000 | 3.736 / 3.929 | 1.304 / 1.664 | **297 / 648** |
+| Báo cáo doanh thu Hôm nay / 30 ngày / 1 năm | 196 / 373 / 2.403 | 203 / 381 / 2.550 | **25 / 104 / 762** |
+| Giờ cao điểm 1 năm | 156 | 152 | **22** |
+| Món / topping bán chạy 1 năm (top 50) | 1.394 / 755 | 1.394 / 779 | **2.159 / 943** (xem dưới) |
+| Đơn: dò đơn mới (từ hôm qua) / trang 1 Hôm nay / lọc PAID 7 ngày / tìm mã / chi tiết | 17 / 16 / 20 / 15 / 7 | 23 / 28 / 17 / 13 / 8 | 18 / 20 / 19 / 12 / 7 |
+| Đơn: trang 1 không lọc / trang 25.000 / chờ phục vụ | 265 / 897 / 91 | 250 / 853 / 110 | 275 / 919 / 94 (không đổi, ngoài phạm vi) |
+| Tablet: thực đơn bán chạy 30 ngày | 355 | 334 | 325 (Q-7) |
+
+- **Món / topping 1 năm chậm hơn mốc khi đo không tải** (1.394 → 2.159 ms): mốc đo với plan đã lập sẵn đúng cho 1 năm; giờ mỗi lần lập plan mới. Đo SQL câu món 1 năm: RECOMPILE 1,25–1,33 s (trong đó ~0,3 s lập plan), plan lập sẵn cho 1 năm 0,95–1,05 s, plan 1 ngày bị dùng lại **4,7–6,0 s**. API món chạy 2 câu (món + tiền topping) nên chịu ~2 lần chi phí lập plan. Đổi ~0,3–0,7 s ở trường hợp tốt lấy việc bỏ trường hợp xấu 3–6 s.
+- **Doanh thu 1 năm 762 ms (Q-11 đo 265 ms) — chưa đạt.** Câu đếm đơn theo giờ tạo: plan quét `IX_DonHang_TrangThai_ThoiGianTao` (đã sắp theo trạng thái → gộp không cần sắp), chi phí ước lượng **4,99 — ngay dưới ngưỡng song song 5** → chạy 1 luồng 0,48–0,83 s (3.287 trang). Lúc đo Q-11 ước lượng nằm trên ngưỡng nên chạy song song (172 ms). Kết quả phụ thuộc thống kê → không ổn định; chưa sửa (cần hỏi). Phần tiền hoàn (~20 nghìn đơn hoàn / năm) 70–120 ms tùy plan (quét song song 11,5 nghìn trang hoặc tra ngược 20 nghìn dòng): index lọc `IX_DonHang_GioHoanTien` không có `TongTien`.
+- **Dashboard năm (4 API song song, không tải): 4,1–6,8 s — chưa đạt đích ≤ 300 ms.** Món / topping đọc bảng gốc (Q-10 = B) mỗi câu ~1 s và 4 API cùng chạy song song 12 luồng tranh CPU. Đích 300 ms không đạt được nếu món / topping còn đọc bảng gốc.
+
+Thử tải 90 s (p50 ms; `thu-tai-t5-*.tsv`), 0 lỗi, 0 deadlock mọi lượt:
+
+| Thao tác | Áp lực (6 quầy + 3 dashboard) T1.2 → T5 | Quán đông (10 quầy nghỉ 0–6 s + 1 dashboard) T1.2 → T5 lượt 1 / 2 / 3 |
+|---|---:|---:|
+| Đặt món | 161 → 97 | 104 → 126 / 200 / 117 |
+| Bắt đầu pha | 134 → 82 | 59 → 64 / 122 / 75 |
+| **Thu tiền** | 127 → **78** | 56 → **47 / 120 / 72** |
+| Doanh thu 1 năm | 1.189 → 1.412 | 447 → 389 / 650 / 454 |
+| Món bán chạy 1 năm | 3.898 → 4.964 | 1.397 → 2.099 / 3.654 / 2.521 |
+| Topping 1 năm | 1.936 → 2.541 | 761 → 1.062 / 1.940 / 1.319 |
+| Giờ cao điểm 1 năm | 508 → 172 | 153 → 36 / 101 / 72 |
+| Lịch sử kho 1 năm | 514 → 514 | 257 → 307 / 485 / 320 |
+
+- Thu tiền quán đông: 3 lượt liền nhau cho 47 / 120 / 72 ms; lượt 2 chậm gấp ~2 mọi thao tác (kể cả đặt món, không liên quan view) → nhiễu của máy. Trung vị 72 ms so với mốc 56 ms (+29%) → **chưa thể nói đạt đích ≤ +10%**; với nhiễu này máy đo không phân biệt được chênh lệch 10%. Áp lực thu tiền 127 → 78 ms (tốt hơn mốc; DB mới dựng nhỏ hơn DB T1.2 vài nghìn đơn). Món / topping năm dưới tải chậm hơn T1.2 (quán đông 1.397 → 2.099–3.654 ms) do chi phí lập plan mỗi lần (xem trên) cộng tranh CPU.
+
 **T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
 - `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
 - `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
