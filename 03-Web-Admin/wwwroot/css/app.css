@@ -71,8 +71,8 @@
     --shadow-md: 0 6px 20px rgba(43, 33, 28, 0.08);
     --shadow-lg: 0 24px 64px rgba(43, 33, 28, 0.22);
 
-    /* Viền focus khi dùng bàn phím */
-    --focus-ring: 0 0 0 3px rgba(137, 84, 58, 0.28);
+    /* Viền ô nhập khi đang gõ: xám đậm, không quầng màu */
+    --input-focus: #8a817a;
 
     /* Chữ */
     --font: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -361,8 +361,8 @@ textarea {
     input:focus,
     select:focus,
     textarea:focus {
-        outline: 2px solid var(--coffee-400);
-        outline-offset: 1px;
+        outline: none;
+        border-color: var(--input-focus);
     }
 
     input[readonly] {
@@ -574,10 +574,6 @@ textarea {
 .bar-column:hover .bar-value-area,
 .bar-column:focus-visible .bar-value-area {
     background: var(--coffee-50);
-}
-
-.bar-column:focus-visible .bar-value-area {
-    box-shadow: var(--focus-ring);
 }
 
 /* Bỏ viền focus chung của [tabindex] (đã có vòng focus trên vùng cột) */
@@ -838,7 +834,7 @@ tfoot td {
 
 .selected,
 .selected:hover {
-    background: var(--coffee-100);
+    background: var(--surface-muted);
 }
 
 .product-image,
@@ -2085,15 +2081,8 @@ h4 {
     color: var(--ink);
 }
 
-/* Focus bàn phím: mọi phần tử tương tác đều có viền rõ ràng */
-button:focus-visible,
-a:focus-visible,
-tr:focus-visible,
-[tabindex]:not([tabindex="-1"]):focus-visible {
-    outline: 2px solid var(--coffee-600);
-    outline-offset: 2px;
-}
-
+/* Focus: dùng viền mặc định của trình duyệt, chỉ hiện khi đi bằng phím Tab (:focus-visible) —
+   bấm chuột không để lại viền. */
 /* Blazor tự focus tiêu đề trang sau khi chuyển trang (cho trình đọc màn hình) — không vẽ viền */
 [tabindex="-1"]:focus {
     outline: none;
@@ -2103,22 +2092,7 @@ input,
 select,
 textarea {
     border-color: var(--line-strong);
-    transition: border-color var(--ease), box-shadow var(--ease);
 }
-
-    input:hover:not(:focus):not([readonly]):not(:disabled),
-    select:hover:not(:focus):not(:disabled),
-    textarea:hover:not(:focus):not(:disabled) {
-        border-color: var(--coffee-300);
-    }
-
-    input:focus,
-    select:focus,
-    textarea:focus {
-        outline: none;
-        border-color: var(--coffee-400);
-        box-shadow: var(--focus-ring);
-    }
 
     input:disabled,
     select:disabled,
@@ -2321,8 +2295,7 @@ tbody tr {
 
 .selected,
 .selected:hover {
-    background: var(--coffee-100);
-    box-shadow: inset 3px 0 0 var(--coffee-600);
+    background: var(--surface-muted);
 }
 
 /* Huy hiệu trạng thái */
@@ -3870,29 +3843,6 @@ fieldset.field {
    ĐƠN HÀNG — chỉnh sau test giao diện v4
    ===================================================================== */
 
-/* [1] Dòng đang chọn có nền trùng màu ô số → ô số đổi nền trắng + viền để vẫn nổi */
-.orders-table tr.selected .pickup-number {
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--coffee-300);
-}
-
-/* [3] Viền focus dòng bảng rõ ràng (tô trên các ô, không phụ thuộc outline của <tr>) */
-.orders-table tr.selectable:focus-visible {
-    outline: none;
-}
-
-    .orders-table tr.selectable:focus-visible td {
-        box-shadow: inset 0 2px 0 var(--coffee-700), inset 0 -2px 0 var(--coffee-700);
-    }
-
-        .orders-table tr.selectable:focus-visible td:first-child {
-            box-shadow: inset 2px 2px 0 var(--coffee-700), inset 0 -2px 0 var(--coffee-700);
-        }
-
-        .orders-table tr.selectable:focus-visible td:last-child {
-            box-shadow: inset -2px 2px 0 var(--coffee-700), inset 0 -2px 0 var(--coffee-700);
-        }
-
 /* [6] Số tiền dưới nhãn thanh toán — chỉ hiện trên điện thoại (cột Tổng tiền ẩn ở đó) */
 .orders-table .pay-amount {
     display: none;
@@ -3910,11 +3860,6 @@ fieldset.field {
     }
 }
 
-/* [7] Bấm "Thu tiền trước" → nút thu tiền hiện viền rõ (kể cả khi bấm bằng chuột) */
-.btn.btn-act-pay:focus {
-    outline: 3px solid var(--action-success-line);
-    outline-offset: 2px;
-}
 
 
 /* =========================================================================
@@ -4096,10 +4041,6 @@ fieldset.field {
         background: var(--coffee-100);
     }
 
-    .sort-button:focus-visible {
-        outline: none;
-        box-shadow: var(--focus-ring);
-    }
 
 /* Cột số căn phải: mũi tên vẫn nằm sát chữ */
 .orders-table th.num .sort-button {
@@ -4232,10 +4173,8 @@ fieldset.field {
         z-index: 2;
     }
 
-    /* Vòng focus bàn phím thấy rõ cả trên lựa chọn nền nâu đậm (đường viền đặc, tương phản ≥ 3:1 với nền kem) */
     .choice-picker-option:has(input:focus-visible) {
-        outline: 2px solid var(--coffee-600);
-        outline-offset: 2px;
+        outline: auto;
     }
 
 .choice-picker:disabled .choice-picker-option {
@@ -4537,12 +4476,6 @@ fieldset.field {
     }
 }
 
-/* Ô tick / nút chọn trong form (size, trạng thái bán): viền focus rõ khi dùng bàn phím
-   (quầng --focus-ring quanh ô 18px quá mờ trên nền trắng) */
-.checkbox-line input:focus-visible {
-    outline: 2px solid var(--coffee-600);
-    outline-offset: 2px;
-}
 
 /* =========================================================================
    [13] Khuyến mãi / Tài khoản: bảng vừa màn hình hẹp (cùng cách với Kho [11] và Món [12]) —
@@ -4698,13 +4631,9 @@ fieldset.field {
     background: var(--surface-warm);
 }
 
-.promo-picker-row.selected {
-    background: var(--coffee-50);
-    border-left-color: var(--coffee-600);
-}
-
+.promo-picker-row.selected,
 .promo-picker-row.selected:hover {
-    background: var(--coffee-100);
+    background: var(--surface-muted);
 }
 
 /* Kích thước / viền focus của ô tích lấy từ .field input[type="checkbox"] */
