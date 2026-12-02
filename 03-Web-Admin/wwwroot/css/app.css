@@ -1348,6 +1348,37 @@ fieldset.field {
     grid-column: 1 / -1;
 }
 
+/* Ô số lượng sửa tại dòng trong bảng món của form tạo / sửa đơn: vừa 2 chữ số + nút tăng giảm */
+.line-qty {
+    width: 4.5rem;
+}
+
+/* Topping của dòng món: cột riêng trên màn rộng, dòng phụ dưới tên món trên điện thoại; điện thoại bỏ cột Đơn giá
+   (còn Thành tiền) — bảng không tràn ngang */
+.draft-topping-inline {
+    display: none;
+}
+
+@media (max-width: 650px) {
+    .draft-topping-col,
+    .draft-price-col {
+        display: none;
+    }
+
+    .draft-topping-inline {
+        display: block;
+    }
+
+    .line-qty {
+        width: 3.5rem;
+    }
+}
+
+/* Nút con mắt hiện mật khẩu (form tài khoản): đủ 44px để bấm trên màn cảm ứng */
+.pw-toggle {
+    min-width: 44px;
+}
+
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
 .action-result > * {
     margin: 12px 0 0;
