@@ -21,15 +21,13 @@
 
             <div class="new-order-actions">
                 <button type="button"
-                        class="btn primary btn-compact"
+                        class="btn btn-primary btn-sm"
                         aria-label="@(unseen.Count == 1 ? $"Xem đơn mới #{first.MaDonHang}" : $"Xem đơn đầu tiên (#{first.MaDonHang})")"
                         @onclick="() => OnOpen.InvokeAsync(first.MaDonHang)">
                     @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (#{first.MaDonHang})")
                 </button>
 
-                <button type="button" class="icon-button" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
+                <button type="button" class="btn-close" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide"></button>
             </div>
         </div>
     }

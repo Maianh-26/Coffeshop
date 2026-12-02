@@ -86,7 +86,7 @@
             }
 
             <div class="builder-actions">
-                <button type="button" class="btn outline" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
                     <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Thêm món này vào đơn
                 </button>
@@ -124,7 +124,7 @@
                                 <td><strong>@line.SoLuong</strong></td>
                                 <td><strong class="text-accent">@OrderFormat.Money(line.ThanhTien)</strong></td>
                                 <td>
-                                    <button type="button" class="icon-button" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
                                         <i class="bi bi-x-lg" aria-hidden="true"></i>
                                     </button>
                                 </td>
@@ -176,8 +176,8 @@
 
     <div class="modal-footer">
         @* "Đóng" (không phải "Hủy") để không nhầm với Hủy đơn — giống hộp Hủy đơn và hộp Công thức *@
-        <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Đóng</button>
-        <button type="button" class="btn primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
+        <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
             @(EditOrder is null
                 ? (saving ? "Đang tạo đơn…" : "Tạo đơn hàng")
                 : (saving ? "Đang lưu…" : "Lưu thay đổi"))

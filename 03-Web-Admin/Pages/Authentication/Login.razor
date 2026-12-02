@@ -47,7 +47,7 @@
                                autocomplete="current-password" />
 
                     <button type="button"
-                            class="icon-button"
+                            class="btn btn-link"
                             aria-label="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
                             @onclick="() => showPassword = !showPassword">
 
@@ -64,7 +64,7 @@
         </div>
 
         <button type="submit"
-                class="btn primary auth-submit"
+                class="btn btn-primary auth-submit"
                 disabled="@loading">
 
             @(loading ? "Đang đăng nhập…" : "Đăng nhập")

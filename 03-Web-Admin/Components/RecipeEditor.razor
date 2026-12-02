@@ -46,7 +46,7 @@
                     </td>
                     <td>@UnitOf(row.MaNguyenLieu)</td>
                     <td>
-                        <button type="button" class="icon-button" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
                             <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
                     </td>
@@ -63,7 +63,7 @@
     </table>
 </div>
 
-<button type="button" class="btn outline" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
+<button type="button" class="btn btn-outline-secondary" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
     <i class="bi bi-plus-lg" aria-hidden="true"></i>
     Thêm nguyên liệu
 </button>

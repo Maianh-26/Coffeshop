@@ -50,7 +50,7 @@
             }
 
             <button type="button"
-                    class="btn outline filters-toggle"
+                    class="btn btn-outline-secondary filters-toggle"
                     aria-expanded="@(filtersOpen ? "true" : "false")"
                     aria-controls="inventory-filters"
                     @onclick="() => filtersOpen = !filtersOpen">
@@ -98,7 +98,7 @@
                                        aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
                             </label>
 
-                            <button type="submit" class="btn primary btn-compact" disabled="@loading">Áp dụng</button>
+                            <button type="submit" class="btn btn-primary btn-sm" disabled="@loading">Áp dụng</button>
 
                             @if (dateError is not null)
                             {
@@ -198,7 +198,7 @@
                      OnEdit="Edit"
                      OnDelete="AskDelete">
             <button type="button"
-                    class="btn outline"
+                    class="btn btn-outline-secondary"
                     title="@(Selected switch
                     {
                         { DangSuDung: true } s => $"Tạo phiếu nhập / xuất hủy cho {s.TenNguyenLieu}",
@@ -223,7 +223,7 @@
     {
         <p class="alert error" role="alert">
             @loadError
-            <button type="button" class="text-button" @onclick="() => Load()">Thử lại</button>
+            <button type="button" class="btn btn-link" @onclick="() => Load()">Thử lại</button>
         </p>
     }
 
@@ -267,7 +267,7 @@
             @* Ẩn "Lọc danh sách" chỉ khi danh sách đang hiện ĐÚNG các nguyên liệu được đếm *@
             @if (!(stockFilter == TinhTrangKho.CanNhapFilter && search.Trim() == ""))
             {
-                <button type="button" class="text-button restock-filter" @onclick="ShowNeedRestock">Lọc danh sách</button>
+                <button type="button" class="btn btn-link restock-filter" @onclick="ShowNeedRestock">Lọc danh sách</button>
             }
         </div>
     }
@@ -396,25 +396,7 @@
                 · Trang @(page)/@Pages
             </span>
 
-            <div class="pagination">
-
-                <button class="page-button"
-                        aria-label="Trang trước"
-                        disabled="@(page <= 1 || loading)"
-                        @onclick="() => Move(-1)">
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                </button>
-
-                <span class="page-number">@(page)</span>
-
-                <button class="page-button"
-                        aria-label="Trang sau"
-                        disabled="@(page >= Pages || loading)"
-                        @onclick="() => Move(1)">
-                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-
-            </div>
+            <Pager Page="page" TotalPages="Pages" Busy="loading" OnMove="Move" />
 
         </div>
 
@@ -497,13 +479,13 @@
 
                 <div class="modal-footer">
 
-                    <button type="button" class="btn outline"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
                             @onclick="Close">
                         Hủy
                     </button>
 
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…"
                             : editingIngredient ? "Lưu thay đổi"
                             : "Thêm nguyên liệu")
@@ -524,9 +506,9 @@
             }
 
             <div class="modal-footer">
-                <button class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
+                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
                 @* Bị chặn (409) thì khóa nút: bấm lại chỉ ra cùng lỗi — sửa công thức rồi xóa lại. Lỗi mạng vẫn bấm lại được *@
-                <button class="btn danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
+                <button class="btn btn-danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
             </div>
@@ -591,13 +573,13 @@
 
                 <div class="modal-footer">
 
-                    <button type="button" class="btn outline"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
                             @onclick="Close">
                         Hủy
                     </button>
 
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : "Lưu phiếu")
                     </button>
 

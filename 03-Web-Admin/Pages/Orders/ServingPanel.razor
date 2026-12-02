@@ -25,7 +25,7 @@
                        readonly="@Busy" />   @* readonly (không disabled) lúc đang lưu → ô giữ con trỏ, gõ tiếp được ngay (DH-50) *@
 
                 <button type="button"
-                        class="btn outline"
+                        class="btn btn-outline-secondary"
                         disabled="@(Busy || pickupInput == Order.SoNhanMon)"
                         @onclick="() => SavePickupNumber(Order)">
                     @(Order.SoNhanMon is null ? "Lưu số" : "Đổi số")
@@ -63,11 +63,11 @@
                 Đơn <strong>#@Order.MaDonHang</strong> <strong>chưa có số nhận món</strong>.
             </p>
             <div class="serving-actions">
-                <button type="button" class="btn primary" disabled="@Busy" @onclick="FocusPickupInput"
+                <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="FocusPickupInput"
                         @ref="confirmFirstButton">
                     Nhập số nhận món
                 </button>
-                <button type="button" class="btn outline" disabled="@Busy"
+                <button type="button" class="btn btn-outline-secondary" disabled="@Busy"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing, confirmed: true)">
                     Vẫn bắt đầu (khách mang đi)
                 </button>
@@ -94,7 +94,7 @@
             @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
             {
                 <button type="button"
-                        class="btn btn-act-prepare"
+                        class="btn btn-outline-info"
                         disabled="@Busy"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing)">
                     <i class="bi bi-cup-hot" aria-hidden="true"></i>
@@ -105,7 +105,7 @@
             {
                 @* Chủ quán Q5: bắt buộc thu tiền trước khi phục vụ → khóa nút và nói lý do (backend cũng chặn, 409) *@
                 <button type="button"
-                        class="btn btn-act-serve"
+                        class="btn btn-outline-success"
                         disabled="@(Busy || ChuaThu)"
                         aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Served)">

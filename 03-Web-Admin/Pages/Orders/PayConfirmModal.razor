@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 
 @* Hộp hỏi lại trước khi ghi thu tiền (chủ quán Q6 / P3). Vẽ ở cấp trang (không nằm trong khung chi tiết sticky)
    để lớp nền tối phủ cả thanh bên và thanh trên cùng. Tiền chỉ được ghi khi bấm xác nhận trong hộp. *@
@@ -20,8 +20,8 @@
     }
 
     <div class="modal-footer">
-        <button type="button" class="btn outline" disabled="@paying" @onclick="Close">Quay lại</button>
-        <button type="button" class="btn btn-act-pay" disabled="@paying" @onclick="Pay">
+        <button type="button" class="btn btn-outline-secondary" disabled="@paying" @onclick="Close">Quay lại</button>
+        <button type="button" class="btn btn-success" disabled="@paying" @onclick="Pay">
             @(paying ? "Đang xác nhận…" : LaTienMat ? "Đã thu tiền mặt" : "Đã nhận chuyển khoản")
         </button>
     </div>

@@ -127,31 +127,7 @@
             <span class="page-of">Trang @(Page)/@TotalPages</span>
         </span>
 
-        <div class="pagination">
-
-            <button class="page-button"
-                    aria-label="Trang trước"
-                    disabled="@(Page <= 1 || Loading)"
-                    @onclick="() => OnMove.InvokeAsync(-1)">
-
-                <i class="bi bi-chevron-left" aria-hidden="true"></i>
-
-            </button>
-
-            <span class="page-number">
-                @(Page)
-            </span>
-
-            <button class="page-button"
-                    aria-label="Trang sau"
-                    disabled="@(Page >= TotalPages || Loading)"
-                    @onclick="() => OnMove.InvokeAsync(1)">
-
-                <i class="bi bi-chevron-right" aria-hidden="true"></i>
-
-            </button>
-
-        </div>
+        <Pager Page="Page" TotalPages="TotalPages" Busy="Loading" OnMove="OnMove" />
 
     </div>
 

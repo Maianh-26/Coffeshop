@@ -27,7 +27,7 @@
     </div>
 
     <button type="button"
-            class="btn outline filters-toggle"
+            class="btn btn-outline-secondary filters-toggle"
             aria-expanded="@(filtersOpen ? "true" : "false")"
             aria-controls="order-filters"
             @onclick="() => filtersOpen = !filtersOpen">
@@ -38,7 +38,7 @@
     @* Làm mới: tải lại danh sách mới nhất và bỏ mọi bộ lọc / tìm kiếm, về trang 1.
        Màn hình rộng: CSS đặt nút ở cuối hàng; màn hình hẹp: nằm cạnh nút "Bộ lọc". *@
     <button type="button"
-            class="btn outline refresh-button @(UserLoading ? "is-loading" : "")"
+            class="btn btn-outline-secondary refresh-button @(UserLoading ? "is-loading" : "")"
             title="@(Filters.Active ? "Làm mới và bỏ lọc, xem đơn hôm nay" : "Làm mới danh sách đơn")"
             aria-label="@(Filters.Active ? "Làm mới và bỏ lọc" : "Làm mới danh sách đơn")"
             @onclick="OnRefresh">
@@ -86,7 +86,7 @@
                        aria-describedby="@(Filters.DateError is not null ? "date-range-help" : null)" />
             </label>
 
-            <button type="submit" class="btn primary btn-compact" disabled="@UserLoading">Áp dụng</button>
+            <button type="submit" class="btn btn-primary btn-sm" disabled="@UserLoading">Áp dụng</button>
 
             @if (Filters.DateError is not null)
             {

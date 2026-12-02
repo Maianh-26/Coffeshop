@@ -89,7 +89,7 @@
 
         <header class="header">
 
-            <button class="icon-button mobile-toggle"
+            <button class="btn btn-outline-secondary mobile-toggle"
                     aria-label="Mở menu"
                     aria-expanded="@(menuOpen ? "true" : "false")"
                     @onclick="() => menuOpen = !menuOpen">
@@ -113,7 +113,7 @@
                 </div>
 
                 <button type="button"
-                        class="btn outline btn-compact logout-button"
+                        class="btn btn-outline-secondary btn-sm logout-button"
                         title="Đăng xuất"
                         disabled="@loggingOut"
                         @onclick="Logout">

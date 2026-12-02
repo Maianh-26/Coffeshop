@@ -49,7 +49,7 @@
             @if (HasFilters)
             {
                 <button type="button"
-                        class="btn outline filters-toggle"
+                        class="btn btn-outline-secondary filters-toggle"
                         aria-expanded="@(filtersOpen ? "true" : "false")"
                         aria-controls="product-filters"
                         @onclick="() => filtersOpen = !filtersOpen">
@@ -104,7 +104,7 @@
         @if (ProductTab || ToppingTab)
         {
             @* Tab Món: phải chọn món trước (hộp chỉ xem công thức của món đó); tab Topping chọn topping ngay trong hộp *@
-            <button type="button" class="btn outline"
+            <button type="button" class="btn btn-outline-secondary"
                     disabled="@(ProductTab && SelectedProduct is null)"
                     title="@(ProductTab && SelectedProduct is null ? "Chọn một món trong bảng để xem công thức" : null)"
                     @onclick="OpenRecipe">
@@ -125,7 +125,7 @@
     {
         <p class="alert error" role="alert">
             @loadError
-            <button type="button" class="text-button" @onclick="Load">Thử lại</button>
+            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
     }
 
@@ -309,27 +309,7 @@
                 · Trang @(page)/@Pages
             </span>
 
-            <div class="pagination">
-
-                <button class="page-button"
-                        aria-label="Trang trước"
-                        disabled="@(page <= 1)"
-                        @onclick="() => Move(-1)">
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                </button>
-
-                <span class="page-number">
-                    @(page)
-                </span>
-
-                <button class="page-button"
-                        aria-label="Trang sau"
-                        disabled="@(page >= Pages)"
-                        @onclick="() => Move(1)">
-                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-
-            </div>
+            <Pager Page="page" TotalPages="Pages" OnMove="Move" />
 
         </div>
 
@@ -385,7 +365,7 @@
                         {
                             <div class="image-preview">
                                 <img src="@productModel.HinhAnh" alt="Ảnh xem trước" />
-                                <button type="button" class="text-button" @onclick="() => productModel.HinhAnh = null">
+                                <button type="button" class="btn btn-link" @onclick="() => productModel.HinhAnh = null">
                                     Xóa ảnh
                                 </button>
                             </div>
@@ -459,8 +439,8 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                    <button type="submit" class="btn primary" disabled="@(saving || formLoading || formLoadFailed)">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
                 </div>
@@ -491,8 +471,8 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm danh mục")
                     </button>
                 </div>
@@ -550,8 +530,8 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm topping")
                     </button>
                 </div>
@@ -569,8 +549,8 @@
             }
 
             <div class="modal-footer">
-                <button class="btn outline" disabled="@saving" @onclick="Close">Hủy</button>
-                <button class="btn danger" disabled="@saving" @onclick="Delete">
+                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                <button class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
             </div>
@@ -635,7 +615,7 @@
             }
 
             <div class="modal-footer">
-                <button class="btn primary" @onclick="Close">Đóng</button>
+                <button class="btn btn-primary" @onclick="Close">Đóng</button>
             </div>
         }
 
@@ -681,8 +661,8 @@
             }
 
             <div class="modal-footer">
-                <button class="btn outline" disabled="@saving" @onclick="Close">Đóng</button>
-                <button class="btn primary" disabled="@(saving || recipeLoading || recipeOwner == 0)" @onclick="SaveRecipe">
+                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Đóng</button>
+                <button class="btn btn-primary" disabled="@(saving || recipeLoading || recipeOwner == 0)" @onclick="SaveRecipe">
                     @(saving ? "Đang lưu…" : "Lưu định lượng")
                 </button>
             </div>

@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 
 @* HỘP HỦY ĐƠN (chỉ Quản lý) *@
 <Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling">
@@ -37,8 +37,8 @@
     }
 
     <div class="modal-footer">
-        <button type="button" class="btn outline" disabled="@cancelling" @onclick="Close">Đóng</button>
-        <button type="button" class="btn danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
+        <button type="button" class="btn btn-outline-secondary" disabled="@cancelling" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
             @(cancelling ? "Đang hủy…" : "Xác nhận hủy đơn")
         </button>
     </div>

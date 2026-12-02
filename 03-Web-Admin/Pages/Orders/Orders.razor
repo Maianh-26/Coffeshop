@@ -31,7 +31,7 @@
 
                 <div class="action-group">
 
-                    <button class="btn primary"
+                    <button class="btn btn-primary"
                             @ref="createButtonRef"
                             @onclick="OpenCreateOrder">
 
@@ -40,7 +40,7 @@
 
                     </button>
 
-                    <button class="btn outline"
+                    <button class="btn btn-outline-secondary"
                             disabled="@(selectedOrder is not { CoTheSua: true })"
                             aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
                             title="@(selectedOrder switch
@@ -58,7 +58,7 @@
 
                     @if (isAdmin)
                     {
-                        <button class="btn danger-outline"
+                        <button class="btn btn-outline-danger"
                                 @ref="cancelButtonRef"
                                 disabled="@(!CoTheHuy)"
                                 aria-describedby="@(selectedOrder is not null && !CoTheHuy ? "order-action-reason" : null)"
@@ -84,7 +84,7 @@
                     </span>
 
                     <button type="button"
-                            class="icon-button sound-toggle"
+                            class="btn btn-outline-secondary sound-toggle"
                             aria-pressed="@(soundMuted ? "true" : "false")"
                             aria-label="Tắt tiếng âm báo đơn mới"
                             title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
@@ -113,7 +113,7 @@
         {
             <p class="alert error" role="alert">
                 @loadError
-                <button type="button" class="text-button" @onclick="() => LoadOrders()">Thử lại</button>
+                <button type="button" class="btn btn-link" @onclick="() => LoadOrders()">Thử lại</button>
             </p>
         }
 
@@ -150,12 +150,10 @@
                 </div>
 
                 <button type="button"
-                        class="icon-button"
+                        class="btn-close"
                         aria-label="Đóng chi tiết"
                         title="Đóng khung chi tiết"
-                        @onclick="CloseDetail">
-                    <i class="bi bi-x-lg" aria-hidden="true"></i>
-                </button>
+                        @onclick="CloseDetail"></button>
             </div>
 
             @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
@@ -180,7 +178,7 @@
                 <!-- Các nút hành động phụ -->
                 <div class="detail-actions">
                     <button type="button"
-                            class="btn outline"
+                            class="btn btn-outline-secondary"
                             disabled="@detail.DaHuy"
                             title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "In hóa đơn cho khách")"
                             @onclick="PrintReceipt">

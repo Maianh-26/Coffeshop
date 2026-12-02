@@ -4,13 +4,13 @@
 
 <section class="panel action-bar crud-actions">
 
-    <button type="button" class="btn primary" @onclick="OnAdd">
+    <button type="button" class="btn btn-primary" @onclick="OnAdd">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
         @AddLabel
     </button>
 
     <button type="button"
-            class="btn outline"
+            class="btn btn-outline-secondary"
             disabled="@(!HasSelection)"
             title="@(HasSelection ? null : $"Chọn một {ItemName} trong bảng để sửa")"
             @onclick="OnEdit">
@@ -19,7 +19,7 @@
     </button>
 
     <button type="button"
-            class="btn danger-outline"
+            class="btn btn-outline-danger"
             disabled="@(!HasSelection || DeleteBlockedReason is not null)"
             title="@(!HasSelection ? $"Chọn một {ItemName} trong bảng để xóa" : DeleteBlockedReason)"
             @onclick="OnDelete">

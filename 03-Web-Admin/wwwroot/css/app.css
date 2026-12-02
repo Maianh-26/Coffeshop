@@ -125,6 +125,96 @@ a {
     line-height: 1;
 }
 
+/* ==========================================================
+   NÚT, PHÂN TRANG, NÚT ĐÓNG: Bootstrap 5.1 của template Blazor
+   (wwwroot/css/bootstrap). Chỉ chỉnh 3 điểm:
+   1. màu chính (btn-primary, btn-link, phân trang) = nâu thương hiệu;
+      btn-outline-info = xanh dương "đang chuẩn bị" (quy ước màu đơn hàng);
+   2. cỡ chữ nút bằng chữ trang (14px), icon và chữ cách đều;
+   3. bấm chuột không để lại quầng màu (quầng chỉ hiện khi dùng phím Tab).
+   ========================================================== */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: var(--fs-md);
+    font-weight: 500;
+    white-space: nowrap;
+    min-height: 40px;   /* cao bằng ô nhập để nút và ô lọc thẳng hàng */
+}
+
+.btn-sm {
+    min-height: 32px;
+}
+
+/* Nút dạng liên kết nằm trong câu ("Thử lại", "Lọc danh sách"): không đệm */
+.btn-link {
+    min-height: 0;
+    padding: 0;
+    vertical-align: baseline;
+}
+
+    /* Bootstrap chặn chuột trên nút bị khóa → giữ lại để thấy chú thích (title) lý do bị khóa */
+    .btn:disabled {
+        pointer-events: auto;
+        cursor: not-allowed;
+    }
+
+.btn:focus:not(:focus-visible),
+.btn-close:focus:not(:focus-visible),
+.page-link:focus:not(:focus-visible) {
+    box-shadow: none;
+}
+
+.btn-primary,
+.btn-primary:disabled {
+    color: #fff;
+    background-color: var(--coffee-600);
+    border-color: var(--coffee-600);
+}
+
+    .btn-primary:hover,
+    .btn-primary:focus,
+    .btn-primary:active {
+        color: #fff;
+        background-color: var(--coffee-700);
+        border-color: var(--coffee-700);
+    }
+
+.btn-outline-info {
+    color: var(--info);
+    border-color: var(--info);
+}
+
+    .btn-outline-info:hover,
+    .btn-outline-info:active {
+        color: #fff;
+        background-color: var(--info);
+        border-color: var(--info);
+    }
+
+    .btn-outline-info:disabled {
+        color: var(--info);
+    }
+
+.btn-link {
+    color: var(--coffee-700);
+}
+
+    .btn-link:hover {
+        color: var(--coffee-800);
+    }
+
+.page-link {
+    color: var(--coffee-700);
+}
+
+.page-item.active .page-link {
+    background-color: var(--coffee-600);
+    border-color: var(--coffee-600);
+}
+
 /* Khung quản trị */
 
 .admin-shell {
@@ -273,71 +363,6 @@ a {
         margin: 0 0 15px;
         font-size: 17px;
     }
-
-.btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    min-height: 40px;
-    padding: 9px 22px;
-    border: 1px solid transparent;
-    border-radius: var(--r-sm);
-    font-size: 13px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.primary {
-    color: white;
-    background: var(--brown);
-    border-color: var(--coffee-500);
-}
-
-    .primary:hover {
-        background: var(--coffee-700);
-    }
-
-.outline {
-    color: var(--ink-soft);
-    background: white;
-    border-color: var(--coffee-300);
-}
-
-    .outline:hover {
-        background: var(--coffee-50);
-    }
-
-.danger-outline {
-    color: var(--danger);
-    background: white;
-    border-color: var(--danger-line);
-}
-
-.danger {
-    color: white;
-    background: var(--danger);
-}
-
-.icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 5px;
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--muted);
-}
-
-.text-button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--brown);
-    font-size: 12px;
-    text-decoration: underline;
-}
 
 .actions {
     display: flex;
@@ -901,30 +926,6 @@ tfoot td {
         font-size: var(--fs-xs);
     }
 
-.pagination {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-}
-
-.page-button,
-.page-number {
-    display: grid;
-    place-items: center;
-    min-width: 32px;
-    height: 32px;
-    padding: 3px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    background: white;
-    color: var(--muted);
-}
-
-.page-number {
-    background: var(--brown);
-    color: white;
-}
-
 /* Hộp thoại */
 
 .modal {
@@ -1358,10 +1359,6 @@ tfoot td {
         flex-direction: column;
     }
 
-    .pagination {
-        align-self: flex-end;
-    }
-
     .form-grid {
         grid-template-columns: 1fr;
     }
@@ -1468,27 +1465,6 @@ tfoot td {
         font-weight: 700;
     }
 
-.coffee-modal-close {
-    width: 32px;
-    height: 32px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-sm);
-    background: transparent;
-    color: var(--muted);
-    font-size: 28px;
-    line-height: 1;
-    cursor: pointer;
-}
-
-    .coffee-modal-close:hover {
-        background: var(--coffee-50);
-        color: var(--coffee-600);
-    }
-
 /* Nội dung cuộn bên trong cửa sổ */
 
 .coffee-modal-body {
@@ -1550,7 +1526,6 @@ tfoot td {
             grid-template-columns: 1fr;
         }
 }
-
 
 /* ==========================================================
    BỔ SUNG: BỐ CỤC MASTER-DETAIL ĐƠN HÀNG & QUẢN LÝ TOPPING / SIZE
@@ -1876,7 +1851,6 @@ tfoot td {
     background: var(--purple-bg);
 }
 
-
 /* ==========================================================
    TÙY CHỈNH CHO ORDERS MASTER-DETAIL & REALTIME TABLET
    ========================================================== */
@@ -1952,32 +1926,6 @@ tfoot td {
     margin-top: 14px;
 }
 
-.btn-large {
-    min-height: 44px;
-    font-size: 14px;
-    width: 100%;
-}
-
-.btn-success {
-    background: var(--action-success);
-    color: white;
-    border-color: var(--action-success-line);
-}
-
-.btn-success:hover {
-    background: var(--action-success-hover);
-}
-
-.btn-warning {
-    background: var(--action-warning);
-    color: white;
-    border-color: var(--action-warning-hover);
-}
-
-.btn-warning:hover {
-    background: var(--action-warning-hover);
-}
-
 .order-modal-builder {
     display: flex;
     flex-direction: column;
@@ -2033,12 +1981,6 @@ tfoot td {
     position: relative;
 }
 
-/* Nút Bỏ món (×): vùng bấm ≥ 44px cho màn cảm ứng */
-.builder-items-table .icon-button {
-    min-width: 44px;
-    min-height: 44px;
-}
-
 .builder-items-table th,
 .builder-items-table td {
     padding: 8px 12px;
@@ -2057,7 +1999,6 @@ tfoot td {
     background: var(--orange-bg);
 }
 
-
 /* ==========================================================
    TINH CHỈNH GIAO DIỆN — trạng thái tương tác, chữ, khả năng truy cập
    (đặt cuối file để thống nhất các thành phần đã khai báo ở trên)
@@ -2068,9 +2009,7 @@ table,
 .stat-card strong,
 .item-total,
 .grand-total,
-.summary-line,
-.page-number,
-.page-button {
+.summary-line {
     font-variant-numeric: tabular-nums;
 }
 
@@ -2126,66 +2065,6 @@ textarea {
 .invalid,
 .invalid:hover {
     border-color: var(--danger) !important;
-}
-
-/* Nút */
-.btn {
-    border-radius: var(--r-md);
-    transition: background-color var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease), transform 80ms ease;
-}
-
-    .btn:active:not(:disabled) {
-        transform: translateY(1px);
-    }
-
-    .btn:disabled,
-    .btn[disabled] {
-        opacity: 0.55;
-        cursor: not-allowed;
-    }
-
-.primary {
-    border-color: var(--coffee-600);
-    box-shadow: var(--shadow-sm);
-}
-
-    .primary:hover:not(:disabled) {
-        background: var(--coffee-700);
-        border-color: var(--coffee-700);
-    }
-
-.outline {
-    color: var(--ink-soft);
-    border-color: var(--line-strong);
-}
-
-    .outline:hover:not(:disabled) {
-        background: var(--coffee-50);
-        border-color: var(--coffee-300);
-        color: var(--coffee-700);
-    }
-
-.danger-outline:hover:not(:disabled) {
-    background: var(--danger-bg);
-    border-color: var(--danger);
-}
-
-.danger:hover:not(:disabled) {
-    background: var(--danger-hover);
-}
-
-.icon-button {
-    border-radius: var(--r-sm);
-    transition: background-color var(--ease), color var(--ease);
-}
-
-    .icon-button:hover {
-        background: var(--coffee-50);
-        color: var(--coffee-700);
-    }
-
-.text-button:hover {
-    color: var(--coffee-700);
 }
 
 /* Khung chính — nút menu chỉ hiện trên màn hình nhỏ
@@ -2321,33 +2200,6 @@ tbody tr {
     white-space: nowrap;
 }
 
-/* Phân trang */
-.page-button,
-.page-number {
-    min-width: 36px;
-    height: 36px;
-    border-radius: var(--r-md);
-    border-color: var(--line-strong);
-    color: var(--ink-soft);
-    transition: background-color var(--ease), border-color var(--ease);
-}
-
-.page-button:hover:not(:disabled) {
-    background: var(--coffee-50);
-    border-color: var(--coffee-300);
-}
-
-.page-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.page-number {
-    border-color: var(--coffee-600);
-    color: white;
-    font-weight: 600;
-}
-
 /* Hộp thoại */
 .coffee-modal-window,
 .modal {
@@ -2359,10 +2211,6 @@ tbody tr {
 .coffee-modal-header h2,
 .modal-head h2 {
     font-size: 20px;
-}
-
-.coffee-modal-close {
-    transition: background-color var(--ease), color var(--ease);
 }
 
 /* Đơn hàng: chi tiết */
@@ -2377,12 +2225,6 @@ tbody tr {
     flex-wrap: wrap;
     gap: 10px;
     align-items: center;
-}
-
-.btn-compact {
-    min-height: 36px;
-    padding: 6px 12px;
-    font-size: var(--fs-xs);
 }
 
 /* Đăng nhập */
@@ -2421,17 +2263,6 @@ tbody tr {
         box-shadow: var(--shadow-lg);
     }
 
-    /* Vùng bấm đủ lớn cho ngón tay */
-    .icon-button,
-    .page-button,
-    .page-number {
-        min-width: 44px;
-        min-height: 44px;
-    }
-
-    .btn {
-        min-height: 44px;
-    }
 }
 
 /* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành */
@@ -2444,7 +2275,6 @@ tbody tr {
         transition-duration: 0.01ms !important;
     }
 }
-
 
 /* ==========================================================
    SỬA LỖI SAU REVIEW (ui-ux-reviewer / code-reviewer)
@@ -2483,11 +2313,6 @@ input:-webkit-autofill:focus {
     transform: translateY(-50%);
     color: var(--coffee-600);
 }
-
-    .password-field button:hover {
-        color: var(--coffee-800);
-        background: var(--coffee-50);
-    }
 
 /* Khi tự cuộn tới khung chi tiết, chừa chỗ cho header đang dính trên đầu trang */
 .detail-panel {
@@ -2551,8 +2376,7 @@ input:-webkit-autofill:focus {
 
 /* Máy tính bảng và điện thoại: vùng bấm tối thiểu 44px */
 @media (max-width: 1000px) {
-    .btn,
-    input:not([type="checkbox"]):not([type="radio"]),
+        input:not([type="checkbox"]):not([type="radio"]),
     select,
     .realtime-pill,
     .account a {
@@ -2597,13 +2421,11 @@ input:-webkit-autofill:focus {
         display: none;
     }
 
-
     /* Bảng rỗng: không ép bề rộng tối thiểu để dòng "Chưa có dữ liệu" nằm gọn trong màn hình */
     .table-wrap:has(.empty-cell) table {
         min-width: 0;
     }
 }
-
 
 /* ==========================================================
    ĐĂNG NHẬP: người dùng đang đăng nhập ở header, màn hình kiểm tra phiên
@@ -2687,7 +2509,6 @@ input:-webkit-autofill:focus {
 
 }
 
-
 /* ==========================================================
    SỬA LỖI SAU REVIEW: vùng bấm, menu điện thoại
    ========================================================== */
@@ -2695,27 +2516,6 @@ input:-webkit-autofill:focus {
 /* Header không nhảy ngang giữa trang có và không có thanh cuộn */
 html {
     scrollbar-gutter: stable;
-}
-
-/* Nút chữ trong thẻ đăng nhập: vùng bấm đủ 44px */
-.auth-card .text-button {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 8px;
-}
-
-.auth-card .text-button:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-/* Màn hình cảm ứng (máy tính bảng, điện thoại): nút icon đủ 44px */
-@media (pointer: coarse), (max-width: 1024px) {
-    .icon-button {
-        min-width: 44px;
-        min-height: 44px;
-    }
 }
 
 /* Người đang đăng nhập ở cuối menu trượt — chỉ cần trên điện thoại */
@@ -2756,7 +2556,6 @@ html {
         }
 }
 
-
 /* Ô tích kèm chữ (trang Món) */
 .checkbox-line {
     display: inline-flex;
@@ -2775,16 +2574,9 @@ html {
         accent-color: var(--coffee-600);
     }
 
-
 /* ==========================================================
    SỬA LỖI SAU REVIEW: phân quyền nhân viên
    ========================================================== */
-
-/* Nút đóng hộp thoại: biểu tượng giữ nguyên, vùng bấm 44px */
-.coffee-modal-close {
-    width: 44px;
-    height: 44px;
-}
 
 /* Trang thông báo (không có quyền / không tìm thấy): căn giữa cả đoạn mô tả */
 .placeholder-page {
@@ -3197,7 +2989,6 @@ fieldset.field {
     }
 }
 
-
 /* Tiêu đề khung chi tiết nhận focus bằng code (sau khi bấm Xem) — không cần viền focus */
 .detail-heading:focus {
     outline: none;
@@ -3400,14 +3191,6 @@ fieldset.field {
     background: none;
 }
 
-/* Khối thu tiền (5C.13): thẻ riêng, viền vàng nâu bên trái (= chưa thu) → tách hẳn khỏi nền khung chi tiết.
-   Nút xác nhận được xuống dòng (màn hẹp: "Xác nhận đã nhận chuyển khoản" không tràn khỏi thẻ); ô chọn không xuống dòng */
-.orders-page .pay-box .btn-act-pay.btn-large {
-    min-width: 0;
-    white-space: normal;
-    text-align: center;
-}
-
 .orders-page .pay-box .choice-picker-option {
     padding: 6px 8px;
     white-space: nowrap;
@@ -3508,7 +3291,6 @@ fieldset.field {
     font-size: var(--fs-lg);
     font-weight: 800;
 }
-
 
 /* Máy tính bảng / khi mở khung chi tiết: bảng đơn hàng vừa khung, chữ dài (thanh toán) được xuống dòng */
 @media (max-width: 1000px) {
@@ -3679,15 +3461,9 @@ fieldset.field {
             color: var(--ink);
         }
 
-    .alert.new-order-alert .icon-button {
-        min-width: 36px;
-        min-height: 36px;
-    }
-
 /* Màn cảm ứng: nút Xem / × đủ 44px */
 @media (pointer: coarse) {
-    .alert.new-order-alert .btn,
-    .alert.new-order-alert .icon-button {
+    .alert.new-order-alert .btn {
         min-height: 44px;
         min-width: 44px;
     }
@@ -3747,48 +3523,6 @@ fieldset.field {
     background: var(--orange);
 }
 
-/* Nút theo việc (5C.13): cùng cỡ, cùng độ đậm chữ. Hai bước phục vụ là nút nền nhạt (màu của trạng thái kế tiếp),
-   chỉ nút thu tiền là nút đặc — trong khung chi tiết chỉ có MỘT nút nổi bật nhất, không còn hai khối màu đậm tranh nhau */
-.btn.btn-act-prepare,
-.btn.btn-act-serve,
-.btn.btn-act-pay {
-    min-height: 44px;
-    border-width: 1.5px;
-    font-size: var(--fs-md);
-    font-weight: 700;
-}
-
-.btn.btn-act-prepare {
-    border-color: var(--info);
-    background: var(--info-bg);
-    color: var(--info);
-}
-
-.btn.btn-act-serve {
-    border-color: var(--success);
-    background: var(--success-bg);
-    color: var(--success);
-}
-
-.btn.btn-act-pay {
-    border-color: var(--action-success-line);
-    background: var(--action-success);
-    color: var(--surface);
-}
-
-    .btn.btn-act-prepare:hover:not(:disabled),
-    .btn.btn-act-serve:hover:not(:disabled) {
-        filter: brightness(0.95);
-        box-shadow: inset 0 0 0 1px currentColor;
-    }
-
-    /* Nút thu tiền (01/12, góp ý chủ quán: cam chói, lại trùng nghĩa "đơn mới"): xanh lá đặc chữ trắng (5,13:1) —
-       màu của kết quả "Đã thu"; vẫn là nút đặc duy nhất trong khung chi tiết. Hover đậm hơn để chữ vẫn đủ tương phản */
-    .btn.btn-act-pay:hover:not(:disabled) {
-        background: var(--action-success-hover);
-        box-shadow: inset 0 0 0 1px var(--action-success-line);
-    }
-
 /* Thanh tiến trình (chỉ để xem, không bấm được): mỗi bước là một vạch màu phía trên chữ, không khung / không nền
    (khung viền trông như nút — sổ 30/11). Bước đã xong vạch xanh lá, bước hiện tại vạch + chữ màu của trạng thái */
 .orders-page .serving-steps li {
@@ -3813,7 +3547,6 @@ fieldset.field {
     border-top-color: var(--info);
     color: var(--info);
 }
-
 
 /* Điện thoại: nhãn trạng thái có nền màu được xuống dòng, lề hẹp hơn để bảng vừa màn hình */
 @media (max-width: 650px) {
@@ -3858,8 +3591,6 @@ fieldset.field {
         white-space: nowrap;
     }
 }
-
-
 
 /* =========================================================================
    [7] Trang Đơn hàng — tìm kiếm, lọc thời gian, nút Làm mới, màu đơn mới (12/11/2026)
@@ -4041,7 +3772,6 @@ fieldset.field {
         background: var(--coffee-100);
     }
 
-
 /* Cột số căn phải: mũi tên vẫn nằm sát chữ */
 .orders-table th.num .sort-button {
     justify-content: flex-end;
@@ -4067,7 +3797,6 @@ fieldset.field {
         margin: -12px -8px;
     }
 }
-
 
 /* =========================================================================
    [9] Ô chọn 2 lựa chọn liền nhau, radio thật bên trong (.choice-picker):
@@ -4270,7 +3999,6 @@ fieldset.field {
     display: none;
 }
 
-
 /* Cảnh báo cần nhập thêm: tên từng nguyên liệu hết / sắp hết + nút "Lọc danh sách" */
 .alert.restock-alert {
     display: flex;
@@ -4448,7 +4176,6 @@ fieldset.field {
         display: none;
     }
 }
-
 
 /* =========================================================================
    [13] Khuyến mãi / Tài khoản: bảng vừa màn hình hẹp (cùng cách với Kho [11] và Món [12]) —
@@ -4732,28 +4459,6 @@ fieldset.field {
 
 .live-status.is-offline {
     color: var(--warning);
-}
-
-.sound-toggle {
-    min-width: 36px;
-    min-height: 36px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    color: var(--coffee-700);
-}
-
-    /* Đang tắt tiếng: chữ nhạt + nền xám để khác hẳn lúc đang bật */
-    .sound-toggle[aria-pressed="true"] {
-        color: var(--muted);
-        background: var(--surface-muted);
-    }
-
-@media (pointer: coarse) {
-    .sound-toggle {
-        min-width: 44px;
-        min-height: 44px;
-    }
 }
 
 /* Thông báo nổi đơn mới: giữa thanh tiêu đề trang (vùng trống giữa tên trang và tài khoản) — không che nút thu tiền,

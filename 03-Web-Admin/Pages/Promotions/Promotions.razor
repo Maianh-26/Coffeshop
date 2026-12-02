@@ -28,7 +28,7 @@
             </div>
 
             <button type="button"
-                    class="btn outline filters-toggle"
+                    class="btn btn-outline-secondary filters-toggle"
                     aria-expanded="@(filtersOpen ? "true" : "false")"
                     aria-controls="promotion-filters"
                     @onclick="() => filtersOpen = !filtersOpen">
@@ -74,7 +74,7 @@
     {
         <p class="alert error" role="alert">
             @loadError
-            <button type="button" class="text-button" @onclick="Load">Thử lại</button>
+            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
     }
 
@@ -153,25 +153,7 @@
                 · Trang @(page)/@Pages
             </span>
 
-            <div class="pagination">
-
-                <button class="page-button"
-                        aria-label="Trang trước"
-                        disabled="@(page <= 1)"
-                        @onclick="() => Move(-1)">
-                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                </button>
-
-                <span class="page-number">@(page)</span>
-
-                <button class="page-button"
-                        aria-label="Trang sau"
-                        disabled="@(page >= Pages)"
-                        @onclick="() => Move(1)">
-                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
-                </button>
-
-            </div>
+            <Pager Page="page" TotalPages="Pages" OnMove="Move" />
 
         </div>
 
@@ -294,13 +276,13 @@
 
                 <div class="modal-footer">
 
-                    <button type="button" class="btn outline"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
                             @onclick="Close">
                         Hủy
                     </button>
 
-                    <button type="submit" class="btn primary" disabled="@(saving || productsLoading)">
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || productsLoading)">
                         @(saving ? "Đang lưu…"
                             : editing ? "Lưu thay đổi"
                             : "Thêm khuyến mãi")
@@ -330,11 +312,11 @@
 
             <div class="modal-footer">
 
-                <button class="btn outline" disabled="@saving" @onclick="Close">
+                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
                     Hủy
                 </button>
 
-                <button class="btn danger" disabled="@saving" @onclick="Delete">
+                <button class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
 

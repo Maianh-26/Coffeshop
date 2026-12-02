@@ -22,7 +22,7 @@
 
     @* Tải ngay file Excel (.xlsx) đúng khoảng đang xem: tổng quan, doanh thu theo mốc, top 50 món, top 50 topping *@
     <button type="button"
-            class="btn primary dashboard-export"
+            class="btn btn-primary dashboard-export"
             disabled="@(report is null || loading || exporting)"
             aria-busy="@(exporting ? "true" : "false")"
             @onclick="ExportExcel">
@@ -55,7 +55,7 @@
                        aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
             </label>
 
-            <button type="submit" class="btn primary btn-compact" disabled="@loading">Áp dụng</button>
+            <button type="submit" class="btn btn-primary btn-sm" disabled="@loading">Áp dụng</button>
 
             @if (dateError is not null)
             {
