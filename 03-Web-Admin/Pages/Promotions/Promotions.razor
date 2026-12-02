@@ -118,7 +118,9 @@
 
 @if (dialog != "")
 {
+    @* Form khuyến mãi: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
            Busy="@saving">
 

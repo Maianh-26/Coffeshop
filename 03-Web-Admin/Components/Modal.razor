@@ -66,6 +66,13 @@
     [Parameter]
     public bool FocusWindow { get; set; } = true;
 
+    /// <summary>
+    /// true: bấm ra lớp nền tối KHÔNG đóng hộp ("static backdrop" của Bootstrap) — dùng cho hộp có form nhập liệu,
+    /// để lỡ tay bấm ra ngoài không mất hết dữ liệu đang nhập. Vẫn đóng bằng nút ×, nút Hủy / Đóng, phím Escape.
+    /// </summary>
+    [Parameter]
+    public bool StaticBackdrop { get; set; }
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -130,7 +137,8 @@
 
     private Task CloseFromBackdrop()
     {
-        return RequestClose();
+        // Hộp không đóng: bấm nền làm focus rơi về <body> → kéo focus về khung hộp để Escape / Tab vẫn dùng được
+        return StaticBackdrop ? KeepFocusInDialog() : RequestClose();
     }
 
     private Task HandleKeyDown(KeyboardEventArgs e)

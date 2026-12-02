@@ -1,7 +1,7 @@
 ﻿@inject OrderService OrderApi
 
 @* HỘP HỦY ĐƠN (chỉ Quản lý) *@
-<Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling">
+<Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling" StaticBackdrop="true">
     <p>
         Hủy đơn hàng <strong>#@Order.MaDonHang</strong> (tổng tiền @OrderFormat.Money(Order.TongTien))?
     </p>
