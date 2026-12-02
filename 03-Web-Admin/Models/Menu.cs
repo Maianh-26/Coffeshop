@@ -91,6 +91,12 @@ public class GiaSizeRequest
     public List<CongThucDongRequest> CongThuc { get; set; } = [];
 }
 
+/// <summary>Kết quả POST api/v1/mon/anh: đường dẫn ảnh vừa lưu trên máy chủ API.</summary>
+public class AnhMonResponse
+{
+    public string HinhAnh { get; set; } = "";
+}
+
 /// <summary>POST api/v1/mon</summary>
 public class MonTaoRequest
 {

@@ -172,9 +172,9 @@
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("100px")" />
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")">
                         <Template Context="item">
-                            @if (!string.IsNullOrWhiteSpace(item.HinhAnh))
+                            @if (ProductApi.ImageUrl(item.HinhAnh) is { } src)
                             {
-                                <img class="product-image rounded" src="@item.HinhAnh" alt="@item.TenMon" width="48" height="48" loading="lazy" />
+                                <img class="product-image rounded" src="@src" alt="@item.TenMon" width="48" height="48" loading="lazy" />
                             }
                             else
                             {
@@ -259,18 +259,49 @@
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
                     </div>
 
+                    @* Ảnh: chọn file trong máy (tải lên máy chủ API ngay, lưu vào món khi bấm Thêm / Lưu) hoặc dán link ảnh *@
                     <div class="field field-wide">
-                        <label class="form-label" for="p-image">Ảnh món</label>
-                        <InputText class="form-control" id="p-image"
+                        <label class="form-label" for="p-image-file">Ảnh món</label>
+                        @* Không khóa ô file lúc đang tải (khóa thì con trỏ bàn phím rơi ra ngoài hộp) — UploadImage tự bỏ qua lần chọn thêm.
+                           @key đổi sau mỗi lần tải / xóa ảnh / gõ link → ô file trống lại, chọn lại đúng file cũ vẫn tải được *@
+                        <InputFile @key="imageInputKey" @ref="imageFileInput"
+                                   class="@($"form-control{(imageError is null ? "" : " is-invalid")}")" id="p-image-file"
+                                   accept="@AnhMon.LoaiChapNhan"
+                                   disabled="@saving"
+                                   aria-invalid="@(imageError is null ? null : "true")"
+                                   aria-describedby="@($"p-image-help p-image-status{(imageError is null ? "" : " p-image-error")}")"
+                                   OnChange="UploadImage" />
+                        <div id="p-image-help" class="form-text">Ảnh JPG, PNG hoặc WEBP, tối đa 2 MB.</div>
+                        @if (imageError is not null)
+                        {
+                            <div id="p-image-error" class="invalid-feedback d-block" role="alert">@imageError</div>
+                        }
+                        @* Vùng đọc tự động luôn có mặt (chỉ đổi chữ) để trình đọc màn hình đọc được "Đang tải…" / "Đã tải…" *@
+                        <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
+
+                        <label class="form-label mt-2" for="p-image">Link ảnh (tự điền khi chọn file, hoặc dán link https://…)</label>
+                        <InputText class="@($"form-control{(imageBroken ? " is-invalid" : "")}")" id="p-image"
                                    @bind-Value="productModel.HinhAnh"
-                                   placeholder="images/mon/bac-xiu.jpg hoặc https://…" />
+                                   @bind-Value:after="ImageLinkChanged"
+                                   disabled="@uploading"
+                                   aria-invalid="@(imageBroken ? "true" : null)"
+                                   aria-describedby="@(imageBroken ? "p-image-broken" : null)"
+                                   placeholder="https://…" />
                         <ValidationMessage For="@(() => productModel.HinhAnh)" />
 
-                        @if (!string.IsNullOrWhiteSpace(productModel.HinhAnh))
+                        @if (ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
                         {
-                            <div class="d-flex align-items-center gap-3 mt-1">
-                                <img class="product-image rounded" src="@productModel.HinhAnh" alt="Ảnh xem trước" width="64" height="64" />
-                                <button type="button" class="btn btn-link" @onclick="() => productModel.HinhAnh = null">
+                            <div class="d-flex align-items-center gap-3 mt-2">
+                                @if (imageBroken)
+                                {
+                                    <span id="p-image-broken" class="text-danger small" role="alert">Không mở được ảnh từ đường dẫn này — kiểm tra lại link hoặc chọn file khác.</span>
+                                }
+                                else
+                                {
+                                    <img class="product-image rounded" src="@preview" alt="Ảnh xem trước" width="64" height="64"
+                                         @onerror="() => imageBroken = true" />
+                                }
+                                <button type="button" class="btn btn-outline-secondary" disabled="@uploading" @onclick="ClearImage">
                                     Xóa ảnh
                                 </button>
                             </div>
@@ -350,7 +381,7 @@
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
-                    <button type="submit" class="btn btn-primary" disabled="@(saving || formLoading || formLoadFailed)">
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
                 </div>

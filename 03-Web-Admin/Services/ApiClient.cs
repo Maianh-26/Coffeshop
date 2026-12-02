@@ -45,6 +45,9 @@ public class ApiClient
         _logger = logger;
     }
 
+    /// <summary>Địa chỉ gốc của API (Api:BaseUrl) — để ghép đường dẫn ảnh tương đối của backend.</summary>
+    public Uri? BaseAddress => _http.BaseAddress;
+
     public async Task<T> GetAsync<T>(string url, CancellationToken ct = default)
     {
         using var response = await SendAsync(HttpMethod.Get, url, null, ct);
@@ -114,7 +117,8 @@ public class ApiClient
 
             if (body is not null)
             {
-                request.Content = JsonContent.Create(body, body.GetType());
+                // Nội dung dựng sẵn (vd multipart khi tải ảnh) gửi nguyên; còn lại gửi JSON
+                request.Content = body as HttpContent ?? JsonContent.Create(body, body.GetType());
             }
 
             response = await _http.SendAsync(request, ct);

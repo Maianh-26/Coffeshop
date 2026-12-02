@@ -5,7 +5,9 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace CoffeeShop.Admin.Pages.Products;
 
@@ -21,6 +23,7 @@ public partial class Products : IDisposable
     [Inject] private CategoryService CategoryApi { get; set; } = default!;
     [Inject] private ToppingService ToppingApi { get; set; } = default!;
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
+    [Inject] private ILogger<Products> Logger { get; set; } = default!;
 
     private readonly CancellationTokenSource pageCts = new();
 
@@ -38,6 +41,13 @@ public partial class Products : IDisposable
 
     private bool loading;
     private bool refreshing;     // đang tải lại do bấm nút Làm mới (biểu tượng xoay)
+    private bool uploading;      // đang tải ảnh món lên máy chủ (khóa nút lưu)
+    private string? imageError;  // lỗi chọn / tải ảnh, hiện ngay dưới ô chọn file
+    private string? imageStatus; // "Đã tải ảnh … lên" (chưa lưu vào món đến khi bấm lưu)
+    private bool imageBroken;    // ảnh xem trước không mở được (link sai)
+    private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
+    private bool focusImageInput;
+    private InputFile? imageFileInput;
     private bool saving;
     private bool editing;
     private string? loadError;
@@ -357,6 +367,11 @@ public partial class Products : IDisposable
     {
         error = null;
         message = null;
+        uploading = false;
+        imageError = null;
+        imageStatus = null;
+        imageBroken = false;
+        focusImageInput = false;
     }
 
     private void Close()
@@ -508,6 +523,100 @@ public partial class Products : IDisposable
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
         }
+    }
+
+    // ---------------------------------------------------------------- Ảnh món
+
+    /// <summary>
+    /// Chọn file ảnh trong máy: kiểm tra loại / cỡ rồi tải lên máy chủ API ngay (POST mon/anh) và điền đường dẫn
+    /// vào form. Ảnh chỉ gắn vào món khi bấm Thêm món / Lưu thay đổi.
+    /// </summary>
+    private async Task UploadImage(InputFileChangeEventArgs e)
+    {
+        // Đóng hộp rồi mở form khác trong lúc chờ → kết quả không rơi sang form mới
+        if (uploading) return;   // đang tải ảnh trước: bỏ qua lần chọn thêm (ô file không khóa để giữ con trỏ trong hộp)
+
+        var form = productModel;
+        var file = e.File;
+        imageError = null;
+        imageStatus = null;
+
+        if (AnhMon.KiemTra(file.Size, file.ContentType) is { } loi)
+        {
+            imageError = loi;
+            ResetImageInput(focus: true);
+            return;
+        }
+
+        uploading = true;
+
+        try
+        {
+            await using var stream = file.OpenReadStream(AnhMon.KichThuocToiDa, pageCts.Token);
+            string path = await ProductApi.UploadImageAsync(stream, file.Name, file.ContentType, pageCts.Token);
+            if (!ReferenceEquals(form, productModel)) return;
+
+            form.HinhAnh = path;
+            imageBroken = false;
+            imageStatus = $"Đã tải ảnh {file.Name} lên. Bấm \"{(editing ? "Lưu thay đổi" : "Thêm món")}\" để lưu vào món.";
+        }
+        catch (ApiException ex) when (ReferenceEquals(form, productModel))
+        {
+            imageError = ex.Message;
+        }
+        catch (ApiException)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or JSException && ReferenceEquals(form, productModel))
+        {
+            Logger.LogWarning(ex, "Không đọc được file ảnh {Name}.", file.Name);
+            imageError = "Không đọc được file ảnh này. Chọn lại file khác.";
+        }
+        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(form, productModel))
+            {
+                uploading = false;
+                ResetImageInput(focus: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Làm trống ô chọn file (đổi @key → vẽ ô mới): ô không còn ghi tên file cũ, chọn lại đúng file đó vẫn tải được.
+    /// <paramref name="focus"/>: đưa con trỏ về ô file sau khi vẽ (không để rơi ra ngoài hộp thoại).
+    /// </summary>
+    private void ResetImageInput(bool focus)
+    {
+        imageInputKey++;
+        focusImageInput |= focus;
+    }
+
+    /// <summary>Gõ / dán link khác: bỏ câu báo của lần tải trước, xem trước lại từ đầu.</summary>
+    private void ImageLinkChanged()
+    {
+        imageBroken = false;
+        imageStatus = null;
+        imageError = null;
+        ResetImageInput(focus: false);
+    }
+
+    private void ClearImage()
+    {
+        productModel.HinhAnh = null;
+        ImageLinkChanged();
+        ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusImageInput) return;
+
+        focusImageInput = false;
+        if (imageFileInput?.Element is { } input) await input.FocusSafelyAsync();
     }
 
     /// <summary>Tick chọn bán một size: chưa có công thức thì mở sẵn một dòng nguyên liệu.</summary>
