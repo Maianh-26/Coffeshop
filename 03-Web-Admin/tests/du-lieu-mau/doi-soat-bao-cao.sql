@@ -65,3 +65,36 @@ SELECT CASE WHEN @DaThu = (
         LEFT JOIN (SELECT MaChiTietDon, SUM(DonGiaTopping) AS Gia FROM ChiTietDonHang_Topping GROUP BY MaChiTietDon) tp
             ON tp.MaChiTietDon = c.MaChiTietDon)
     THEN N'KHỚP: tổng món = tổng tiền đã thu' ELSE N'LỆCH: tổng món khác tổng tiền đã thu' END AS KiemTraCheo;
+
+-- 6. Bảng tổng hợp BC_MonNgay / BC_ToppingNgay (API món / topping đọc cho ngày trọn) = bảng gốc, xét MỌI ngày.
+--    LỆCH → chạy lại 01-Backend-api/database/TongHopBanChay_20261202.sql để dựng lại. Tính bảng gốc một lần vào bảng tạm.
+--    Khóa DonHang (TABLOCK, HOLDLOCK) tới khi so xong: lần thu xen giữa phải chờ, không báo LỆCH giả (1 triệu đơn: ~10 s).
+DROP TABLE IF EXISTS #GocMon, #GocTopping;
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+SELECT CAST(d.ThoiGianThanhToan AS DATE) AS Ngay, cm.MaTenMon, SUM(c.SoLuong) AS SoLuong,
+       SUM(c.DonGiaBan * c.SoLuong) AS DoanhThu, SUM(ISNULL(tp.Gia, 0) * c.SoLuong) AS TienTopping
+INTO #GocMon
+FROM ChiTietDonHang c
+JOIN DonHang d WITH (TABLOCK, HOLDLOCK) ON d.MaDonHang = c.MaDonHang AND d.ThoiGianThanhToan IS NOT NULL
+JOIN ChiTietMon cm ON cm.MaChiTietMon = c.MaChiTietMon
+LEFT JOIN (SELECT MaChiTietDon, SUM(DonGiaTopping) AS Gia FROM ChiTietDonHang_Topping GROUP BY MaChiTietDon) tp
+    ON tp.MaChiTietDon = c.MaChiTietDon
+GROUP BY CAST(d.ThoiGianThanhToan AS DATE), cm.MaTenMon;
+
+SELECT CAST(d.ThoiGianThanhToan AS DATE) AS Ngay, t.MaTopping, SUM(c.SoLuong) AS SoLuong, SUM(t.DonGiaTopping * c.SoLuong) AS DoanhThu
+INTO #GocTopping
+FROM ChiTietDonHang_Topping t
+JOIN ChiTietDonHang c ON c.MaChiTietDon = t.MaChiTietDon
+JOIN DonHang d ON d.MaDonHang = c.MaDonHang AND d.ThoiGianThanhToan IS NOT NULL
+GROUP BY CAST(d.ThoiGianThanhToan AS DATE), t.MaTopping;
+
+DECLARE @Lech INT =
+      (SELECT COUNT(*) FROM (SELECT * FROM #GocMon EXCEPT SELECT Ngay, MaTenMon, SoLuong, DoanhThu, TienTopping FROM BC_MonNgay) a)
+    + (SELECT COUNT(*) FROM (SELECT Ngay, MaTenMon, SoLuong, DoanhThu, TienTopping FROM BC_MonNgay EXCEPT SELECT * FROM #GocMon) b)
+    + (SELECT COUNT(*) FROM (SELECT * FROM #GocTopping EXCEPT SELECT Ngay, MaTopping, SoLuong, DoanhThu FROM BC_ToppingNgay) c)
+    + (SELECT COUNT(*) FROM (SELECT Ngay, MaTopping, SoLuong, DoanhThu FROM BC_ToppingNgay EXCEPT SELECT * FROM #GocTopping) e);
+COMMIT TRANSACTION;
+SELECT CASE WHEN @Lech = 0 THEN N'KHỚP: bảng tổng hợp món / topping = bảng gốc (mọi ngày)'
+            ELSE CONCAT(N'LỆCH: bảng tổng hợp khác bảng gốc ở ', @Lech, N' dòng') END AS KiemTraTongHop;
+DROP TABLE #GocMon, #GocTopping;
