@@ -97,3 +97,17 @@ Tài liệu tham khảo trước khi làm:
 | Nút thống nhất | Nạp Bootstrap 5.1 của template; mọi nút dùng `btn btn-primary` / `btn-outline-secondary` / `btn-danger` / `btn-outline-danger` / `btn-success` / `btn-sm`; xóa bộ CSS nút tự viết; màu chính đổi sang nâu thương hiệu bằng cách ghi đè đúng biến của Bootstrap | Bootstrap của template Blazor |
 | Biểu đồ doanh thu | Thay ~230 dòng CSS vẽ cột bằng `RadzenChart` + `RadzenColumnSeries` (trục, lưới, tooltip của thư viện) | Thư viện biểu đồ Blazor (C#) |
 | Đơn giản hóa | Dọn ~60 class chết, gộp selector lặp, bỏ bóng đổ trang trí, bỏ hiệu ứng thừa | |
+
+## 7. Kết quả đã làm (02/12/2026)
+
+| Mã | Việc | Kết quả |
+|---|---|---|
+| GD-1 | Bỏ viền / quầng nâu khi chọn | Ô nhập chỉ đổi viền xám đậm; dòng bảng, mục chọn khuyến mãi chỉ đổi nền xám nhạt; bỏ 9 quy tắc viền nâu riêng lẻ (bảng đơn, nút sắp xếp, nút thu tiền, ô chọn thanh toán, ô tick…) |
+| GD-2 | Icon | Xóa `Components/Icon.razor` (33 icon tự vẽ); 71 chỗ dùng `<i class="bi bi-*">` của Bootstrap Icons 1.13.2 (đặt tại `wwwroot/lib/bootstrap-icons`, có file LICENSE MIT); mũi tên sắp xếp dùng `bi-arrow-down-up / bi-arrow-up / bi-arrow-down` |
+| GD-3 | Nút thống nhất | Nạp Bootstrap 5.1 của template; mọi nút dùng `btn btn-*`; 5 khối phân trang chép tay thay bằng component `Pager` (Bootstrap `.pagination`); nút đóng hộp thoại / khung chi tiết / thông báo dùng `btn-close`; xóa 59 quy tắc CSS nút tự viết |
+| GD-4 | Biểu đồ doanh thu | `RadzenChart` + `RadzenColumnSeries` (Radzen.Blazor 11.5.2), trục tiền chia mốc tròn bằng `AxisScale`, nhãn thời gian thưa dần + tự xoay khi chật, chú thích khi rê chuột của Radzen; xóa ~200 dòng CSS và ~80 dòng C# tự vẽ cột |
+| GD-5 | Đơn giản hóa | Xóa 71 quy tắc CSS chết (QR/OTP, tự cập nhật cũ, bố cục đơn cũ…), 16 biến màu không dùng, nhóm biến "tên cũ", hiệu ứng nhấp nháy / trượt, 10 bóng đổ trang trí, vòng tròn icon ở thẻ số liệu |
+| GD-6 | Gộp CSS | 32 selector khai báo nhiều lần gộp về một chỗ — so ảnh chụp trước / sau ở 3 khổ màn hình: không đổi giao diện |
+| GD-7 | Chú thích | Đổi tên các khối "SỬA LỖI SAU REVIEW", "lần 2", "v4", "[7]…[13]" theo nội dung; ghi quy ước mới vào `CLAUDE.md` |
+
+`app.css`: 4.909 → khoảng 3.600 dòng.

@@ -144,15 +144,15 @@ a {
 
 .btn-primary,
 .btn-primary:disabled {
-    color: #fff;
+    color: var(--surface);
     background-color: var(--coffee-600);
     border-color: var(--coffee-600);
 }
 
-    .btn-primary:hover,
-    .btn-primary:focus,
-    .btn-primary:active {
-        color: #fff;
+    .btn-primary:hover:not(:disabled),
+    .btn-primary:focus:not(:disabled),
+    .btn-primary:active:not(:disabled) {
+        color: var(--surface);
         background-color: var(--coffee-700);
         border-color: var(--coffee-700);
     }
@@ -162,22 +162,25 @@ a {
     border-color: var(--info);
 }
 
-    .btn-outline-info:hover,
-    .btn-outline-info:active {
-        color: #fff;
+    .btn-outline-info:hover:not(:disabled),
+    .btn-outline-info:active:not(:disabled) {
+        color: var(--surface);
         background-color: var(--info);
         border-color: var(--info);
     }
 
     .btn-outline-info:disabled {
         color: var(--info);
+        background-color: transparent;
     }
 
-    .btn-link:hover {
+    .btn-link:hover:not(:disabled) {
         color: var(--coffee-800);
     }
 
-.page-link {
+.page-link,
+.page-link:hover,
+.page-link:focus {
     color: var(--coffee-700);
 }
 
@@ -359,7 +362,8 @@ textarea {
     border-color: var(--line-strong);
 }
 
-    input:focus,
+    /* Ô tick / nút chọn giữ vòng focus mặc định của trình duyệt (chỉ hiện khi dùng phím Tab) */
+    input:not([type="checkbox"]):not([type="radio"]):focus,
     select:focus,
     textarea:focus {
         outline: none;
@@ -376,6 +380,8 @@ textarea {
 }
 
 .alert {
+    margin-bottom: 0;   /* Bootstrap .alert có sẵn lề dưới 1rem và viền */
+    border: 0;
     padding: 12px 15px;
     border-radius: var(--r-sm);
     font-size: 13px;
@@ -774,7 +780,13 @@ tfoot td {
     justify-content: flex-end;
     gap: 12px;
     margin-top: 30px;
+    padding: 0;         /* bỏ đệm và đường kẻ của .modal-footer Bootstrap */
+    border-top: 0;
 }
+
+    .modal-footer > * {
+        margin: 0;
+    }
 
     .modal-footer .btn {
         min-width: 110px;
@@ -1422,8 +1434,6 @@ h4 {
     color: var(--ink);
 }
 
-/* Focus: dùng viền mặc định của trình duyệt, chỉ hiện khi đi bằng phím Tab (:focus-visible) —
-   bấm chuột không để lại viền. */
 /* Blazor tự focus tiêu đề trang sau khi chuyển trang (cho trình đọc màn hình) — không vẽ viền */
 [tabindex="-1"]:focus {
     outline: none;
@@ -3499,7 +3509,7 @@ fieldset.field {
     margin-bottom: 12px;
 }
 
-    .alert.session-expiry .icon {
+    .alert.session-expiry .bi {
         flex: none;
         margin-top: 3px;
     }
@@ -3598,7 +3608,7 @@ fieldset.field {
     pointer-events: none;
 }
 
-    .order-toast .icon {
+    .order-toast .bi {
         flex: none;
         color: var(--orange);
     }
@@ -3613,3 +3623,17 @@ fieldset.field {
     }
 }
 
+/* Nút bật / tắt âm báo đơn mới: nút chỉ có icon, nền xám khi đang tắt tiếng */
+.sound-toggle {
+    min-width: 40px;
+}
+
+    .sound-toggle[aria-pressed="true"] {
+        background: var(--surface-muted);
+    }
+
+/* Dòng bảng đơn hàng nhận focus bằng phím Tab: viền xám trung tính (bấm chuột không hiện) */
+.orders-table tr.selectable:focus-visible {
+    outline: 2px solid var(--ink-soft);
+    outline-offset: -2px;
+}
