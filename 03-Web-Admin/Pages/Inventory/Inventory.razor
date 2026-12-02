@@ -331,7 +331,9 @@
 
 @if (dialog != "")
 {
+    @* Form nguyên liệu / phiếu kho: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
            Busy="@saving">
 
@@ -424,6 +426,12 @@
         @if (dialog == "delete" && Selected is { } target)
         {
             <p>Xóa nguyên liệu <strong>@target.TenNguyenLieu</strong>?</p>
+
+            @* Backend xóa mềm (giữ lịch sử kho) — nói rõ để không tưởng dòng sẽ biến mất *@
+            <p class="text-muted small">
+                Nguyên liệu sẽ chuyển sang <strong>@LocSuDung.Label(LocSuDung.NgungSuDung)</strong>: không chọn được trong công thức / phiếu kho
+                nữa nhưng vẫn hiện trong bảng, lịch sử kho giữ nguyên. Muốn dùng lại: chọn Sửa → Trạng thái "@LocSuDung.Label(LocSuDung.DangSuDung)".
+            </p>
 
             @if (error is not null)
             {

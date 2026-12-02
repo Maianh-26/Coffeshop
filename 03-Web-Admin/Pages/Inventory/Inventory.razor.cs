@@ -446,8 +446,8 @@ public partial class Inventory : IDisposable
     private async Task<string> DeleteIngredient(NguyenLieu target)
     {
         await InventoryApi.DeleteAsync(target.MaNguyenLieu, pageCts.Token);
-        // Backend chuyển sang Ngừng sử dụng (dòng vẫn hiện, nhãn đã đủ rõ)
-        return $"Đã xóa nguyên liệu {target.TenNguyenLieu}.";
+        // Backend xóa mềm: chuyển sang Ngừng sử dụng, dòng vẫn hiện trong bảng
+        return $"Đã chuyển nguyên liệu {target.TenNguyenLieu} sang {LocSuDung.Label(LocSuDung.NgungSuDung)}.";
     }
 
     private void Close()

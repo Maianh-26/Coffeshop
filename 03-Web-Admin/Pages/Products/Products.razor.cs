@@ -796,11 +796,14 @@ public partial class Products : IDisposable
         else if (SelectedTopping is { } t) await ToppingApi.DeleteAsync(t.MaTopping, pageCts.Token);
         else if (SelectedCategory is { } c) await CategoryApi.DeleteAsync(c.MaDanhMuc, pageCts.Token);
 
-        // Món / topping đã có trong đơn hàng → backend giữ lại ở trạng thái Ngừng bán (vẫn hiện trong bảng)
-        bool soft = ProductTab || ToppingTab;
-        if (!soft) selected = null;
-        // Món / topping: backend chuyển sang Ngừng bán (dòng vẫn hiện, nhãn đã đủ rõ)
-        return $"Đã xóa {TabNoun} {name}.";
+        // Danh mục: xóa hẳn. Món / topping: backend xóa mềm — chuyển sang Ngừng bán, dòng vẫn hiện trong bảng
+        if (CategoryTab)
+        {
+            selected = null;
+            return $"Đã xóa danh mục {name}.";
+        }
+
+        return $"Đã chuyển {TabNoun} {name} sang {TrangThaiMon.NgungBan}.";
     });
 
     // =====================================================================

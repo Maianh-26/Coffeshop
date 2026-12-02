@@ -224,7 +224,9 @@
 
 @if (dialog != "")
 {
+    @* Hộp có form (món, danh mục, topping, định lượng topping): bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           StaticBackdrop="@(dialog is "product" or "category" or "topping" || (dialog == "recipe" && ToppingTab))"
            OnClose="Close"
            Busy="@saving">
 
@@ -483,6 +485,15 @@
         @if (dialog == "delete")
         {
             <p>Xóa @TabNoun <strong>@SelectedName</strong>?</p>
+
+            @* Món / topping: backend xóa mềm (giữ lịch sử đơn) — nói rõ để không tưởng dòng sẽ biến mất *@
+            @if (!CategoryTab)
+            {
+                <p class="text-muted small">
+                    @(ProductTab ? "Món" : "Topping") sẽ chuyển sang <strong>@TrangThaiMon.NgungBan</strong>: không bán được nữa nhưng vẫn
+                    hiện trong bảng, các đơn cũ giữ nguyên. Muốn bán lại: chọn Sửa → Trạng thái "@TrangThaiMon.DangBan".
+                </p>
+            }
 
             @if (error is not null)
             {
