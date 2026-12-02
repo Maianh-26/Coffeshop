@@ -63,7 +63,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T3.1 | Indexed view doanh thu `vw_BC_DoanhThuGio` (Q-10 = B: bỏ 2 view món / topping và gợi ý `LOOP JOIN` của bản đầu) | CSDL | Không | T0.1 | **Xong 01/12, một đích chưa đạt**: view khớp từng dòng; thu tiền ổn định với mọi lần biên dịch (12 ms trung bình dưới tải) nhưng p50 quán đông 56 → 75 ms (+34%, đích ≤ +10%) — đo lại T5 |
 | T3.2 | Doanh thu + giờ cao điểm đọc view cho ngày trọn vẹn (`Common/KhoangBaoCao`) | API | Không | T3.1 | **Xong 01/12**: 60/60 giống code cũ, 15/15 khoảng khớp SQL; giờ cao điểm năm ~0,5 s → ~30 ms; phần đếm đơn theo giờ tạo xử lý ở Q-11 (02/12): API doanh thu năm 731 → 265 ms |
 | T4.1 | Request dò đơn mới chỉ lọc từ hôm qua (lùi xa hơn nếu còn đơn "Mới" cũ hơn) | Web | Không | — | **Xong 01/12**: dò 259 → 17 ms (DB thử); thử trình duyệt: đơn mới hiện ngay, hủy ở máy khác thì mất nhãn |
-| T5 | Đo lại toàn bộ, cập nhật tài liệu | Script đo + docs | Không | Tất cả | Chưa làm |
+| T5 | Đo lại toàn bộ, cập nhật tài liệu | Script đo + docs | Không | Tất cả | **Đang làm (02/12)**: món / topping bán chạy gắn RECOMPILE (SQL món 1 năm 1.845 → 598 ms, không còn phụ thuộc thứ tự); danh sách đơn và tablet bán chạy đo xong, không gắn |
 
 Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 → T4.1 → (Q-1 duyệt) T3.1 → T3.2 → T5 → T1.3 (gom một lần chạy lên DB thật, hoặc chạy sớm sau T1.2 nếu người dùng muốn).
 
@@ -185,6 +185,10 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 - Ghi bảng mốc → sau từng đầu việc vào `01-Backend-api/docs/do-hieu-nang/README.md`; cập nhật CLAUDE.md của backend (index / view mới), memory `perf-benchmark-1m-orders`.
 - Đầu việc nào không đạt số đích → ghi rõ, phân tích kế hoạch thực thi, không "tối ưu lại" bằng đoán.
 - **Đo thêm plan bị dùng lại** (review T2.2): mở khoảng nhỏ trước rồi khoảng dài ở `DonHangController.DanhSach` (câu đếm theo `ThoiGianTao`), `BaoCaoController` (các câu theo khoảng ngày), `MenuService.SoLuongDaBan`. Chỗ nào lệch rõ thì chỉ cần thêm `.TagWith(RecompileInterceptor.Tag)` — ghi số trước / sau.
+- **Kết quả đo plan dùng lại (02/12, chi tiết README đo hiệu năng mục T5):**
+  - `BaoCaoController.MonBanChay` / `ToppingBanChay`: **gắn tag** cho 3 truy vấn. API món 1 năm 3,0–4,4 s (plan lập cho 1 ngày) ↔ 1,0–1,5 s; 1 ngày 0,9–1,1 s khi dùng plan 1 năm. Sau: Query Store câu món 1 năm 598 ms (trước 686 ms plan đúng / 1.845 ms plan dùng lại), không phụ thuộc thứ tự mở; khớp SQL 8/8. Còn chưa đạt: 1 ngày vẫn quét cả `ChiTietDonHang` (~0,15–0,3 s SQL) — cần index phủ / tổng hợp → đổi hướng, chưa làm.
+  - `DonHangController.DanhSach`: **không gắn** — lệch ~60–100 ms chỉ ở khoảng 1 năm; đây là đường nóng (Hôm nay + dò đơn mới), RECOMPILE thêm chi phí biên dịch mỗi lượt.
+  - `MenuService.SoLuongDaBan`: **không gắn** — luôn đúng 30 ngày gần nhất, không có lệch khoảng nhỏ / lớn; chậm do bản chất (Q-7).
 
 ---
 
