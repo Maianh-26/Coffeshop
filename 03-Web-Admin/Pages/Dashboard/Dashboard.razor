@@ -1,4 +1,4 @@
-@page "/"
+﻿@page "/"
 @attribute [Authorize(Roles = Roles.Admin)]
 
 <PageTitle>Tổng quan - Coffee Shop</PageTitle>
@@ -26,7 +26,7 @@
             disabled="@(report is null || loading || exporting)"
             aria-busy="@(exporting ? "true" : "false")"
             @onclick="ExportExcel">
-        <Icon Name="download" />
+        <i class="bi bi-download" aria-hidden="true"></i>
         @(exporting ? "Đang xuất…" : "Xuất Excel")
     </button>
 
@@ -90,7 +90,7 @@
     <section class="stat-card">
 
         <span class="stat-icon">
-            <Icon Name="coins" Size="25" />
+            <i class="bi bi-cash-coin" aria-hidden="true"></i>
         </span>
 
         <div>
@@ -118,7 +118,7 @@
     <section class="stat-card">
 
         <span class="stat-icon">
-            <Icon Name="orders" Size="25" />
+            <i class="bi bi-receipt" aria-hidden="true"></i>
         </span>
 
         <div>
@@ -142,7 +142,7 @@
     <section class="stat-card">
 
         <span class="stat-icon">
-            <Icon Name="tag" Size="25" />
+            <i class="bi bi-tag" aria-hidden="true"></i>
         </span>
 
         <div>

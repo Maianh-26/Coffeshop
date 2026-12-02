@@ -1,4 +1,4 @@
-@* Bảng nhập công thức (định mức nguyên liệu) — dùng trong form Thêm / Sửa món (mỗi size một bảng)
+﻿@* Bảng nhập công thức (định mức nguyên liệu) — dùng trong form Thêm / Sửa món (mỗi size một bảng)
    và hộp định lượng topping. Sửa trực tiếp danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
 
 <div class="table-wrap recipe-table">
@@ -47,7 +47,7 @@
                     <td>@UnitOf(row.MaNguyenLieu)</td>
                     <td>
                         <button type="button" class="icon-button" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
-                            <Icon Name="close" Size="16" />
+                            <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>
                     </td>
                 </tr>
@@ -64,7 +64,7 @@
 </div>
 
 <button type="button" class="btn outline" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
-    <Icon Name="plus" Size="16" />
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
     Thêm nguyên liệu
 </button>
 

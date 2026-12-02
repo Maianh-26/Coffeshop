@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 @inject ProductService ProductApi
 @inject ToppingService ToppingApi
 @inject ILogger<OrderFormModal> Logger
@@ -87,7 +87,7 @@
 
             <div class="builder-actions">
                 <button type="button" class="btn outline" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
-                    <Icon Name="plus" Size="14" />
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Thêm món này vào đơn
                 </button>
             </div>
@@ -125,7 +125,7 @@
                                 <td><strong class="text-accent">@OrderFormat.Money(line.ThanhTien)</strong></td>
                                 <td>
                                     <button type="button" class="icon-button" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
-                                        <Icon Name="close" Size="14" />
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                                     </button>
                                 </td>
                             </tr>

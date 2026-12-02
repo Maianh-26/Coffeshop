@@ -1,4 +1,4 @@
-@page "/orders"
+﻿@page "/orders"
 @implements IAsyncDisposable
 
 <PageTitle>Đơn hàng - Coffee Shop</PageTitle>
@@ -35,7 +35,7 @@
                             @ref="createButtonRef"
                             @onclick="OpenCreateOrder">
 
-                        <Icon Name="plus" />
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
                         Tạo đơn tại quầy
 
                     </button>
@@ -51,7 +51,7 @@
                                    })"
                             @onclick="OpenEditOrder">
 
-                        <Icon Name="edit" />
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
                         Sửa đơn
 
                     </button>
@@ -65,7 +65,7 @@
                                 title="@(selectedOrder is { PhucVu: TrangThaiPhucVus.Served, DaHuy: false } ? "Đơn đã phục vụ, không hủy được" : null)"
                                 @onclick="OpenCancelOrder">
 
-                            <Icon Name="trash" />
+                            <i class="bi bi-trash" aria-hidden="true"></i>
                             Hủy đơn
 
                         </button>
@@ -89,7 +89,7 @@
                             aria-label="Tắt tiếng âm báo đơn mới"
                             title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
                             @onclick="ToggleSound">
-                        <Icon Name="@(soundMuted ? "volume-off" : "volume")" Size="18" />
+                        <i class="bi @(soundMuted ? "bi-volume-mute" : "bi-volume-up")" aria-hidden="true"></i>
                     </button>
 
                 </div>
@@ -154,7 +154,7 @@
                         aria-label="Đóng chi tiết"
                         title="Đóng khung chi tiết"
                         @onclick="CloseDetail">
-                    <Icon Name="close" Size="20" />
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
 
@@ -184,7 +184,7 @@
                             disabled="@detail.DaHuy"
                             title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "In hóa đơn cho khách")"
                             @onclick="PrintReceipt">
-                        <Icon Name="printer" Size="16" />
+                        <i class="bi bi-printer" aria-hidden="true"></i>
                         In hóa đơn
                     </button>
 
@@ -223,7 +223,7 @@
 @if (toastText is not null)
 {
     <div class="order-toast" aria-hidden="true">
-        <Icon Name="orders" Size="18" />
+        <i class="bi bi-receipt" aria-hidden="true"></i>
         <span>@toastText</span>
     </div>
 }

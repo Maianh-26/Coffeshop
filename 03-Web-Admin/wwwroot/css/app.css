@@ -119,9 +119,10 @@ a {
     text-decoration: none;
 }
 
-svg {
+/* Icon: Bootstrap Icons (wwwroot/lib/bootstrap-icons), cỡ theo chữ của phần tử chứa */
+.bi {
     flex-shrink: 0;
-    vertical-align: middle;
+    line-height: 1;
 }
 
 /* Khung quản trị */
@@ -182,8 +183,9 @@ svg {
     border-radius: var(--r-sm);
 }
 
-    .nav-item svg {
+    .nav-item .bi {
         color: var(--brown);
+        font-size: 17px;
     }
 
     .nav-item.active {
@@ -192,7 +194,7 @@ svg {
         font-weight: 600;
     }
 
-        .nav-item.active svg {
+        .nav-item.active .bi {
             color: white;
         }
 
@@ -741,6 +743,10 @@ tfoot td {
     color: var(--muted);
 }
 
+    .empty-cell .bi {
+        font-size: 28px;
+    }
+
 .report-table th,
 .report-table td {
     padding: 9px 15px;
@@ -793,7 +799,7 @@ tfoot td {
     min-width: 200px;
 }
 
-    .search-field svg {
+    .search-field .bi {
         position: absolute;
         left: 13px;
         color: var(--muted);
@@ -1064,6 +1070,10 @@ tfoot td {
     background: white;
     color: var(--brown);
 }
+
+    .placeholder-page .bi {
+        font-size: 40px;
+    }
 
     .placeholder-page h2 {
         font-size: 22px;
@@ -2612,12 +2622,9 @@ input:-webkit-autofill:focus {
     color: var(--coffee-700);
 }
 
-    .user-chip > svg {
-        width: 36px;
-        height: 36px;
-        padding: 8px;
-        border-radius: var(--r-pill);
-        background: var(--coffee-100);
+    .user-chip > .bi {
+        font-size: 18px;
+        color: var(--muted);
     }
 
 .user-text {
@@ -2678,14 +2685,6 @@ input:-webkit-autofill:focus {
         padding: 6px;
     }
 
-    /* Biểu tượng người dùng chỉ để hiển thị: bỏ nền tròn để không trông giống nút bấm cạnh Đăng xuất */
-    .user-chip > svg {
-        width: 20px;
-        height: 20px;
-        padding: 0;
-        background: none;
-        color: var(--muted);
-    }
 }
 
 
@@ -3894,7 +3893,8 @@ fieldset.field {
     flex: 0 0 auto;
 }
 
-    .refresh-button.is-loading svg {
+    .refresh-button.is-loading .bi {
+        display: inline-block;
         animation: refresh-spin 0.8s linear infinite;
     }
 
@@ -3917,7 +3917,7 @@ fieldset.field {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .refresh-button.is-loading svg {
+    .refresh-button.is-loading .bi {
         animation: none;
     }
 }
@@ -4050,38 +4050,16 @@ fieldset.field {
 .sort-icon {
     flex: 0 0 auto;
     color: var(--muted);
+    font-size: 12px;
 }
 
-    .sort-icon path {
-        fill: currentColor;
-        opacity: 0.35;
-        transition: opacity var(--ease);
-    }
-
-.sort-button:hover .sort-icon path {
-    opacity: 0.6;
-}
-
-/* Đang sắp xếp: chữ và mũi tên đang dùng đậm màu, mũi tên còn lại mờ hẳn */
 .sort-button.is-sorted {
     color: var(--coffee-800);
 }
 
     .sort-button.is-sorted .sort-icon {
-        color: var(--coffee-700);
+        color: var(--ink);
     }
-
-.sort-icon.sort-asc .sort-up,
-.sort-icon.sort-desc .sort-down,
-.sort-button:hover .sort-icon.sort-asc .sort-up,
-.sort-button:hover .sort-icon.sort-desc .sort-down {
-    opacity: 1;
-}
-
-.sort-icon.sort-asc .sort-down,
-.sort-icon.sort-desc .sort-up {
-    opacity: 0.18;
-}
 
 @media (max-width: 1000px) {
     .sort-button {
@@ -4090,11 +4068,6 @@ fieldset.field {
     }
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .sort-icon path {
-        transition: none;
-    }
-}
 
 /* =========================================================================
    [9] Ô chọn 2 lựa chọn liền nhau, radio thật bên trong (.choice-picker):

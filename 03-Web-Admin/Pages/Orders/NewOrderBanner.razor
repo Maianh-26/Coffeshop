@@ -1,4 +1,4 @@
-@* Thông báo đơn mới từ Tablet: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
+﻿@* Thông báo đơn mới từ Tablet: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
    Không tự ẩn: chỉ mất khi mở xem đơn hoặc bấm ×. Vùng aria-live luôn có mặt để trình đọc màn hình đọc khi có đơn. *@
 <div aria-live="polite">
     @if (!Hidden && Orders is { Count: > 0 } unseen)
@@ -6,7 +6,7 @@
         var first = unseen[0];
         <div class="alert new-order-alert">
             <div class="new-order-text">
-                <Icon Name="orders" Size="18" />
+                <i class="bi bi-receipt" aria-hidden="true"></i>
                 @if (unseen.Count == 1)
                 {
                     <span>
@@ -28,7 +28,7 @@
                 </button>
 
                 <button type="button" class="icon-button" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide">
-                    <Icon Name="close" Size="14" />
+                    <i class="bi bi-x-lg" aria-hidden="true"></i>
                 </button>
             </div>
         </div>

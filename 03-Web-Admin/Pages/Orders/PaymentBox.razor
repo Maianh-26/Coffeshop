@@ -1,4 +1,4 @@
-@* Khối thu tiền của đơn chưa thu. Đơn giản hóa: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
+﻿@* Khối thu tiền của đơn chưa thu. Đơn giản hóa: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
    Bấm nút chỉ báo trang mở hộp hỏi lại (PayConfirmModal, vẽ ở cấp trang); tiền chỉ được ghi khi xác nhận trong hộp. *@
 <div class="pay-box">
     <div class="pay-box-head">
@@ -19,7 +19,7 @@
                        aria-label="@PhuongThucThanhToans.Label(m)"
                        checked="@(payMethod == m)"
                        @onchange="() => payMethod = m" />
-                <Icon Name="@(m == PhuongThucThanhToans.Cash ? "coins" : "bank")" Size="16" />
+                <i class="bi @(m == PhuongThucThanhToans.Cash ? "bi-cash-coin" : "bi-bank")" aria-hidden="true"></i>
                 @PhuongThucThanhToans.Label(m)
             </label>
         }
@@ -29,7 +29,7 @@
             class="btn btn-act-pay btn-large"
             @ref="payButtonRef"
             @onclick="() => OnPayRequested.InvokeAsync(payMethod)">
-        <Icon Name="@(LaTienMat ? "coins" : "bank")" Size="18" />
+        <i class="bi @(LaTienMat ? "bi-cash-coin" : "bi-bank")" aria-hidden="true"></i>
         @(LaTienMat ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
     </button>
 </div>

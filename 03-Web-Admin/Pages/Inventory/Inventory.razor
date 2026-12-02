@@ -13,7 +13,7 @@
                     aria-pressed="@(!transactionTab ? "true" : "false")"
                     @onclick="() => SwitchTab(false)">
 
-                <Icon Name="box" />
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
                 Nguyên liệu
 
             </button>
@@ -22,7 +22,7 @@
                     aria-pressed="@(transactionTab ? "true" : "false")"
                     @onclick="() => SwitchTab(true)">
 
-                <Icon Name="orders" />
+                <i class="bi bi-receipt" aria-hidden="true"></i>
                 Lịch sử kho
 
             </button>
@@ -37,7 +37,7 @@
             {
                 <div class="search-field">
 
-                    <Icon Name="search" />
+                    <i class="bi bi-search" aria-hidden="true"></i>
 
                     <input @bind="search"
                            @bind:event="oninput"
@@ -54,7 +54,7 @@
                     aria-expanded="@(filtersOpen ? "true" : "false")"
                     aria-controls="inventory-filters"
                     @onclick="() => filtersOpen = !filtersOpen">
-                <Icon Name="filter" />
+                <i class="bi bi-funnel" aria-hidden="true"></i>
                 Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
             </button>
 
@@ -162,7 +162,7 @@
         @if (transactionTab && fromDate is { } rangeFrom)
         {
             <p class="active-range">
-                <Icon Name="calendar" Size="14" />
+                <i class="bi bi-calendar3" aria-hidden="true"></i>
                 @if (toDate is { } rangeTo)
                 {
                     @(rangeFrom.Date == rangeTo.Date
@@ -206,7 +206,7 @@
                         _ => "Tạo phiếu nhập hàng hoặc xuất hủy"
                     })"
                     @onclick="Transact">
-                <Icon Name="box" />
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
                 Nhập / xuất hủy
             </button>
         </CrudActions>
@@ -402,7 +402,7 @@
                         aria-label="Trang trước"
                         disabled="@(page <= 1 || loading)"
                         @onclick="() => Move(-1)">
-                    <Icon Name="left" Size="16" />
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
                 </button>
 
                 <span class="page-number">@(page)</span>
@@ -411,7 +411,7 @@
                         aria-label="Trang sau"
                         disabled="@(page >= Pages || loading)"
                         @onclick="() => Move(1)">
-                    <Icon Name="right" Size="16" />
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
 
             </div>

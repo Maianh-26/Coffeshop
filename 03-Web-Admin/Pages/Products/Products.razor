@@ -1,4 +1,4 @@
-@page "/products"
+﻿@page "/products"
 @attribute [Authorize(Roles = Roles.Admin)]
 
 <PageTitle>Món - Coffee Shop</PageTitle>
@@ -11,19 +11,19 @@
 
             <button class="tab @(ProductTab ? "active" : "")" aria-pressed="@(ProductTab ? "true" : "false")"
                     @onclick='() => SwitchTab("products")'>
-                <Icon Name="cup" />
+                <i class="bi bi-cup-hot" aria-hidden="true"></i>
                 Món
             </button>
 
             <button class="tab @(CategoryTab ? "active" : "")" aria-pressed="@(CategoryTab ? "true" : "false")"
                     @onclick='() => SwitchTab("categories")'>
-                <Icon Name="grid" />
+                <i class="bi bi-grid" aria-hidden="true"></i>
                 Danh mục
             </button>
 
             <button class="tab @(ToppingTab ? "active" : "")" aria-pressed="@(ToppingTab ? "true" : "false")"
                     @onclick='() => SwitchTab("toppings")'>
-                <Icon Name="recipe" />
+                <i class="bi bi-journal-text" aria-hidden="true"></i>
                 Topping
             </button>
 
@@ -35,7 +35,7 @@
 
             <div class="search-field">
 
-                <Icon Name="search" />
+                <i class="bi bi-search" aria-hidden="true"></i>
 
                 <input @bind="search"
                        @bind:event="oninput"
@@ -53,7 +53,7 @@
                         aria-expanded="@(filtersOpen ? "true" : "false")"
                         aria-controls="product-filters"
                         @onclick="() => filtersOpen = !filtersOpen">
-                    <Icon Name="filter" />
+                    <i class="bi bi-funnel" aria-hidden="true"></i>
                     Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
                 </button>
             }
@@ -108,7 +108,7 @@
                     disabled="@(ProductTab && SelectedProduct is null)"
                     title="@(ProductTab && SelectedProduct is null ? "Chọn một món trong bảng để xem công thức" : null)"
                     @onclick="OpenRecipe">
-                <Icon Name="recipe" />
+                <i class="bi bi-journal-text" aria-hidden="true"></i>
                 Công thức
             </button>
         }
@@ -240,7 +240,7 @@
                                     else
                                     {
                                         <span class="image-placeholder">
-                                            <Icon Name="cup" />
+                                            <i class="bi bi-cup-hot" aria-hidden="true"></i>
                                         </span>
                                     }
                                 </td>
@@ -290,7 +290,7 @@
                     @if (Count == 0)
                     {
                         <EmptyRow Columns="@(ToppingTab ? 4 : CategoryTab ? 3 : 6)"
-                                  IconName="cup"
+                                  IconName="cup-hot"
                                   Text="@EmptyText"
                                   ShowClear="@(!loading && FiltersActive)"
                                   OnClear="RefreshAll" />
@@ -315,7 +315,7 @@
                         aria-label="Trang trước"
                         disabled="@(page <= 1)"
                         @onclick="() => Move(-1)">
-                    <Icon Name="left" Size="16" />
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
                 </button>
 
                 <span class="page-number">
@@ -326,7 +326,7 @@
                         aria-label="Trang sau"
                         disabled="@(page >= Pages)"
                         @onclick="() => Move(1)">
-                    <Icon Name="right" Size="16" />
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
 
             </div>

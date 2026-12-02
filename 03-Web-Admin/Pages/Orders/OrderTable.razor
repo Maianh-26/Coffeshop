@@ -1,4 +1,4 @@
-@* Bảng danh sách đơn (một trang do máy chủ trả về) + phân trang. Sắp xếp theo Mã đơn / Tổng tiền ở máy chủ. *@
+﻿@* Bảng danh sách đơn (một trang do máy chủ trả về) + phân trang. Sắp xếp theo Mã đơn / Tổng tiền ở máy chủ. *@
 <section class="panel list-panel">
 
     <div class="table-wrap">
@@ -105,7 +105,7 @@
 
                         <td class="empty-cell" colspan="6">
 
-                            <Icon Name="orders" Size="32" />
+                            <i class="bi bi-receipt" aria-hidden="true"></i>
 
                             <p>@EmptyText</p>
 
@@ -134,7 +134,7 @@
                     disabled="@(Page <= 1 || Loading)"
                     @onclick="() => OnMove.InvokeAsync(-1)">
 
-                <Icon Name="left" Size="16" />
+                <i class="bi bi-chevron-left" aria-hidden="true"></i>
 
             </button>
 
@@ -147,7 +147,7 @@
                     disabled="@(Page >= TotalPages || Loading)"
                     @onclick="() => OnMove.InvokeAsync(1)">
 
-                <Icon Name="right" Size="16" />
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
 
             </button>
 

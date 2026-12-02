@@ -1,4 +1,4 @@
-@page "/promotions"
+﻿@page "/promotions"
 @attribute [Authorize(Roles = Roles.Admin)]
 @implements IDisposable
 @inject PromotionService PromotionApi
@@ -16,7 +16,7 @@
 
             <div class="search-field">
 
-                <Icon Name="search" />
+                <i class="bi bi-search" aria-hidden="true"></i>
 
                 <input @bind="search"
                        @bind:event="oninput"
@@ -32,7 +32,7 @@
                     aria-expanded="@(filtersOpen ? "true" : "false")"
                     aria-controls="promotion-filters"
                     @onclick="() => filtersOpen = !filtersOpen">
-                <Icon Name="filter" />
+                <i class="bi bi-funnel" aria-hidden="true"></i>
                 Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
             </button>
 
@@ -159,7 +159,7 @@
                         aria-label="Trang trước"
                         disabled="@(page <= 1)"
                         @onclick="() => Move(-1)">
-                    <Icon Name="left" Size="16" />
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
                 </button>
 
                 <span class="page-number">@(page)</span>
@@ -168,7 +168,7 @@
                         aria-label="Trang sau"
                         disabled="@(page >= Pages)"
                         @onclick="() => Move(1)">
-                    <Icon Name="right" Size="16" />
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
                 </button>
 
             </div>

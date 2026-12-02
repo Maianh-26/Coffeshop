@@ -1,4 +1,4 @@
-@page "/login"
+﻿@page "/login"
 @layout AuthLayout
 @attribute [AllowAnonymous]
 
@@ -51,7 +51,7 @@
                             aria-label="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
                             @onclick="() => showPassword = !showPassword">
 
-                        <Icon Name="@(showPassword ? "eye-off" : "eye")" Size="18" />
+                        <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
 
                     </button>
 

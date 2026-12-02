@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 @inject ILogger<ServingPanel> Logger
 
 @* NGHIỆP VỤ: SỐ NHẬN MÓN & PHỤC VỤ của đơn đang xem *@
@@ -97,7 +97,7 @@
                         class="btn btn-act-prepare"
                         disabled="@Busy"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing)">
-                    <Icon Name="cup" Size="16" />
+                    <i class="bi bi-cup-hot" aria-hidden="true"></i>
                     Bắt đầu chuẩn bị
                 </button>
             }
@@ -109,7 +109,7 @@
                         disabled="@(Busy || ChuaThu)"
                         aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Served)">
-                    <Icon Name="check" Size="16" />
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
                     Xác nhận đã phục vụ
                 </button>
             }
