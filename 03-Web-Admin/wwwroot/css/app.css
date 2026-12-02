@@ -519,216 +519,33 @@ textarea {
     font-weight: 600;
 }
 
-.chart-container {
+/* Biểu đồ Radzen: chiều cao vùng vẽ, chữ trục theo chữ trang */
+.revenue-chart {
+    height: 280px;
+    font-family: var(--font);
+    font-size: var(--fs-xs);
+}
+
+/* Chú thích khi rê chuột lên cột (TooltipTemplate) */
+.chart-tip {
     display: flex;
-    padding-top: 8px;
-    transition: opacity var(--ease);
-}
-
-    .chart-container.is-loading {
-        opacity: 0.55;
-    }
-
-/* Trục tiền: cùng chiều cao vùng cột; nhãn canh giữa vạch kẻ */
-.chart-axis {
-    position: relative;
-    width: 64px;
-    height: 220px;
-    flex-shrink: 0;
-}
-
-    .chart-axis span {
-        position: absolute;
-        right: 10px;
-        transform: translateY(-50%);
-        color: var(--muted);
-        font-size: var(--fs-xs);
-        white-space: nowrap;
-    }
-
-.plot {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    height: 264px;
-    container-type: inline-size;
-}
-
-/* Vạch kẻ ngang chia đều theo số mốc; chỉ có mốc 0 đ thì vạch nằm ở đáy */
-.grid-lines {
-    position: absolute;
-    inset: 0 0 44px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-
-    .grid-lines.is-zero {
-        justify-content: flex-end;
-    }
-
-    .grid-lines div {
-        width: 100%;
-        border-top: 1px solid var(--line);
-    }
-
-        .grid-lines div:last-child {
-            border-top-color: var(--line-strong);
-        }
-
-.bars {
-    position: absolute;
-    inset: 0;
-    display: flex;
-}
-
-.bar-column {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    outline: none;
-    cursor: default;
-}
-
-/* Vùng cột: nền tô khi rê chuột như mẫu Sapo */
-.bar-value-area {
-    position: relative;
-    height: 220px;
-    border-radius: var(--r-sm) var(--r-sm) 0 0;
-    transition: background-color var(--ease);
-}
-
-.bar-column:hover .bar-value-area,
-.bar-column:focus-visible .bar-value-area {
-    background: var(--coffee-50);
-}
-
-/* Bỏ viền focus chung của [tabindex] (đã có vòng focus trên vùng cột) */
-.bars > .bar-column[tabindex]:focus-visible {
-    outline: none;
-}
-
-/* Cột mảnh, rộng tối đa 28px, nằm giữa ô */
-.bar {
-    position: absolute;
-    bottom: 0;
-    left: 50%;
-    width: min(56%, 28px);
-    min-height: 2px;
-    transform: translateX(-50%);
-    border-radius: 3px 3px 0 0;
-    background: var(--coffee-500);
-    transition: background-color var(--ease);
-}
-
-.bar-column:hover .bar,
-.bar-column:focus-visible .bar {
-    background: var(--coffee-700);
-}
-
-/* Thẻ số liệu khi rê chuột / chạm / Tab */
-/* Thẻ nằm ngay trên đỉnh cột (--h = chiều cao cột); cột gần chạm trần thì thẻ dừng ở sát trần vùng vẽ */
-.bar-tip {
-    position: absolute;
-    bottom: min(calc(var(--h, 0%) + 8px), calc(100% - 84px));
-    left: 50%;
-    z-index: 3;
-    display: none;
     flex-direction: column;
     gap: 2px;
-    min-width: 132px;
-    padding: 9px 12px;
-    transform: translateX(-50%);
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
-    white-space: nowrap;
-    pointer-events: none;
+    font-size: var(--fs-xs);
 }
 
-    .bar-tip span {
-        color: var(--muted);
-        font-size: var(--fs-xs);
-    }
-
-    .bar-tip strong {
-        color: var(--ink);
+    .chart-tip strong {
         font-size: var(--fs-sm);
     }
 
-    .bar-tip small {
-        color: var(--ink-soft);
-        font-size: var(--fs-xs);
-    }
-
-/* Chỉ một thẻ tại một thời điểm: rê chuột (chạm trên điện thoại cũng kích hoạt :hover) hoặc Tab bằng bàn phím */
-.bar-column:hover .bar-tip,
-.bar-column:focus-visible .bar-tip {
-    display: flex;
-}
-
-.bars:hover .bar-column:focus-visible:not(:hover) .bar-tip {
-    display: none;
-}
-
-/* ~1/6 số cột ở mỗi mép: thẻ canh vào trong để không tràn khỏi khung */
-.bar-column.tip-start .bar-tip {
-    left: 0;
-    transform: none;
-}
-
-.bar-column.tip-end .bar-tip {
-    left: auto;
-    right: 0;
-    transform: none;
-}
-
-/* Không có doanh thu: dòng nhắc nhỏ giữa vùng vẽ (trục chỉ còn 0 đ) */
 .chart-note {
-    position: absolute;
-    top: 40%;
-    left: 0;
-    right: 0;
-    margin: 0;
+    margin: 40px 0;
     color: var(--muted);
     font-size: var(--fs-sm);
     text-align: center;
-    pointer-events: none;
 }
 
-/* Nhãn trục thời gian: 1 dòng (giờ / ngày / tháng), cột 00:00 có thêm ngày ở dòng dưới */
-.bar-label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-height: 44px;
-    margin: 0 -16px;
-    padding-top: 8px;
-    color: var(--ink-soft);
-    font-size: var(--fs-xs);
-    line-height: 1.3;
-    white-space: nowrap;
-}
-
-    .bar-label small {
-        color: var(--ink);
-        font-size: var(--fs-xs);
-        font-weight: 700;
-    }
-
-/* Vùng vẽ hẹp (điện thoại, hoặc máy tính bảng còn sidebar): chỉ giữ nhãn chính để nhãn không dính nhau */
-@container (max-width: 600px) {
-    .bar-label.is-minor {
-        visibility: hidden;
-    }
-}
-
-@media (max-width: 650px) {
-    .chart-axis {
-        width: 54px;
-    }
-}
+/* Thẻ số liệu khi rê chuột / chạm / Tab */
 
 /* Bảng dữ liệu */
 

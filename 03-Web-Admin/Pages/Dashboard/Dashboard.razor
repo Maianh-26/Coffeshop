@@ -176,89 +176,41 @@
         }
     </div>
 
-    <div class="chart-container @(loading ? "is-loading" : "")">
-
-        @* Trục tiền tự co giãn theo mốc cao nhất; không có doanh thu → chỉ còn 0 đ *@
-        <div class="chart-axis" aria-hidden="true">
-
-            @for (int i = axis.Steps; i >= 0; i--)
-            {
-                <span style="@AxisPosition(i)">
-                    @AxisScale.Label(axis.Step * i)
-                </span>
-            }
-
-        </div>
-
-        <div class="plot">
-
-            <div class="grid-lines @(axis.Steps == 0 ? "is-zero" : "")" aria-hidden="true">
-
-                @for (int i = 0; i <= axis.Steps; i++)
-                {
-                    <div></div>
-                }
-
-            </div>
-
-            @if (!loading && axis.Steps == 0)
-            {
-                <p class="chart-note">Chưa có doanh thu trong khoảng thời gian này</p>
-            }
-
-            @* Bàn phím: cả biểu đồ chỉ là MỘT điểm dừng Tab, phím ← / → chuyển giữa các cột (roving tabindex) *@
-            <div class="bars" role="group" aria-label="Các cột doanh thu, dùng phím mũi tên trái phải để chuyển">
-
-                @for (int i = 0; i < points.Count; i++)
-                {
-                    var p = points[i];
-                    int idx = i;
-
-                    @* Rê chuột / chạm / chọn bằng bàn phím → tô nền cả cột và hiện doanh thu + số đơn *@
-                    <div class="bar-column @TipSide(i)"
-                         style="@BarVar(p.DoanhThu)"
-                         @key="p.MocDayDu"
-                         @ref="barRefs[idx]"
-                         tabindex="@(idx == ActiveBar ? 0 : -1)"
-                         role="img"
-                         aria-label="@BarTitle(p)"
-                         @onfocus="() => activeBar = idx"
-                         @onkeydown="e => OnBarKey(e, idx)">
-
-                        <div class="bar-value-area">
-
-                            @if (p.DoanhThu > 0)
-                            {
-                                <div class="bar" style="@BarHeight(p.DoanhThu)"></div>
-                            }
-
-                            <div class="bar-tip" aria-hidden="true">
-                                <span>@p.MocDayDu</span>
-                                <strong>@Money(p.DoanhThu)</strong>
-                                <small>@p.SoDon đơn</small>
-                            </div>
-
-                        </div>
-
-                        <span class="bar-label @(IsMajorLabel(i) ? "" : "is-minor")" aria-hidden="true">
-                            @if (ShowLabel(i))
-                            {
-                                @p.Moc
-                                @if (p.MocPhu is not null)
-                                {
-                                    <small>@p.MocPhu</small>
-                                }
-                            }
-                        </span>
-
+    @* Biểu đồ cột Radzen (thư viện Radzen.Blazor, MIT): trục, lưới, nhãn và chú thích khi rê chuột do thư viện vẽ.
+       Trục tiền chia mốc tròn theo AxisScale (0 · 200k · 400k…). *@
+    @if (loading && points.Count == 0)
+    {
+        <p class="chart-note">Đang tải biểu đồ…</p>
+    }
+    else if (axis.Steps == 0)
+    {
+        <p class="chart-note">Chưa có doanh thu trong khoảng thời gian này</p>
+    }
+    else
+    {
+        <RadzenChart class="revenue-chart">
+            <RadzenColumnSeries Data="@points"
+                                CategoryProperty="@nameof(DongBaoCao.Moc)"
+                                ValueProperty="@nameof(DongBaoCao.DoanhThu)"
+                                Title="Doanh thu"
+                                Fill="#89543a"
+                                Stroke="#89543a">
+                <TooltipTemplate Context="p">
+                    <div class="chart-tip">
+                        <span>@p.MocDayDu</span>
+                        <strong>@Money(p.DoanhThu)</strong>
+                        <small>@p.SoDon đơn</small>
                     </div>
-                }
-
-            </div>
-
-        </div>
-
-    </div>
+                </TooltipTemplate>
+            </RadzenColumnSeries>
+            <RadzenColumnOptions MaxWidth="28" />
+            <RadzenCategoryAxis Formatter="@CategoryLabel" LabelAutoRotation="-45" />
+            <RadzenValueAxis Min="0" Max="@((double)axis.Top)" Step="@((double)axis.Step)" Formatter="@AxisLabel">
+                <RadzenGridLines Visible="true" />
+            </RadzenValueAxis>
+            <RadzenLegend Visible="false" />
+        </RadzenChart>
+    }
 
 </section>
 
