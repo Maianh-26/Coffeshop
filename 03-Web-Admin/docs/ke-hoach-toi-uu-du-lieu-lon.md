@@ -45,7 +45,7 @@ Tài liệu tham chiếu đã đọc:
 | Dựng view lần đầu trên 1 triệu đơn | — | 1,2 s + 4 s | Chạy một lần trong script vá |
 | Ghi vào `DonHang` khi có view, phiên `ARITHABORT OFF` (giống kết nối của EF) | — | Ghi được | `DonHang` vốn đã có index lọc đòi `QUOTED_IDENTIFIER ON` → view không thêm ràng buộc mới |
 
-Trạng thái CSDL thật `QuanCaPheDB` (01/12): **chưa chạy** `ToiUuHieuNang_20261123.sql`, `READ_COMMITTED_SNAPSHOT` tắt, `LichSuKho` không có index phụ.
+Trạng thái CSDL thật `QuanCaPheDB`: **đã chạy** `ToiUuHieuNang_20261123.sql` + `ToiUuDuLieuLon_20261201.sql` ngày 02/12 (T1.3); `READ_COMMITTED_SNAPSHOT` tắt.
 DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaVaTruKho`); từ T1.1 có đúng 4 index `LichSuKho` của kế hoạch.
 
 ---
@@ -57,7 +57,7 @@ DB thử được dựng lại ở T0.1 theo schema hiện tại (`sp_BatDauPhaV
 | T0.1 | Dựng lại DB thử theo schema hiện tại + đo mốc | Script đo | Không | — | **Xong 01/12**: mốc ở `01-Backend-api/docs/do-hieu-nang/README.md` (Đợt 3), `ket-qua-moc-20261201.tsv`; đối soát kho KHỚP, báo cáo 30/11 = API |
 | T1.1 | Index `LichSuKho` (mã đơn + 3 index tăng dần) | CSDL | Không | T0.1 | **Xong 01/12**: `ToiUuDuLieuLon_20261201.sql`; pha 426 → 19 ms, hủy 410 → 13, lịch sử kho Hôm nay 799 → 10; đồng thời 25/25 ĐẠT |
 | T1.2 | Bật `READ_COMMITTED_SNAPSHOT` | CSDL | Không | T1.1 | **Không làm (đo 01/12)**: 0 deadlock, 0 lỗi cả khi tắt; bật không thấy lợi (lượt bật còn chậm hơn 7–20%) |
-| T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1 | **Cần người dùng cho phép lúc chạy** |
+| T1.3 | Chạy script vá lên CSDL thật | CSDL thật | Không | T1.1 | **Xong 02/12 (người dùng cho phép)**: sao lưu `QuanCaPheDB_truoc_ToiUu_20261202.bak` (VERIFYONLY hợp lệ), chạy 2 script; 23 index giống hệt DB thử, view khớp bảng gốc, báo cáo API = SQL |
 | T2.1 | `KhoService.Mot` chỉ tính 1 nguyên liệu (+ chú thích: dự báo nhanh nhờ `LoaiGiaoDichs` là hằng → `IN` hằng) | API | Không | T1.1 | **Xong 01/12**: 1 nguyên liệu 102 → 39 ms (đích 30 chưa đạt, chấp nhận), nhập kho 110 → 51 ms; JSON khớp 9/9 |
 | T2.2 | Lịch sử kho: câu đếm lập plan riêng mỗi lần (Q-8 = A) | API | Không | T1.1 | **Xong 01/12**: interceptor `OPTION (RECOMPILE)`; 1 năm trang 1 (mở sau Hôm nay) 1.250 → 250 ms, Hôm nay +~8 ms; JSON khớp 7/7 |
 | T3.1 | Indexed view doanh thu `vw_BC_DoanhThuGio` (Q-10 = B: bỏ 2 view món / topping và gợi ý `LOOP JOIN` của bản đầu) | CSDL | Không | T0.1 | **Xong 01/12, một đích chưa đạt**: view khớp từng dòng; thu tiền ổn định với mọi lần biên dịch (12 ms trung bình dưới tải) nhưng p50 quán đông 56 → 75 ms (+34%, đích ≤ +10%) — đo lại T5 |
@@ -118,6 +118,7 @@ Thứ tự: T0.1 → T1.1 → T1.2 (đo xong: không bật) → T2.1 → T2.2 �
 3. `ToiUuDuLieuLon_20261201.sql` (T1.1, T3.1, Q-11). Không có RCSI (T1.2 không làm) → không cần ngắt kết nối. **Chạy ngoài giờ bán:** tạo index / view và dựng lại `IX_DonHang_ThoiGianTao` (DROP_EXISTING, offline) chặn ghi vào bảng trong lúc dựng.
 4. Kiểm tra: `sys.indexes` đủ, chạy kịch bản khói.
 - Dữ liệu thật hiện 58 đơn → vài giây. Ghi kết quả vào memory `local-real-backend-setup`.
+- **Kết quả (02/12):** sao lưu `Backup\QuanCaPheDB_truoc_ToiUu_20261202.bak` (CHECKSUM, `RESTORE VERIFYONLY` hợp lệ); 2 script chạy không lỗi (63 đơn, vài giây); 23 index phụ giống hệt DB thử; `vw_BC_DoanhThuGio` khớp bảng gốc (13 dòng); `sp_ThanhToan` bản gốc (không gợi ý). Khói qua backend cổng 3000: báo cáo / đơn / kho / lịch sử kho 200, doanh thu 01/11–02/12 = SQL (22 đơn, thu 1.988.250 đ, hoàn 435.400 đ). **Phát hiện có sẵn, không do T1.3:** `doi-soat-kho.sql` báo LỆCH trên DB thật — chênh đúng tồn ban đầu (5.000 / 3.000 / 8.000 / 50.000…) vì tồn đầu nhập thẳng vào `NguyenLieu` không có dòng `LichSuKho`; bản sao lưu trước khi vá lệch y hệt. Không tự sửa dữ liệu (ghi Sổ việc phát sinh).
 
 ### T2.1 — `KhoService.Mot(id)` chỉ tính 1 nguyên liệu · Không đổi chức năng
 - **Vấn đề:** `Mot(id)` gọi `DanhSach(null, null)` (tính dự báo **mọi** nguyên liệu) rồi lọc lấy 1. Mọi thao tác Thêm / Sửa / Nhập / Xuất hủy đều trả về qua `Mot` → mỗi lần ghi kho cộng 7 ngày tiêu hao của cả kho.
