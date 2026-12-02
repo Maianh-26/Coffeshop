@@ -25,9 +25,9 @@
                 {
                     <PageTitle>Không có quyền truy cập - Coffee Shop</PageTitle>
                     <section class="panel placeholder-page">
-                        <Icon Name="lock" Size="40" />
+                        <i class="bi bi-lock" aria-hidden="true"></i>
                         <h2>Không có quyền truy cập</h2>
-                        <a class="btn primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
+                        <a class="btn btn-primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
                     </section>
                 }
             </NotAuthorized>
@@ -44,9 +44,9 @@
                 <LayoutView Layout="@typeof(MainLayout)">
                     <PageTitle>Không tìm thấy trang - Coffee Shop</PageTitle>
                     <section class="panel placeholder-page">
-                        <Icon Name="search" Size="40" />
+                        <i class="bi bi-search" aria-hidden="true"></i>
                         <h2>Không tìm thấy trang</h2>
-                        <a class="btn primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
+                        <a class="btn btn-primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
                     </section>
                 </LayoutView>
             </Authorized>

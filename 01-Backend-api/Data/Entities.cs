@@ -184,6 +184,28 @@ public class BcDoanhThuGio
     public decimal TongTien { get; set; }
 }
 
+// ============================================================ BÁO CÁO: bảng tổng hợp theo ngày thu tiền (chỉ đọc ở API)
+// sp_ThanhToan cộng dồn trong cùng transaction thu tiền — xem database/TongHopBanChay_20261202.sql (Q-13).
+
+/// <summary>BC_MonNgay: món đã bán theo ngày thu tiền (mọi size gộp theo món).</summary>
+public class BcMonNgay
+{
+    public DateTime Ngay { get; set; }
+    public int MaTenMon { get; set; }
+    public int SoLuong { get; set; }
+    public decimal DoanhThu { get; set; }       // Σ đơn giá bán × số lượng
+    public decimal TienTopping { get; set; }    // Σ giá topping của ly × số lượng
+}
+
+/// <summary>BC_ToppingNgay: topping đã bán theo ngày thu tiền.</summary>
+public class BcToppingNgay
+{
+    public DateTime Ngay { get; set; }
+    public int MaTopping { get; set; }
+    public int SoLuong { get; set; }            // số ly có gọi topping
+    public decimal DoanhThu { get; set; }       // Σ giá topping × số ly
+}
+
 // ============================================================ HẰNG SỐ
 public static class VaiTros
 {

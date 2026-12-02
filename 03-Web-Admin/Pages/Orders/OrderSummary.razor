@@ -1,71 +1,61 @@
 @* Thông tin tổng quan + phiếu order của đơn đang xem (món, số lượng, giá thẳng cột như tờ phiếu ở quầy).
    Không hiện tên người (chủ quán: chỉ giờ thu tiền). *@
-<dl class="order-facts">
-    <div>
-        <dt>Tạo lúc</dt>
-        <dd>@Order.ThoiGianTao.ToString("HH:mm, dd/MM/yyyy")</dd>
-    </div>
-    <div>
-        <dt>Thanh toán</dt>
-        <dd>@PhuongThucThanhToans.Summary(Order)</dd>
-    </div>
+<dl class="row small mb-0">
+    <dt class="col-5 fw-normal text-muted">Tạo lúc</dt>
+    <dd class="col-7 mb-1">@Order.ThoiGianTao.ToString("HH:mm, dd/MM/yyyy")</dd>
+
+    <dt class="col-5 fw-normal text-muted">Thanh toán</dt>
+    <dd class="col-7 mb-1">@PhuongThucThanhToans.Summary(Order)</dd>
+
     @if (Order.ThoiGianThanhToan is { } paidAt)
     {
-        <div>
-            <dt>Thu tiền lúc</dt>
-            <dd>@paidAt.ToString("HH:mm, dd/MM/yyyy")</dd>
-        </div>
+        <dt class="col-5 fw-normal text-muted">Thu tiền lúc</dt>
+        <dd class="col-7 mb-1">@paidAt.ToString("HH:mm, dd/MM/yyyy")</dd>
     }
     @if (Order.LyDoHuy is not null)
     {
-        <div>
-            <dt>Lý do hủy</dt>
-            <dd class="text-danger">@Order.LyDoHuy</dd>
-        </div>
+        <dt class="col-5 fw-normal text-muted">Lý do hủy</dt>
+        <dd class="col-7 mb-1">@Order.LyDoHuy</dd>
     }
     @if (Order.GioHoanTien.HasValue)
     {
-        <div>
-            <dt>Hoàn tiền lúc</dt>
-            <dd>@Order.GioHoanTien.Value.ToString("HH:mm, dd/MM/yyyy")</dd>
-        </div>
+        <dt class="col-5 fw-normal text-muted">Hoàn tiền lúc</dt>
+        <dd class="col-7 mb-1">@Order.GioHoanTien.Value.ToString("HH:mm, dd/MM/yyyy")</dd>
     }
 </dl>
 
-<section class="order-ticket" aria-labelledby="ticket-title">
-    <h4 id="ticket-title">Món đã đặt <span class="muted">(@Order.SoPhan phần)</span></h4>
+@* Phiếu order: bảng Bootstrap (số lượng · món · thành tiền), topping và ghi chú là dòng phụ chữ mờ *@
+<section class="detail-section" aria-labelledby="ticket-title">
+    <h4 id="ticket-title" class="h6 mb-0">Món đã đặt <span class="text-muted small fw-normal">(@Order.SoPhan phần)</span></h4>
 
-    <ul class="ticket-lines">
-        @foreach (var item in Order.ChiTiet ?? [])
-        {
-            <li>
-                <div class="ticket-row">
-                    <span class="ticket-qty">@item.SoLuong ×</span>
-                    <span class="ticket-name">@item.TenMonLuu</span>
-                    <span class="num">@OrderFormat.Money(item.DonGiaBan * item.SoLuong)</span>
-                </div>
-
-                @foreach (var top in item.Toppings)
-                {
-                    <div class="ticket-row ticket-sub">
-                        <span class="ticket-qty"></span>
-                        <span class="ticket-name">+ @top.TenToppingLuu</span>
-                        <span class="num">@OrderFormat.Money(top.DonGiaTopping * item.SoLuong)</span>
-                    </div>
-                }
-
-                @if (!string.IsNullOrWhiteSpace(item.GhiChu))
-                {
-                    <div class="ticket-note">Ghi chú: @item.GhiChu</div>
-                }
-            </li>
-        }
-    </ul>
-
-    <div class="ticket-total">
-        <span>Tổng tiền</span>
-        <span class="num">@OrderFormat.Money(Order.TongTien)</span>
-    </div>
+    <table class="table table-sm mb-0">
+        <tbody>
+            @foreach (var item in Order.ChiTiet ?? [])
+            {
+                <tr>
+                    <td class="text-nowrap">@item.SoLuong ×</td>
+                    <td class="w-100">
+                        @item.TenMonLuu
+                        @foreach (var top in item.Toppings)
+                        {
+                            <div class="small text-muted">+ @top.TenToppingLuu (@OrderFormat.Money(top.DonGiaTopping * item.SoLuong))</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(item.GhiChu))
+                        {
+                            <div class="small text-muted text-break">Ghi chú: @item.GhiChu</div>
+                        }
+                    </td>
+                    <td class="text-end text-nowrap">@OrderFormat.Money(item.DonGiaBan * item.SoLuong)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="fw-bold">
+                <td colspan="2">Tổng tiền</td>
+                <td class="text-end text-nowrap">@OrderFormat.Money(Order.TongTien)</td>
+            </tr>
+        </tfoot>
+    </table>
 </section>
 
 @code {

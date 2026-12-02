@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 
 @* HỘP HỦY ĐƠN (chỉ Quản lý) *@
 <Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling">
@@ -10,20 +10,20 @@
        đã bị trừ (thu tiền trước khi pha theo luật cũ) được hệ thống tự trả lại kho; đơn đã phục vụ không mở được hộp này *@
     @if (Order.TrangThaiThanhToan == TrangThaiDon.Paid)
     {
-        <p class="alert error">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
+        <p>Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
     }
     @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
     {
-        <p class="muted">Đơn đang chờ phục vụ: kho không bị trừ (nếu trước đó đã trừ, hệ thống tự trả lại kho).</p>
+        <p class="text-muted small">Đơn đang chờ phục vụ: kho không bị trừ (nếu trước đó đã trừ, hệ thống tự trả lại kho).</p>
     }
     else
     {
-        <p class="alert yellow">Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
+        <p>Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
     }
 
     <div class="field">
-        <label for="cancel-reason">Lý do hủy *</label>
-        <textarea id="cancel-reason"
+        <label class="form-label" for="cancel-reason">Lý do hủy *</label>
+        <textarea class="form-control" id="cancel-reason"
                   rows="2"
                   maxlength="255"
                   @bind="cancelReason"
@@ -33,12 +33,12 @@
 
     @if (cancelError is not null)
     {
-        <p class="alert error" role="alert">@cancelError</p>
+        <p class="alert alert-danger" role="alert">@cancelError</p>
     }
 
     <div class="modal-footer">
-        <button type="button" class="btn outline" disabled="@cancelling" @onclick="Close">Đóng</button>
-        <button type="button" class="btn danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
+        <button type="button" class="btn btn-outline-secondary" disabled="@cancelling" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
             @(cancelling ? "Đang hủy…" : "Xác nhận hủy đơn")
         </button>
     </div>

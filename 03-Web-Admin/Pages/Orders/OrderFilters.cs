@@ -11,6 +11,9 @@ public static class OrderSortKeys
     public const string Total = "tongTien";
 }
 
+/// <summary>Bảng đơn báo người dùng muốn xem trang <see cref="Page"/> (đếm từ 1) theo cột <see cref="SortKey"/>.</summary>
+public sealed record OrderPageRequest(int Page, string SortKey, bool SortDesc);
+
 /// <summary>
 /// Bộ lọc, tìm kiếm và sắp xếp của danh sách đơn — trang giữ một bản; chỉ <see cref="OrderFilterBar"/> (ô nhập, ô chọn)
 /// và trang được sửa trực tiếp các giá trị này, trang luôn tải lại danh sách sau khi thanh lọc báo đổi.
@@ -50,7 +53,7 @@ public sealed class OrderFilters
     public int ActiveFilterCount =>
         (AppliedPreset != DatePresets.Default ? 1 : 0) + (StatusFilter != "" ? 1 : 0) + (PaymentFilter != "" ? 1 : 0);
 
-    /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định).</summary>
+    /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định).</summary>
     public bool Active => Search.Length > 0 || ActiveFilterCount > 0 || SortKey != OrderSortKeys.None;
 
     /// <summary>Giá trị gửi lên máy chủ: "maDonHang" / "-maDonHang" / "tongTien" / "-tongTien"; null = mặc định.</summary>

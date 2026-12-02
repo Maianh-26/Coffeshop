@@ -1,4 +1,4 @@
-@page "/orders"
+﻿@page "/orders"
 @implements IAsyncDisposable
 
 <PageTitle>Đơn hàng - Coffee Shop</PageTitle>
@@ -31,16 +31,16 @@
 
                 <div class="action-group">
 
-                    <button class="btn primary"
+                    <button type="button" class="btn btn-primary"
                             @ref="createButtonRef"
                             @onclick="OpenCreateOrder">
 
-                        <Icon Name="plus" />
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
                         Tạo đơn tại quầy
 
                     </button>
 
-                    <button class="btn outline"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@(selectedOrder is not { CoTheSua: true })"
                             aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
                             title="@(selectedOrder switch
@@ -51,21 +51,21 @@
                                    })"
                             @onclick="OpenEditOrder">
 
-                        <Icon Name="edit" />
+                        <i class="bi bi-pencil-square" aria-hidden="true"></i>
                         Sửa đơn
 
                     </button>
 
                     @if (isAdmin)
                     {
-                        <button class="btn danger-outline"
+                        <button type="button" class="btn btn-outline-danger"
                                 @ref="cancelButtonRef"
                                 disabled="@(!CoTheHuy)"
                                 aria-describedby="@(selectedOrder is not null && !CoTheHuy ? "order-action-reason" : null)"
                                 title="@(selectedOrder is { PhucVu: TrangThaiPhucVus.Served, DaHuy: false } ? "Đơn đã phục vụ, không hủy được" : null)"
                                 @onclick="OpenCancelOrder">
 
-                            <Icon Name="trash" />
+                            <i class="bi bi-trash" aria-hidden="true"></i>
                             Hủy đơn
 
                         </button>
@@ -73,23 +73,22 @@
 
                 </div>
 
-                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới. Chữ trạng thái luôn hiện, không chỉ dựa vào màu chấm *@
+                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới: chỉ một dòng chữ trạng thái, không chấm màu *@
                 <div class="action-group live-group">
 
                     <span role="status"
-                          class="live-status @(liveConnected ? "is-live" : "is-offline")"
+                          class="small text-muted"
                           title="@(liveConnected ? "Đơn mới và thay đổi của đơn hiện ngay khi có" : "Chưa nối được kênh trực tiếp: trang tự tải lại mỗi 3 giây trong lúc chờ")">
-                        <span class="live-dot" aria-hidden="true"></span>
                         @(liveConnected ? "Nhận đơn trực tiếp" : liveEverConnected ? "Đang nối lại…" : "Đang kết nối…")
                     </span>
 
                     <button type="button"
-                            class="icon-button sound-toggle"
+                            class="btn btn-outline-secondary @(soundMuted ? "active" : "")"
                             aria-pressed="@(soundMuted ? "true" : "false")"
                             aria-label="Tắt tiếng âm báo đơn mới"
                             title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
                             @onclick="ToggleSound">
-                        <Icon Name="@(soundMuted ? "volume-off" : "volume")" Size="18" />
+                        <i class="bi @(soundMuted ? "bi-volume-mute" : "bi-volume-up")" aria-hidden="true"></i>
                     </button>
 
                 </div>
@@ -99,7 +98,7 @@
             @* Lý do nút đang khóa — chữ nhìn thấy được (điện thoại, bàn phím), không chỉ nằm trong title *@
             @if (ActionBlockedReason is { } reason)
             {
-                <p id="order-action-reason" class="muted action-reason">@reason</p>
+                <p id="order-action-reason" class="text-muted small action-reason">@reason</p>
             }
 
             @* Kết quả thao tác — cùng kiểu các trang quản lý khác: một dòng ngay dưới nhóm nút, không nổi, không tự ẩn;
@@ -111,9 +110,9 @@
 
         @if (loadError is not null)
         {
-            <p class="alert error" role="alert">
+            <p class="alert alert-danger" role="alert">
                 @loadError
-                <button type="button" class="text-button" @onclick="() => LoadOrders()">Thử lại</button>
+                <button type="button" class="btn btn-link" @onclick="() => LoadOrders()">Thử lại</button>
             </p>
         }
 
@@ -123,15 +122,13 @@
                     SelectedId="selectedId"
                     NewOrderIds="newOrderIds"
                     SortKey="@filters.SortKey"
-                    SortDesc="filters.SortDesc"
                     EmptyText="@EmptyText"
                     TotalOrders="totalOrders"
                     Page="page"
-                    TotalPages="totalPages"
+                    PageSize="PageSize"
                     Loading="loading"
                     OnSelect="SelectOrder"
-                    OnSort="ToggleSort"
-                    OnMove="Move" />
+                    OnRequest="OnTableRequest" />
 
     </div>
 
@@ -144,18 +141,16 @@
                 <div>
                     <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng #@detail.MaDonHang</h3>
                     <div class="order-badges">
-                        <span class="status status-@TrangThaiPhucVus.Tone(detail)">@TrangThaiPhucVus.Label(detail)</span>
-                        <span class="status status-@PhuongThucThanhToans.Tone(detail)">@PhuongThucThanhToans.ShortLabel(detail)</span>
+                        <StatusBadge Text="@TrangThaiPhucVus.Label(detail)" Tone="@TrangThaiPhucVus.Tone(detail)" />
+                        <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(detail)" Tone="@PhuongThucThanhToans.Tone(detail)" />
                     </div>
                 </div>
 
                 <button type="button"
-                        class="icon-button"
+                        class="btn-close"
                         aria-label="Đóng chi tiết"
                         title="Đóng khung chi tiết"
-                        @onclick="CloseDetail">
-                    <Icon Name="close" Size="20" />
-                </button>
+                        @onclick="CloseDetail"></button>
             </div>
 
             @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
@@ -170,27 +165,21 @@
                           OnConflict="OnConflict" />
 
             <!-- NGHIỆP VỤ: THANH TOÁN -->
-            <div class="order-action-group">
+            @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
+            {
+                <PaymentBox @ref="paymentBox" Order="detail" OnPayRequested="OpenPayConfirm" />
+            }
 
-                @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
-                {
-                    <PaymentBox @ref="paymentBox" Order="detail" OnPayRequested="OpenPayConfirm" />
-                }
-
-                <!-- Các nút hành động phụ -->
-                <div class="detail-actions">
+            <section class="detail-section">
                     <button type="button"
-                            class="btn outline"
+                            class="btn btn-outline-secondary w-100"
                             disabled="@detail.DaHuy"
                             title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "In hóa đơn cho khách")"
                             @onclick="PrintReceipt">
-                        <Icon Name="printer" Size="16" />
+                        <i class="bi bi-printer" aria-hidden="true"></i>
                         In hóa đơn
                     </button>
-
-                </div>
-
-            </div>
+            </section>
 
         </aside>
     }
@@ -222,8 +211,10 @@
    aria-hidden vì thông báo đơn mới (NewOrderBanner, aria-live) đã đọc cho trình đọc màn hình — tránh đọc hai lần. *@
 @if (toastText is not null)
 {
-    <div class="order-toast" aria-hidden="true">
-        <Icon Name="orders" Size="18" />
-        <span>@toastText</span>
+    <div class="toast show order-toast" aria-hidden="true">
+        <div class="toast-body">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            @toastText
+        </div>
     </div>
 }

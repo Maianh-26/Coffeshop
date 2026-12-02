@@ -97,6 +97,53 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 
 **Q-11 (02/12) — đếm đơn theo giờ tạo trong báo cáo doanh thu.** `IX_DonHang_ThoiGianTao` thêm INCLUDE `(TrangThaiThanhToan)` + `TagWith(RecompileInterceptor.Tag)` cho câu đếm. Câu đếm (SQL, tốt nhất 3 lần) 1 / 7 / 30 / 365 ngày: trước 157 / 154 / 174 / 435 ms (plan lập cho 1 ngày, trường hợp thường gặp) → sau **8 / 15 / 48 / 172 ms**. Chỉ INCLUDE mà không RECOMPILE thì 1 năm chậm đi (761 ms) → bắt buộc đi kèm. API doanh thu: 1 ngày 228 → 22 ms, 7 ngày → 29, 30 ngày 243 → 71, 1 năm 731 → **265 ms**. Index 17,8 → 25,9 MB. Thu tiền: 0,69 vs 0,77 ms / lần (SQL, có / không INCLUDE — như nhau); dưới tải quán đông p50 123 ms rồi 70 ms ở lượt lặp lại (`thu-tai-q11-thuc*.tsv`) → nhiễu. Đối chiếu: 59/60 báo cáo giống hệt trước, 1 khác thứ tự 2 topping bằng nhau tuyệt đối; danh sách đơn (lọc ngày, lọc trạng thái) và thực đơn tablet "bán chạy" giống hệt. Dashboard năm (4 API gọi song song bằng curl, không tải, ngay sau bước đối chiếu gọi khoảng nhỏ trước) còn ~4,8 s: gần hết là món bán chạy chạy với plan lập cho khoảng nhỏ (3,7 s — xem "Plan dùng lại" ở trên); con số ~0,9 s ở câu Q-11 của kế hoạch là lúc plan món lập cho 1 năm. Dưới tải quán đông, món bán chạy năm p50 3.488 ms (lượt 1) / 1.411 ms (lượt 2) — cũng tùy plan. Xử lý ở T5.
 
+**T5 (02/12) — plan dùng lại ở các truy vấn theo khoảng ngày.** Đo qua API (DB thử, Release): xóa bộ đệm plan (`DBCC FREEPROCCACHE`), gọi khoảng nhỏ (1 ngày 01/12) 2 lần rồi 1 năm 5 lần, và ngược lại; mỗi bản 2 lượt. Số API dao động mạnh vì CPU máy (plan song song 12 luồng) nên kết luận theo Query Store (thời gian SQL trung bình mỗi plan).
+- **Món / topping bán chạy — gắn `TagWith(RecompileInterceptor.Tag)`** cho 3 truy vấn (món, tiền topping theo món, topping). Trước: món 1 năm (API) 3,0–4,4 s khi plan lập cho 1 ngày, 1,0–1,5 s khi lập cho 1 năm; ngược lại 1 ngày 0,84–1,06 s khi dùng plan 1 năm (0,39–0,44 s khi đúng plan); topping 1 năm 0,72–1,1 s ↔ 0,5–0,87 s. Query Store: câu món 1 năm plan dùng lại 1.845 ms trung bình (tối đa 5,4 s), plan đúng 686 ms. Sau: không còn phụ thuộc thứ tự — câu món 1 năm 598 ms, tiền topping 710 ms, topping 723 ms; 1 ngày 150 / 299 / 308 ms (SQL); API món 1 năm 1,3–1,9 s, topping 0,65–1,1 s. Kết quả API khớp SQL tính trực tiếp 8/8 (1 ngày, 30 ngày, 1 năm, khoảng giữa giờ × 2 API).
+- **Còn chưa đạt:** món / topping 1 ngày vẫn ~0,15–0,3 s SQL vì kế hoạch chọn quét cả `ChiTietDonHang` (~21–29 nghìn trang) thay vì tìm theo `IX_ChiTietDonHang_MaDonHang` (index không có cột món / số lượng → tra ngược từng dòng). Muốn hết phải thêm index phủ hoặc tổng hợp theo ngày → đổi hướng, cần hỏi; chưa làm.
+- **Danh sách đơn (`DonHangController.DanhSach`) — không gắn.** Câu đếm theo `ThoiGianTao` (1 luồng), Query Store: plan lập cho 1 ngày trung bình 143 ms / tối đa 253 ms, plan lập cho 1 năm 78 / 136 ms (trung bình gồm cả các lần gọi 1 ngày, 1–2 ms ở cả hai plan); API 1 năm 131–285 ↔ 97–229 ms. Lệch ~60–100 ms chỉ ở khoảng 1 năm (hiếm), còn đây là đường nóng (trang mặc định Hôm nay + dò đơn mới mỗi chuông) — `OPTION (RECOMPILE)` sẽ thêm chi phí biên dịch cho mọi lượt dò → giữ nguyên. Lọc `PAID` tương tự (128 / 220 ↔ 81 / 131 ms).
+- **Thực đơn tablet bán chạy (`MenuService.SoLuongDaBan`) — không gắn.** Chỉ được gọi với đúng 30 ngày gần nhất (`MonController`), độ rộng khoảng không đổi → không có lệch giữa khoảng nhỏ / lớn. Chậm (~330 ms) là do phải cộng 30 ngày chi tiết đơn (Q-7, chưa trả lời).
+
+**T5 (02/12) — đo lại toàn bộ trên DB thử dựng mới.** Dựng lại từ DB thật (sao `COPY_ONLY`) + `ToiUuHieuNang_20261123.sql` + `ToiUuDuLieuLon_20261201.sql` (đủ schema sẽ chạy lên DB thật ở T1.3), rồi sinh 997.873 đơn, 2.494.591 dòng món, 5.271.276 dòng kho (13,5 phút). Đối soát: `doi-soat-kho.sql` KHỚP; ngày 01/12 API = `doi-soat-bao-cao.sql` từng số (doanh thu thuần 298.399.600 đ, hoàn 4.669.000 đ, 2.530 đơn đã thu, 59 đơn hoàn, 6 món, 3 topping). Kết quả `ket-qua-t5.tsv` (trung vị 5 lần, ms):
+
+| Thao tác | Mốc T0.1 | Sau T1.1 | **T5** |
+|---|---:|---:|---:|
+| Bắt đầu pha / hủy đơn chờ / nhập kho 1 nguyên liệu | 426 / 410 / 572 | 19 / 13 / 110 | **16 / 13 / 62** |
+| Kho: danh sách / 1 nguyên liệu | 617 / 572 | 95 / 102 | **111 / 42** |
+| Lịch sử kho Hôm nay / 30 ngày / 1 nguyên liệu 30 ngày / xuất hủy 1 năm | 799 / 1.320 / 885 / 1.811 | 10 / 103 / 24 / 8 | **9 / 109 / 26 / 14** |
+| Lịch sử kho 1 năm trang 1 / trang 10.000 | 3.736 / 3.929 | 1.304 / 1.664 | **297 / 648** |
+| Báo cáo doanh thu Hôm nay / 30 ngày / 1 năm | 196 / 373 / 2.403 | 203 / 381 / 2.550 | **25 / 104 / 762** |
+| Giờ cao điểm 1 năm | 156 | 152 | **22** |
+| Món / topping bán chạy 1 năm (top 50) | 1.394 / 755 | 1.394 / 779 | **2.159 / 943** (xem dưới) |
+| Đơn: dò đơn mới (từ hôm qua) / trang 1 Hôm nay / lọc PAID 7 ngày / tìm mã / chi tiết | 17 / 16 / 20 / 15 / 7 | 23 / 28 / 17 / 13 / 8 | 18 / 20 / 19 / 12 / 7 |
+| Đơn: trang 1 không lọc / trang 25.000 / chờ phục vụ | 265 / 897 / 91 | 250 / 853 / 110 | 275 / 919 / 94 (không đổi, ngoài phạm vi) |
+| Tablet: thực đơn bán chạy 30 ngày | 355 | 334 | 325 (Q-7) |
+
+- **Món / topping 1 năm chậm hơn mốc khi đo không tải** (1.394 → 2.159 ms): mốc đo với plan đã lập sẵn đúng cho 1 năm; giờ mỗi lần lập plan mới. Đo SQL câu món 1 năm: RECOMPILE 1,25–1,33 s (trong đó ~0,3 s lập plan), plan lập sẵn cho 1 năm 0,95–1,05 s, plan 1 ngày bị dùng lại **4,7–6,0 s**. API món chạy 2 câu (món + tiền topping) nên chịu ~2 lần chi phí lập plan. Đổi ~0,3–0,7 s ở trường hợp tốt lấy việc bỏ trường hợp xấu 3–6 s.
+- **Doanh thu 1 năm 762 ms (Q-11 đo 265 ms) — chưa đạt.** Câu đếm đơn theo giờ tạo: plan quét `IX_DonHang_TrangThai_ThoiGianTao` (đã sắp theo trạng thái → gộp không cần sắp), chi phí ước lượng **4,99 — ngay dưới ngưỡng song song 5** → chạy 1 luồng 0,48–0,83 s (3.287 trang). Lúc đo Q-11 ước lượng nằm trên ngưỡng nên chạy song song (172 ms). Kết quả phụ thuộc thống kê → không ổn định; chưa sửa (cần hỏi). Phần tiền hoàn (~20 nghìn đơn hoàn / năm) 70–120 ms tùy plan (quét song song 11,5 nghìn trang hoặc tra ngược 20 nghìn dòng): index lọc `IX_DonHang_GioHoanTien` không có `TongTien`.
+- **Dashboard năm (4 API song song, không tải): 4,1–6,8 s — chưa đạt đích ≤ 300 ms.** Món / topping đọc bảng gốc (Q-10 = B) mỗi câu ~1 s và 4 API cùng chạy song song 12 luồng tranh CPU. Đích 300 ms không đạt được nếu món / topping còn đọc bảng gốc.
+
+Thử tải 90 s (p50 ms; `thu-tai-t5-*.tsv`), 0 lỗi, 0 deadlock mọi lượt:
+
+| Thao tác | Áp lực (6 quầy + 3 dashboard) T1.2 → T5 | Quán đông (10 quầy nghỉ 0–6 s + 1 dashboard) T1.2 → T5 lượt 1 / 2 / 3 |
+|---|---:|---:|
+| Đặt món | 161 → 97 | 104 → 126 / 200 / 117 |
+| Bắt đầu pha | 134 → 82 | 59 → 64 / 122 / 75 |
+| **Thu tiền** | 127 → **78** | 56 → **47 / 120 / 72** |
+| Doanh thu 1 năm | 1.189 → 1.412 | 447 → 389 / 650 / 454 |
+| Món bán chạy 1 năm | 3.898 → 4.964 | 1.397 → 2.099 / 3.654 / 2.521 |
+| Topping 1 năm | 1.936 → 2.541 | 761 → 1.062 / 1.940 / 1.319 |
+| Giờ cao điểm 1 năm | 508 → 172 | 153 → 36 / 101 / 72 |
+| Lịch sử kho 1 năm | 514 → 514 | 257 → 307 / 485 / 320 |
+
+- Thu tiền quán đông: 3 lượt liền nhau cho 47 / 120 / 72 ms; lượt 2 chậm gấp ~2 mọi thao tác (kể cả đặt món, không liên quan view) → nhiễu của máy. Trung vị 72 ms so với mốc 56 ms (+29%) → **chưa thể nói đạt đích ≤ +10%**; với nhiễu này máy đo không phân biệt được chênh lệch 10%. Áp lực thu tiền 127 → 78 ms (tốt hơn mốc; DB mới dựng nhỏ hơn DB T1.2 vài nghìn đơn). Món / topping năm dưới tải chậm hơn T1.2 (quán đông 1.397 → 2.099–3.654 ms) do chi phí lập plan mỗi lần (xem trên) cộng tranh CPU.
+
+**Q-13 (02/12) — bảng tổng hợp món / topping theo ngày thu tiền** (người dùng giao tự chọn hướng "tối ưu và dễ quản lý nhất"). `database/TongHopBanChay_20261202.sql`: `BC_MonNgay` (ngày, món), `BC_ToppingNgay` (ngày, topping); `sp_ThanhToan` cộng dồn đơn vừa thu trong cùng transaction; chạy lại script = dựng lại từ bảng gốc (3 s cho 1 triệu đơn; 2.190 + 1.095 dòng / năm, ~330 KB). API đọc ngày trọn từ bảng, giờ lẻ từ bảng gốc (`KhoangBaoCao`); bỏ RECOMPILE ở món / topping (bảng gốc giờ chỉ còn phần < 1 ngày).
+- **Tốc độ (API, không tải):** món 1 năm (top 50) 2.159 → **7–26 ms**, topping 1 năm 943 → **5 ms**, món Hôm nay / 30 ngày 4–8 ms; "24 giờ" (2 phần giờ lẻ, đọc bảng gốc) món ~0,2 s, topping ~0,13 s. **Dashboard năm 4 API song song 4,1–6,8 s → 0,43–0,55 s** (còn lại chủ yếu là câu đếm đơn theo giờ tạo, Q-12 — chưa đạt đích 0,3 s); dashboard 30 ngày 0,28–0,31 s.
+- **Thu tiền:** SQL 0–2 ms / lần như trước (20 đơn, lần đầu có lập plan 60–95 ms như trước). Thử tải chỉ ghi 60 s (6 quầy, xen kẽ thủ tục cũ / mới / cũ / mới): thu tiền p50 26 / **23** / 23 / **25** ms → không chậm thêm. 10 quầy liên tục 60 s: 2.030 lần thu, 0 lỗi, 0 deadlock, bảng tổng hợp vẫn khớp bảng gốc.
+- Thử tải 90 s (`thu-tai-q13-*.tsv`): quán đông thu tiền p50 59 / 86 ms (T5: 47 / 120 / 72), món năm 21 ms, topping năm 14–15 ms, 0 lỗi / 0 deadlock. Áp lực: thu tiền 199 ms (T5 78) vì dashboard nhanh nên 3 luồng đọc chạy 160 vòng thay vì 27 (CPU bão hòa, mọi thao tác chậm theo) — kịch bản chỉ ghi ở trên cho thấy thủ tục mới không thêm chi phí.
+- **Đúng số liệu:** API = SQL tính trực tiếp 28/28 (14 khoảng: ngày trọn, giờ lẻ, `.999` / `.001`, chỉ đầu / chỉ cuối, không lọc × 2 API); `doi-soat-bao-cao.sql` thêm mục kiểm bảng tổng hợp = bảng gốc mọi ngày (10 s trên 1 triệu đơn). CSDL kiểm thử tạo mới từ `QuanCaPheDB.sql`: 30 đơn mẫu, `thu-dong-thoi.ps1` TẤT CẢ ĐẠT, báo cáo hôm nay API = SQL, bảng tổng hợp KHỚP.
+- Quy tắc vận hành: script hay công cụ nào ghi thẳng đơn đã thu vào bảng gốc (không qua `sp_ThanhToan`) thì sau đó chạy lại script vá để dựng lại; đối soát lệch cũng vậy.
+
 **T1.1 — các phương án đã đo rồi loại (SQL trên DB thử):**
 - `IX_LichSuKho_NguyenLieu_ThoiGian` có INCLUDE `(LoaiGiaoDich, SoLuongThayDoi)`: dự báo 1 nguyên liệu 29 → 13 ms nhưng index 108 → 314 MB/năm → không dùng.
 - `IX_ChiTietDonHang_MaDonHang` INCLUDE `(MaChiTietMon, SoLuong)` cho thực đơn tablet "bán chạy": trang đọc 21.082 → 6.819 nhưng thời gian không đổi (~860 ms SQL, CPU): kế hoạch nối băm cả 2,5 triệu dòng món → không dùng. Cách đúng là tổng hợp theo ngày tạo (đề xuất Q-7 trong kế hoạch).
@@ -117,8 +164,8 @@ Dữ liệu trả về web luôn chỉ khoảng 0,5–82 KB mỗi lần gọi; k
 
 ## Làm lại phép đo
 1. Dựng DB thử từ DB thật: `BACKUP DATABASE QuanCaPheDB TO DISK = ... WITH COPY_ONLY`, rồi `RESTORE ... QuanCaPheDB_Bench WITH MOVE ...` (xóa bản thử cũ trước). Chạy các script vá chính thức (ví dụ `ToiUuHieuNang_20261123.sql`, đổi dòng `USE` sang `QuanCaPheDB_Bench`) để DB thử có đúng schema đang dùng.
-2. **Tắt API trỏ vào DB thử**, rồi từ thư mục này: `sqlcmd -S . -E -C -I -f 65001 -i sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`; khoảng 10 phút; chỉ chạy một lần trên DB vừa dựng). Chạy `sqlcmd` từ đúng thư mục và dùng đường dẫn tương đối: `sqlcmd` hiểu `/` trong `C:/...` là tùy chọn.
+2. **Tắt API trỏ vào DB thử**, rồi từ thư mục này: `sqlcmd -S . -E -C -I -f 65001 -i sinh-1-trieu-don.sql` (script tự kiểm tra tên DB là `QuanCaPheDB_Bench`; khoảng 10 phút; chỉ chạy một lần trên DB vừa dựng). Script ghi thẳng vào bảng gốc nên sau đó **chạy lại `TongHopBanChay_20261202.sql`** (đổi `USE`) để dựng lại bảng tổng hợp món / topping (~3 s). Chạy `sqlcmd` từ đúng thư mục và dùng đường dẫn tương đối: `sqlcmd` hiểu `/` trong `C:/...` là tùy chọn.
 3. Chạy API trỏ vào bản thử ở cổng 3100 (từ `01-Backend-api`): `dotnet run -c Release --no-launch-profile -- --urls http://localhost:3100 "--ConnectionStrings:QuanCaPheDB=Server=.;Database=QuanCaPheDB_Bench;Trusted_Connection=True;TrustServerCertificate=True" --SeedSampleData=false`, rồi từ thư mục này `bash do-api.sh <nhãn>` → `ket-qua-<nhãn>.tsv`. Script có cả thao tác ghi (bắt đầu pha, hủy, nhập kho) nên mỗi lần chạy dùng thêm vài đơn chờ của DB thử.
    - Ngày trong `do-api.sh` tính theo hôm nay → chỉ so được với mốc khi đo **cùng ngày sinh dữ liệu**; đo ngày khác thì dựng lại DB thử. DB thử chỉ có khoảng 110 đơn chờ, mỗi lần chạy dùng 12 → đo được khoảng 7 lần rồi phải dựng lại.
-4. Đối soát: `03-Web-Admin/tests/du-lieu-mau/doi-soat-kho.sql` (phải KHỚP) và `doi-soat-bao-cao.sql -v Ngay=...` so với `GET bao-cao/doanh-thu` cùng ngày.
+4. Đối soát: `03-Web-Admin/tests/du-lieu-mau/doi-soat-kho.sql` (phải KHỚP) và `doi-soat-bao-cao.sql -v Ngay=...` so với `GET bao-cao/doanh-thu` cùng ngày (dòng cuối kiểm bảng tổng hợp món / topping = bảng gốc, phải KHỚP).
 5. Xong thì xóa bản thử: `DROP DATABASE QuanCaPheDB_Bench`.

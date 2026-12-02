@@ -1,3 +1,4 @@
+using CoffeeShop.Admin.Components;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using CoffeeShop.Admin.Models;
@@ -43,8 +44,21 @@ public partial class Products : IDisposable
     private string? error;
     private string? message;
 
-    private int page = 1;
-    private const int PageSize = 10;   // giống trang Kho, Khuyến mãi, Tài khoản
+    // Bảng của từng tab (DataTable / RadzenDataGrid: tự phân trang 10 dòng và sắp xếp theo cột)
+    private DataTable<Mon>? productTable;
+    private DataTable<DanhMuc>? categoryTable;
+    private DataTable<Topping>? toppingTable;
+    private bool sorted;   // bảng đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
+
+    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
+    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
+
+    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
+    private string? W(string width) => Narrow ? null : width;
+
+    private readonly FilteredView<Mon> productView = new();
+    private readonly FilteredView<DanhMuc> categoryView = new();
+    private readonly FilteredView<Topping> toppingView = new();
 
     private string search = "";
     private string categoryFilter = "";
@@ -153,37 +167,35 @@ public partial class Products : IDisposable
         || id.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
         || SearchText.Contains(name, term);
 
-    private IEnumerable<Mon> ProductMatches
+    private List<Mon> ProductMatches
     {
         get
         {
             string term = Term;
-            return sort.Apply(products.Where(p =>
-                    Matches(p.MaTenMon, p.TenMon, term)
-                    && (categoryFilter == "" || p.MaDanhMuc.ToString(CultureInfo.InvariantCulture) == categoryFilter)
-                    && (statusFilter == "" || TrangThaiMon.Of(p) == statusFilter)),
-                (SortId, p => p.MaTenMon), (SortPrice, p => LowestPrice(p)));
+            return productView.Get((products, term, categoryFilter, statusFilter), () => products.Where(p =>
+                Matches(p.MaTenMon, p.TenMon, term)
+                && (categoryFilter == "" || p.MaDanhMuc.ToString(CultureInfo.InvariantCulture) == categoryFilter)
+                && (statusFilter == "" || TrangThaiMon.Of(p) == statusFilter)));
         }
     }
 
-    private IEnumerable<DanhMuc> CategoryMatches
+    private List<DanhMuc> CategoryMatches
     {
         get
         {
             string term = Term;
-            return sort.Apply(categories.Where(c => Matches(c.MaDanhMuc, c.TenDanhMuc, term)), (SortId, c => c.MaDanhMuc));
+            return categoryView.Get((categories, term), () => categories.Where(c => Matches(c.MaDanhMuc, c.TenDanhMuc, term)));
         }
     }
 
-    private IEnumerable<Topping> ToppingMatches
+    private List<Topping> ToppingMatches
     {
         get
         {
             string term = Term;
-            return sort.Apply(toppings.Where(t =>
-                    Matches(t.MaTopping, t.TenTopping, term)
-                    && (statusFilter == "" || TrangThaiMon.Of(t) == statusFilter)),
-                (SortId, t => t.MaTopping), (SortPrice, t => t.GiaThem));
+            return toppingView.Get((toppings, term, statusFilter), () => toppings.Where(t =>
+                Matches(t.MaTopping, t.TenTopping, term)
+                && (statusFilter == "" || TrangThaiMon.Of(t) == statusFilter)));
         }
     }
 
@@ -195,8 +207,8 @@ public partial class Products : IDisposable
     private int ActiveFilterCount =>
         (ProductTab && categoryFilter != "" ? 1 : 0) + (HasFilters && statusFilter != "" ? 1 : 0);
 
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định)
-    private bool FiltersActive => Term != "" || ActiveFilterCount > 0 || sort.Active;
+    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
+    private bool FiltersActive => Term != "" || ActiveFilterCount > 0 || sorted;
 
     private string TabNoun => ToppingTab ? "topping" : CategoryTab ? "danh mục" : "món";
 
@@ -209,38 +221,11 @@ public partial class Products : IDisposable
         : FiltersActive ? $"Không có {TabNoun} khớp bộ lọc."
         : $"Chưa có {TabNoun}.";
 
-    // ---------------------------------------------------------------- Sắp xếp theo cột (dùng chung: Utilities/ColumnSort)
-
-    private const string SortId = "id";
-    private const string SortPrice = "price";
-
-    private readonly ColumnSort sort = new();
-
-    /// <summary>Giá gốc thấp nhất trong các size đang bán (món chưa có giá xếp như 0 đ).</summary>
-    private static decimal LowestPrice(Mon m) =>
-        m.KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).DefaultIfEmpty(0).Min();
-
-    /// <summary>Bấm tiêu đề cột (Mã, Giá). Như Filter(): bỏ chọn dòng vì dòng đó có thể sang trang khác.</summary>
-    private void ToggleSort(string key)
-    {
-        sort.Toggle(key);
-        Filter();
-    }
-
-    private int Count =>
-        ToppingTab ? ToppingMatches.Count()
-        : CategoryTab ? CategoryMatches.Count()
-        : ProductMatches.Count();
-
-    private int Pages => Math.Max(1, (Count + PageSize - 1) / PageSize);
-
-    private IEnumerable<T> Paged<T>(IEnumerable<T> items) => items.Skip((page - 1) * PageSize).Take(PageSize);
-
-    // Chỉ tính dòng đang thấy (như Kho / Khuyến mãi / Tài khoản): dòng vừa bị lọc mất hoặc sang trang khác
-    // (ví dụ sửa sang "Ngừng bán" khi đang lọc "Đang bán") không còn được chọn ngầm cho Sửa / Xóa / Công thức
-    private Mon? SelectedProduct => ProductTab ? Paged(ProductMatches).FirstOrDefault(p => p.MaTenMon.ToString() == selected) : null;
-    private DanhMuc? SelectedCategory => CategoryTab ? Paged(CategoryMatches).FirstOrDefault(c => c.MaDanhMuc.ToString() == selected) : null;
-    private Topping? SelectedTopping => ToppingTab ? Paged(ToppingMatches).FirstOrDefault(t => t.MaTopping.ToString() == selected) : null;
+    // Dòng đang chọn trong các dòng khớp bộ lọc: dòng vừa bị lọc mất (ví dụ sửa sang "Ngừng bán" khi đang lọc "Đang bán")
+    // không còn được chọn ngầm cho Sửa / Xóa / Công thức. Chuyển trang trong bảng thì bảng tự bỏ chọn.
+    private Mon? SelectedProduct => ProductTab ? ProductMatches.Find(p => p.MaTenMon.ToString() == selected) : null;
+    private DanhMuc? SelectedCategory => CategoryTab ? CategoryMatches.Find(c => c.MaDanhMuc.ToString() == selected) : null;
+    private Topping? SelectedTopping => ToppingTab ? ToppingMatches.Find(t => t.MaTopping.ToString() == selected) : null;
 
     private bool HasSelection => SelectedProduct is not null || SelectedCategory is not null || SelectedTopping is not null;
 
@@ -291,7 +276,6 @@ public partial class Products : IDisposable
             toppings = await toppingTask;
             sizes = await sizeTask;
 
-            page = Math.Clamp(page, 1, Pages);
         }
         catch (ApiException ex)
         {
@@ -306,27 +290,34 @@ public partial class Products : IDisposable
         }
     }
 
-    private void SelectKey(KeyboardEventArgs e, string key)
-    {
-        if (e.Key is "Enter" or " ") selected = key;
-    }
+    private void Select(int? id) => selected = id?.ToString(CultureInfo.InvariantCulture);
 
-    private void Filter()
+    /// <summary>Đổi tìm kiếm / bộ lọc: bỏ chọn dòng, bảng về trang 1.</summary>
+    private async Task Filter()
     {
         selected = null;
-        page = 1;
+        await FirstPage();
     }
 
+    private Task FirstPage() =>
+        ToppingTab ? toppingTable?.FirstPageAsync() ?? Task.CompletedTask
+        : CategoryTab ? categoryTable?.FirstPageAsync() ?? Task.CompletedTask
+        : productTable?.FirstPageAsync() ?? Task.CompletedTask;
+
     /// <summary>Đưa bộ lọc, tìm kiếm và sắp xếp về mặc định, về trang 1.</summary>
-    private void ResetFilters()
+    private async Task ResetFilters()
     {
         search = "";
         categoryFilter = "";
         statusFilter = "";
-        sort.Reset();
-        Filter();
+        selected = null;
+        sorted = false;
+
+        var table = ToppingTab ? toppingTable?.ResetAsync() : CategoryTab ? categoryTable?.ResetAsync() : productTable?.ResetAsync();
+        if (table is not null) await table;
     }
 
+    // Mỗi tab một bảng riêng (vẽ mới khi đổi tab) → trang 1, không sắp xếp
     private void SwitchTab(string tab)
     {
         if (activeTab == tab) return;
@@ -334,13 +325,17 @@ public partial class Products : IDisposable
         activeTab = tab;
         message = null;
         filtersOpen = false;
-        ResetFilters();
+        search = "";
+        categoryFilter = "";
+        statusFilter = "";
+        selected = null;
+        sorted = false;
     }
 
     /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm / sắp xếp của tab đang xem, về trang 1 và tải lại dữ liệu mới nhất.</summary>
     private async Task RefreshAll()
     {
-        ResetFilters();
+        await ResetFilters();
 
         // Đang có lượt tải khác (mở trang, sau khi lưu) → chỉ bỏ lọc, không gọi API thêm lần nữa
         if (refreshing || loading) return;
@@ -356,15 +351,6 @@ public partial class Products : IDisposable
         {
             refreshing = false;
         }
-    }
-
-    private void Move(int delta)
-    {
-        int next = page + delta;
-        if (next < 1 || next > Pages) return;
-
-        page = next;
-        selected = null;
     }
 
     private void Prepare()

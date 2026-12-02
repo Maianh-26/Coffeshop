@@ -12,8 +12,9 @@ namespace CoffeeShop.Api.Controllers;
 /// Báo cáo cho chủ quán (QuanLy).
 /// Doanh thu và giờ cao điểm (theo giờ THU TIỀN) đọc theo <see cref="KhoangBaoCao"/>: các ngày trọn vẹn từ indexed view
 /// vw_BC_DoanhThuGio (tổng sẵn theo ngày, giờ), phần giờ lẻ đầu / cuối từ bảng gốc — cộng lại đúng bằng đọc cả khoảng trên bảng gốc.
-/// Món / topping bán chạy, số đơn tạo / chờ / hủy (theo giờ TẠO) và tiền hoàn (theo giờ HOÀN) đọc bảng gốc. Không có view món /
-/// topping: view nối ChiTietDonHang làm thu tiền chậm thất thường (xem database/ToiUuDuLieuLon_20261201.sql).
+/// Món / topping bán chạy cùng cách tách: ngày trọn đọc bảng tổng hợp BC_MonNgay / BC_ToppingNgay (sp_ThanhToan cộng dồn lúc thu
+/// — database/TongHopBanChay_20261202.sql), giờ lẻ đọc chi tiết đơn. Số đơn tạo / chờ / hủy (theo giờ TẠO) và tiền hoàn (theo giờ HOÀN)
+/// đọc bảng gốc. Không dùng indexed view nối ChiTietDonHang: làm thu tiền chậm thất thường (xem database/ToiUuDuLieuLon_20261201.sql).
 /// </summary>
 [ApiController]
 [Route("api/v1/bao-cao")]
@@ -117,33 +118,90 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
                 .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList());
     }
 
+    // ------------------------------------------------------------ Món / topping bán chạy: bảng tổng hợp (ngày trọn) + bảng gốc (giờ lẻ)
+
+    private sealed record DongMon(int MaTenMon, int SoLuong, decimal DoanhThu, decimal TienTopping);
+    private sealed record DongTopping(int MaTopping, int SoLuong, decimal DoanhThu);
+
+    /// <summary>
+    /// Món đã bán theo giờ thu tiền, cộng theo món. Ngày trọn đọc BC_MonNgay (sp_ThanhToan cộng dồn lúc thu), giờ lẻ đầu / cuối
+    /// (mỗi phần &lt; 1 ngày) đọc chi tiết đơn — cộng lại đúng bằng đọc cả khoảng trên bảng gốc. Một món có thể có 2–3 dòng (mỗi phần một dòng).
+    /// </summary>
+    private async Task<List<DongMon>> MonTheoKhoang(KhoangThoiGian r)
+    {
+        var k = KhoangBaoCao.Tach(r);
+        var ketQua = new List<DongMon>();
+        if (k.CoNgayTron)
+        {
+            var bang = db.BcMonNgays.AsNoTracking();
+            if (k.TuNgay is { } tu) bang = bang.Where(b => b.Ngay >= tu);
+            if (k.DenNgay is { } den) bang = bang.Where(b => b.Ngay <= den);
+            ketQua.AddRange(await bang.GroupBy(b => b.MaTenMon)
+                .Select(g => new DongMon(g.Key, g.Sum(b => b.SoLuong), g.Sum(b => b.DoanhThu), g.Sum(b => b.TienTopping)))
+                .ToListAsync());
+        }
+        foreach (var le in k.Le)
+        {
+            var don = DaThuTrongKhoang(le).Select(d => d.MaDonHang);
+            var mon = await (from ct in db.ChiTietDonHangs
+                             join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
+                             where don.Contains(ct.MaDonHang)
+                             group ct by cm.MaTenMon into g
+                             select new { MaTenMon = g.Key, SoLuong = g.Sum(x => x.SoLuong), DoanhThu = g.Sum(x => x.DonGiaBan * x.SoLuong) })
+                            .ToListAsync();
+            // Tiền topping gom theo món: truy vấn riêng (SQL Server không cho SUM trên biểu thức chứa subquery)
+            var topping = await (from t in db.ChiTietDonHangToppings
+                                 join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
+                                 join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
+                                 where don.Contains(ct.MaDonHang)
+                                 group new { t.DonGiaTopping, ct.SoLuong } by cm.MaTenMon into g
+                                 select new { MaTenMon = g.Key, TienTopping = g.Sum(x => x.DonGiaTopping * x.SoLuong) })
+                                .ToDictionaryAsync(x => x.MaTenMon, x => x.TienTopping);
+            ketQua.AddRange(mon.Select(x => new DongMon(x.MaTenMon, x.SoLuong, x.DoanhThu, topping.GetValueOrDefault(x.MaTenMon))));
+        }
+        return ketQua;
+    }
+
+    /// <summary>Topping đã bán theo giờ thu tiền, cộng theo topping — cách tách khoảng như <see cref="MonTheoKhoang"/> (BC_ToppingNgay).</summary>
+    private async Task<List<DongTopping>> ToppingTheoKhoang(KhoangThoiGian r)
+    {
+        var k = KhoangBaoCao.Tach(r);
+        var ketQua = new List<DongTopping>();
+        if (k.CoNgayTron)
+        {
+            var bang = db.BcToppingNgays.AsNoTracking();
+            if (k.TuNgay is { } tu) bang = bang.Where(b => b.Ngay >= tu);
+            if (k.DenNgay is { } den) bang = bang.Where(b => b.Ngay <= den);
+            ketQua.AddRange(await bang.GroupBy(b => b.MaTopping)
+                .Select(g => new DongTopping(g.Key, g.Sum(b => b.SoLuong), g.Sum(b => b.DoanhThu)))
+                .ToListAsync());
+        }
+        foreach (var le in k.Le)
+        {
+            var don = DaThuTrongKhoang(le).Select(d => d.MaDonHang);
+            ketQua.AddRange(await (from t in db.ChiTietDonHangToppings
+                                   join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
+                                   where don.Contains(ct.MaDonHang)
+                                   group new { t.DonGiaTopping, ct.SoLuong } by t.MaTopping into g
+                                   select new DongTopping(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.DonGiaTopping * x.SoLuong)))
+                                  .ToListAsync());
+        }
+        return ketQua;
+    }
+
     /// <summary>GET /bao-cao/mon-ban-chay — gom theo món (mọi size), đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền)</summary>
     [HttpGet("mon-ban-chay")]
     public async Task<List<MonBanChayDto>> MonBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
-        var don = DaThuTrongKhoang(r).Select(d => d.MaDonHang);
-        var mon = await (from ct in db.ChiTietDonHangs
-                         join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
-                         join m in db.Mons on cm.MaTenMon equals m.MaTenMon
-                         where don.Contains(ct.MaDonHang)
-                         group ct by new { m.MaTenMon, m.TenMon } into g
-                         select new { g.Key.MaTenMon, g.Key.TenMon, SoLuong = g.Sum(x => x.SoLuong), DoanhThu = g.Sum(x => x.DonGiaBan * x.SoLuong) })
-                        .ToListAsync();
-        // Tiền topping gom theo món: truy vấn riêng (SQL Server không cho SUM trên biểu thức chứa subquery)
-        var topping = await (from t in db.ChiTietDonHangToppings
-                             join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
-                             join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
-                             where don.Contains(ct.MaDonHang)
-                             group new { t.DonGiaTopping, ct.SoLuong } by cm.MaTenMon into g
-                             select new { MaTenMon = g.Key, TienTopping = g.Sum(x => x.DonGiaTopping * x.SoLuong) })
-                            .ToDictionaryAsync(x => x.MaTenMon, x => x.TienTopping);
-        return mon
-            .Select(x =>
-            {
-                var tienTopping = topping.GetValueOrDefault(x.MaTenMon);
-                return new MonBanChayDto(x.MaTenMon, x.TenMon, x.SoLuong, x.DoanhThu, tienTopping, x.DoanhThu + tienTopping);
-            })
+        // Cộng các phần theo món TRƯỚC, rồi mới sắp xếp và lấy top N
+        var top = (await MonTheoKhoang(r))
+            .GroupBy(x => x.MaTenMon)
+            .Select(g => new DongMon(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.DoanhThu), g.Sum(x => x.TienTopping)))
             .OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
+        var ma = top.Select(x => x.MaTenMon).ToList();
+        var ten = await db.Mons.Where(m => ma.Contains(m.MaTenMon)).ToDictionaryAsync(m => m.MaTenMon, m => m.TenMon);
+        return top.Select(x => new MonBanChayDto(x.MaTenMon, ten[x.MaTenMon], x.SoLuong, x.DoanhThu, x.TienTopping, x.DoanhThu + x.TienTopping))
+            .ToList();
     }
 
     /// <summary>
@@ -153,15 +211,13 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     [HttpGet("topping-ban-chay")]
     public async Task<List<ToppingBanChayDto>> ToppingBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
-        var don = DaThuTrongKhoang(r).Select(d => d.MaDonHang);
-        var rows = await (from t in db.ChiTietDonHangToppings
-                          join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
-                          join tp in db.Toppings on t.MaTopping equals tp.MaTopping
-                          where don.Contains(ct.MaDonHang)
-                          group new { t.DonGiaTopping, ct.SoLuong } by new { tp.MaTopping, tp.TenTopping } into g
-                          select new ToppingBanChayDto(g.Key.MaTopping, g.Key.TenTopping, g.Sum(x => x.SoLuong), g.Sum(x => x.DonGiaTopping * x.SoLuong)))
-                         .ToListAsync();
-        return rows.OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
+        var top = (await ToppingTheoKhoang(r))
+            .GroupBy(x => x.MaTopping)
+            .Select(g => new DongTopping(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.DoanhThu)))
+            .OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
+        var ma = top.Select(x => x.MaTopping).ToList();
+        var ten = await db.Toppings.Where(t => ma.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping, t => t.TenTopping);
+        return top.Select(x => new ToppingBanChayDto(x.MaTopping, ten[x.MaTopping], x.SoLuong, x.DoanhThu)).ToList();
     }
 
     /// <summary>GET /bao-cao/gio-cao-diem — 24 khung giờ (theo giờ thu tiền), hỗ trợ xếp ca</summary>

@@ -1,16 +1,16 @@
-@* Thông báo đơn mới từ Tablet: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
+﻿@* Thông báo đơn mới từ Tablet: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
    Không tự ẩn: chỉ mất khi mở xem đơn hoặc bấm ×. Vùng aria-live luôn có mặt để trình đọc màn hình đọc khi có đơn. *@
 <div aria-live="polite">
     @if (!Hidden && Orders is { Count: > 0 } unseen)
     {
         var first = unseen[0];
-        <div class="alert new-order-alert">
-            <div class="new-order-text">
-                <Icon Name="orders" Size="18" />
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-receipt" aria-hidden="true"></i>
                 @if (unseen.Count == 1)
                 {
                     <span>
-                        <strong>Đơn mới #@first.MaDonHang</strong><span class="new-order-extra"> từ Tablet, @first.SoPhan phần</span>, <span class="nowrap">@OrderFormat.Money(first.TongTien)</span>
+                        <strong>Đơn mới #@first.MaDonHang</strong><span class="d-none d-sm-inline"> từ Tablet, @first.SoPhan phần</span>, <span class="text-nowrap">@OrderFormat.Money(first.TongTien)</span>
                     </span>
                 }
                 else
@@ -19,17 +19,15 @@
                 }
             </div>
 
-            <div class="new-order-actions">
+            <div class="ms-auto d-flex align-items-center gap-2">
                 <button type="button"
-                        class="btn primary btn-compact"
+                        class="btn btn-outline-secondary btn-sm"
                         aria-label="@(unseen.Count == 1 ? $"Xem đơn mới #{first.MaDonHang}" : $"Xem đơn đầu tiên (#{first.MaDonHang})")"
                         @onclick="() => OnOpen.InvokeAsync(first.MaDonHang)">
                     @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (#{first.MaDonHang})")
                 </button>
 
-                <button type="button" class="icon-button" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide">
-                    <Icon Name="close" Size="14" />
-                </button>
+                <button type="button" class="btn-close" aria-label="Ẩn thông báo đơn mới" @onclick="OnHide"></button>
             </div>
         </div>
     }

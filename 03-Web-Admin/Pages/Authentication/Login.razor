@@ -1,4 +1,4 @@
-@page "/login"
+﻿@page "/login"
 @layout AuthLayout
 @attribute [AllowAnonymous]
 
@@ -10,7 +10,7 @@
 
     @if (error is not null)
     {
-        <p class="alert error" role="alert">
+        <p class="alert alert-danger" role="alert">
             @error
         </p>
     }
@@ -23,9 +23,9 @@
 
             <div class="field">
 
-                <label for="username">Tên đăng nhập</label>
+                <label class="form-label" for="username">Tên đăng nhập</label>
 
-                <InputTextLive id="username"
+                <InputTextLive class="form-control" id="username"
                            @bind-Value="model.Username"
                            placeholder="Nhập tên đăng nhập"
                            autocomplete="username" />
@@ -36,22 +36,22 @@
 
             <div class="field">
 
-                <label for="password">Mật khẩu</label>
+                <label class="form-label" for="password">Mật khẩu</label>
 
-                <div class="password-field">
+                <div class="input-group">
 
-                    <InputTextLive id="password"
+                    <InputTextLive class="form-control" id="password"
                                type="@(showPassword ? "text" : "password")"
                                @bind-Value="model.Password"
                                placeholder="Nhập mật khẩu"
                                autocomplete="current-password" />
 
                     <button type="button"
-                            class="icon-button"
+                            class="btn btn-outline-secondary"
                             aria-label="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
                             @onclick="() => showPassword = !showPassword">
 
-                        <Icon Name="@(showPassword ? "eye-off" : "eye")" Size="18" />
+                        <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
 
                     </button>
 
@@ -64,7 +64,7 @@
         </div>
 
         <button type="submit"
-                class="btn primary auth-submit"
+                class="btn btn-primary auth-submit"
                 disabled="@loading">
 
             @(loading ? "Đang đăng nhập…" : "Đăng nhập")

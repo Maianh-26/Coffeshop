@@ -3,7 +3,6 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace CoffeeShop.Admin.Pages.Dashboard;
@@ -47,13 +46,17 @@ public partial class Dashboard : IDisposable
     private DashboardFilter? loaded;                // khoảng của lần tải thành công gần nhất (file Excel xuất đúng khoảng này)
     private string loadedPreset = DefaultPreset;    // lựa chọn ứng với khoảng đó
 
+    /// <summary>Màn hình điện thoại (MainLayout): bảng Món bán chạy ẩn cột "#" và để bảng tự chia cột.</summary>
+    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
+
+    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
+    private string? W(string width) => Narrow ? null : width;
+
     // ---- Dữ liệu
     private BaoCaoDoanhThu? report;
     private List<MonBanChay> bestSellers = [];
     private List<DongBaoCao> points = [];           // mọi mốc của biểu đồ, kể cả mốc không có doanh thu
     private AxisScale axis = AxisScale.For(0);
-    private ElementReference[] barRefs = [];        // ô cột biểu đồ (để chuyển focus bằng phím mũi tên)
-    private int activeBar;                          // cột giữ điểm dừng Tab của biểu đồ
 
     private bool loading;
     private bool exporting;
@@ -232,7 +235,6 @@ public partial class Dashboard : IDisposable
                 : DayOrMonthPoints(current, report.TheoNgay);
 
             axis = AxisScale.For(points.Count == 0 ? 0 : points.Max(p => p.DoanhThu));
-            barRefs = new ElementReference[points.Count];
             range = Describe(preset, current);
             loaded = current;
             loadedPreset = preset;
@@ -399,78 +401,19 @@ public partial class Dashboard : IDisposable
     // BIỂU ĐỒ
     // =========================================================================
 
-    private string Percent(decimal value) =>
-        (axis.Top <= 0 ? 0 : Math.Min(100m, value / axis.Top * 100m)).ToString("0.##", CultureInfo.InvariantCulture);
-
-    private string BarHeight(decimal value) => $"height:{Percent(value)}%";
-
-    private string AxisPosition(int index) => axis.Steps == 0
-        ? "top:100%"
-        : $"top:{((axis.Steps - index) / (decimal)axis.Steps * 100m).ToString("0.##", CultureInfo.InvariantCulture)}%";
-
-    private static string BarTitle(DongBaoCao p) => $"{p.MocDayDu}: {Money(p.DoanhThu)} · {p.SoDon} đơn";
-
-    // Cột co theo khung (không cuộn ngang). Nhãn trục thời gian thưa dần khi nhiều mốc:
-    // màn hình rộng ghi tối đa ~15 nhãn, màn hình hẹp chỉ giữ các nhãn "chính" (tối đa ~6) — CSS ẩn nhãn .is-minor.
-    // Nhịp chính là bội số của nhịp phụ, và cả hai đếm từ cột 00:00 (nếu có) để nhãn ngày không dính nhãn bên cạnh.
-    private int MinorEvery => points.Count <= 16 ? 1 : (int)Math.Ceiling(points.Count / 15.0);
-
-    private int MajorEvery
-    {
-        get
-        {
-            if (points.Count <= 8) return 1;
-            int minor = MinorEvery;
-            return minor * (int)Math.Ceiling(Math.Ceiling(points.Count / 6.0) / minor);
-        }
-    }
-
-    private int LabelAnchor => Math.Max(0, points.FindIndex(p => p.MocPhu is not null));
-
-    private bool OnBeat(int index, int every) => ((index - LabelAnchor) % every + every) % every == 0;
-
-    private bool ShowLabel(int index) => OnBeat(index, MinorEvery);
-
-    private bool IsMajorLabel(int index) => OnBeat(index, MajorEvery);
+    /// <summary>Nhãn trục tiền của biểu đồ: "0 đ", "200k đ", "1,5tr đ".</summary>
+    private static string AxisLabel(object value) => AxisScale.Label(Convert.ToDecimal(value));
 
     /// <summary>
-    /// Thẻ số liệu: 1/3 số cột bên trái canh theo mép trái cột, 1/3 bên phải canh theo mép phải,
-    /// ở giữa canh giữa — để thẻ (~170px) không tràn khỏi khung cả khi cột chỉ rộng vài px trên điện thoại.
+    /// Nhãn trục thời gian: nhiều mốc (30 ngày, 24 giờ) thì chỉ ghi khoảng 12 nhãn cách đều để chữ không dính nhau;
+    /// số liệu từng cột vẫn xem được khi rê chuột.
     /// </summary>
-    private string TipSide(int index) =>
-        index * 3 < points.Count ? "tip-start"
-        : index * 3 >= points.Count * 2 ? "tip-end"
-        : "";
-
-    /// <summary>Cột đang giữ điểm dừng Tab (giới hạn trong số cột hiện có sau mỗi lần tải).</summary>
-    private int ActiveBar => Math.Clamp(activeBar, 0, Math.Max(0, points.Count - 1));
-
-    /// <summary>Phím ← / → chuyển focus sang cột bên cạnh (thẻ số liệu hiện theo :focus-visible).</summary>
-    private async Task OnBarKey(KeyboardEventArgs e, int index)
+    private string CategoryLabel(object value)
     {
-        int next = e.Key switch
-        {
-            "ArrowRight" => index + 1,
-            "ArrowLeft" => index - 1,
-            _ => index
-        };
-
-        if (next == index || next < 0 || next >= barRefs.Length) return;
-
-        activeBar = next;
-
-        try
-        {
-            await barRefs[next].FocusAsync();
-        }
-        catch (JSException ex)
-        {
-            Logger.LogWarning(ex, "Không chuyển được focus sang cột biểu đồ.");
-        }
+        int every = (int)Math.Ceiling(points.Count / 12.0);
+        int index = points.FindIndex(p => p.Moc == (string)value);
+        return every <= 1 || index % every == 0 ? (string)value : "";
     }
-
-    /// <summary>Chiều cao cột (%) làm biến CSS để thẻ số liệu nằm ngay trên đỉnh cột, không che cột.</summary>
-    private string BarVar(decimal value) => $"--h:{Percent(value)}%";
 
     public void Dispose()
     {

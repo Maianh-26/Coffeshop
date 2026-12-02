@@ -1,4 +1,4 @@
-@page "/accounts"
+﻿@page "/accounts"
 @attribute [Authorize(Roles = Roles.Admin)]
 @implements IDisposable
 @inject AccountService AccountApi
@@ -16,33 +16,35 @@
 
             <div class="search-field">
 
-                <Icon Name="search" />
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
 
-                <input @bind="search"
+                <input class="form-control" @bind="search"
                        @bind:event="oninput"
                        @bind:after="Filter"
                        maxlength="100"
                        placeholder="Tìm theo tên, tên đăng nhập hoặc mã…"
                        aria-label="Tìm tài khoản theo tên, tên đăng nhập hoặc mã" />
+                </div>
 
             </div>
 
             <button type="button"
-                    class="btn outline filters-toggle"
+                    class="btn btn-outline-secondary filters-toggle"
                     aria-expanded="@(filtersOpen ? "true" : "false")"
                     aria-controls="account-filters"
                     @onclick="() => filtersOpen = !filtersOpen">
-                <Icon Name="filter" />
+                <i class="bi bi-funnel" aria-hidden="true"></i>
                 Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
             </button>
 
-            <RefreshButton Active="FiltersActive" Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
+            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
 
             <div id="account-filters" class="filter-extra @(filtersOpen ? "open" : "")">
 
                 <span class="filter-break" aria-hidden="true"></span>
 
-                <select class="filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
+                <select class="form-select filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
                     <option value="">Tất cả vai trò</option>
                     <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
                     <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
@@ -64,113 +66,42 @@
 
     @if (message is not null)
     {
-        <p class="alert success" role="status">
+        <p class="small mb-3" role="status">
             @message
         </p>
     }
 
     @if (loadError is not null)
     {
-        <p class="alert error" role="alert">
+        <p class="alert alert-danger" role="alert">
             @loadError
-            <button type="button" class="text-button" @onclick="Load">Thử lại</button>
+            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
     }
 
     <section class="panel list-panel">
 
-        <div class="table-wrap">
-
-            @* account-table: gộp cột phụ trên màn hình hẹp (CSS mục [13]) *@
-            <table class="account-table">
-
-                <thead>
-
-                    <tr>
-                        <SortHeader Sort="sort" Key="@SortId" Label="Mã TK" Name="mã tài khoản" OnSort="ToggleSort" />
-                        <th>Họ và tên</th>
-                        <th>Tên đăng nhập</th>
-                        <th>Vai trò</th>
-                    </tr>
-
-                </thead>
-
-                <tbody>
-
-                    @foreach (var item in VisibleAccounts)
-                    {
-                        <tr @key="item.MaNguoiDung"
-                            class="selectable @(selected == item.MaNguoiDung ? "selected" : "")"
-                            tabindex="0"
-                            @onclick="() => selected = item.MaNguoiDung"
-                            @onkeydown="e => SelectKey(e, item.MaNguoiDung)">
-
-                            <td>@item.MaNguoiDung</td>
-                            <td>
-                                @item.HoTen
-                                @* Màn hình hẹp: cột Tên đăng nhập bị ẩn → hiện gọn dưới họ tên *@
-                                <span class="stock-sub sub-login">@item.TenDangNhap</span>
-                            </td>
-                            <td>@item.TenDangNhap</td>
-
-                            <td>
-                                <span class="badge @(item.VaiTro == Roles.Admin ? "yellow" : "green")">
-                                    @Roles.Label(item.VaiTro)
-                                </span>
-                                @if (!item.TrangThai)
-                                {
-                                    @* Tài khoản bị khóa từ trước (web không còn nút khóa): vẫn hiện để mở khóa hoặc xóa,
-                                       nếu ẩn thì tên đăng nhập bị chiếm mà không ai tìm thấy để xử lý *@
-                                    <span class="badge gray" title="Không đăng nhập được. Sửa → Trạng thái để mở khóa, hoặc Xóa.">Bị khóa</span>
-                                }
-                            </td>
-
-                        </tr>
-                    }
-
-                    @if (VisibleAccounts.Count == 0)
-                    {
-                        <EmptyRow Columns="4"
-                                  IconName="user"
-                                  Text="@EmptyText"
-                                  ShowClear="@(!loading && FiltersActive)"
-                                  OnClear="RefreshAll" />
-                    }
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="list-footer">
-
-            <span>
-                @FilteredAccounts.Count() tài khoản
-                · Trang @(page)/@Pages
-            </span>
-
-            <div class="pagination">
-
-                <button class="page-button"
-                        aria-label="Trang trước"
-                        disabled="@(page <= 1)"
-                        @onclick="() => Move(-1)">
-                    <Icon Name="left" Size="16" />
-                </button>
-
-                <span class="page-number">@(page)</span>
-
-                <button class="page-button"
-                        aria-label="Trang sau"
-                        disabled="@(page >= Pages)"
-                        @onclick="() => Move(1)">
-                    <Icon Name="right" Size="16" />
-                </button>
-
-            </div>
-
-        </div>
+        <DataTable @ref="table" TItem="NguoiDung" Data="FilteredAccounts" IsLoading="loading"
+                   ItemName="tài khoản" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
+                   Selected="Selected" SelectedChanged="a => selected = a?.MaNguoiDung"
+                   SortedChanged="v => sorted = v">
+            <Columns>
+                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" Width="@W("100px")" />
+                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
+                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
+                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Vai trò" Sortable="false" Width="@W("200px")">
+                    <Template Context="item">
+                        <span>@Roles.Label(item.VaiTro)</span>
+                        @if (!item.TrangThai)
+                        {
+                            @* Tài khoản bị khóa từ trước (web không còn nút khóa): vẫn hiện để mở khóa hoặc xóa,
+                               nếu ẩn thì tên đăng nhập bị chiếm mà không ai tìm thấy để xử lý *@
+                            <StatusBadge Text="Bị khóa" Tone="gray" Title="Không đăng nhập được. Sửa → Trạng thái để mở khóa, hoặc Xóa." />
+                        }
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </DataTable>
 
     </section>
 
@@ -192,8 +123,8 @@
                 <div class="form-stack">
 
                     <div class="field">
-                        <label for="a-username">Tên đăng nhập *</label>
-                        <InputText id="a-username"
+                        <label class="form-label" for="a-username">Tên đăng nhập *</label>
+                        <InputText class="form-control" id="a-username"
                                    @bind-Value="model.TenDangNhap"
                                    readonly="@editing"
                                    placeholder="ví dụ: lan.nv"
@@ -202,17 +133,17 @@
                     </div>
 
                     <div class="field">
-                        <label for="a-name">Họ và tên *</label>
-                        <InputText id="a-name"
+                        <label class="form-label" for="a-name">Họ và tên *</label>
+                        <InputText class="form-control" id="a-name"
                                    @bind-Value="model.HoTen"
                                    placeholder="Nhập họ và tên" />
                         <ValidationMessage For="@(() => model.HoTen)" />
                     </div>
 
                     <div class="field">
-                        <label for="a-role">Vai trò</label>
+                        <label class="form-label" for="a-role">Vai trò</label>
                         @* Không cho tự đổi vai trò của chính mình (backend cũng chặn: 409) — tránh tự mất quyền quản lý *@
-                        <InputSelect id="a-role"
+                        <InputSelect class="form-select" id="a-role"
                                      @bind-Value="model.VaiTro"
                                      disabled="@editingSelf"
                                      title="@(editingSelf ? "Không thể đổi vai trò của tài khoản đang đăng nhập" : null)">
@@ -224,8 +155,8 @@
                     @if (editingLocked)
                     {
                         <div class="field">
-                            <label for="a-status">Trạng thái</label>
-                            <InputSelect id="a-status" @bind-Value="model.TrangThai">
+                            <label class="form-label" for="a-status">Trạng thái</label>
+                            <InputSelect class="form-select" id="a-status" @bind-Value="model.TrangThai">
                                 <option value="false">Bị khóa</option>
                                 <option value="true">Hoạt động (mở khóa)</option>
                             </InputSelect>
@@ -233,8 +164,8 @@
                     }
 
                     <div class="field">
-                        <label for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
-                        <InputText id="a-password"
+                        <label class="form-label" for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
+                        <InputText class="form-control" id="a-password"
                                    type="password"
                                    @bind-Value="model.MatKhau"
                                    placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
@@ -247,18 +178,18 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">
 
-                    <button type="button" class="btn outline"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
                             @onclick="Close">
                         Hủy
                     </button>
 
-                    <button type="submit" class="btn primary" disabled="@saving">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…"
                             : editing ? "Lưu thay đổi"
                             : "Thêm tài khoản")
@@ -275,16 +206,16 @@
 
             @if (error is not null)
             {
-                <p class="alert error" role="alert">@error</p>
+                <p class="alert alert-danger" role="alert">@error</p>
             }
 
             <div class="modal-footer">
 
-                <button class="btn outline" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
                     Hủy
                 </button>
 
-                <button class="btn danger" disabled="@saving" @onclick="Delete">
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
 
@@ -304,11 +235,17 @@
     private bool filtersOpen;       // màn hình hẹp: khung bộ lọc đang mở
     private bool refreshing;        // đang tải lại do bấm nút Làm mới
 
-    private readonly ColumnSort sort = new();
-    private const string SortId = "id";
+    // Bảng (DataTable / RadzenDataGrid): tự phân trang 10 dòng và sắp xếp theo cột
+    private DataTable<NguoiDung>? table;
+
+    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
+    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
+
+    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
+    private string? W(string width) => Narrow ? null : width;
+    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
+    private readonly FilteredView<NguoiDung> accountView = new();
     private int? selected;
-    private int page = 1;
-    private const int PageSize = 10;
 
     private string dialog = "";
     private bool editing;
@@ -323,7 +260,7 @@
     private NguoiDungForm model = new();
 
     // Chỉ tính dòng đang thấy: tài khoản bị lọc / ở trang khác không còn được "chọn" ngầm cho nút Sửa / Xóa
-    private NguoiDung? Selected => VisibleAccounts.FirstOrDefault(a => a.MaNguoiDung == selected);
+    private NguoiDung? Selected => FilteredAccounts.Find(a => a.MaNguoiDung == selected);
 
     /// <summary>Mã tài khoản đang đăng nhập (không cho tự xóa; backend cũng chặn tự hạ quyền — 409).</summary>
     private int? myId;
@@ -339,8 +276,8 @@
 
     private int ActiveFilterCount => roleFilter != "" ? 1 : 0;
 
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo
-    private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sort.Active;
+    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý
+    private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
 
     private string RefreshTitle => FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ tài khoản" : "Làm mới danh sách tài khoản";
 
@@ -353,30 +290,20 @@
     /// Tài khoản đã xóa backend không trả về. Tài khoản bị khóa (TrangThai = false, khóa từ trước — web không còn nút khóa)
     /// vẫn hiện kèm nhãn "Bị khóa" để chủ quán mở khóa (Sửa → Trạng thái) hoặc xóa. Tìm không phân biệt dấu theo họ tên, tên đăng nhập, mã.
     /// </summary>
-    private IEnumerable<NguoiDung> FilteredAccounts
+    private List<NguoiDung> FilteredAccounts
     {
         get
         {
             string term = SearchText.Fold(search);
 
-            return sort.Apply(
-                accounts.Where(a =>
+            return accountView.Get((accounts, term, roleFilter), () => accounts.Where(a =>
                     (roleFilter == "" || a.VaiTro == roleFilter)
                     && (term == ""
                         || a.MaNguoiDung.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
                         || SearchText.Contains(a.HoTen, term)
-                        || SearchText.Contains(a.TenDangNhap, term))),
-                (SortId, a => a.MaNguoiDung));
+                        || SearchText.Contains(a.TenDangNhap, term))));
         }
     }
-
-    private List<NguoiDung> VisibleAccounts =>
-        FilteredAccounts
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .ToList();
-
-    private int Pages => Math.Max(1, (int)Math.Ceiling(FilteredAccounts.Count() / (double)PageSize));
 
     protected override async Task OnInitializedAsync()
     {
@@ -405,7 +332,6 @@
         try
         {
             accounts = await AccountApi.GetAllAsync(pageCts.Token);
-            page = Math.Clamp(page, 1, Pages);
         }
         catch (ApiException ex)
         {
@@ -420,24 +346,16 @@
         }
     }
 
-    private void Filter()
-    {
-        page = 1;
-    }
-
-    private void ToggleSort(string key)
-    {
-        sort.Toggle(key);
-        page = 1;
-    }
+    /// <summary>Đổi tìm kiếm / bộ lọc: bảng về trang 1.</summary>
+    private Task Filter() => table?.FirstPageAsync() ?? Task.CompletedTask;
 
     /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm / sắp xếp, về trang 1 và tải lại.</summary>
     private async Task RefreshAll()
     {
         search = "";
         roleFilter = "";
-        sort.Reset();
-        page = 1;
+        sorted = false;
+        if (table is not null) await table.ResetAsync();
         message = null;
 
         if (refreshing || loading) return;
@@ -452,17 +370,6 @@
         {
             refreshing = false;
         }
-    }
-
-    private void Move(int direction)
-    {
-        int next = page + direction;
-        if (next >= 1 && next <= Pages) page = next;
-    }
-
-    private void SelectKey(KeyboardEventArgs e, int id)
-    {
-        if (e.Key is "Enter" or " ") selected = id;
     }
 
     private void Add()

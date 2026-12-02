@@ -1,4 +1,4 @@
-@page "/"
+﻿@page "/"
 @attribute [Authorize(Roles = Roles.Admin)]
 
 <PageTitle>Tổng quan - Coffee Shop</PageTitle>
@@ -8,7 +8,7 @@
 
 <div class="filter-row dashboard-filters">
 
-    <select class="date-preset"
+    <select class="form-select date-preset"
             aria-label="Khoảng thời gian báo cáo"
             @bind="datePreset"
             @bind:after="OnDatePresetChanged">
@@ -18,36 +18,36 @@
         }
     </select>
 
-    <RefreshButton Active="FiltersActive" Spinning="loading" Title="@RefreshTitle" OnClick="RefreshAll" />
+    <RefreshButton Spinning="loading" Title="@RefreshTitle" OnClick="RefreshAll" />
 
     @* Tải ngay file Excel (.xlsx) đúng khoảng đang xem: tổng quan, doanh thu theo mốc, top 50 món, top 50 topping *@
     <button type="button"
-            class="btn primary dashboard-export"
+            class="btn btn-primary dashboard-export"
             disabled="@(report is null || loading || exporting)"
             aria-busy="@(exporting ? "true" : "false")"
             @onclick="ExportExcel">
-        <Icon Name="download" />
+        <i class="bi bi-download" aria-hidden="true"></i>
         @(exporting ? "Đang xuất…" : "Xuất Excel")
     </button>
 
-    <span class="sr-only" role="status">@(exporting ? "Đang xuất file Excel…" : "")</span>
+    <span class="visually-hidden" role="status">@(exporting ? "Đang xuất file Excel…" : "")</span>
 
     @if (datePreset == DatePresets.Custom)
     {
-        <form class="custom-range" @onsubmit="ApplyCustomRange" novalidate>
+        <form class="row g-2 align-items-end custom-range" @onsubmit="ApplyCustomRange" novalidate>
 
-            <label class="range-field">
-                <span>Từ ngày</span>
-                <input type="date"
+            <label class="col-auto">
+                <span class="form-label small d-block mb-1">Từ ngày</span>
+                <input class="form-control" type="date"
                        @bind="customFrom"
                        max="@DatePresets.IsoDate(customTo ?? GioViet.Today)"
                        aria-invalid="@(dateError is not null ? "true" : null)"
                        aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
             </label>
 
-            <label class="range-field">
-                <span>Đến ngày</span>
-                <input type="date"
+            <label class="col-auto">
+                <span class="form-label small d-block mb-1">Đến ngày</span>
+                <input class="form-control" type="date"
                        @bind="customTo"
                        min="@(customFrom is { } cf ? DatePresets.IsoDate(cf) : null)"
                        max="@DatePresets.IsoDate(GioViet.Today)"
@@ -55,14 +55,14 @@
                        aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
             </label>
 
-            <button type="submit" class="btn primary btn-compact" disabled="@loading">Áp dụng</button>
+            <div class="col-auto"><button type="submit" class="btn btn-outline-secondary" disabled="@loading">Áp dụng</button></div>
 
             @if (dateError is not null)
             {
-                <p id="date-range-help" class="range-help is-error">@dateError</p>
+                <p id="date-range-help" class="col-12 text-danger small mb-0">@dateError</p>
             }
 
-            <span class="sr-only" role="alert">@dateError</span>
+            <span class="visually-hidden" role="alert">@dateError</span>
 
         </form>
     }
@@ -73,89 +73,77 @@
 
 @if (error is not null)
 {
-    <p class="alert error" role="alert">
+    <p class="alert alert-danger mb-3" role="alert">
         @error
     </p>
 }
 
 @if (exportError is not null)
 {
-    <p class="alert error" role="alert">
+    <p class="alert alert-danger mb-3" role="alert">
         @exportError
     </p>
 }
 
-<div class="stat-grid">
+<div class="row row-cols-1 row-cols-md-3 g-3 mb-3">
 
-    <section class="stat-card">
+    <div class="col">
+        <section class="card h-100">
+            <div class="card-body">
 
-        <span class="stat-icon">
-            <Icon Name="coins" Size="25" />
-        </span>
+            <p class="small text-muted mb-1">Doanh thu thuần</p>
 
-        <div>
-
-            <p>Doanh thu thuần</p>
-
-            <strong>
+            <div class="fs-4 fw-bold">
                 @(report is null ? "—" : Money(report.DoanhThu))
-            </strong>
+            </div>
 
             @if (report is not null)
             {
                 @* Q7: tiền hoàn trừ vào ngày hoàn — dòng này là tiền đã thu, thuần = đã thu − đã hoàn *@
-                <small>Đã thu — <span class="nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.Cash))</span> · <span class="nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.QrTransfer))</span></small>
+                <small class="d-block text-muted mt-1">Đã thu — <span class="text-nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.Cash))</span> · <span class="text-nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.QrTransfer))</span></small>
                 @if (report.SoDonHoanTien > 0)
                 {
-                    <small>Đã hoàn tiền: −@Money(report.TienHoan) (@report.SoDonHoanTien đơn)</small>
+                    <small class="d-block text-muted mt-1">Đã hoàn tiền: −@Money(report.TienHoan) (@report.SoDonHoanTien đơn)</small>
                 }
             }
 
         </div>
+        </section>
+    </div>
 
-    </section>
+    <div class="col">
+        <section class="card h-100">
+            <div class="card-body">
 
-    <section class="stat-card">
+            <p class="small text-muted mb-1">Đơn đã thanh toán</p>
 
-        <span class="stat-icon">
-            <Icon Name="orders" Size="25" />
-        </span>
-
-        <div>
-
-            <p>Đơn đã thanh toán</p>
-
-            <strong>
+            <div class="fs-4 fw-bold">
                 @(report is null ? "—" : report.SoDonDaThanhToan + " đơn")
-            </strong>
+            </div>
 
             @if (report is not null)
             {
                 @* Không có cột giờ hủy (P18): chờ thanh toán / đã hủy đếm theo giờ tạo đơn *@
-                <small>Đơn tạo trong kỳ: <span class="nowrap">chờ thanh toán @report.SoDonChoThanhToan</span> · <span class="nowrap">đã hủy @report.SoDonHuy</span></small>
+                <small class="d-block text-muted mt-1">Đơn tạo trong kỳ: <span class="text-nowrap">chờ thanh toán @report.SoDonChoThanhToan</span> · <span class="text-nowrap">đã hủy @report.SoDonHuy</span></small>
             }
 
         </div>
+        </section>
+    </div>
 
-    </section>
+    <div class="col">
+        <section class="card h-100">
+            <div class="card-body">
 
-    <section class="stat-card">
+            <p class="small text-muted mb-1">Giá trị đơn trung bình</p>
 
-        <span class="stat-icon">
-            <Icon Name="tag" Size="25" />
-        </span>
-
-        <div>
-
-            <p>Giá trị đơn trung bình</p>
-
-            <strong>
+            <div class="fs-4 fw-bold">
                 @(report is null ? "—" : Money(report.GiaTriDonTrungBinh))
-            </strong>
+            </div>
 
         </div>
-
-    </section>
+        </section>
+    </div>
 
 </div>
 
@@ -163,102 +151,54 @@
 
     @* Tên cố định cho mọi khoảng lọc; đơn vị cột (giờ / ngày / tháng) thể hiện qua nhãn trục thời gian.
        Khoảng ngày đang xem ghi gọn ngay cạnh tiêu đề (thay cho dòng "Đang xem…" dưới bộ lọc). *@
-    <div class="chart-head">
-        <h2>Biểu đồ doanh thu</h2>
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+        <h2 class="mb-0">Biểu đồ doanh thu</h2>
         @if (range != "")
         {
-            <span class="chart-range">@range</span>
+            <span class="small text-muted">@range</span>
         }
         @* Cột là tiền đã thu theo giờ thu (P16) — có hoàn tiền thì tổng cột lớn hơn thẻ Doanh thu thuần, ghi rõ để khỏi hiểu nhầm *@
         @if (report is { SoDonHoanTien: > 0 })
         {
-            <span class="chart-range">Tiền đã thu, chưa trừ hoàn tiền</span>
+            <span class="small text-muted">Tiền đã thu, chưa trừ hoàn tiền</span>
         }
     </div>
 
-    <div class="chart-container @(loading ? "is-loading" : "")">
-
-        @* Trục tiền tự co giãn theo mốc cao nhất; không có doanh thu → chỉ còn 0 đ *@
-        <div class="chart-axis" aria-hidden="true">
-
-            @for (int i = axis.Steps; i >= 0; i--)
-            {
-                <span style="@AxisPosition(i)">
-                    @AxisScale.Label(axis.Step * i)
-                </span>
-            }
-
-        </div>
-
-        <div class="plot">
-
-            <div class="grid-lines @(axis.Steps == 0 ? "is-zero" : "")" aria-hidden="true">
-
-                @for (int i = 0; i <= axis.Steps; i++)
-                {
-                    <div></div>
-                }
-
-            </div>
-
-            @if (!loading && axis.Steps == 0)
-            {
-                <p class="chart-note">Chưa có doanh thu trong khoảng thời gian này</p>
-            }
-
-            @* Bàn phím: cả biểu đồ chỉ là MỘT điểm dừng Tab, phím ← / → chuyển giữa các cột (roving tabindex) *@
-            <div class="bars" role="group" aria-label="Các cột doanh thu, dùng phím mũi tên trái phải để chuyển">
-
-                @for (int i = 0; i < points.Count; i++)
-                {
-                    var p = points[i];
-                    int idx = i;
-
-                    @* Rê chuột / chạm / chọn bằng bàn phím → tô nền cả cột và hiện doanh thu + số đơn *@
-                    <div class="bar-column @TipSide(i)"
-                         style="@BarVar(p.DoanhThu)"
-                         @key="p.MocDayDu"
-                         @ref="barRefs[idx]"
-                         tabindex="@(idx == ActiveBar ? 0 : -1)"
-                         role="img"
-                         aria-label="@BarTitle(p)"
-                         @onfocus="() => activeBar = idx"
-                         @onkeydown="e => OnBarKey(e, idx)">
-
-                        <div class="bar-value-area">
-
-                            @if (p.DoanhThu > 0)
-                            {
-                                <div class="bar" style="@BarHeight(p.DoanhThu)"></div>
-                            }
-
-                            <div class="bar-tip" aria-hidden="true">
-                                <span>@p.MocDayDu</span>
-                                <strong>@Money(p.DoanhThu)</strong>
-                                <small>@p.SoDon đơn</small>
-                            </div>
-
-                        </div>
-
-                        <span class="bar-label @(IsMajorLabel(i) ? "" : "is-minor")" aria-hidden="true">
-                            @if (ShowLabel(i))
-                            {
-                                @p.Moc
-                                @if (p.MocPhu is not null)
-                                {
-                                    <small>@p.MocPhu</small>
-                                }
-                            }
-                        </span>
-
+    @* Biểu đồ cột Radzen (thư viện Radzen.Blazor, MIT): trục, lưới, nhãn và chú thích khi rê chuột do thư viện vẽ.
+       Trục tiền chia mốc tròn theo AxisScale (0 · 200k · 400k…). *@
+    @if (loading && points.Count == 0)
+    {
+        <p class="text-muted text-center small py-5 mb-0">Đang tải biểu đồ…</p>
+    }
+    else if (axis.Steps == 0)
+    {
+        <p class="text-muted text-center small py-5 mb-0">Chưa có doanh thu trong khoảng thời gian này</p>
+    }
+    else
+    {
+        <RadzenChart class="revenue-chart">
+            <RadzenColumnSeries Data="@points"
+                                CategoryProperty="@nameof(DongBaoCao.Moc)"
+                                ValueProperty="@nameof(DongBaoCao.DoanhThu)"
+                                Title="Doanh thu"
+                                Fill="#89543a"
+                                Stroke="#89543a">
+                <TooltipTemplate Context="p">
+                    <div class="d-flex flex-column small">
+                        <span>@p.MocDayDu</span>
+                        <strong>@Money(p.DoanhThu)</strong>
+                        <span>@p.SoDon đơn</span>
                     </div>
-                }
-
-            </div>
-
-        </div>
-
-    </div>
+                </TooltipTemplate>
+            </RadzenColumnSeries>
+            <RadzenColumnOptions MaxWidth="28" />
+            <RadzenCategoryAxis Formatter="@CategoryLabel" LabelAutoRotation="-45" />
+            <RadzenValueAxis Min="0" Max="@((double)axis.Top)" Step="@((double)axis.Step)" Formatter="@AxisLabel">
+                <RadzenGridLines Visible="true" />
+            </RadzenValueAxis>
+            <RadzenLegend Visible="false" />
+        </RadzenChart>
+    }
 
 </section>
 
@@ -266,50 +206,20 @@
 
     <h2>Món bán chạy</h2>
 
-    <div class="table-wrap">
-
-        <table class="report-table">
-
-            <thead>
-
-                <tr>
-                    <th class="rank-col">#</th>
-                    <th>Món</th>
-                    <th class="num">Số lượng</th>
-                    <th class="num">Doanh thu</th>
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-                @for (int i = 0; i < bestSellers.Count; i++)
-                {
-                    var item = bestSellers[i];
-                    int rank = i + 1;
-
-                    <tr @key="item.MaTenMon">
-                        <td class="rank-col">@rank</td>
-                        <td>@item.TenMon</td>
-                        <td class="num">@item.SoLuong</td>
-                        <td class="num">@Money(item.TongDoanhThu)</td>
-                    </tr>
-                }
-
-                @if (bestSellers.Count == 0)
-                {
-                    <tr>
-                        <td colspan="4" class="empty-cell">
-                            Chưa có món nào được bán trong khoảng thời gian này.
-                        </td>
-                    </tr>
-                }
-
-            </tbody>
-
-        </table>
-
-    </div>
+    <DataTable TItem="MonBanChay" Data="bestSellers" ItemName="món" AllowPaging="false" Selectable="false"
+               EmptyText="Chưa có món nào được bán trong khoảng thời gian này.">
+        <Columns>
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="#" Sortable="false" Visible="@(!Narrow)" Width="@W("10%")">
+                <Template Context="item">@(bestSellers.IndexOf(item) + 1)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false"
+                                  TextAlign="TextAlign.Right" Width="@W("22%")" />
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="@W("28%")">
+                <Template Context="item">@Money(item.TongDoanhThu)</Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </DataTable>
 
 </section>
 

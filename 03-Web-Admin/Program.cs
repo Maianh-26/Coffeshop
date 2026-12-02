@@ -1,9 +1,10 @@
-using CoffeeShop.Admin;
+﻿using CoffeeShop.Admin;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Services.Auth;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
+using Radzen;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
@@ -30,6 +31,9 @@ builder.Services.AddScoped(sp =>
 
     return new HttpClient(authHandler) { BaseAddress = new Uri(baseUrl) };
 });
+
+// Thư viện component Radzen.Blazor (biểu đồ doanh thu trang Tổng quan)
+builder.Services.AddRadzenComponents();
 
 // Đăng nhập & phân quyền ([Authorize], AuthorizeView, AuthorizeRouteView)
 builder.Services.AddAuthorizationCore();

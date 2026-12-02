@@ -1,0 +1,29 @@
+@* Nhãn trạng thái dùng chung (RadzenBadge, nền nhạt). Tone là mã màu các lớp Models trả về
+   (TrangThaiMon.Color, TinhTrangKho.Color, TrangThaiPhucVus.Tone, PhuongThucThanhToans.Tone…). *@
+
+<RadzenBadge BadgeStyle="@Style"
+             Shade="Shade.Lighter"
+             Variant="@(Note ? Variant.Outlined : Variant.Filled)"
+             Text="@Text"
+             class="status-badge"
+             title="@Title" />
+
+@code {
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+
+    [Parameter] public string? Tone { get; set; }
+
+    /// <summary>Nhãn ghi chú (không phải trạng thái): viền, không nền — "Chưa có công thức".</summary>
+    [Parameter] public bool Note { get; set; }
+
+    [Parameter] public string? Title { get; set; }
+
+    private BadgeStyle Style => Note ? BadgeStyle.Warning : Tone switch
+    {
+        "green" or "paid" or "served" => BadgeStyle.Success,
+        "yellow" or "due" or "waiting" => BadgeStyle.Warning,
+        "red" or "refund" or "cancelled" => BadgeStyle.Danger,
+        "blue" or "preparing" => BadgeStyle.Info,
+        _ => BadgeStyle.Base
+    };
+}

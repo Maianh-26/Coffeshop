@@ -1,7 +1,15 @@
 @* Dòng kết quả thao tác (trang hiện ở thanh công cụ và ở đầu khung chi tiết). *@
 @if (Message is not null)
 {
-    <p class="alert @Type" role="@(Type == "error" ? "alert" : "status")">@Message</p>
+    @* Lỗi: ô báo lỗi của Bootstrap; thành công: chỉ một dòng chữ (không tô nền) *@
+    if (Type == "error")
+    {
+        <p class="alert alert-danger" role="alert">@Message</p>
+    }
+    else
+    {
+        <p class="small mb-0" role="status">@Message</p>
+    }
 }
 
 @code {

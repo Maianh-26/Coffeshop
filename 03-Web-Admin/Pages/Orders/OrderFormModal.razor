@@ -1,4 +1,4 @@
-@inject OrderService OrderApi
+﻿@inject OrderService OrderApi
 @inject ProductService ProductApi
 @inject ToppingService ToppingApi
 @inject ILogger<OrderFormModal> Logger
@@ -12,13 +12,13 @@
 
         @if (menuError is not null)
         {
-            <p class="alert error" role="alert">@menuError</p>
+            <p class="alert alert-danger" role="alert">@menuError</p>
         }
 
         <div class="form-grid">
             <div class="field">
-                <label for="order-payment">Hình thức thanh toán</label>
-                <select id="order-payment" @bind="paymentMethod">
+                <label class="form-label" for="order-payment">Hình thức thanh toán</label>
+                <select class="form-select" id="order-payment" @bind="paymentMethod">
                     <option value="@PhuongThucThanhToans.Cash">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash)</option>
                     <option value="@PhuongThucThanhToans.QrTransfer">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer)</option>
                 </select>
@@ -26,13 +26,13 @@
         </div>
 
         <!-- Bộ công cụ thêm món vào đơn -->
-        <div class="item-builder-card">
-            <strong class="builder-title">Thêm món & topping vào đơn</strong>
+        <section class="detail-section">
+            <h4 class="h6 mb-0">Thêm món & topping vào đơn</h4>
 
             <div class="form-grid">
                 <div class="field">
-                    <label for="builder-product">Chọn món</label>
-                    <select id="builder-product" @bind="builderProductId" @bind:after="OnBuilderProductChanged">
+                    <label class="form-label" for="builder-product">Chọn món</label>
+                    <select class="form-select" id="builder-product" @bind="builderProductId" @bind:after="OnBuilderProductChanged">
                         @if (menuLoading)
                         {
                             <option value="0">Đang tải thực đơn…</option>
@@ -45,8 +45,8 @@
                 </div>
 
                 <div class="field">
-                    <label for="builder-size">Kích cỡ</label>
-                    <select id="builder-size" @bind="builderSizeId">
+                    <label class="form-label" for="builder-size">Kích cỡ</label>
+                    <select class="form-select" id="builder-size" @bind="builderSizeId">
                         @foreach (var s in BuilderSizes)
                         {
                             <option value="@s.MaChiTietMon">
@@ -57,56 +57,57 @@
                 </div>
 
                 <div class="field">
-                    <label for="builder-quantity">Số lượng</label>
-                    <input id="builder-quantity" type="number" min="1" max="50" @bind="builderQuantity" />
+                    <label class="form-label" for="builder-quantity">Số lượng</label>
+                    <input class="form-control" id="builder-quantity" type="number" min="1" max="50" @bind="builderQuantity" />
                 </div>
 
                 <div class="field">
-                    <label for="builder-note">Ghi chú món</label>
-                    <input id="builder-note" maxlength="255" @bind="builderNote" placeholder="70% đường, ít đá…" />
+                    <label class="form-label" for="builder-note">Ghi chú món</label>
+                    <input class="form-control" id="builder-note" maxlength="255" @bind="builderNote" placeholder="70% đường, ít đá…" />
                 </div>
             </div>
 
             @if (availableToppings.Count > 0)
             {
                 <fieldset class="field">
-                    <legend>Topping thêm</legend>
-                    <div class="toppings-picker-grid">
+                    <legend class="form-label">Topping thêm</legend>
+                    <div class="d-flex flex-wrap gap-3">
                         @foreach (var top in availableToppings)
                         {
-                            <label class="topping-checkbox-item">
-                                <input type="checkbox"
+                            string id = $"topping-{top.MaTopping}";
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="@id"
                                        checked="@selectedToppingIds.Contains(top.MaTopping)"
                                        @onchange="e => ToggleTopping(top.MaTopping, e)" />
-                                <span>@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</span>
-                            </label>
+                                <label class="form-check-label" for="@id">@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</label>
+                            </div>
                         }
                     </div>
                 </fieldset>
             }
 
-            <div class="builder-actions">
-                <button type="button" class="btn outline" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
-                    <Icon Name="plus" Size="14" />
+            <div class="d-flex justify-content-end">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(BuilderSize is null)" @onclick="AddItemToDraft">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i>
                     Thêm món này vào đơn
                 </button>
             </div>
-        </div>
+        </section>
 
         <!-- Bảng các món trong đơn đang tạo -->
-        <div>
-            <strong class="builder-title">Các món trong đơn (@draftLines.Count):</strong>
+        <section class="detail-section">
+            <h4 class="h6 mb-0">Các món trong đơn (@draftLines.Count)</h4>
 
-            <div class="table-wrap builder-items-table">
-                <table>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
                             <th>Món & size</th>
                             <th>Topping</th>
-                            <th>Đơn giá</th>
+                            <th class="text-end">Đơn giá</th>
                             <th>SL</th>
-                            <th>Thành tiền</th>
-                            <th><span class="sr-only">Bỏ món</span></th>
+                            <th class="text-end">Thành tiền</th>
+                            <th><span class="visually-hidden">Bỏ món</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -114,18 +115,18 @@
                         {
                             <tr>
                                 <td>
-                                    <strong>@line.TenMon</strong>
-                                    <div class="muted">@line.TenKichThuoc@(string.IsNullOrWhiteSpace(line.GhiChu) ? "" : $" · {line.GhiChu}")</div>
+                                    @line.TenMon
+                                    <div class="text-muted small">@line.TenKichThuoc@(string.IsNullOrWhiteSpace(line.GhiChu) ? "" : $" · {line.GhiChu}")</div>
                                 </td>
                                 <td>
                                     @(line.Toppings.Count > 0 ? string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "Không")
                                 </td>
-                                <td>@OrderFormat.Money(line.DonGia)</td>
-                                <td><strong>@line.SoLuong</strong></td>
-                                <td><strong class="text-accent">@OrderFormat.Money(line.ThanhTien)</strong></td>
+                                <td class="text-end">@OrderFormat.Money(line.DonGia)</td>
+                                <td>@line.SoLuong</td>
+                                <td class="text-end">@OrderFormat.Money(line.ThanhTien)</td>
                                 <td>
-                                    <button type="button" class="icon-button" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
-                                        <Icon Name="close" Size="14" />
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
+                                        <i class="bi bi-x-lg" aria-hidden="true"></i>
                                     </button>
                                 </td>
                             </tr>
@@ -134,7 +135,7 @@
                         @if (draftLines.Count == 0)
                         {
                             <tr>
-                                <td colspan="6" class="empty-cell">
+                                <td colspan="6" class="text-center text-muted small">
                                     Chưa có món nào.
                                 </td>
                             </tr>
@@ -142,8 +143,8 @@
                     </tbody>
                     <tfoot>
                         <tr>
-                            <td colspan="4">Tạm tính:</td>
-                            <td colspan="2"><strong class="grand-total small">@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td>
+                            <td colspan="4">Tạm tính</td>
+                            <td class="text-end"><strong>@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td><td></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -152,19 +153,19 @@
             @if (EditOrder is not null)
             {
                 @* Backend tính lại giá theo khuyến mãi tại GIỜ TẠO ĐƠN; dòng mới thêm ở đây hiện giá khuyến mãi lúc này *@
-                <p class="muted draft-price-note">Tổng chính thức do hệ thống tính lại khi lưu (khuyến mãi tính theo giờ tạo đơn).</p>
+                <p class="form-text">Tổng chính thức do hệ thống tính lại khi lưu (khuyến mãi tính theo giờ tạo đơn).</p>
             }
-        </div>
+        </section>
 
     </div>
 
     @if (saveError is not null)
     {
-        <div class="alert error modal-error" role="alert">
+        <div class="alert alert-danger modal-error" role="alert">
             <span>@saveError</span>
             @if (shortages.Count > 0)
             {
-                <ul class="alert-list">
+                <ul class="mb-0 mt-1 ps-3">
                     @foreach (var s in shortages)
                     {
                         <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
@@ -176,8 +177,8 @@
 
     <div class="modal-footer">
         @* "Đóng" (không phải "Hủy") để không nhầm với Hủy đơn — giống hộp Hủy đơn và hộp Công thức *@
-        <button type="button" class="btn outline" disabled="@saving" @onclick="Close">Đóng</button>
-        <button type="button" class="btn primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
+        <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
             @(EditOrder is null
                 ? (saving ? "Đang tạo đơn…" : "Tạo đơn hàng")
                 : (saving ? "Đang lưu…" : "Lưu thay đổi"))

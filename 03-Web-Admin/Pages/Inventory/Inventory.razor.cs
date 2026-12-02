@@ -1,9 +1,11 @@
+using CoffeeShop.Admin.Components;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using Radzen;
 
 namespace CoffeeShop.Admin.Pages.Inventory;
 
@@ -28,7 +30,6 @@ public partial class Inventory : IDisposable
     private List<NguyenLieu> ingredients = [];
     private List<LichSuKho> history = [];
     private int historyTotal;
-    private int historyPages = 1;
 
     // Đổi bộ lọc nhanh → nhiều lần tải chồng nhau; lượt mới hủy lượt cũ, chỉ nhận kết quả của lượt mới nhất
     private CancellationTokenSource? loadCts;
@@ -40,9 +41,8 @@ public partial class Inventory : IDisposable
     // Bộ lọc tab Nguyên liệu (lọc tại chỗ — danh sách nguyên liệu ít)
     private string search = "";
     private string usageFilter = LocSuDung.TatCa;   // mặc định hiện cả nguyên liệu ngừng sử dụng
-    private readonly ColumnSort sort = new();
-    private const string SortId = "id";
-    private const string SortStock = "stock";
+    private bool sorted;   // bảng nguyên liệu đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
+    private readonly FilteredView<NguyenLieu> ingredientView = new();
     private string stockFilter = "";
 
     // Bộ lọc tab Lịch sử kho (lọc ở máy chủ, có phân trang)
@@ -57,8 +57,18 @@ public partial class Inventory : IDisposable
     private string? dateError;
 
     private int? selected;
-    private int page = 1;
+    private int page = 1;             // trang lịch sử kho đang xem (phân trang ở máy chủ)
     private const int PageSize = 10;
+
+    // Bảng (DataTable / RadzenDataGrid): nguyên liệu tự phân trang 10 dòng; lịch sử kho báo trang cần lấy qua OnHistoryPage
+    private DataTable<NguyenLieu>? ingredientTable;
+    private DataTable<LichSuKho>? historyTable;
+
+    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
+    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
+
+    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
+    private string? W(string width) => Narrow ? null : width;
 
     private string dialog = "";
     private bool editingIngredient;
@@ -77,20 +87,12 @@ public partial class Inventory : IDisposable
 
     private static string Number(decimal value) => value.ToString("#,##0.##", Vi);
 
-    private static string? HistorySubText(LichSuKho item)
-    {
-        var parts = new List<string>(2);
-        if (item.MaDonHang is { } don) parts.Add($"Đơn #{don}");
-        if (!string.IsNullOrWhiteSpace(item.GhiChu)) parts.Add(item.GhiChu);
-        return parts.Count > 0 ? string.Join(" · ", parts) : null;
-    }
-
     private string UnitOf(int maNguyenLieu) =>
         ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViTinh ?? "";
 
-    // Chỉ tính dòng đang thấy trên trang hiện tại: nguyên liệu bị ẩn (vừa ngừng sử dụng, bị lọc,
-    // hoặc nằm ở trang khác) không còn được "chọn" ngầm cho nút Sửa / Nhập / xuất hủy
-    private NguyenLieu? Selected => VisibleIngredients.FirstOrDefault(i => i.MaNguyenLieu == selected);
+    // Chỉ tính dòng khớp bộ lọc: nguyên liệu bị ẩn (vừa ngừng sử dụng, bị lọc) không còn được "chọn" ngầm
+    // cho nút Sửa / Nhập / xuất hủy. Chuyển trang trong bảng thì bảng tự bỏ chọn.
+    private NguyenLieu? Selected => transactionTab ? null : FilteredIngredients.Find(i => i.MaNguyenLieu == selected);
 
     private int NeedRestockCount => ingredients.Count(TinhTrangKho.CanNhap);
 
@@ -108,21 +110,21 @@ public partial class Inventory : IDisposable
         ? (appliedPreset != DatePresets.Default ? 1 : 0) + (historyIngredient > 0 ? 1 : 0) + (historyType != "" ? 1 : 0)
         : (usageFilter != LocSuDung.TatCa ? 1 : 0) + (stockFilter != "" ? 1 : 0);
 
-    // Đang lọc / tìm khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định)
-    private bool FiltersActive => ActiveFilterCount > 0 || (!transactionTab && (search.Trim() != "" || sort.Active));
+    // Đang lọc / tìm khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
+    private bool FiltersActive => ActiveFilterCount > 0 || (!transactionTab && (search.Trim() != "" || sorted));
 
     private string RefreshTitle => transactionTab
         ? (FiltersActive ? "Làm mới và bỏ lọc, xem lịch sử kho hôm nay" : "Làm mới lịch sử kho")
         : (FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ nguyên liệu" : "Làm mới danh sách nguyên liệu");
 
-    private IEnumerable<NguyenLieu> FilteredIngredients
+    private List<NguyenLieu> FilteredIngredients
     {
         get
         {
             // Tìm không phân biệt dấu (giống trang Món): "duong" ra "Đường", "sua" ra "Sữa đặc"
             string term = SearchText.Fold(search);
 
-            var list = ingredients.Where(i =>
+            return ingredientView.Get((ingredients, term, usageFilter, stockFilter), () => ingredients.Where(i =>
                 (term == ""
                  || i.MaNguyenLieu.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
                  || SearchText.Contains(i.TenNguyenLieu, term))
@@ -133,26 +135,11 @@ public partial class Inventory : IDisposable
                     _ => true
                 }
                 // Lọc tình trạng tồn chỉ áp dụng cho nguyên liệu đang sử dụng
-                && (usageFilter == LocSuDung.NgungSuDung || TinhTrangKho.Matches(i, stockFilter)));
-
-            // Bấm tiêu đề cột → xếp theo cột đó; không thì lọc "Cần nhập thêm" đưa Hết hàng lên đầu (nhập gấp)
-            return sort.Active
-                ? sort.Apply(list, (SortId, i => i.MaNguyenLieu), (SortStock, i => i.SoLuongTon))
-                : list.OrderBy(i => stockFilter == TinhTrangKho.CanNhapFilter && i.TinhTrang != TinhTrangKho.HetHang ? 1 : 0);
+                && (usageFilter == LocSuDung.NgungSuDung || TinhTrangKho.Matches(i, stockFilter)))
+                // Lọc "Cần nhập thêm": Hết hàng lên đầu (nhập gấp); bấm tiêu đề cột thì bảng xếp lại theo cột đó
+                .OrderBy(i => stockFilter == TinhTrangKho.CanNhapFilter && i.TinhTrang != TinhTrangKho.HetHang ? 1 : 0));
         }
     }
-
-    private List<NguyenLieu> VisibleIngredients =>
-        FilteredIngredients
-            .Skip((page - 1) * PageSize)
-            .Take(PageSize)
-            .ToList();
-
-    private int ItemCount => transactionTab ? history.Count : VisibleIngredients.Count;
-
-    private int Pages => transactionTab
-        ? Math.Max(1, historyPages)
-        : Math.Max(1, (int)Math.Ceiling(FilteredIngredients.Count() / (double)PageSize));
 
     private string EmptyText =>
         loading ? "Đang tải dữ liệu…"
@@ -173,10 +160,6 @@ public partial class Inventory : IDisposable
         if (transactionTab)
         {
             await LoadHistory(ct);
-        }
-        else
-        {
-            page = Math.Clamp(page, 1, Pages);
         }
     });
 
@@ -202,7 +185,6 @@ public partial class Inventory : IDisposable
 
         history = result.Data;
         historyTotal = result.Meta.Total;
-        historyPages = result.Meta.TotalPages;
     }
 
     /// <summary>
@@ -251,6 +233,7 @@ public partial class Inventory : IDisposable
 
         transactionTab = isTransaction;
         page = 1;
+        sorted = false;   // bảng của tab kia vẽ mới, không còn sắp xếp
         selected = null;
         message = null;
         filtersOpen = false;
@@ -259,14 +242,17 @@ public partial class Inventory : IDisposable
         await Load();
     }
 
-    /// <summary>Đổi tìm kiếm / bộ lọc: về trang 1 (dòng đang chọn tự bỏ nếu không còn hiện — xem Selected).</summary>
-    private void ResetPage() => page = 1;
+    /// <summary>Đổi tìm kiếm / bộ lọc nguyên liệu: bảng về trang 1 (chuyển trang thì bảng tự bỏ chọn dòng).</summary>
+    private Task ResetPage() => ingredientTable?.FirstPageAsync() ?? Task.CompletedTask;
 
-    /// <summary>Bấm tiêu đề cột (Mã NL, Tồn kho): cột mới → thấp đến cao, bấm lại → đổi chiều.</summary>
-    private void ToggleSort(string key)
+    /// <summary>Bảng lịch sử kho báo đổi trang → tải trang đó từ máy chủ (bảng tự báo trang 1 khi vừa hiện: bỏ qua).</summary>
+    private async Task OnHistoryPage(LoadDataArgs args)
     {
-        sort.Toggle(key);
-        page = 1;
+        int next = (args.Skip ?? 0) / PageSize + 1;
+        if (next == page) return;
+
+        page = next;
+        await RunLoad(LoadHistory);
     }
 
     /// <summary>Nút "Lọc danh sách" trên cảnh báo: lọc nhanh các nguyên liệu đang sử dụng cần nhập thêm.</summary>
@@ -275,8 +261,8 @@ public partial class Inventory : IDisposable
         search = "";
         usageFilter = LocSuDung.TatCa;
         stockFilter = TinhTrangKho.CanNhapFilter;
-        sort.Reset();
-        page = 1;
+        sorted = false;
+        if (ingredientTable is not null) await ingredientTable.ResetAsync();
 
         // Nút vừa bấm sẽ ẩn → chuyển focus sang danh sách để người dùng bàn phím không bị đưa về đầu trang
         StateHasChanged();
@@ -292,16 +278,17 @@ public partial class Inventory : IDisposable
         }
     }
 
-    private void ApplyIngredientFilter()
+    private Task ApplyIngredientFilter()
     {
         // Giống "Đã hủy" ở trang Đơn hàng: lọc ngừng sử dụng không đi cùng lọc tình trạng tồn
         if (usageFilter == LocSuDung.NgungSuDung) stockFilter = "";
-        page = 1;
+        return ResetPage();
     }
 
     private async Task ApplyHistoryFilter()
     {
         page = 1;
+        if (historyTable is not null) await historyTable.FirstPageAsync();   // bảng về trang 1 (báo lại trang 1 → bỏ qua)
         await RunLoad(LoadHistory);
     }
 
@@ -370,13 +357,15 @@ public partial class Inventory : IDisposable
             customFrom = null;
             customTo = null;
             dateError = null;
+            if (historyTable is not null) await historyTable.FirstPageAsync();
         }
         else
         {
             search = "";
             usageFilter = LocSuDung.TatCa;
             stockFilter = "";
-            sort.Reset();
+            sorted = false;
+            if (ingredientTable is not null) await ingredientTable.ResetAsync();
         }
 
         // Tải lại là thao tác thường xuyên: không hiện thông báo "Đã tải lại…" (yêu cầu chủ quán).
@@ -392,24 +381,6 @@ public partial class Inventory : IDisposable
         {
             refreshing = false;
         }
-    }
-
-    private async Task Move(int direction)
-    {
-        int next = page + direction;
-        if (next < 1 || next > Pages) return;
-
-        page = next;
-
-        if (transactionTab)
-        {
-            await RunLoad(LoadHistory);
-        }
-    }
-
-    private void SelectKey(KeyboardEventArgs e, int id)
-    {
-        if (e.Key is "Enter" or " ") selected = id;
     }
 
     // ---------------------------------------------------------------- Hộp thoại
