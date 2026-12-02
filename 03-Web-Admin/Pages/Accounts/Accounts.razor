@@ -113,6 +113,8 @@
     <Modal Title="@DialogTitle"
            StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
+           HasChanges="@FormChanged"
+           @ref="formModal"
            Busy="@saving">
 
         @if (dialog == "form")
@@ -212,7 +214,7 @@
 
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
-                            @onclick="Close">
+                            @onclick="CancelDialog">
                         Hủy
                     </button>
 
@@ -238,7 +240,7 @@
 
             <div class="modal-footer">
 
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">
                     Hủy
                 </button>
 
@@ -410,6 +412,7 @@
         model = new NguoiDungForm { VaiTro = Roles.Staff, IsNew = true };
         showPassword = false;
         dialog = "form";
+        TakeSnapshot();
     }
 
     private void Edit()
@@ -431,6 +434,7 @@
         editingSelf = IsMe(source);
         showPassword = false;
         dialog = "form";
+        TakeSnapshot();
     }
 
     private void AskDelete()
@@ -451,6 +455,19 @@
         if (!string.IsNullOrEmpty(model.NhapLaiMatKhau))
             context.NotifyFieldChanged(context.Field(nameof(NguoiDungForm.NhapLaiMatKhau)));
     }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
+
+    private object? FormState => dialog == "form" ? model : null;
 
     private void Close()
     {

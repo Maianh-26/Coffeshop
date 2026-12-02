@@ -163,6 +163,20 @@ window.appHelpers = {
     },
 
     /**
+     * Nhấn Escape khi đang gõ dở trong một ô: ô chưa phát sự kiện "change" nên Blazor chưa nhận giá trị vừa gõ.
+     * Phát "change" cho ô đang focus (giữ nguyên focus) để form cập nhật trước khi hộp thoại quyết định có hỏi lại không.
+     */
+    commitActiveInput: function () {
+        // Chỉ ô gõ chữ / số / ngày: ô chọn (select, checkbox, radio) đã phát "change" ngay khi chọn; ô chọn file
+        // phát "change" thừa sẽ báo cho Blazor một danh sách file rỗng
+        var a = document.activeElement;
+        var skip = ['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'image', 'range', 'color'];
+        if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && skip.indexOf(a.type) < 0))) {
+            a.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    },
+
+    /**
      * Đưa focus vào phần tử con đầu tiên khớp selector (bảng RadzenDataGrid: thẻ table là điểm dừng Tab của bảng).
      * @param {HTMLElement} el Phần tử chứa
      * @param {string} selector Bộ chọn CSS của phần tử nhận focus
@@ -176,6 +190,25 @@ window.appHelpers = {
      * Nhớ phần tử đang có focus ngay trước khi mở hộp thoại (thường là nút đã mở hộp).
      * Chỉ nhớ MỘT phần tử: web không mở hộp lồng trong hộp — nếu sau này có thì đổi sang ngăn xếp.
      */
+    /**
+     * Trước khi khung hỏi "Bỏ dữ liệu đang nhập?" lấy focus: nhớ ô nhập đang focus trong hộp (để trả về khi tiếp tục nhập).
+     */
+    holdFieldFocus: function (dialog) {
+        var a = document.activeElement;
+        window.appHelpers._heldField = dialog && dialog.contains(a) && a.matches('input, textarea, select') ? a : null;
+    },
+
+    /**
+     * "Tiếp tục nhập" của khung hỏi "Bỏ dữ liệu đang nhập?": trả focus về ô đã nhớ bằng holdFieldFocus
+     * nếu ô vẫn còn trong hộp, nếu không thì về khung hộp (Escape / Tab vẫn dùng được).
+     */
+    returnFieldFocus: function (dialog) {
+        var el = window.appHelpers._heldField;
+        window.appHelpers._heldField = null;
+        if (el && el.isConnected && dialog.contains(el) && !el.disabled) el.focus();
+        else if (dialog) dialog.focus();
+    },
+
     rememberFocus: function () {
         window.appHelpers._focusBeforeDialog = document.activeElement;
     },

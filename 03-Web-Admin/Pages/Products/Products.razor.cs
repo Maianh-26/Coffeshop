@@ -365,6 +365,7 @@ public partial class Products : IDisposable
 
     private void Prepare()
     {
+        formSnapshot = null;   // chụp lại khi form mới mở / tải xong
         error = null;
         message = null;
         uploading = false;
@@ -373,6 +374,27 @@ public partial class Products : IDisposable
         imageBroken = false;
         focusImageInput = false;
     }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    /// <summary>Nội dung đang sửa của hộp đang mở; hộp chỉ xem / xác nhận → null (đóng không hỏi).</summary>
+    private object? FormState => dialog switch
+    {
+        "product" => productModel,
+        "category" => nameModel,
+        "topping" => toppingModel,
+        "recipe" when ToppingTab => recipe,
+        _ => null,
+    };
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
 
     private void Close()
     {
@@ -396,10 +418,12 @@ public partial class Products : IDisposable
             case "categories":
                 nameModel = new NameForm();
                 dialog = "category";
+                TakeSnapshot();
                 break;
             case "toppings":
                 toppingModel = new ToppingForm();
                 dialog = "topping";
+                TakeSnapshot();
                 break;
             default:
                 productModel = new ProductForm
@@ -447,6 +471,7 @@ public partial class Products : IDisposable
         {
             nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc };
             dialog = "category";
+            TakeSnapshot();
         }
         else if (SelectedTopping is { } t)
         {
@@ -455,6 +480,7 @@ public partial class Products : IDisposable
                 MaTopping = t.MaTopping, TenTopping = t.TenTopping, GiaThem = t.GiaThem, TrangThai = StatusOf(t.ConHang, t.NgungBan)
             };
             dialog = "topping";
+            TakeSnapshot();
         }
     }
 
@@ -503,7 +529,12 @@ public partial class Products : IDisposable
         }
         finally
         {
-            if (ReferenceEquals(form, productModel)) formLoading = false;
+            if (ReferenceEquals(form, productModel))
+            {
+                formLoading = false;
+                // giá + công thức đã nạp đủ: từ đây mới tính là "đã sửa" (hộp món đã đóng / đổi sang form khác thì thôi)
+                if (dialog == "product") TakeSnapshot();
+            }
         }
     }
 
@@ -613,6 +644,12 @@ public partial class Products : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusRecipeTarget)
+        {
+            focusRecipeTarget = false;
+            await recipeTargetRef.FocusSafelyAsync();
+        }
+
         if (!focusImageInput) return;
 
         focusImageInput = false;
@@ -883,8 +920,21 @@ public partial class Products : IDisposable
         }
     }
 
+    private int recipeTargetVersion;
+    private ElementReference recipeTargetRef;
+    private bool focusRecipeTarget;
+
     private async Task PickRecipe(ChangeEventArgs e)
     {
+        if (FormChanged)
+        {
+            // Đang sửa định lượng chưa lưu: không đổi sang topping khác (mất số vừa sửa) — giữ ô chọn ở topping cũ
+            error = "Định lượng đang sửa chưa lưu. Bấm Lưu định lượng, hoặc Đóng → Bỏ và đóng, rồi mới chọn topping khác.";
+            recipeTargetVersion++;
+            focusRecipeTarget = true;
+            return;
+        }
+
         recipeOwner = int.TryParse(e.Value?.ToString(), out int id) ? id : 0;
         error = null;
         await LoadRecipe();
@@ -923,7 +973,11 @@ public partial class Products : IDisposable
         }
         finally
         {
-            if (Current()) recipeLoading = false;
+            if (Current())
+            {
+                recipeLoading = false;
+                TakeSnapshot();   // định lượng topping đã nạp (chỉ tính khi đang ở tab Topping — FormState)
+            }
         }
     }
 

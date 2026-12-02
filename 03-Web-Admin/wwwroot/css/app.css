@@ -1374,6 +1374,11 @@ fieldset.field {
     }
 }
 
+/* Hỏi "Bỏ dữ liệu đang nhập?" của Components/Modal: ngay dưới tiêu đề hộp, không cuộn theo nội dung form */
+.modal-discard {
+    margin: 12px 16px 0;
+}
+
 /* Nút con mắt hiện mật khẩu (form tài khoản): đủ 44px để bấm trên màn cảm ứng */
 .pw-toggle {
     min-width: 44px;

@@ -228,6 +228,8 @@
     <Modal Title="@DialogTitle"
            StaticBackdrop="@(dialog is "product" or "category" or "topping" || (dialog == "recipe" && ToppingTab))"
            OnClose="Close"
+           HasChanges="@FormChanged"
+           @ref="formModal"
            Busy="@saving">
 
         @if (dialog == "product")
@@ -382,7 +384,7 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
                     <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
@@ -414,7 +416,7 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm danh mục")
                     </button>
@@ -473,7 +475,7 @@
                 }
 
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm topping")
                     </button>
@@ -501,7 +503,7 @@
             }
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
@@ -567,7 +569,7 @@
             }
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" @onclick="Close">Đóng</button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelDialog">Đóng</button>
             </div>
         }
 
@@ -577,7 +579,10 @@
             <div class="field">
                 <label class="form-label" for="recipe-target">Topping</label>
 
+                @* @key đổi khi từ chối đổi topping → ô chọn vẽ lại, hiện lại topping đang sửa *@
                 <select class="form-select" id="recipe-target"
+                        @key="recipeTargetVersion"
+                        @ref="recipeTargetRef"
                         value="@recipeOwner"
                         disabled="@(saving || recipeLoading)"
                         @onchange="PickRecipe">
@@ -613,7 +618,7 @@
             }
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Đóng</button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Đóng</button>
                 <button type="button" class="btn btn-primary" disabled="@(saving || recipeLoading || recipeOwner == 0)" @onclick="SaveRecipe">
                     @(saving ? "Đang lưu…" : "Lưu định lượng")
                 </button>

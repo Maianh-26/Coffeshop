@@ -392,6 +392,7 @@ public partial class Inventory : IDisposable
         editingIngredient = false;
         ingredientModel = new NguyenLieuForm();
         dialog = "ingredient";
+        TakeSnapshot();
     }
 
     /// <summary>Phiếu nhập / xuất hủy: bấm được ngay; đang chọn nguyên liệu (đang sử dụng) thì điền sẵn.</summary>
@@ -404,6 +405,7 @@ public partial class Inventory : IDisposable
             MaNguyenLieu = Selected is { DangSuDung: true } source ? source.MaNguyenLieu : 0
         };
         dialog = "transaction";
+        TakeSnapshot();
     }
 
     private void Edit()
@@ -423,6 +425,7 @@ public partial class Inventory : IDisposable
             DangSuDung = source.DangSuDung
         };
         dialog = "ingredient";
+        TakeSnapshot();
     }
 
     private void AskDelete()
@@ -449,6 +452,25 @@ public partial class Inventory : IDisposable
         // Backend xóa mềm: chuyển sang Ngừng sử dụng, dòng vẫn hiện trong bảng
         return $"Đã chuyển nguyên liệu {target.TenNguyenLieu} sang {LocSuDung.Label(LocSuDung.NgungSuDung)}.";
     }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
+
+    /// <summary>Nội dung đang sửa của hộp đang mở; hộp xác nhận Xóa → null (đóng không hỏi).</summary>
+    private object? FormState => dialog switch
+    {
+        "ingredient" => ingredientModel,
+        "transaction" => transactionModel,
+        _ => null,
+    };
 
     private void Close()
     {

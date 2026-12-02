@@ -122,6 +122,8 @@
     <Modal Title="@DialogTitle"
            StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
+           HasChanges="@FormChanged"
+           @ref="formModal"
            Busy="@saving">
 
         @if (dialog is "form")
@@ -236,7 +238,7 @@
 
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
-                            @onclick="Close">
+                            @onclick="CancelDialog">
                         Hủy
                     </button>
 
@@ -270,7 +272,7 @@
 
             <div class="modal-footer">
 
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">
                     Hủy
                 </button>
 
@@ -481,8 +483,10 @@
         dateError = null;
         message = null;
         model = new KhuyenMaiForm { NgayBatDau = GioViet.Today, NgayKetThuc = GioViet.Today.AddDays(7) };
+        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
         dialog = "form";
         await LoadProducts([]);
+        SnapshotAfterLoad(model);
     }
 
     private async Task Edit()
@@ -501,9 +505,17 @@
             NgayBatDau = source.NgayBatDau.Date,
             NgayKetThuc = source.NgayKetThuc.Date
         };
+        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
         dialog = "form";
 
         await LoadProducts(source.MaTenMons);
+        SnapshotAfterLoad(model);
+    }
+
+    /// <summary>Chụp form sau khi danh sách món đã nạp (món đã chọn nằm trong model) — chỉ khi form đó còn đang mở.</summary>
+    private void SnapshotAfterLoad(KhuyenMaiForm form)
+    {
+        if (dialog == "form" && ReferenceEquals(form, model)) TakeSnapshot();
     }
 
     /// <summary>Tách mã khuyến mãi sau mỗi dấu _ / - để chèn chỗ xuống dòng (giữ nguyên dấu).</summary>
@@ -539,6 +551,19 @@
         message = null;
         dialog = "delete";
     }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
+
+    private object? FormState => dialog == "form" ? model : null;
 
     private void Close()
     {

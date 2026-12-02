@@ -335,6 +335,8 @@
     <Modal Title="@DialogTitle"
            StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
+           HasChanges="@FormChanged"
+           @ref="formModal"
            Busy="@saving">
 
         @if (dialog == "ingredient")
@@ -408,7 +410,7 @@
 
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
-                            @onclick="Close">
+                            @onclick="CancelDialog">
                         Hủy
                     </button>
 
@@ -439,7 +441,7 @@
             }
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Hủy</button>
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
                 @* Bị chặn (409) thì khóa nút: bấm lại chỉ ra cùng lỗi — sửa công thức rồi xóa lại. Lỗi mạng vẫn bấm lại được *@
                 <button type="button" class="btn btn-danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
@@ -508,7 +510,7 @@
 
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
-                            @onclick="Close">
+                            @onclick="CancelDialog">
                         Hủy
                     </button>
 

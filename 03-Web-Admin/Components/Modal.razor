@@ -29,6 +29,22 @@
                         @onclick="RequestClose"></button>
             </header>
 
+            @* Esc / × / Hủy khi form có thay đổi chưa lưu: hỏi trước khi đóng (đặt ngay dưới tiêu đề — không bị cuộn khuất) *@
+            @if (confirmingClose)
+            {
+                <div class="alert alert-warning modal-discard" role="alertdialog" aria-labelledby="@discardId">
+                    <p class="mb-2" id="@discardId">
+                        <strong>Bỏ dữ liệu đang nhập?</strong> Những gì vừa nhập / sửa trong hộp này chưa được lưu và sẽ mất.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2 justify-content-end">
+                        <button type="button" class="btn btn-outline-secondary" @ref="keepEditingRef" @onclick="KeepEditing">
+                            Tiếp tục nhập
+                        </button>
+                        <button type="button" class="btn btn-outline-danger" @onclick="DiscardAndClose">Bỏ và đóng</button>
+                    </div>
+                </div>
+            }
+
             <div class="modal-body">
                 @ChildContent
             </div>
@@ -73,8 +89,20 @@
     [Parameter]
     public bool StaticBackdrop { get; set; }
 
+    /// <summary>
+    /// true: form trong hộp có thay đổi chưa lưu (trang tự tính, thường bằng <c>FormSnapshot</c>) → Esc / × / nút Hủy của trang
+    /// (gọi <see cref="RequestCloseAsync"/>) hỏi "Bỏ dữ liệu đang nhập?" trước khi đóng. Lưu xong trang tự đóng, không hỏi.
+    /// </summary>
+    [Parameter]
+    public bool HasChanges { get; set; }
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
+
+    private readonly string discardId = "modal-discard-" + Guid.NewGuid().ToString("N");
+    private bool confirmingClose;
+    private bool focusKeepEditing;
+    private ElementReference keepEditingRef;
 
     private bool wasBusy;
     private bool refocusAfterBusy;
@@ -92,6 +120,13 @@
         {
             await CallJs("appHelpers.rememberFocus");   // thường là nút đã mở hộp — trả focus về đó khi đóng
             if (FocusWindow) await windowRef.FocusAsync();
+        }
+
+        if (focusKeepEditing)
+        {
+            focusKeepEditing = false;
+            await CallJs("appHelpers.holdFieldFocus", windowRef);   // nhớ ô đang gõ dở để "Tiếp tục nhập" trả về đó
+            await keepEditingRef.FocusSafelyAsync();
         }
 
         if (refocusAfterBusy)
@@ -128,11 +163,48 @@
     /// <summary>Focus vừa rời khung hộp (Tab qua phần tử cuối / Shift+Tab qua phần tử đầu) → đưa về khung hộp.</summary>
     private async Task KeepFocusInside() => await windowRef.FocusSafelyAsync();
 
+    /// <summary>Nút Hủy / Đóng của trang gọi hàm này (thay vì đóng thẳng) để cùng hỏi lại như Esc / ×.</summary>
+    public Task RequestCloseAsync()
+    {
+        var task = RequestClose();
+        StateHasChanged();   // gọi từ sự kiện của trang: vẽ lại để hiện khung hỏi
+        return task;
+    }
+
     private Task RequestClose()
     {
-        return Busy
-            ? Task.CompletedTask
-            : OnClose.InvokeAsync();
+        if (Busy) return Task.CompletedTask;
+        if (HasChanges)
+        {
+            // Bấm × / Hủy lần nữa khi đang hỏi: vẫn hỏi (chỉ "Bỏ và đóng" mới bỏ dữ liệu), focus về "Tiếp tục nhập"
+            confirmingClose = true;
+            focusKeepEditing = true;
+            return Task.CompletedTask;
+        }
+        return OnClose.InvokeAsync();
+    }
+
+    /// <summary>"Tiếp tục nhập": bỏ câu hỏi, focus về ô đang gõ dở (không còn thì về khung hộp).</summary>
+    private async Task KeepEditing()
+    {
+        confirmingClose = false;
+        await CallJs("appHelpers.returnFieldFocus", windowRef);
+    }
+
+    /// <summary>
+    /// Escape khi đang gõ dở: đẩy giá trị của ô đang focus vào form trước (sự kiện "change" — trang vẽ lại, HasChanges
+    /// cập nhật), rồi mới quyết định đóng thẳng hay hỏi lại.
+    /// </summary>
+    private async Task CloseOnEscape()
+    {
+        if (HasChanges is false) await CallJs("appHelpers.commitActiveInput");
+        await RequestClose();
+    }
+
+    private Task DiscardAndClose()
+    {
+        confirmingClose = false;
+        return OnClose.InvokeAsync();
     }
 
     private Task CloseFromBackdrop()
@@ -143,8 +215,8 @@
 
     private Task HandleKeyDown(KeyboardEventArgs e)
     {
-        return e.Key == "Escape"
-            ? RequestClose()
-            : Task.CompletedTask;
+        if (e.Key != "Escape") return Task.CompletedTask;
+        // Đang hỏi "Bỏ dữ liệu?" mà nhấn Escape = chọn "Tiếp tục nhập" (Escape không bao giờ làm mất dữ liệu)
+        return confirmingClose ? KeepEditing() : CloseOnEscape();
     }
 }

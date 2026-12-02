@@ -1,7 +1,9 @@
 ﻿@inject OrderService OrderApi
 
 @* HỘP HỦY ĐƠN (chỉ Quản lý) *@
-<Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling" StaticBackdrop="true">
+@* Đã gõ lý do mà Esc / × / Đóng → hỏi lại trước khi bỏ *@
+<Modal Title="Hủy đơn hàng" OnClose="Close" Busy="@cancelling" StaticBackdrop="true"
+       HasChanges="@(!string.IsNullOrWhiteSpace(cancelReason))" @ref="modal">
     <p>
         Hủy đơn hàng <strong>#@Order.MaDonHang</strong> (tổng tiền @OrderFormat.Money(Order.TongTien))?
     </p>
@@ -37,7 +39,7 @@
     }
 
     <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" disabled="@cancelling" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@cancelling" @onclick="() => modal!.RequestCloseAsync()">Đóng</button>
         <button type="button" class="btn btn-danger" disabled="@(cancelling || string.IsNullOrWhiteSpace(cancelReason))" @onclick="Confirm">
             @(cancelling ? "Đang hủy…" : "Xác nhận hủy đơn")
         </button>
@@ -63,6 +65,8 @@
 
     /// <summary>Đóng hộp mà không hủy (Đóng / × / Escape).</summary>
     [Parameter] public EventCallback OnClose { get; set; }
+
+    private Modal? modal;
 
     private async Task Close()
     {

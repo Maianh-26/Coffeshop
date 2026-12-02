@@ -8,6 +8,8 @@
 <Modal Title="@(EditOrder is { } editing ? $"Sửa đơn hàng #{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
        StaticBackdrop="true"
        OnClose="Close"
+       HasChanges="@FormChanged"
+       @ref="modal"
        Busy="@saving">
 
     <div class="order-modal-builder">
@@ -213,7 +215,7 @@
 
     <div class="modal-footer">
         @* "Đóng" (không phải "Hủy") để không nhầm với Hủy đơn — giống hộp Hủy đơn và hộp Công thức *@
-        <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">Đóng</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="() => modal!.RequestCloseAsync()">Đóng</button>
         <button type="button" class="btn btn-primary" disabled="@(saving || draftLines.Count == 0)" @onclick="Save">
             @(EditOrder is null
                 ? (saving ? "Đang tạo đơn…" : "Tạo đơn hàng")
@@ -300,6 +302,7 @@
         }
 
         ResetBuilder();
+        snapshot = FormSnapshot.Of(DraftState);   // tạo đơn: chưa có món; sửa đơn: các dòng cũ
         await LoadMenu();
     }
 
@@ -502,6 +505,15 @@
             saving = false;
         }
     }
+
+    // ---- Hỏi lại khi đóng mà các món / hình thức thanh toán đã đổi (Esc / × / Đóng — Components/Modal.HasChanges)
+    private Modal? modal;
+    private string? snapshot;
+
+    /// <summary>Phần quyết định nội dung đơn; ô "Thêm món" đang chọn dở không tính (chưa vào đơn).</summary>
+    private object DraftState => new { Lines = draftLines, Method = paymentMethod };
+
+    private bool FormChanged => FormSnapshot.Changed(snapshot, DraftState);
 
     private async Task Close()
     {
