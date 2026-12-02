@@ -16,14 +16,16 @@
 
             <div class="search-field">
 
-                <i class="bi bi-search" aria-hidden="true"></i>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
 
-                <input @bind="search"
+                <input class="form-control" @bind="search"
                        @bind:event="oninput"
                        @bind:after="Filter"
                        maxlength="100"
                        placeholder="Tìm theo tên, tên đăng nhập hoặc mã…"
                        aria-label="Tìm tài khoản theo tên, tên đăng nhập hoặc mã" />
+                </div>
 
             </div>
 
@@ -36,13 +38,13 @@
                 Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
             </button>
 
-            <RefreshButton Active="FiltersActive" Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
+            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
 
             <div id="account-filters" class="filter-extra @(filtersOpen ? "open" : "")">
 
                 <span class="filter-break" aria-hidden="true"></span>
 
-                <select class="filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
+                <select class="form-select filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
                     <option value="">Tất cả vai trò</option>
                     <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
                     <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
@@ -64,7 +66,7 @@
 
     @if (message is not null)
     {
-        <p class="alert alert-success" role="status">
+        <p class="small mb-3" role="status">
             @message
         </p>
     }
@@ -89,7 +91,7 @@
                 <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
                 <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Vai trò" Sortable="false" Width="@W("200px")">
                     <Template Context="item">
-                        <StatusBadge Text="@Roles.Label(item.VaiTro)" Tone="@(item.VaiTro == Roles.Admin ? "yellow" : "green")" />
+                        <span>@Roles.Label(item.VaiTro)</span>
                         @if (!item.TrangThai)
                         {
                             @* Tài khoản bị khóa từ trước (web không còn nút khóa): vẫn hiện để mở khóa hoặc xóa,
@@ -121,8 +123,8 @@
                 <div class="form-stack">
 
                     <div class="field">
-                        <label for="a-username">Tên đăng nhập *</label>
-                        <InputText id="a-username"
+                        <label class="form-label" for="a-username">Tên đăng nhập *</label>
+                        <InputText class="form-control" id="a-username"
                                    @bind-Value="model.TenDangNhap"
                                    readonly="@editing"
                                    placeholder="ví dụ: lan.nv"
@@ -131,17 +133,17 @@
                     </div>
 
                     <div class="field">
-                        <label for="a-name">Họ và tên *</label>
-                        <InputText id="a-name"
+                        <label class="form-label" for="a-name">Họ và tên *</label>
+                        <InputText class="form-control" id="a-name"
                                    @bind-Value="model.HoTen"
                                    placeholder="Nhập họ và tên" />
                         <ValidationMessage For="@(() => model.HoTen)" />
                     </div>
 
                     <div class="field">
-                        <label for="a-role">Vai trò</label>
+                        <label class="form-label" for="a-role">Vai trò</label>
                         @* Không cho tự đổi vai trò của chính mình (backend cũng chặn: 409) — tránh tự mất quyền quản lý *@
-                        <InputSelect id="a-role"
+                        <InputSelect class="form-select" id="a-role"
                                      @bind-Value="model.VaiTro"
                                      disabled="@editingSelf"
                                      title="@(editingSelf ? "Không thể đổi vai trò của tài khoản đang đăng nhập" : null)">
@@ -153,8 +155,8 @@
                     @if (editingLocked)
                     {
                         <div class="field">
-                            <label for="a-status">Trạng thái</label>
-                            <InputSelect id="a-status" @bind-Value="model.TrangThai">
+                            <label class="form-label" for="a-status">Trạng thái</label>
+                            <InputSelect class="form-select" id="a-status" @bind-Value="model.TrangThai">
                                 <option value="false">Bị khóa</option>
                                 <option value="true">Hoạt động (mở khóa)</option>
                             </InputSelect>
@@ -162,8 +164,8 @@
                     }
 
                     <div class="field">
-                        <label for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
-                        <InputText id="a-password"
+                        <label class="form-label" for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
+                        <InputText class="form-control" id="a-password"
                                    type="password"
                                    @bind-Value="model.MatKhau"
                                    placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
@@ -209,11 +211,11 @@
 
             <div class="modal-footer">
 
-                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
                     Hủy
                 </button>
 
-                <button class="btn btn-danger" disabled="@saving" @onclick="Delete">
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
 
@@ -241,7 +243,7 @@
 
     /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
     private string? W(string width) => Narrow ? null : width;
-    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới hiện chấm)
+    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<NguoiDung> accountView = new();
     private int? selected;
 
@@ -274,7 +276,7 @@
 
     private int ActiveFilterCount => roleFilter != "" ? 1 : 0;
 
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo
+    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý
     private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
 
     private string RefreshTitle => FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ tài khoản" : "Làm mới danh sách tài khoản";

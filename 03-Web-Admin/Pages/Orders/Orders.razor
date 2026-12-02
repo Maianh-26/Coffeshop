@@ -31,7 +31,7 @@
 
                 <div class="action-group">
 
-                    <button class="btn btn-primary"
+                    <button type="button" class="btn btn-primary"
                             @ref="createButtonRef"
                             @onclick="OpenCreateOrder">
 
@@ -40,7 +40,7 @@
 
                     </button>
 
-                    <button class="btn btn-outline-secondary"
+                    <button type="button" class="btn btn-outline-secondary"
                             disabled="@(selectedOrder is not { CoTheSua: true })"
                             aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
                             title="@(selectedOrder switch
@@ -58,7 +58,7 @@
 
                     @if (isAdmin)
                     {
-                        <button class="btn btn-outline-danger"
+                        <button type="button" class="btn btn-outline-danger"
                                 @ref="cancelButtonRef"
                                 disabled="@(!CoTheHuy)"
                                 aria-describedby="@(selectedOrder is not null && !CoTheHuy ? "order-action-reason" : null)"
@@ -73,18 +73,17 @@
 
                 </div>
 
-                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới. Chữ trạng thái luôn hiện, không chỉ dựa vào màu chấm *@
+                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới: chỉ một dòng chữ trạng thái, không chấm màu *@
                 <div class="action-group live-group">
 
                     <span role="status"
-                          class="live-status @(liveConnected ? "is-live" : "is-offline")"
+                          class="small text-muted"
                           title="@(liveConnected ? "Đơn mới và thay đổi của đơn hiện ngay khi có" : "Chưa nối được kênh trực tiếp: trang tự tải lại mỗi 3 giây trong lúc chờ")">
-                        <span class="live-dot" aria-hidden="true"></span>
                         @(liveConnected ? "Nhận đơn trực tiếp" : liveEverConnected ? "Đang nối lại…" : "Đang kết nối…")
                     </span>
 
                     <button type="button"
-                            class="btn btn-outline-secondary sound-toggle"
+                            class="btn btn-outline-secondary @(soundMuted ? "active" : "")"
                             aria-pressed="@(soundMuted ? "true" : "false")"
                             aria-label="Tắt tiếng âm báo đơn mới"
                             title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
@@ -99,7 +98,7 @@
             @* Lý do nút đang khóa — chữ nhìn thấy được (điện thoại, bàn phím), không chỉ nằm trong title *@
             @if (ActionBlockedReason is { } reason)
             {
-                <p id="order-action-reason" class="muted action-reason">@reason</p>
+                <p id="order-action-reason" class="text-muted small action-reason">@reason</p>
             }
 
             @* Kết quả thao tác — cùng kiểu các trang quản lý khác: một dòng ngay dưới nhóm nút, không nổi, không tự ẩn;

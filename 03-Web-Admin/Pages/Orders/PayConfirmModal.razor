@@ -3,7 +3,7 @@
 @* Hộp hỏi lại trước khi ghi thu tiền (chủ quán Q6 / P3). Vẽ ở cấp trang (không nằm trong khung chi tiết sticky)
    để lớp nền tối phủ cả thanh bên và thanh trên cùng. Tiền chỉ được ghi khi bấm xác nhận trong hộp. *@
 <Modal Title="@(LaTienMat ? "Xác nhận thu tiền mặt" : "Xác nhận nhận chuyển khoản")" OnClose="Close" Busy="@paying">
-    <p class="pay-confirm-question">
+    <p>
         @if (LaTienMat)
         {
             <span>Xác nhận đã thu <strong>@OrderFormat.Money(Order.TongTien)</strong> tiền mặt cho đơn <strong>#@Order.MaDonHang</strong>?</span>
@@ -20,7 +20,7 @@
     }
 
     <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" disabled="@paying" @onclick="Close">Quay lại</button>
+        <button type="button" class="btn btn-outline-secondary" disabled="@paying" @onclick="Close">Đóng</button>
         <button type="button" class="btn btn-success" disabled="@paying" @onclick="Pay">
             @(paying ? "Đang xác nhận…" : LaTienMat ? "Đã thu tiền mặt" : "Đã nhận chuyển khoản")
         </button>
@@ -46,7 +46,7 @@
     /// <summary>Đơn vừa đổi ở máy khác (409): trang báo và tải lại — xử lý ở MỘT chỗ (<c>Orders.OnConflict</c>).</summary>
     [Parameter] public EventCallback<int> OnConflict { get; set; }
 
-    /// <summary>Quay lại / Escape / bấm nền: không ghi gì.</summary>
+    /// <summary>Đóng / Escape / bấm nền: không ghi gì.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool LaTienMat => Method == PhuongThucThanhToans.Cash;

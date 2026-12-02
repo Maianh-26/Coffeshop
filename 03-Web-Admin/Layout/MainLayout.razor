@@ -79,7 +79,7 @@
 
     @if (menuOpen)
     {
-        <button class="sidebar-overlay"
+        <button type="button" class="sidebar-overlay"
                 aria-label="Đóng menu"
                 @onclick="() => menuOpen = false">
         </button>
@@ -89,7 +89,7 @@
 
         <header class="header">
 
-            <button class="btn btn-outline-secondary mobile-toggle"
+            <button type="button" class="btn btn-outline-secondary mobile-toggle"
                     aria-label="Mở menu"
                     aria-expanded="@(menuOpen ? "true" : "false")"
                     @onclick="() => menuOpen = !menuOpen">

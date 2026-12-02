@@ -53,7 +53,7 @@ public sealed class OrderFilters
     public int ActiveFilterCount =>
         (AppliedPreset != DatePresets.Default ? 1 : 0) + (StatusFilter != "" ? 1 : 0) + (PaymentFilter != "" ? 1 : 0);
 
-    /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định).</summary>
+    /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định).</summary>
     public bool Active => Search.Length > 0 || ActiveFilterCount > 0 || SortKey != OrderSortKeys.None;
 
     /// <summary>Giá trị gửi lên máy chủ: "maDonHang" / "-maDonHang" / "tongTien" / "-tongTien"; null = mặc định.</summary>

@@ -41,7 +41,7 @@ public partial class Inventory : IDisposable
     // Bộ lọc tab Nguyên liệu (lọc tại chỗ — danh sách nguyên liệu ít)
     private string search = "";
     private string usageFilter = LocSuDung.TatCa;   // mặc định hiện cả nguyên liệu ngừng sử dụng
-    private bool sorted;   // bảng nguyên liệu đang sắp xếp theo một cột (nút Làm mới hiện chấm)
+    private bool sorted;   // bảng nguyên liệu đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<NguyenLieu> ingredientView = new();
     private string stockFilter = "";
 
@@ -110,7 +110,7 @@ public partial class Inventory : IDisposable
         ? (appliedPreset != DatePresets.Default ? 1 : 0) + (historyIngredient > 0 ? 1 : 0) + (historyType != "" ? 1 : 0)
         : (usageFilter != LocSuDung.TatCa ? 1 : 0) + (stockFilter != "" ? 1 : 0);
 
-    // Đang lọc / tìm khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định)
+    // Đang lọc / tìm khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
     private bool FiltersActive => ActiveFilterCount > 0 || (!transactionTab && (search.Trim() != "" || sorted));
 
     private string RefreshTitle => transactionTab

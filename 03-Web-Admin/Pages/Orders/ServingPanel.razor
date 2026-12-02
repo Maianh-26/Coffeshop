@@ -3,7 +3,7 @@
 
 @* NGHIỆP VỤ: SỐ NHẬN MÓN & PHỤC VỤ của đơn đang xem *@
 <section class="detail-section">
-    <div>
+    <div class="field">
         <label class="form-label" for="pickup-number">Số nhận món</label>
 
         @if (Order.DangPhucVu)
@@ -34,7 +34,7 @@
 
             @if (servingError is not null)
             {
-                <p id="serving-error" class="alert alert-danger" role="alert">@servingError</p>
+                <div id="serving-error" class="invalid-feedback d-block" role="alert">@servingError</div>
             }
 
         }
@@ -47,7 +47,7 @@
                 }
                 else
                 {
-                    <span class="muted">Không nhập số nhận món.</span>
+                    <span class="text-muted small">Không nhập số nhận món.</span>
                 }
             </p>
         }
@@ -57,13 +57,10 @@
          && Order.PhucVu == TrangThaiPhucVus.Waiting && !Order.DaHuy && Order.SoNhanMon is null)
     {
         @* Bắt đầu chuẩn bị khi chưa có số: người mang món ra sẽ không biết đưa tới bàn nào → hỏi lại *@
-        <div class="alert alert-warning" role="alertdialog" aria-labelledby="no-pickup-msg"
-             @onkeydown="CloseConfirmOnEscape">
-            <p id="no-pickup-msg">
-                Đơn <strong>#@Order.MaDonHang</strong> <strong>chưa có số nhận món</strong>.
-            </p>
+        <div role="alertdialog" aria-labelledby="no-pickup-msg" @onkeydown="CloseConfirmOnEscape">
+            <p id="no-pickup-msg" class="mb-2">Đơn #@Order.MaDonHang chưa có số nhận món.</p>
             <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary" disabled="@Busy" @onclick="FocusPickupInput"
+                <button type="button" class="btn btn-outline-secondary" disabled="@Busy" @onclick="FocusPickupInput"
                         @ref="confirmFirstButton">
                     Nhập số nhận món
                 </button>
@@ -82,7 +79,7 @@
             @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
             {
                 <button type="button"
-                        class="btn btn-outline-info"
+                        class="btn btn-outline-secondary"
                         disabled="@Busy"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Preparing)">
                     <i class="bi bi-cup-hot" aria-hidden="true"></i>
@@ -93,7 +90,7 @@
             {
                 @* Chủ quán Q5: bắt buộc thu tiền trước khi phục vụ → khóa nút và nói lý do (backend cũng chặn, 409) *@
                 <button type="button"
-                        class="btn btn-outline-success"
+                        class="btn btn-outline-secondary"
                         disabled="@(Busy || ChuaThu)"
                         aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
                         @onclick="() => SetServing(Order, TrangThaiPhucVus.Served)">
@@ -111,7 +108,7 @@
                 <span>@stepError</span>
                 @if (shortages.Count > 0)
                 {
-                    <ul class="alert-list">
+                    <ul class="mb-0 mt-1 ps-3">
                         @foreach (var s in shortages)
                         {
                             <li>@s.TenNguyenLieu: cần @OrderFormat.Number(s.CanDung) @s.DonViTinh, còn @OrderFormat.Number(s.ConTon) @s.DonViTinh</li>
@@ -125,7 +122,7 @@
            Đơn đã phục vụ luôn đã thu, nên không có trường hợp "thu tiền sau khi phục vụ". *@
         @if (ChuaThu)
         {
-            <p id="serve-needs-pay" class="muted mb-0">
+            <p id="serve-needs-pay" class="form-text mb-0">
                 @(Order.PhucVu == TrangThaiPhucVus.Waiting
                     ? "Thu tiền trước hay sau khi bắt đầu chuẩn bị đều được; phải thu tiền xong mới xác nhận đã phục vụ."
                     : "Thu tiền trước khi xác nhận đã phục vụ.")
@@ -135,7 +132,7 @@
 
     @if (servingError is not null && !Order.DangPhucVu)
     {
-        <p class="alert alert-danger" role="alert">@servingError</p>
+        <p class="text-danger small mb-0" role="alert">@servingError</p>
     }
 </section>
 

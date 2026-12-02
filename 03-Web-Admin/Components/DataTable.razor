@@ -41,7 +41,7 @@
         @Columns
     </Columns>
     <EmptyTemplate>
-        <p class="muted mb-1">@EmptyText</p>
+        <p class="text-muted small text-wrap mb-1">@EmptyText</p>
         @if (ShowClear)
         {
             <button type="button" class="btn btn-link btn-sm" @onclick="OnClear">Bỏ lọc</button>
@@ -88,7 +88,7 @@
 
     [Parameter] public EventCallback<LoadDataArgs> LoadData { get; set; }
 
-    /// <summary>Bấm tiêu đề cột: true = đang sắp xếp theo cột này, false = đã bỏ sắp xếp (nút Làm mới hiện chấm khi true).</summary>
+    /// <summary>Bấm tiêu đề cột: true = đang sắp xếp theo cột này, false = đã bỏ sắp xếp (nút Làm mới đổi chữ gợi ý khi true).</summary>
     [Parameter] public EventCallback<bool> SortedChanged { get; set; }
 
     /// <summary>Chuyển trang thì bỏ chọn dòng (dòng đang chọn không còn nhìn thấy) — mặc định của các trang quản lý.</summary>

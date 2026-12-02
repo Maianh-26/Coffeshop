@@ -1,6 +1,6 @@
 ﻿@* Đơn treo: chưa thu tiền, chưa hủy, tạo từ TRƯỚC hôm nay (khách bỏ về, quên thu…). Danh sách mặc định "Hôm nay"
    không thấy chúng nên nhắc ở đây để cuối ngày thu hoặc hủy — tránh treo số nhận món và sai số "chờ thanh toán". *@
-<div class="alert alert-warning stale-orders-alert" role="status">
+<div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status">
     <span>
         <strong>Còn @Count đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @Oldest.ToString("dd/MM/yyyy")).
         Hãy thu tiền hoặc @(IsAdmin ? "hủy" : "báo quản lý hủy") các đơn này.

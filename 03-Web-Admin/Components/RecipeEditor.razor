@@ -8,7 +8,7 @@
                 <th>Nguyên liệu</th>
                 <th>Định lượng</th>
                 <th>Đơn vị</th>
-                <th><span class="sr-only">Xóa dòng</span></th>
+                <th><span class="visually-hidden">Xóa dòng</span></th>
             </tr>
         </thead>
         <tbody>
@@ -16,9 +16,9 @@
             {
                 bool stopped = RecipeRules.IsStopped(row, Ingredients);
 
-                <tr @key="row" class="@(stopped ? "recipe-row-invalid" : "")">
+                <tr @key="row">
                     <td>
-                        <select aria-label="@($"Nguyên liệu {Label}")"
+                        <select class="@(stopped ? "form-select form-select-sm is-invalid" : "form-select form-select-sm")" aria-label="@($"Nguyên liệu {Label}")"
                                 aria-invalid="@(stopped ? "true" : null)"
                                 aria-describedby="@(stopped ? ErrorId(row) : null)"
                                 disabled="@Disabled"
@@ -32,11 +32,11 @@
                         </select>
                         @if (stopped)
                         {
-                            <span class="recipe-row-error" id="@ErrorId(row)">Đã ngừng sử dụng — chọn nguyên liệu khác</span>
+                            <div class="invalid-feedback d-block" id="@ErrorId(row)">Đã ngừng sử dụng — chọn nguyên liệu khác</div>
                         }
                     </td>
                     <td>
-                        <input type="number"
+                        <input class="form-control form-control-sm" type="number"
                                aria-label="@($"Định lượng {Label}")"
                                placeholder="Định lượng"
                                disabled="@Disabled"
@@ -56,14 +56,14 @@
             @if (Rows.Count == 0)
             {
                 <tr>
-                    <td colspan="4" class="text-center muted">Chưa có nguyên liệu.</td>
+                    <td colspan="4" class="text-center text-muted small">Chưa có nguyên liệu.</td>
                 </tr>
             }
         </tbody>
     </table>
 </div>
 
-<button type="button" class="btn btn-outline-secondary" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
+<button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
     <i class="bi bi-plus-lg" aria-hidden="true"></i>
     Thêm nguyên liệu
 </button>

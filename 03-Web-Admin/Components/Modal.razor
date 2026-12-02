@@ -8,7 +8,7 @@
 
     @* Chốt giữ focus: Tab / Shift+Tab ra khỏi hộp thì quay lại khung hộp (focus không lọt ra trang phía sau lớp nền tối,
        Escape vẫn đóng được vì focus luôn ở trong khung) *@
-    <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
+    <span class="visually-hidden" tabindex="0" @onfocus="KeepFocusInside"></span>
 
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
 
@@ -37,7 +37,7 @@
 
     </div>
 
-    <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
+    <span class="visually-hidden" tabindex="0" @onfocus="KeepFocusInside"></span>
 
 </div>
 

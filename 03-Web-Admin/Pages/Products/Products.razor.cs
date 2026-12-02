@@ -48,7 +48,7 @@ public partial class Products : IDisposable
     private DataTable<Mon>? productTable;
     private DataTable<DanhMuc>? categoryTable;
     private DataTable<Topping>? toppingTable;
-    private bool sorted;   // bảng đang sắp xếp theo một cột (nút Làm mới hiện chấm)
+    private bool sorted;   // bảng đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
 
     /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
@@ -207,7 +207,7 @@ public partial class Products : IDisposable
     private int ActiveFilterCount =>
         (ProductTab && categoryFilter != "" ? 1 : 0) + (HasFilters && statusFilter != "" ? 1 : 0);
 
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo (bấm sẽ đưa về mặc định)
+    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
     private bool FiltersActive => Term != "" || ActiveFilterCount > 0 || sorted;
 
     private string TabNoun => ToppingTab ? "topping" : CategoryTab ? "danh mục" : "món";

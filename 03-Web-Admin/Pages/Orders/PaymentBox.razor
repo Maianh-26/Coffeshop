@@ -1,8 +1,8 @@
 ﻿@* Khối thu tiền của đơn chưa thu. Đơn giản hóa: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
    Bấm nút chỉ báo trang mở hộp hỏi lại (PayConfirmModal, vẽ ở cấp trang); tiền chỉ được ghi khi xác nhận trong hộp. *@
 <section class="detail-section" aria-labelledby="pay-title">
-    <div class="detail-row">
-        <h4 id="pay-title">Cần thu</h4>
+    <div class="d-flex justify-content-between align-items-baseline">
+        <h4 id="pay-title" class="h6 mb-0">Cần thu</h4>
         <strong>@OrderFormat.Money(Order.TongTien)</strong>
     </div>
 

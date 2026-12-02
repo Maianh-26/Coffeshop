@@ -28,7 +28,7 @@ Tài khoản mẫu do backend tạo sẵn trong CSDL `QuanCaPheDB`: `quanly` / `
 | API (backend) | `CoffeeShop.Api` → `POST api/v1/auth/dang-nhap` | Nhóm backend làm, không nằm trong repo web |
 | Chặn trang khi chưa đăng nhập | `App.razor`, `Pages/_Imports.razor`, `Components/RedirectToLogin.razor` | |
 | Vai trò | `Utilities/Roles.cs` | `QuanLy` / `NhanVien` (nhãn "Quản lý" / "Nhân viên"), `AfterLogin` chọn trang sau đăng nhập |
-| CSS | `wwwroot/css/app.css` | `.auth-shell` 992, `.auth-card` 1033, `.password-field` 1058, `.auth-submit` 1077 |
+| CSS | `wwwroot/css/app.css` | `.auth-shell` 992, `.auth-card` 1033, `.auth-submit` 1077 |
 
 ---
 
@@ -139,7 +139,7 @@ Dashboard.razor:2, Products.razor:2    [Authorize(Roles="Admin")] → chỉ ch�
 | Cột logo nền kem | `.auth-brand` | 999 |
 | Logo to + chữ "Quản lý quán cà phê" | `.brand.large`, `.brand-caption` | 1007, 1020 |
 | Thẻ trắng chứa form | `.auth-card` | 1033 |
-| Ô mật khẩu + nút mắt | `.password-field` | 1058 (màu nâu của nút mắt ở ~2449) |
+| Ô mật khẩu + nút mắt | `input-group` của Bootstrap (nút `btn-outline-secondary`) | — |
 | Nút Đăng nhập rộng hết thẻ | `.auth-submit` | 1077 |
 | Ẩn nút mắt của Edge / nền khi tự điền | `input::-ms-reveal`, `input:-webkit-autofill` | 2433, 2440 |
 | Điện thoại: logo thành dải ngang phía trên | `@media (max-width: 650px)` | tìm `.auth-shell` trong khối media |

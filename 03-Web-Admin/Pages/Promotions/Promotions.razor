@@ -16,14 +16,16 @@
 
             <div class="search-field">
 
-                <i class="bi bi-search" aria-hidden="true"></i>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
 
-                <input @bind="search"
+                <input class="form-control" @bind="search"
                        @bind:event="oninput"
                        @bind:after="Filter"
                        maxlength="50"
                        placeholder="Tìm theo mã khuyến mãi…"
                        aria-label="Tìm khuyến mãi theo mã" />
+                </div>
 
             </div>
 
@@ -36,13 +38,13 @@
                 Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
             </button>
 
-            <RefreshButton Active="FiltersActive" Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
+            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
 
             <div id="promotion-filters" class="filter-extra @(filtersOpen ? "open" : "")">
 
                 <span class="filter-break" aria-hidden="true"></span>
 
-                <select class="filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
+                <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
                     <option value="">Tất cả trạng thái</option>
                     @foreach (var status in TrangThaiKhuyenMai.Options)
                     {
@@ -65,7 +67,7 @@
 
     @if (message is not null)
     {
-        <p class="alert alert-success" role="status">
+        <p class="small mb-3" role="status">
             @message
         </p>
     }
@@ -88,19 +90,19 @@
                 <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
                     <Template Context="item">
                         @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
-                        <strong class="text-wrap">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</strong>
+                        <span class="text-break">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</span>
                     </Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="Giảm giá" Width="@W("120px")">
+                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
                     <Template Context="item">@item.PhanTramGiam.ToString("0.##", Vi)%</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)" Width="@W("130px")">
+                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
                     <Template Context="item">@item.NgayBatDau.ToString("dd/MM/yyyy")</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc" Width="@W("130px")">
-                    <Template Context="item">@item.NgayKetThuc.ToString("dd/MM/yyyy")</Template>
+                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
+                    <Template Context="item">@item.NgayKetThuc.ToString(Narrow ? "dd/MM/yy" : "dd/MM/yyyy")</Template>
                 </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" Width="@W("100px")" />
+                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
                 <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("160px")">
                     <Template Context="item">
                         @{ string status = TrangThaiKhuyenMai.Of(item, now); }
@@ -131,16 +133,16 @@
                 <div class="form-grid">
 
                     <div class="field">
-                        <label for="pm-code">Mã khuyến mãi *</label>
-                        <InputText id="pm-code"
+                        <label class="form-label" for="pm-code">Mã khuyến mãi *</label>
+                        <InputText class="form-control" id="pm-code"
                                    @bind-Value="model.Code"
                                    placeholder="ví dụ: SALE2010" />
                         <ValidationMessage For="@(() => model.Code)" />
                     </div>
 
                     <div class="field">
-                        <label for="pm-discount">Giảm giá (%) *</label>
-                        <InputNumber id="pm-discount"
+                        <label class="form-label" for="pm-discount">Giảm giá (%) *</label>
+                        <InputNumber class="form-control" id="pm-discount"
                                      @bind-Value="model.PhanTramGiam"
                                      min="0"
                                      max="100"
@@ -149,9 +151,9 @@
                     </div>
 
                     <div class="field">
-                        <label for="pm-start">Ngày bắt đầu *</label>
+                        <label class="form-label" for="pm-start">Ngày bắt đầu *</label>
                         <InputDate id="pm-start"
-                                   class="@(dateError is null ? "" : "invalid")"
+                                   class="@(dateError is null ? "form-control" : "form-control is-invalid")"
                                    aria-describedby="@(dateError is null ? null : "pm-date-error")"
                                    @bind-Value="model.NgayBatDau"
                                    @bind-Value:after="ClearDateError" />
@@ -159,17 +161,17 @@
                     </div>
 
                     <div class="field">
-                        <label for="pm-end">Ngày kết thúc *</label>
+                        <label class="form-label" for="pm-end">Ngày kết thúc *</label>
                         <InputDate id="pm-end"
                                    @ref="endDateInput"
-                                   class="@(dateError is null ? "" : "invalid")"
+                                   class="@(dateError is null ? "form-control" : "form-control is-invalid")"
                                    aria-describedby="@(dateError is null ? null : "pm-date-error")"
                                    @bind-Value="model.NgayKetThuc"
                                    @bind-Value:after="ClearDateError" />
                         <ValidationMessage For="@(() => model.NgayKetThuc)" />
                         @if (dateError is not null)
                         {
-                            <div id="pm-date-error" class="validation-message" role="alert">@dateError</div>
+                            <div id="pm-date-error" class="invalid-feedback d-block" role="alert">@dateError</div>
                         }
                     </div>
 
@@ -177,7 +179,7 @@
 
                 @* Danh sách một cột, nhóm theo danh mục, bấm cả dòng để chọn (chủ quán 29/11, việc 4.8) — list-group + form-check-input của Bootstrap *@
                 <fieldset class="field promo-picker">
-                    <legend>Món áp dụng</legend>
+                    <legend class="form-label">Món áp dụng</legend>
 
                     @if (productsError is not null)
                     {
@@ -185,11 +187,11 @@
                     }
                     else if (products.Count == 0)
                     {
-                        <p class="form-note">@(productsLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
+                        <p class="form-text mb-0">@(productsLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
                     }
                     else
                     {
-                        <p class="muted mb-1" aria-live="polite">
+                        <p class="text-muted small mb-1" aria-live="polite">
                             Đã chọn <strong>@model.MaTenMons.Count</strong> / @products.Count món
                         </p>
 
@@ -199,7 +201,7 @@
                                 string title = GroupTitle(group.First());
 
                                 <div role="group" aria-label="@title">
-                                    <div class="list-group-item d-flex justify-content-between muted promo-picker-group-title" aria-hidden="true">
+                                    <div class="list-group-item d-flex justify-content-between fw-semibold small promo-picker-group-title" aria-hidden="true">
                                         <span>@title</span>
                                         <span>@group.Count(m => model.MaTenMons.Contains(m.MaTenMon))/@group.Count()</span>
                                     </div>
@@ -214,7 +216,7 @@
                                                    checked="@chosen"
                                                    @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
                                             <span class="flex-grow-1">@mon.TenMon</span>
-                                            <span class="muted">@PriceRange(mon)</span>
+                                            <span class="text-muted small">@PriceRange(mon)</span>
                                         </label>
                                     }
                                 </div>
@@ -253,7 +255,7 @@
 
             @if (target.DangApDung && target.SoMonApDung > 0)
             {
-                <p class="alert warning">
+                <p>
                     Khuyến mãi đang áp dụng: <strong>@target.SoMonApDung món</strong> của khuyến mãi về giá gốc ngay sau khi xóa.
                     Đơn đã đặt giữ nguyên giá.
                 </p>
@@ -266,11 +268,11 @@
 
             <div class="modal-footer">
 
-                <button class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
                     Hủy
                 </button>
 
-                <button class="btn btn-danger" disabled="@saving" @onclick="Delete">
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
 
@@ -309,7 +311,7 @@
 
     /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
     private string? W(string width) => Narrow ? null : width;
-    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới hiện chấm)
+    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<KhuyenMai> promotionView = new();
 
     /// <summary>Mốc thời gian để tính trạng thái (đặt lại mỗi lần tải danh sách).</summary>
@@ -341,7 +343,7 @@
 
     private int ActiveFilterCount => statusFilter != "" ? 1 : 0;
 
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới có chấm báo
+    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý
     private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
 
     private string RefreshTitle => FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ khuyến mãi" : "Làm mới danh sách khuyến mãi";

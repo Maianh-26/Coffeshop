@@ -16,7 +16,7 @@
                ClearSelectionOnPage="false">
         <Columns>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("96px")">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
                 <Template Context="order">
                     <strong>#@order.MaDonHang</strong>
                     @if (NewOrderIds.Contains(order.MaDonHang))
@@ -26,7 +26,7 @@
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "96px")" Sortable="false">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "14%")" Sortable="false">
                 <Template Context="order">
                     @if (order.SoNhanMon is { } so)
                     {
@@ -35,37 +35,37 @@
                     else
                     {
                         @* Điện thoại: "—" cho cột hẹp, trình đọc màn hình vẫn đọc "Chưa nhập" *@
-                        <span class="muted" title="Chưa nhập số nhận món">@if (Narrow) { <span aria-hidden="true">—</span><span class="sr-only">Chưa nhập</span> } else { @("Chưa nhập") }</span>
+                        <span class="text-muted small text-nowrap" title="Chưa nhập số nhận món">@if (Narrow) { <span aria-hidden="true">—</span><span class="visually-hidden">Chưa nhập</span> } else { @("Chưa nhập") }</span>
                     }
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Width="@(Narrow ? "116px" : "132px")" Sortable="false">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Width="@(Narrow ? "116px" : "20%")" Sortable="false">
                 <Template Context="order">
                     <StatusBadge Text="@TrangThaiPhucVus.Label(order)" Tone="@TrangThaiPhucVus.Tone(order)" />
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("110px")" TextAlign="TextAlign.Right">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("16%")" TextAlign="TextAlign.Right">
                 <Template Context="order">
-                    <strong>@OrderFormat.Money(order.TongTien)</strong>
+                    <strong class="text-nowrap">@OrderFormat.Money(order.TongTien)</strong>
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thanh toán" Width="@W("120px")" Sortable="false">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thanh toán" Width="@W("20%")" Sortable="false">
                 <Template Context="order">
                     <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(order)" Tone="@PhuongThucThanhToans.Tone(order)" />
                     @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn); điện thoại: chỉ nhãn *@
                     @if (!Narrow && PhuongThucThanhToans.DaChot(order))
                     {
-                        <span class="muted d-block">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>
+                        <span class="text-muted small d-block">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>
                     }
                 </Template>
             </RadzenDataGridColumn>
 
-            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thời gian tạo" Visible="@(!Narrow)" Sortable="false">
+            <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thời gian tạo" Visible="@(!Narrow)" Width="@W("19%")" Sortable="false">
                 <Template Context="order">
-                    <span class="muted">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span>
+                    <span class="text-muted small">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span>
                 </Template>
             </RadzenDataGridColumn>
 

@@ -77,7 +77,7 @@
     --rz-text-color: var(--ink);
     --rz-text-title-color: var(--ink);
     --rz-text-tertiary-color: var(--muted);
-    --rz-base-100: var(--surface-warm);
+    --rz-base-100: var(--surface-muted);
     --rz-base-200: var(--line);
     --rz-base-300: var(--line-strong);
     --rz-primary: var(--coffee-600);
@@ -105,30 +105,33 @@
     --rz-on-base-lighter: var(--neutral);
 
     /* Bảng (RadzenDataGrid): nền trắng, kẻ ngang mảnh, dòng chọn nền xám nhạt — không tô màu đậm */
-    --rz-grid-header-background-color: var(--surface-warm);
+    --rz-grid-header-background-color: var(--surface);
     --rz-grid-header-color: var(--muted);
     --rz-grid-header-font-size: var(--fs-sm);
-    --rz-grid-header-sorted-background-color: var(--surface-warm);
+    --rz-grid-header-sorted-background-color: var(--surface);
     --rz-grid-stripe-background-color: var(--surface);
-    --rz-grid-hover-background-color: var(--surface-warm);
+    --rz-grid-hover-background-color: var(--surface-muted);
     --rz-grid-hover-color: var(--ink);
     --rz-grid-selected-background-color: var(--surface-muted);
     --rz-grid-selected-color: var(--ink);
     --rz-grid-cell-focus-background-color: var(--surface-muted);
     --rz-grid-cell-focus-color: var(--ink);
     --rz-grid-cell-padding: 10px 12px;
-    --rz-pager-numeric-button-selected-background-color: var(--coffee-600);
-    --rz-pager-numeric-button-selected-color: var(--surface);
+    --rz-grid-header-title-padding-inline: 12px;   /* tiêu đề cột thẳng hàng với dữ liệu */
+    --rz-pager-numeric-button-selected-background-color: var(--surface-muted);
+    --rz-pager-numeric-button-selected-color: var(--ink);
     --rz-pager-numeric-button-background-color: transparent;
     --rz-pager-back-button-background-color: transparent;
     --rz-pager-next-button-background-color: transparent;
 }
 
-/* Nhãn trạng thái được xuống dòng khi cột hẹp (điện thoại) thay vì bị cắt chữ */
-.status-badge {
-    white-space: normal;
-    max-width: 100%;
-    text-align: left;
+/* Nhãn trạng thái giữ một dòng (mặc định của RadzenBadge); chỉ điện thoại mới cho xuống dòng khi cột hẹp */
+@media (max-width: 650px) {
+    .status-badge {
+        white-space: normal;
+        max-width: 100%;
+        text-align: left;
+    }
 }
 
 * {
@@ -168,8 +171,7 @@ a {
 /* ==========================================================
    NÚT, PHÂN TRANG, NÚT ĐÓNG: Bootstrap 5.1 của template Blazor
    (wwwroot/css/bootstrap). Chỉ chỉnh 3 điểm:
-   1. màu chính (btn-primary, btn-link, phân trang) = nâu thương hiệu;
-      btn-outline-info = xanh dương "đang chuẩn bị" (quy ước màu đơn hàng);
+   1. màu nút chính (btn-primary) = nâu thương hiệu, nút viền xám chữ đậm hơn; liên kết (btn-link) màu chữ thường;
    2. cỡ chữ nút bằng chữ trang (14px), icon và chữ cách đều;
    3. bấm chuột không để lại quầng màu (quầng chỉ hiện khi dùng phím Tab).
    ========================================================== */
@@ -193,7 +195,7 @@ a {
     min-height: 0;
     padding: 0;
     vertical-align: baseline;
-    color: var(--coffee-700);
+    color: var(--ink-soft);
 }
 
     /* Bootstrap chặn chuột trên nút bị khóa → giữ lại để thấy chú thích (title) lý do bị khóa */
@@ -245,27 +247,6 @@ a {
     .btn-outline-secondary:disabled {
         color: var(--muted);
         background-color: transparent;
-    }
-
-.btn-outline-info {
-    color: var(--info);
-    border-color: var(--info);
-}
-
-    .btn-outline-info:hover:not(:disabled),
-    .btn-outline-info:active:not(:disabled) {
-        color: var(--surface);
-        background-color: var(--info);
-        border-color: var(--info);
-    }
-
-    .btn-outline-info:disabled {
-        color: var(--info);
-        background-color: transparent;
-    }
-
-    .btn-link:hover:not(:disabled) {
-        color: var(--coffee-800);
     }
 
 /* Khung quản trị */
@@ -402,73 +383,70 @@ a {
         font-weight: 700;
     }
 
-/* Ô nhập liệu (ô tick / nút chọn giữ kiểu của trình duyệt hoặc .form-check-input của Bootstrap) */
-
-/* :where() giữ độ ưu tiên như "input" thường — các quy tắc riêng (ô tìm kiếm, ô mật khẩu…) vẫn đè được */
-input:where(:not([type="checkbox"]):not([type="radio"])),
-select,
-textarea {
-    min-width: 0;
-    min-height: 40px;
-    max-width: 100%;
-    padding: 9px 12px;
-    border: 1px solid var(--input-border);
-    border-radius: var(--r-sm);
-    background: var(--surface);
-    color: var(--ink-soft);
+/* Ô nhập: .form-control / .form-select / .form-check-input của Bootstrap — chỉ đổi màu viền (tương phản 3:1),
+   bỏ quầng xanh khi focus (viền đậm lên), ô tick đã chọn màu chữ đậm thay xanh Bootstrap */
+.form-control,
+.form-select {
+    border-color: var(--input-border);
+    color: var(--ink);
+    font-size: var(--fs-md);   /* cỡ chữ ô nhập bằng chữ trang (Bootstrap mặc định 16px) */
 }
 
-    /* Ô tick / nút chọn giữ vòng focus mặc định của trình duyệt (chỉ hiện khi dùng phím Tab) */
-    input:not([type="checkbox"]):not([type="radio"]):focus,
-    select:focus,
-    textarea:focus {
-        outline: none;
+    .form-control:focus,
+    .form-select:focus,
+    .form-check-input:focus {
         border-color: var(--input-focus);
+        box-shadow: none;
     }
 
-    textarea {
-        resize: vertical;
+    .form-control[readonly],
+    .form-control:disabled,
+    .form-select:disabled {
+        background-color: var(--surface-muted);
     }
 
-    input[readonly] {
-        background: var(--surface-muted);
-        color: var(--muted);
+.form-check-input {
+    border-color: var(--input-border);
+}
+
+    .form-check-input:checked {
+        background-color: var(--ink-soft);
+        border-color: var(--ink-soft);
     }
 
+    .form-check-input:focus-visible {
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
+    }
+
+textarea.form-control {
+    resize: vertical;
+}
+
+/* Thông báo: .alert-* của Bootstrap giữ nguyên màu, chỉ bỏ lề dưới (khoảng cách do bố cục trang lo) */
 .alert {
-    margin-bottom: 0;   /* Bootstrap .alert có sẵn lề dưới 1rem và viền */
-    border: 0;
-    padding: 12px 15px;
-    border-radius: var(--r-sm);
-    font-size: 13px;
-    line-height: 1.6;
+    margin-bottom: 0;
 }
 
-/* Ô thông báo: lớp .alert-* của Bootstrap, chỉ đổi màu theo biến của trang (giống cách đổi màu nút) */
-.alert-danger {
-    color: var(--danger);
-    background: var(--danger-bg);
+/* Chữ mờ của Bootstrap (.text-muted) theo màu chữ phụ của trang */
+.text-muted {
+    color: var(--muted) !important;
 }
 
-.alert-success {
-    color: var(--success);
-    background: var(--success-bg);
+/* Chữ đậm vừa: Bootstrap 5.1 chưa có .fw-semibold (có từ 5.2) */
+.fw-semibold {
+    font-weight: 600 !important;
 }
 
-.alert-warning {
-    color: var(--warning);
-    background: var(--warning-bg);
+/* Màu lỗi của Bootstrap (text-danger / invalid-feedback / is-invalid) theo màu đỏ của trang, cùng màu thông báo của EditForm */
+.text-danger,
+.invalid-feedback {
+    color: var(--danger) !important;
 }
 
-.muted,
-.form-note {
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.form-note {
-    margin: 24px 0;
+.form-control.is-invalid,
+.form-select.is-invalid {
+    border-color: var(--danger);
 }
 
 .validation-message {
@@ -476,8 +454,9 @@ textarea {
     font-size: 12px;
 }
 
-.invalid {
-    border-color: var(--danger);
+.invalid,
+.invalid:hover {
+    border-color: var(--danger) !important;
 }
 
 /* Dashboard: bộ lọc (dùng .filter-row / .date-preset / .custom-range chung với Đơn hàng, Kho) */
@@ -487,95 +466,12 @@ textarea {
     margin-left: auto;
 }
 
-/* Dashboard: thẻ thống kê */
-
-.stat-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: 14px;
-}
-
-.stat-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 18px;
-    min-height: 110px;
-    padding: 19px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-sm);
-    background: var(--surface);
-}
-
-.stat-card p {
-    margin: 0 0 8px;
-    font-size: 13px;
-    color: var(--ink-soft);
-    font-weight: 500;
-}
-
-.stat-card strong {
-    display: block;
-    font-size: 26px;
-    font-weight: 700;
-    color: var(--ink);
-}
-
-.stat-card small {
-    display: block;
-    margin-top: 8px;
-    color: var(--muted);
-    font-size: var(--fs-xs);
-}
-
-/* Dashboard: biểu đồ doanh thu (cột mảnh giữa mỗi ô, rê chuột / chạm / Tab → tô nền cả ô + thẻ số liệu) */
-
-/* Tiêu đề biểu đồ + khoảng ngày đang xem (chữ nhỏ, cùng hàng; màn hình hẹp tự xuống dòng) */
-.chart-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 4px 12px;
-    margin-bottom: 18px;
-}
-
-    .chart-head h2 {
-        margin: 0;
-    }
-
-.chart-range {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-    font-weight: 600;
-}
-
-/* Biểu đồ Radzen: chiều cao vùng vẽ, chữ trục theo chữ trang */
+/* Dashboard: thẻ số liệu là .card của Bootstrap; biểu đồ Radzen chỉ cần chiều cao vùng vẽ và chữ trục theo chữ trang */
 .revenue-chart {
     height: 280px;
     font-family: var(--font);
     font-size: var(--fs-xs);
 }
-
-/* Chú thích khi rê chuột lên cột (TooltipTemplate) */
-.chart-tip {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    font-size: var(--fs-xs);
-}
-
-    .chart-tip strong {
-        font-size: var(--fs-sm);
-    }
-
-.chart-note {
-    margin: 40px 0;
-    color: var(--muted);
-    font-size: var(--fs-sm);
-    text-align: center;
-}
-
-/* Thẻ số liệu khi rê chuột / chạm / Tab */
 
 /* Tab (Món / Danh mục / Topping, Nguyên liệu / Lịch sử kho): .nav-tabs của Bootstrap, chữ theo màu của trang */
 .filters-panel > .nav-tabs {
@@ -603,31 +499,16 @@ textarea {
     flex-wrap: wrap;
 }
 
+/* Ô tìm kiếm (input-group của Bootstrap) chiếm phần còn lại của hàng lọc; ô chọn rộng tối đa 210px */
 .search-field {
     position: relative;
-    display: flex;
-    align-items: center;
     flex: 1;
     min-width: 200px;
 }
 
-    .search-field .bi {
-        position: absolute;
-        left: 13px;
-        color: var(--muted);
-        pointer-events: none;
-    }
-
-    .search-field input {
-        width: 100%;
-        padding-left: 42px;
-        text-overflow: ellipsis;
-    }
-
-.filter-row select {
+.filter-row .form-select {
     flex: 0 1 210px;
-    height: 40px;
-    padding: 9px 12px;
+    width: auto;
 }
 
 .action-bar {
@@ -643,24 +524,10 @@ textarea {
     padding-bottom: 0;
 }
 
-.product-image,
-.image-placeholder {
-    width: 60px;
-    height: 60px;
-    border-radius: var(--r-sm);
+/* Ảnh món (cỡ đặt bằng width / height trên thẻ img): cắt vừa khung, không méo */
+.product-image {
     object-fit: cover;
 }
-
-.image-placeholder {
-    display: grid;
-    place-items: center;
-    background: var(--coffee-50);
-    color: var(--coffee-300);
-}
-
-    .image-placeholder .bi {
-        font-size: 24px;
-    }
 
 .form-grid {
     display: grid;
@@ -680,32 +547,10 @@ textarea {
     min-width: 0;
 }
 
-    /* Nhãn của ô nhập; ô tick Bootstrap (form-check-label, dòng list-group) giữ chữ thường */
-    .field label:not(.form-check-label):not(.list-group-item) {
+    .field .form-label {
+        margin-bottom: 0;
         font-weight: 600;
         font-size: var(--fs-sm);
-        color: var(--ink-soft);
-    }
-
-    .field input:where(:not([type="checkbox"]):not([type="radio"])),
-    .field select,
-    .field textarea {
-        width: 100%;
-        font-size: var(--fs-md);
-    }
-
-.image-preview {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-top: 5px;
-}
-
-    .image-preview img {
-        width: 65px;
-        height: 65px;
-        object-fit: cover;
-        border-radius: var(--r-sm);
     }
 
 .modal-footer {
@@ -738,7 +583,7 @@ textarea {
     border: 1px solid var(--line);
     border-radius: var(--r-md);
     background: var(--surface);
-    color: var(--coffee-600);
+    color: var(--muted);
     text-align: center;
 }
 
@@ -826,26 +671,11 @@ textarea {
     font-size: 14px;
 }
 
-.auth-card .field input {
+.auth-card .field input,
+.auth-card .input-group .btn {
     min-height: 48px;
     font-size: 14px;
 }
-
-.password-field {
-    position: relative;
-}
-
-    .password-field input {
-        padding-right: 58px;
-    }
-
-    .password-field button {
-        position: absolute;
-        right: 13px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: var(--coffee-600);
-    }
 
 .auth-submit {
     width: 100%;
@@ -866,13 +696,8 @@ textarea {
         font-size: 15px;
     }
 
-    .filter-row select {
+    .filter-row .form-select {
         flex: 1 1 150px;
-    }
-
-    .stat-card {
-        gap: 10px;
-        padding: 16px 12px;
     }
 
     .auth-main {
@@ -890,15 +715,6 @@ textarea {
 }
 
 @media (max-width: 900px) {
-    .stat-grid {
-        grid-template-columns: 1fr;
-    }
-
-    /* Thẻ xếp dọc: cao bằng nhau kể cả thẻ không có dòng phụ (Giá trị đơn trung bình) */
-    .stat-grid .stat-card {
-        min-height: 126px;
-    }
-
     .search-field {
         flex-basis: 100%;
     }
@@ -964,7 +780,7 @@ textarea {
         padding: 14px 12px;
     }
 
-    .filter-row select {
+    .filter-row .form-select {
         flex-basis: 100%;
     }
 
@@ -1038,20 +854,6 @@ textarea {
     flex-direction: column;
     gap: 8px;
     min-width: 0;
-}
-
-    .modal-body .field input:where(:not([type="checkbox"]):not([type="radio"])),
-    .modal-body .field select,
-    .modal-body .field textarea {
-        width: 100%;
-    }
-
-/* Các nút ở cuối form */
-.modal-body .modal-footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    margin-top: 26px;
 }
 
 @media (max-width: 650px) {
@@ -1130,11 +932,6 @@ textarea {
     color: var(--ink);
 }
 
-.text-danger {
-    color: var(--danger);
-    font-weight: 600;
-}
-
 .order-modal-builder {
     display: flex;
     flex-direction: column;
@@ -1145,11 +942,6 @@ textarea {
 /* ==========================================================
    TRẠNG THÁI TƯƠNG TÁC, CHỮ SỐ, KHẢ NĂNG TRUY CẬP
    ========================================================== */
-
-/* Chữ số đều độ rộng: tiền, mã đơn, số lượng dóng thẳng cột */
-.stat-card strong {
-    font-variant-numeric: tabular-nums;
-}
 
 h1,
 h2,
@@ -1163,28 +955,11 @@ h4 {
     opacity: 1;
 }
 
-::selection {
-    background: var(--coffee-200);
-    color: var(--ink);
-}
-
 /* Blazor tự focus tiêu đề trang sau khi chuyển trang (cho trình đọc màn hình) — không vẽ viền */
 [tabindex="-1"]:focus {
     outline: none;
 }
 
-    input:disabled,
-    select:disabled,
-    textarea:disabled {
-        background: var(--surface-muted);
-        color: var(--muted);
-        cursor: not-allowed;
-    }
-
-.invalid,
-.invalid:hover {
-    border-color: var(--danger) !important;
-}
 
 /* Khung chính — nút menu chỉ hiện trên màn hình nhỏ
    (trước đây .icon-button khai báo sau đè lên nên nút hiện cả trên máy tính) */
@@ -1200,7 +975,6 @@ h4 {
 
 /* Khung nội dung */
 .panel,
-.stat-card,
 .detail-panel {
     border-radius: var(--r-lg);
 }
@@ -1324,7 +1098,7 @@ input:-webkit-autofill:focus {
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: var(--coffee-700);
+    color: var(--ink-soft);
 }
 
     .user-chip > .bi {
@@ -1440,44 +1214,9 @@ html {
         }
 }
 
-/* Ô tích kèm chữ (trang Món) */
-.checkbox-line {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    font-size: var(--fs-sm);
-    color: var(--ink-soft);
-    cursor: pointer;
-}
-
-    .checkbox-line input {
-        width: 18px;
-        height: 18px;
-        min-height: 0;
-        accent-color: var(--coffee-600);
-    }
-
-/* ==========================================================
-   TRANG KHÔNG CÓ QUYỀN / KHÔNG TÌM THẤY
-   ========================================================== */
-
 /* =====================================================================
    THÀNH PHẦN TRONG FORM: nhóm ô chọn, giá theo size, công thức
    ===================================================================== */
-
-/* Chỉ cho trình đọc màn hình */
-.sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-}
 
 /* Nhóm ô chọn trong form (giá theo size, món áp dụng, topping) */
 /* Khoảng cách giữa lưới ô nhập và nhóm phía dưới (trước đây có dòng ghi chú chen giữa) */
@@ -1499,12 +1238,6 @@ fieldset.field {
         font-weight: 600;
         color: var(--ink-soft);
     }
-
-/* Danh sách chi tiết trong thông báo (cảnh báo kho, thiếu nguyên liệu) */
-.alert-list {
-    margin: 6px 0 0;
-    padding-left: 18px;
-}
 
 /* Thanh thao tác chia hai đầu (trang Đơn hàng) */
 .action-bar-split {
@@ -1531,89 +1264,10 @@ fieldset.field {
 }
 
 /* Hộp thoại tạo đơn tại quầy */
-.builder-title {
-    margin: 0;
-    color: var(--ink);
-    font-size: var(--fs-md);
-}
-
-.builder-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 6px;
-}
-
-.size-price-editor {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);   /* bảng công thức bên trong không kéo rộng hộp thoại */
-    gap: 6px;
-}
-
-.size-price-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(120px, 180px);
-    align-items: center;
-    gap: 10px;
-}
-
-@media (max-width: 480px) {
-    .size-price-row {
-        grid-template-columns: 1fr;
-        gap: 0;
-    }
-}
-
 /* Form món: mỗi size một phần (giá + công thức), các size cách nhau bằng đường kẻ mảnh */
 .size-block + .size-block {
     padding-top: 8px;
     border-top: 1px solid var(--line);
-}
-
-.size-recipe {
-    margin-top: 8px;
-}
-
-.size-recipe-title {
-    margin: 0;
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--ink-soft);
-}
-
-/* Dòng công thức dùng nguyên liệu đã ngừng sử dụng: báo ngay cạnh dòng */
-.recipe-row-invalid select {
-    border-color: var(--danger);
-}
-
-.recipe-row-error {
-    display: block;
-    margin-top: 2px;
-    font-size: var(--fs-xs);
-    color: var(--danger);
-}
-
-/* Hộp Công thức của món (chỉ xem): mỗi size một mục */
-.recipe-view + .recipe-view {
-    margin-top: 16px;
-}
-
-.recipe-view h3 {
-    margin: 0;
-    font-size: var(--fs-md);
-}
-
-/* Ô tick / ô chọn trong form: không bị quy tắc ".field input { width: 100% }" kéo giãn
-   (lỗi làm vỡ hàng giá theo size, danh sách topping và món áp dụng) */
-.field input[type="checkbox"]:not(.form-check-input),
-.field input[type="radio"]:not(.form-check-input),
-.modal-body .field input[type="checkbox"]:not(.form-check-input),
-.modal-body .field input[type="radio"]:not(.form-check-input) {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    min-height: 0;
-    margin: 0;
-    padding: 0;
 }
 
 /* =========================================================
@@ -1643,56 +1297,8 @@ fieldset.field {
     border-top: 1px solid var(--line);
 }
 
-.new-order-text {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.new-order-actions {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-left: auto;
-}
-
-/* ---- Bảng ---- */
-.orders-page .num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-/* ---- Khung chi tiết: chia phần bằng đường kẻ, không lồng thẻ ---- */
-.order-facts {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 8px 16px;
-    margin: 0 0 4px;
-}
-
-    .order-facts dt {
-        color: var(--muted);
-        font-size: var(--fs-xs);
-    }
-
-    .order-facts dd {
-        margin: 0;
-        color: var(--ink);
-        font-size: var(--fs-sm);
-        font-weight: 600;
-    }
-
-/* Câu hỏi lại trước khi ghi thu tiền */
-.pay-confirm-question {
-    margin: 0 0 4px;
-    font-size: var(--fs-lg);
-    line-height: 1.5;
-}
-
 /* Khung chi tiết đơn: các phần (phiếu order, số nhận món + phục vụ, thu tiền, in) cách nhau bằng một đường kẻ mảnh,
    không khung, không nền riêng */
-.order-ticket,
 .detail-section {
     display: flex;
     flex-direction: column;
@@ -1700,87 +1306,6 @@ fieldset.field {
     margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
-}
-
-.order-ticket {
-    gap: 0;
-}
-
-.detail-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
-}
-
-    .detail-row h4 {
-        margin: 0;
-        font-size: var(--fs-md);
-    }
-
-    .detail-row strong {
-        font-size: var(--fs-lg);
-        font-variant-numeric: tabular-nums;
-    }
-
-    .order-ticket h4 {
-        margin: 0 0 6px;
-        color: var(--ink);
-        font-size: var(--fs-md);
-    }
-
-.ticket-lines {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-    .ticket-lines li {
-        padding: 8px 0;
-        border-bottom: 1px dashed var(--line);
-    }
-
-.ticket-row {
-    display: grid;
-    grid-template-columns: 34px 1fr auto;
-    gap: 8px;
-    align-items: baseline;
-}
-
-.ticket-qty {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-}
-
-.ticket-name {
-    color: var(--ink);
-    font-weight: 600;
-}
-
-.ticket-sub {
-    font-size: var(--fs-sm);
-}
-
-    .ticket-sub .ticket-name {
-        color: var(--ink-soft);
-        font-weight: 400;
-    }
-
-.ticket-note {
-    margin: 2px 0 0 42px;
-    color: var(--muted);
-    font-size: var(--fs-sm);
-    font-style: italic;
-    overflow-wrap: anywhere; /* ghi chú gõ liền không dấu cách (≤ 255 ký tự) không làm tràn ngang khung chi tiết */
-}
-
-.ticket-total {
-    display: flex;
-    justify-content: space-between;
-    padding-top: 10px;
-    color: var(--ink);
-    font-size: var(--fs-lg);
-    font-weight: 800;
 }
 
 /* =====================================================================
@@ -1810,39 +1335,6 @@ fieldset.field {
         }
 }
 
-/* Thông báo đơn mới: nền CAM — màu báo "đơn mới" quen thuộc trên các app bán hàng / giao đồ ăn.
-   Không trùng nghĩa trạng thái nào (vàng = chờ, xanh dương = chuẩn bị, xanh lá = xong, đỏ = hủy).
-   Nằm trong trang, ngay dưới tiêu đề "Đơn hàng", trên mục lọc (chủ quán chọn 25/11/2026: dễ thấy nhất, chấp nhận
-   đẩy phần dưới xuống khi hiện). */
-.alert.new-order-alert {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 0 0 14px;
-    font-size: var(--fs-md);
-}
-
-/* Màn cảm ứng: nút Xem / × đủ 44px */
-@media (pointer: coarse) {
-    .alert.new-order-alert .btn {
-        min-height: 44px;
-        min-width: 44px;
-    }
-}
-
-/* Điện thoại: chữ gọn "Đơn mới #12, 25.000 đ", khoảng cách nhỏ hơn để chữ + Xem / × vừa một hàng */
-@media (max-width: 480px) {
-    .new-order-extra {
-        display: none;
-    }
-
-    .alert.new-order-alert {
-        gap: 6px;
-        padding: 10px 10px 10px 12px;
-    }
-}
-
 /* Lý do nút Sửa đơn / Hủy đơn đang khóa: dòng chữ nhỏ ngay dưới nhóm nút */
 .orders-toolbar .action-reason {
     margin: 8px 0 0;
@@ -1850,7 +1342,7 @@ fieldset.field {
 }
 
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
-.action-result .alert {
+.action-result > * {
     margin: 12px 0 0;
 }
 
@@ -1859,7 +1351,7 @@ fieldset.field {
     display: none;
 }
 
-    .action-result-detail .alert {
+    .action-result-detail > * {
         margin: 0 0 12px;
     }
 
@@ -1873,93 +1365,27 @@ fieldset.field {
     }
 }
 
-/* =====================================================================
-   ĐƠN HÀNG — số tiền dưới nhãn thanh toán (điện thoại)
-   ===================================================================== */
-
 /* =========================================================================
    BỘ LỌC DÙNG CHUNG — tìm kiếm, lọc thời gian, nút Làm mới
    ========================================================================= */
 
 /* (Màu đơn mới: xem khối "Thông báo đơn mới" phía trên — chỉ khai báo một chỗ) */
 
-/* Gợi ý "chỉ nhập số": dòng chữ nhỏ như form-text, đặt dưới ô tìm kiếm, không đẩy bố cục */
+/* Gợi ý "chỉ nhập số" (form-text của Bootstrap): nằm ngay dưới ô tìm kiếm, không đẩy bố cục */
 .search-hint {
     position: absolute;
-    top: calc(100% + 2px);
+    top: 100%;
     left: 0;
-    z-index: 5;
-    padding: 0 2px;
-    background: var(--surface);
-    color: var(--muted);
-    font-size: var(--fs-xs);
+    margin-top: 2px;
     white-space: nowrap;
     pointer-events: none;
 }
 
-/* Nút Làm mới (biểu tượng) thay cho chữ "Xóa lọc" */
-.refresh-button {
-    position: relative;
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-    flex: 0 0 auto;
-}
-
-    .refresh-button.is-loading .bi {
-        display: inline-block;
-        animation: refresh-spin 0.8s linear infinite;
-    }
-
-    /* Chấm báo đang có bộ lọc → bấm sẽ bỏ lọc */
-    .refresh-button .filter-dot {
-        position: absolute;
-        top: 6px;
-        right: 6px;
-        width: 8px;
-        height: 8px;
-        border-radius: var(--r-pill);
-        background: var(--coffee-600);
-        box-shadow: 0 0 0 2px var(--surface);
-    }
-
-@keyframes refresh-spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .refresh-button.is-loading .bi {
-        animation: none;
-    }
-}
-
-/* Dòng tóm tắt khoảng thời gian đang lọc */
-.active-range {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 10px 0 0;
-    color: var(--ink-soft);
-    font-size: var(--fs-sm);
-    font-weight: 600;
-}
-
-@media (max-width: 1000px) {
-    .refresh-button {
-        width: 44px;
-        height: 44px;
-    }
-}
-
-/* Nút Làm mới giữ hình vuông kể cả trên màn hình hẹp (ghi đè ".filter-row > .btn { flex: 1 }") */
+/* Nút Làm mới: giữ kích thước nút, ở cuối hàng bộ lọc trên màn hình rộng (trong markup nó đứng cạnh nút "Bộ lọc") */
 .filter-row > .btn.refresh-button {
     flex: 0 0 auto;
 }
 
-/* Màn hình rộng: nút Làm mới ở cuối hàng bộ lọc (trong markup nó đứng cạnh nút "Bộ lọc") */
 @media (min-width: 1001px) {
     .filter-row > .btn.refresh-button {
         order: 5;
@@ -1972,85 +1398,17 @@ fieldset.field {
         flex: 1 1 auto;
     }
 
-    .filter-row select.date-preset {
+    .filter-row .form-select.date-preset {
         flex-basis: 100%;
     }
 }
 
-/* Không ngắt dòng giữa số tiền và "đ" */
-.nowrap {
-    white-space: nowrap;
-}
-
-/* =========================================================================
-   CHỌN KHOẢNG NGÀY (Từ ngày / Đến ngày + Áp dụng): dòng riêng dưới bộ lọc, nhãn rõ ràng
-   ========================================================================= */
-.custom-range {
+/* Chọn khoảng ngày (form .row của Bootstrap): một dòng riêng dưới các ô lọc */
+.filter-row .custom-range,
+.filter-extra .custom-range {
     flex-basis: 100%;
     order: 10;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 10px 12px;
-    padding: 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md);
-}
-
-.range-field {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    color: var(--ink-soft);
-}
-
-    .range-field input {
-        height: 40px;
-        min-width: 150px;
-    }
-
-    .range-field input[aria-invalid="true"] {
-        border-color: var(--danger);
-    }
-
-.custom-range .btn {
-    height: 40px;
-}
-
-.range-help {
-    flex-basis: 100%;
     margin: 0;
-    color: var(--muted);
-    font-size: var(--fs-xs);
-}
-
-    .range-help.is-error {
-        color: var(--danger);
-        font-weight: 600;
-    }
-
-@media (max-width: 1000px) {
-    .custom-range .btn,
-    .range-field input {
-        min-height: 44px;
-    }
-}
-
-@media (max-width: 650px) {
-    .range-field {
-        flex: 1 1 140px;
-    }
-
-        .range-field input {
-            min-width: 0;
-            width: 100%;
-        }
-
-    .custom-range .btn {
-        flex: 1 1 100%;
-    }
 }
 
 /* =========================================================================
@@ -2062,48 +1420,9 @@ fieldset.field {
     display: none;
 }
 
-/* Cảnh báo cần nhập thêm: tên từng nguyên liệu hết / sắp hết + nút "Lọc danh sách" */
-.alert.restock-alert {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 6px 12px;
-}
-
-    .restock-text {
-        flex: 1 1 260px;
-        min-width: 0;
-    }
-
-        .restock-text p {
-            margin: 2px 0 0;
-        }
-
-    .restock-label {
-        margin-right: 4px;   /* Blazor bỏ khoảng trắng sau </span> → "Sắp hết:Bánh…" */
-        font-weight: 600;
-    }
-    /* "Bánh tiramisu còn 3 miếng" không bị tách số với đơn vị; chỉ xuống dòng sau dấu phẩy */
-    .restock-item {
-        white-space: nowrap;
-    }
-
-    /* Nút "Lọc danh sách": vùng bấm đủ lớn (chạm ngón tay ≥ 44px trên màn hình hẹp) */
-    .restock-alert .restock-filter {
-        min-height: 36px;
-        padding: 0 4px;
-    }
-
 /* Danh sách nhận focus bằng code sau khi lọc nhanh: không viền khi focus do chuột */
 .list-panel:focus:not(:focus-visible) {
     outline: none;
-}
-
-@media (max-width: 1000px) {
-    .restock-alert .restock-filter {
-        min-height: 44px;
-    }
 }
 
 @media (max-width: 1000px) {
@@ -2115,7 +1434,7 @@ fieldset.field {
         height: 0;
     }
 
-    .filter-row select.filter-half {
+    .filter-row .form-select.filter-half {
         flex: 1 1 0;
         min-width: 0;
     }
@@ -2123,7 +1442,7 @@ fieldset.field {
 
 @media (max-width: 650px) {
 
-    .filter-row select.filter-half {
+    .filter-row .form-select.filter-half {
         flex-basis: 100%;
     }
 }
@@ -2148,18 +1467,19 @@ fieldset.field {
 
 /* Điện thoại: thanh Thêm · Sửa · Xóa (+ nút riêng) xếp lưới 2 cột đều nhau ở mọi trang quản lý */
 @media (max-width: 480px) {
-    /* minmax(0, 1fr): 2 cột luôn bằng nhau dù chữ nút dài ("Thêm nguyên liệu") — chữ dài thì xuống dòng trong nút */
+    /* Nút Thêm chiếm cả hàng đầu, các nút còn lại chia đều 2 cột; chữ nút không xuống dòng */
     .action-bar.crud-actions {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        align-items: stretch;   /* nút cùng hàng cao bằng nhau khi một nút xuống 2 dòng */
     }
 
         .action-bar.crud-actions .btn {
             width: 100%;
             min-width: 0;
-            height: auto;
-            white-space: normal;
+        }
+
+        .action-bar.crud-actions .btn-primary {
+            grid-column: 1 / -1;
         }
 }
 
@@ -2174,8 +1494,7 @@ fieldset.field {
     position: sticky;
     top: 0;
     z-index: 3;
-    background: var(--surface-muted);
-    font-size: var(--fs-xs);
+    background: var(--surface);
 }
 
 /* Điện thoại: chỉ một thanh cuộn (của hộp thoại) để thấy được nút Lưu */
@@ -2199,32 +1518,6 @@ fieldset.field {
         margin-top: 3px;
     }
 
-/* Đơn hàng: nhắc đơn treo (chưa thu tiền từ trước hôm nay) */
-.alert.stale-orders-alert {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
-    margin-bottom: 12px;
-}
-
-    .alert.stale-orders-alert > span {
-        flex: 1 1 260px;
-        min-width: 0;
-    }
-
-@media (max-width: 1000px) {
-    .alert.stale-orders-alert .btn {
-        min-height: 44px;
-    }
-}
-
-/* Sửa đơn: ghi chú tổng chính thức do hệ thống tính lại */
-.draft-price-note {
-    margin-top: 6px;
-}
-
 /* =========================================================================
    NHẬN ĐƠN TRỰC TIẾP (trang Đơn hàng): trạng thái kênh, nút âm báo, thông báo nổi đơn mới
    ========================================================================= */
@@ -2235,32 +1528,8 @@ fieldset.field {
     margin-left: auto;
 }
 
-.live-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--fs-sm);
-    color: var(--muted);
-    white-space: nowrap;
-}
-
-.live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--r-pill);
-    background: var(--warning);
-}
-
-.live-status.is-live .live-dot {
-    background: var(--success);
-}
-
-.live-status.is-offline {
-    color: var(--warning);
-}
-
 /* Thông báo nổi đơn mới: giữa thanh tiêu đề trang (vùng trống giữa tên trang và tài khoản) — không che nút thu tiền,
-   phân trang ở đáy hay nút Xem / × của thông báo đầu trang. Cùng màu cam "đơn mới"; nằm dưới hộp thoại.
+   phân trang ở đáy hay nút Xem / × của thông báo đầu trang (toast của Bootstrap); nằm dưới hộp thoại.
    Không bắt chuột (chỉ để nhìn) — thao tác với đơn qua thông báo đầu trang. */
 .order-toast {
     position: fixed;
@@ -2281,11 +1550,3 @@ fieldset.field {
     }
 }
 
-/* Nút bật / tắt âm báo đơn mới: nút chỉ có icon, nền xám khi đang tắt tiếng */
-.sound-toggle {
-    min-width: 40px;
-}
-
-    .sound-toggle[aria-pressed="true"] {
-        background: var(--surface-muted);
-    }
