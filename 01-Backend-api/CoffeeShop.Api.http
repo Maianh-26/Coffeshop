@@ -449,6 +449,19 @@ Content-Type: application/json
   ]
 }
 
+### 8.15b Món của dòng cũ vừa tạm hết (PATCH mon/{id}/con-hang false): giữ nguyên dòng đó (cùng size, cùng topping,
+###       số lượng không tăng; ghi chú đổi được) và thêm món khác → 200. Tăng số lượng / đổi topping dòng đó → 422 MON_HET_HANG.
+PUT {{host}}/don-hang/9
+Authorization: Bearer {{tokenNV}}
+Content-Type: application/json
+
+{
+  "chiTiet": [
+    { "maChiTietMon": 3, "soLuong": 2, "ghiChu": "Nhiều đá", "toppings": [3] },
+    { "maChiTietMon": 1, "soLuong": 1 }
+  ]
+}
+
 ### 8.16 Sửa đơn đã thanh toán → 409 CONFLICT
 PUT {{host}}/don-hang/1
 Authorization: Bearer {{tokenNV}}

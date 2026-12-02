@@ -632,7 +632,11 @@ paths:
       description: |
         Body **giống hệt** `POST /don-hang`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
         - Chỉ khi đơn `PENDING` và `trangThaiPhucVu = WAITING` (chưa bắt đầu pha — đơn đã pha đã bị trừ kho theo món cũ), ngược lại **409**.
-        - Kiểm tra món / size / topping / tồn kho **giống lúc đặt món**, cùng mã lỗi (404, 422).
+        - Kiểm tra món / size / topping / tồn kho **giống lúc đặt món**, cùng mã lỗi (404, 422) — **chỉ cho phần mới**: dòng thêm mới
+          hoặc phần số lượng tăng thêm. Phần đơn đã có sẵn (cùng `maChiTietMon`, cùng bộ topping, số lượng không vượt số cũ) không bị
+          kiểm lại, nên món cũ vừa tạm hết / ngừng bán / thiếu nguyên liệu không chặn việc sửa các dòng khác (tồn kho vẫn kiểm đủ lúc bắt đầu pha).
+          Tồn kho lúc sửa chỉ so với nhu cầu của **phần thêm** (vd đơn 2 ly, kho vừa đủ 2 ly, sửa lên 3 ly vẫn lưu được — thiếu
+          thì báo `HET_NGUYEN_LIEU` lúc bắt đầu pha).
         - Giá khuyến mãi áp theo **giờ tạo đơn** (`thoiGianTao`), không theo giờ sửa.
         - Không trừ kho (kho trừ lúc bắt đầu pha). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
         - Sửa và bắt đầu pha cùng lúc: bắt đầu pha chờ sửa xong rồi trừ kho theo món mới.

@@ -57,8 +57,12 @@ public class DonHangService(AppDbContext db)
     ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn),
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon → 422 HET_NGUYEN_LIEU,
     ///  - snapshot tên món + size, tên & giá topping.
+    /// Sửa món (<paramref name="daCo"/> khác null, chủ quán D4): phần số lượng đơn đã có sẵn (cùng món - size, cùng bộ topping)
+    /// KHÔNG kiểm lại còn bán / tồn kho — món cũ vừa tạm hết không chặn cả lần sửa; chỉ dòng mới hoặc phần tăng thêm mới kiểm.
+    /// Kho vẫn được kiểm đủ lúc bắt đầu pha (sp_BatDauPhaVaTruKho).
     /// </summary>
-    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia)
+    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia,
+        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null)
     {
         var maCtms = req.ChiTiet.Select(c => c.MaChiTietMon!.Value).Distinct().ToList();
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
@@ -85,15 +89,28 @@ public class DonHangService(AppDbContext db)
             if (!ctms.TryGetValue(dong.MaChiTietMon!.Value, out var ctm))
                 throw ApiException.NotFound($"Chi tiết món #{dong.MaChiTietMon}");
             var mon = ctm.Mon!;
-            if (mon.NgungBan) throw ApiException.Unprocessable("MON_NGUNG_BAN", $"Món \"{mon.TenMon}\" đã ngừng kinh doanh");
-            if (!mon.ConHang) throw ApiException.Unprocessable("MON_HET_HANG", $"Món \"{mon.TenMon}\" tạm hết hàng");
-            if (!ctm.DangApDung) throw ApiException.Unprocessable("SIZE_KHONG_AP_DUNG", $"Size {ctm.MaKichThuoc} của \"{mon.TenMon}\" không còn bán");
-
             var dsTopping = dong.Toppings ?? new();
             if (dsTopping.Distinct().Count() != dsTopping.Count)
                 throw ApiException.BadRequest("Mỗi topping chỉ được chọn tối đa 1 phần/ly");
 
             var soLuong = dong.SoLuong!.Value;
+            // Sửa món: lấy phần đơn đã có sẵn trước (trừ dần nếu nhiều dòng cùng khóa); phần còn lại là phần thêm mới
+            var giuLai = 0;
+            var khoa = (ctm.MaChiTietMon, KhoaTopping(dsTopping));
+            if (daCo is not null && daCo.TryGetValue(khoa, out var conLai) && conLai > 0)
+            {
+                giuLai = Math.Min(conLai, soLuong);
+                daCo[khoa] = conLai - giuLai;
+            }
+            var themMoi = soLuong - giuLai;
+
+            if (themMoi > 0)
+            {
+                if (mon.NgungBan) throw ApiException.Unprocessable("MON_NGUNG_BAN", $"Món \"{mon.TenMon}\" đã ngừng kinh doanh");
+                if (!mon.ConHang) throw ApiException.Unprocessable("MON_HET_HANG", $"Món \"{mon.TenMon}\" tạm hết hàng");
+                if (!ctm.DangApDung) throw ApiException.Unprocessable("SIZE_KHONG_AP_DUNG", $"Size {ctm.MaKichThuoc} của \"{mon.TenMon}\" không còn bán");
+            }
+
             var chiTiet = new ChiTietDonHang
             {
                 MaChiTietMon = ctm.MaChiTietMon,
@@ -102,14 +119,15 @@ public class DonHangService(AppDbContext db)
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
-            Cong(ctm.CongThucs, soLuong);
+            Cong(ctm.CongThucs, themMoi);
 
             foreach (var maTp in dsTopping)
             {
                 if (!toppings.TryGetValue(maTp, out var tp)) throw ApiException.NotFound($"Topping #{maTp}");
-                if (tp.NgungBan || !tp.ConHang) throw ApiException.Unprocessable("TOPPING_HET_HANG", $"Topping \"{tp.TenTopping}\" hiện không phục vụ");
+                if (themMoi > 0 && (tp.NgungBan || !tp.ConHang))
+                    throw ApiException.Unprocessable("TOPPING_HET_HANG", $"Topping \"{tp.TenTopping}\" hiện không phục vụ");
                 chiTiet.Toppings.Add(new ChiTietDonHangTopping { MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping, DonGiaTopping = tp.GiaThem });
-                Cong(tp.CongThucs, soLuong);
+                Cong(tp.CongThucs, themMoi);
             }
             chiTiets.Add(chiTiet);
         }
@@ -119,6 +137,9 @@ public class DonHangService(AppDbContext db)
         if (thieu.Count > 0) throw HetNguyenLieu(thieu);
         return chiTiets;
     }
+
+    /// <summary>Khóa bộ topping của một dòng (không phụ thuộc thứ tự chọn), vd "1,3".</summary>
+    private static string KhoaTopping(IEnumerable<int> maToppings) => string.Join(",", maToppings.Order());
 
     /// <summary>422 HET_NGUYEN_LIEU, <c>details</c> = từng nguyên liệu thiếu (cùng dạng khi đặt món và khi bắt đầu pha).</summary>
     private static ApiException HetNguyenLieu(object thieu) =>
@@ -160,7 +181,8 @@ public class DonHangService(AppDbContext db)
 
     /// <summary>
     /// PUT /don-hang/{id}: thay TOÀN BỘ món của đơn PENDING chưa SERVED, tính lại TongTien.
-    /// Kiểm tra giống đặt món; giá khuyến mãi theo giờ tạo đơn; không trừ kho;
+    /// Kiểm tra giống đặt món nhưng chỉ cho phần mới / tăng thêm (phần đã có trong đơn không kiểm lại — D4);
+    /// giá khuyến mãi theo giờ tạo đơn; không trừ kho;
     /// giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
     /// </summary>
     public async Task<DonHang> SuaMon(int id, DatMonRequest req)
@@ -170,8 +192,13 @@ public class DonHangService(AppDbContext db)
         if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw ApiException.Conflict(KhongSuaDuoc);
 
+        // Số lượng đơn đang có theo (món - size, bộ topping): phần này không kiểm lại còn bán / tồn kho (D4)
+        var daCo = don.ChiTiets
+            .GroupBy(c => (c.MaChiTietMon, KhoaTopping(c.Toppings.Select(t => t.MaTopping))))
+            .ToDictionary(g => g.Key, g => g.Sum(c => c.SoLuong));
+
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
-        var chiTiets = await DungChiTiet(req, don.ThoiGianTao);
+        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo);
         var tongTien = TinhTongTien(chiTiets);
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();
