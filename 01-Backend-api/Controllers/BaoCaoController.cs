@@ -117,12 +117,16 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
                 .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList());
     }
 
-    /// <summary>GET /bao-cao/mon-ban-chay — gom theo món (mọi size), đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền)</summary>
+    /// <summary>
+    /// GET /bao-cao/mon-ban-chay — gom theo món (mọi size), đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền).
+    /// Món / topping bán chạy lập plan riêng mỗi lần (RecompileInterceptor): plan lập cho 1 ngày dùng lại cho 1 năm thì API món
+    /// 1 năm 1,0–1,5 → 3–4,4 s; plan 1 năm dùng lại cho 1 ngày thì 1 ngày 0,4 → 0,9–1,1 s (DB thử 1 triệu đơn, 02/12/2026).
+    /// </summary>
     [HttpGet("mon-ban-chay")]
     public async Task<List<MonBanChayDto>> MonBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
         var don = DaThuTrongKhoang(r).Select(d => d.MaDonHang);
-        var mon = await (from ct in db.ChiTietDonHangs
+        var mon = await (from ct in db.ChiTietDonHangs.TagWith(RecompileInterceptor.Tag)
                          join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
                          join m in db.Mons on cm.MaTenMon equals m.MaTenMon
                          where don.Contains(ct.MaDonHang)
@@ -130,7 +134,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
                          select new { g.Key.MaTenMon, g.Key.TenMon, SoLuong = g.Sum(x => x.SoLuong), DoanhThu = g.Sum(x => x.DonGiaBan * x.SoLuong) })
                         .ToListAsync();
         // Tiền topping gom theo món: truy vấn riêng (SQL Server không cho SUM trên biểu thức chứa subquery)
-        var topping = await (from t in db.ChiTietDonHangToppings
+        var topping = await (from t in db.ChiTietDonHangToppings.TagWith(RecompileInterceptor.Tag)
                              join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
                              join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
                              where don.Contains(ct.MaDonHang)
@@ -149,12 +153,13 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     /// <summary>
     /// GET /bao-cao/topping-ban-chay — đơn đã thu theo giờ thu tiền (kể cả đơn sau đó hoàn tiền). SoLuong = tổng số ly có gọi topping,
     /// DoanhThu = Σ DonGiaTopping × số ly. Gom theo mã topping, tên lấy tên hiện tại (đổi tên không tách dòng).
+    /// Lập plan riêng mỗi lần như <see cref="MonBanChay"/>.
     /// </summary>
     [HttpGet("topping-ban-chay")]
     public async Task<List<ToppingBanChayDto>> ToppingBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
         var don = DaThuTrongKhoang(r).Select(d => d.MaDonHang);
-        var rows = await (from t in db.ChiTietDonHangToppings
+        var rows = await (from t in db.ChiTietDonHangToppings.TagWith(RecompileInterceptor.Tag)
                           join ct in db.ChiTietDonHangs on t.MaChiTietDon equals ct.MaChiTietDon
                           join tp in db.Toppings on t.MaTopping equals tp.MaTopping
                           where don.Contains(ct.MaDonHang)
