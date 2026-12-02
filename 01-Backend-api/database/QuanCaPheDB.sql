@@ -143,7 +143,8 @@ CREATE NONCLUSTERED INDEX IX_DonHang_TrangThaiPhucVu ON DonHang (TrangThaiPhucVu
 CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianThanhToan ON DonHang (ThoiGianThanhToan)
     INCLUDE (TrangThaiThanhToan, PhuongThucThanhToan, TongTien) WHERE ThoiGianThanhToan IS NOT NULL;
 -- Hiệu năng danh sách đơn (xem database/ToiUuHieuNang_20261123.sql)
-CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC);
+CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC)
+    INCLUDE (TrangThaiThanhToan);                                   -- báo cáo đếm đơn theo giờ tạo + trạng thái (ToiUuDuLieuLon_20261201.sql)
 CREATE NONCLUSTERED INDEX IX_DonHang_TongTien ON DonHang (TongTien, MaDonHang);                 -- sapXep=-tongTien (đọc ngược)
 CREATE NONCLUSTERED INDEX IX_DonHang_TongTien_MaGiam ON DonHang (TongTien, MaDonHang DESC);     -- sapXep=tongTien
 CREATE NONCLUSTERED INDEX IX_DonHang_TrangThai_ThoiGianTao ON DonHang (TrangThaiThanhToan, ThoiGianTao DESC, MaDonHang DESC);

@@ -22,10 +22,13 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
 {
     // Mỗi số liệu lọc theo mốc thời gian riêng (hợp đồng C1): tuNgay so sánh >=, denNgay so sánh <=.
 
-    /// <summary>Đơn TẠO trong khoảng — cho tongSoDon, soDonChoThanhToan, soDonHuy.</summary>
+    /// <summary>
+    /// Đơn TẠO trong khoảng — cho tongSoDon, soDonChoThanhToan, soDonHuy. Lập plan riêng mỗi lần (RecompileInterceptor):
+    /// plan lập cho "Hôm nay" dùng lại cho 1 năm đếm 761 ms thay vì 172 ms.
+    /// </summary>
     private IQueryable<DonHang> TaoTrongKhoang(KhoangThoiGian r)
     {
-        var q = db.DonHangs.AsNoTracking();
+        var q = db.DonHangs.TagWith(RecompileInterceptor.Tag).AsNoTracking();
         if (r.TuNgay is { } tu) q = q.Where(d => d.ThoiGianTao >= tu);
         if (r.DenNgay is { } den) q = q.Where(d => d.ThoiGianTao <= den);
         return q;

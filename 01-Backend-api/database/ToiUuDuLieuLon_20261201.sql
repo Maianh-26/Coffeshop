@@ -60,6 +60,19 @@ ELSE IF EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.objec
         WITH (DROP_EXISTING = ON);
 GO
 
+-- ---------------------------------------------------------------------------- Q-11 — đếm đơn theo giờ tạo (báo cáo doanh thu)
+-- Báo cáo đếm đơn tạo / chờ thu / hủy theo ThoiGianTao + TrangThaiThanhToan. Index giờ tạo (ToiUuHieuNang_20261123.sql) thiếu cột
+-- trạng thái → SQL quét cả IX_DonHang_TrangThai_ThoiGianTao kể cả khi xem "Hôm nay" (~150–190 ms). Thêm INCLUDE: 1 / 7 / 30 ngày
+-- còn 8 / 15 / 48 ms, 1 năm 172 ms (cùng OPTION (RECOMPILE) ở BaoCaoController). Index lớn thêm ~8 MB / 1 triệu đơn.
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_DonHang_ThoiGianTao' AND object_id = OBJECT_ID('DonHang'))
+    CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC) INCLUDE (TrangThaiThanhToan);
+ELSE IF NOT EXISTS (SELECT 1 FROM sys.index_columns ic JOIN sys.indexes i ON i.object_id = ic.object_id AND i.index_id = ic.index_id
+                    WHERE i.name = 'IX_DonHang_ThoiGianTao' AND i.object_id = OBJECT_ID('DonHang') AND ic.is_included_column = 1
+                      AND COL_NAME(ic.object_id, ic.column_id) = 'TrangThaiThanhToan')
+    CREATE NONCLUSTERED INDEX IX_DonHang_ThoiGianTao ON DonHang (ThoiGianTao DESC, MaDonHang DESC) INCLUDE (TrangThaiThanhToan)
+        WITH (DROP_EXISTING = ON);
+GO
+
 -- ---------------------------------------------------------------------------- T3.1 — indexed view cho báo cáo doanh thu
 -- Báo cáo khoảng dài cộng lại cả triệu đơn mỗi lần mở. View giữ sẵn số đơn + tiền đã thu theo NGÀY, GIỜ THU TIỀN và hình thức
 -- (luật Q7: tính theo giờ thu, gồm cả đơn sau đó hoàn tiền; tiền hoàn vẫn đọc từ DonHang theo GioHoanTien). SQL Server tự cập nhật
