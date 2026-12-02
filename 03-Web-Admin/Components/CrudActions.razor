@@ -22,12 +22,19 @@
             class="btn btn-outline-danger"
             disabled="@(!HasSelection || DeleteBlockedReason is not null)"
             title="@(!HasSelection ? $"Chọn một {ItemName} trong bảng để xóa" : DeleteBlockedReason)"
+            aria-describedby="@(DeleteBlocked ? reasonId : null)"
             @onclick="OnDelete">
         <i class="bi bi-trash" aria-hidden="true"></i>
         Xóa
     </button>
 
     @ChildContent
+
+    @* Lý do nút Xóa đang khóa — chữ nhìn thấy được (title không đọc được trên điện thoại / tablet), như trang Đơn hàng *@
+    @if (DeleteBlocked)
+    {
+        <p id="@reasonId" class="crud-reason text-muted small mb-0">Không xóa được: @DeleteBlockedReason</p>
+    }
 
 </section>
 
@@ -48,4 +55,8 @@
     [Parameter] public EventCallback OnDelete { get; set; }
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly string reasonId = "delete-reason-" + Guid.NewGuid().ToString("N");
+
+    private bool DeleteBlocked => HasSelection && DeleteBlockedReason is not null;
 }

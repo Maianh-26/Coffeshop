@@ -1341,6 +1341,13 @@ fieldset.field {
     font-size: var(--fs-sm);
 }
 
+/* Lý do khóa nút Xóa (CrudActions): máy tính = cùng hàng với các nút (bảng không bị đẩy xuống khi chọn dòng);
+   điện thoại (lưới 2 cột) = hàng riêng dưới các nút */
+.crud-actions .crud-reason {
+    align-self: center;
+    grid-column: 1 / -1;
+}
+
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
 .action-result > * {
     margin: 12px 0 0;
