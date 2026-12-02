@@ -488,22 +488,19 @@ public partial class Orders : IAsyncDisposable
     }
 
     /// <summary>
-    /// Bấm tiêu đề cột: cột mới → thấp đến cao; bấm lại cùng cột → đổi chiều (cao đến thấp ↔ thấp đến cao).
-    /// Nút Làm mới đưa về thứ tự mặc định (mới nhất trước).
+    /// Bảng báo đổi trang hoặc bấm tiêu đề cột (RadzenDataGrid: bấm lần 1 thấp → cao, lần 2 cao → thấp, lần 3 bỏ sắp xếp).
+    /// Đổi cột / chiều sắp xếp → về trang 1. Yêu cầu trùng trạng thái đang xem (bảng tự báo sau khi trang đổi trang) → bỏ qua.
     /// </summary>
-    private async Task ToggleSort(string key)
+    private async Task OnTableRequest(OrderPageRequest request)
     {
-        if (filters.SortKey == key)
-        {
-            filters.SortDesc = !filters.SortDesc;
-        }
-        else
-        {
-            filters.SortKey = key;
-            filters.SortDesc = false;
-        }
+        bool sortChanged = request.SortKey != filters.SortKey
+                           || (request.SortKey != OrderSortKeys.None && request.SortDesc != filters.SortDesc);
+        int next = sortChanged ? 1 : Math.Clamp(request.Page, 1, totalPages);
+        if (!sortChanged && next == page) return;
 
-        page = 1;
+        filters.SortKey = request.SortKey;
+        filters.SortDesc = request.SortKey != OrderSortKeys.None && request.SortDesc;
+        page = next;
         await LoadOrders();
     }
 
@@ -528,15 +525,6 @@ public partial class Orders : IAsyncDisposable
         // Tải lại là thao tác thường xuyên: KHÔNG hiện thông báo "Đã tải lại…" (giống các trang khác — yêu cầu chủ quán).
         // Biểu tượng xoay khi đang tải là đủ phản hồi; chỉ hiện lỗi nếu tải thất bại.
         ClearAlert();
-        await LoadOrders();
-    }
-
-    private async Task Move(int direction)
-    {
-        int next = page + direction;
-        if (next < 1 || next > totalPages) return;
-
-        page = next;
         await LoadOrders();
     }
 
@@ -983,10 +971,10 @@ public partial class Orders : IAsyncDisposable
             }
         }
 
-        if (focusRowId is { } rowId)
+        if (focusRowId is not null)
         {
             focusRowId = null;
-            if (orderTable is not null) await orderTable.FocusRowAsync(rowId);
+            if (orderTable is not null) await orderTable.FocusAsync();
         }
 
         if (focusCancelButton)

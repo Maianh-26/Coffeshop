@@ -1,38 +1,35 @@
 ﻿@* Khối thu tiền của đơn chưa thu. Đơn giản hóa: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
    Bấm nút chỉ báo trang mở hộp hỏi lại (PayConfirmModal, vẽ ở cấp trang); tiền chỉ được ghi khi xác nhận trong hộp. *@
-<div class="pay-box">
-    <div class="pay-box-head">
-        <span>Cần thu</span>
-        <strong class="grand-total small">@OrderFormat.Money(Order.TongTien)</strong>
+<section class="detail-section" aria-labelledby="pay-title">
+    <div class="detail-row">
+        <h4 id="pay-title">Cần thu</h4>
+        <strong>@OrderFormat.Money(Order.TongTien)</strong>
     </div>
 
-    @* Hình thức thanh toán: chọn ngay trên nút xác nhận (như các phần mềm bán hàng), mặc định là hình thức khách đã chọn.
+    @* Hình thức thanh toán: chọn ngay trên nút xác nhận, mặc định là hình thức khách đã chọn (nhóm nút radio của Bootstrap).
        Chỉ được ghi vào đơn khi xác nhận — để đối soát két tiền mặt / sao kê ngân hàng cuối ca cho đúng. *@
-    <fieldset class="choice-picker">
-        <legend>Hình thức thanh toán</legend>
+    <div class="btn-group w-100" role="group" aria-label="Hình thức thanh toán">
         @foreach (var m in PayMethods)
         {
-            <label class="choice-picker-option @(payMethod == m ? "is-selected" : "")">
-                <input type="radio"
-                       name="pay-method"
-                       value="@m"
-                       aria-label="@PhuongThucThanhToans.Label(m)"
-                       checked="@(payMethod == m)"
-                       @onchange="() => payMethod = m" />
-                <i class="bi @(m == PhuongThucThanhToans.Cash ? "bi-cash-coin" : "bi-bank")" aria-hidden="true"></i>
-                @PhuongThucThanhToans.Label(m)
-            </label>
+            string id = $"pay-method-{m}";
+            <input type="radio"
+                   class="btn-check"
+                   id="@id"
+                   name="pay-method"
+                   autocomplete="off"
+                   checked="@(payMethod == m)"
+                   @onchange="() => payMethod = m" />
+            <label class="btn btn-outline-secondary" for="@id">@PhuongThucThanhToans.Label(m)</label>
         }
-    </fieldset>
+    </div>
 
     <button type="button"
             class="btn btn-success w-100"
             @ref="payButtonRef"
             @onclick="() => OnPayRequested.InvokeAsync(payMethod)">
-        <i class="bi @(LaTienMat ? "bi-cash-coin" : "bi-bank")" aria-hidden="true"></i>
         @(LaTienMat ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
     </button>
-</div>
+</section>
 
 @code {
     private static readonly string[] PayMethods = [PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer];

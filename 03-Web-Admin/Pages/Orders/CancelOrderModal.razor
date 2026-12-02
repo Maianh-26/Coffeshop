@@ -10,7 +10,7 @@
        đã bị trừ (thu tiền trước khi pha theo luật cũ) được hệ thống tự trả lại kho; đơn đã phục vụ không mở được hộp này *@
     @if (Order.TrangThaiThanhToan == TrangThaiDon.Paid)
     {
-        <p class="alert error">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
+        <p class="alert alert-danger">Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
     }
     @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
     {
@@ -18,7 +18,7 @@
     }
     else
     {
-        <p class="alert yellow">Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
+        <p class="alert alert-warning">Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
     }
 
     <div class="field">
@@ -33,7 +33,7 @@
 
     @if (cancelError is not null)
     {
-        <p class="alert error" role="alert">@cancelError</p>
+        <p class="alert alert-danger" role="alert">@cancelError</p>
     }
 
     <div class="modal-footer">

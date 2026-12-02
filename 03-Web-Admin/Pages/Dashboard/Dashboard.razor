@@ -73,14 +73,14 @@
 
 @if (error is not null)
 {
-    <p class="alert error" role="alert">
+    <p class="alert alert-danger mb-3" role="alert">
         @error
     </p>
 }
 
 @if (exportError is not null)
 {
-    <p class="alert error" role="alert">
+    <p class="alert alert-danger mb-3" role="alert">
         @exportError
     </p>
 }
@@ -206,50 +206,20 @@
 
     <h2>Món bán chạy</h2>
 
-    <div class="table-wrap">
-
-        <table class="report-table">
-
-            <thead>
-
-                <tr>
-                    <th class="rank-col">#</th>
-                    <th>Món</th>
-                    <th class="num">Số lượng</th>
-                    <th class="num">Doanh thu</th>
-                </tr>
-
-            </thead>
-
-            <tbody>
-
-                @for (int i = 0; i < bestSellers.Count; i++)
-                {
-                    var item = bestSellers[i];
-                    int rank = i + 1;
-
-                    <tr @key="item.MaTenMon">
-                        <td class="rank-col">@rank</td>
-                        <td>@item.TenMon</td>
-                        <td class="num">@item.SoLuong</td>
-                        <td class="num">@Money(item.TongDoanhThu)</td>
-                    </tr>
-                }
-
-                @if (bestSellers.Count == 0)
-                {
-                    <tr>
-                        <td colspan="4" class="empty-cell">
-                            Chưa có món nào được bán trong khoảng thời gian này.
-                        </td>
-                    </tr>
-                }
-
-            </tbody>
-
-        </table>
-
-    </div>
+    <DataTable TItem="MonBanChay" Data="bestSellers" ItemName="món" AllowPaging="false" Selectable="false"
+               EmptyText="Chưa có món nào được bán trong khoảng thời gian này.">
+        <Columns>
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="#" Sortable="false" Width="60px">
+                <Template Context="item">@(bestSellers.IndexOf(item) + 1)</Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false"
+                                  TextAlign="TextAlign.Right" Width="120px" />
+            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="160px">
+                <Template Context="item">@Money(item.TongDoanhThu)</Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </DataTable>
 
 </section>
 

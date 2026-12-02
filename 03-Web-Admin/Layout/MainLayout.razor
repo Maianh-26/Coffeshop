@@ -25,32 +25,32 @@
             @if (auth.User.IsInRole(Roles.Admin))
             {
                 @* Chủ quán: đầy đủ chức năng quản lý *@
-                <NavLink class="nav-item" href="" Match="NavLinkMatch.All">
+                <NavLink class="side-link" href="" Match="NavLinkMatch.All">
                     <i class="bi bi-house" aria-hidden="true"></i>
                     Tổng quan
                 </NavLink>
 
-                <NavLink class="nav-item" href="orders">
+                <NavLink class="side-link" href="orders">
                     <i class="bi bi-receipt" aria-hidden="true"></i>
                     Đơn hàng
                 </NavLink>
 
-                <NavLink class="nav-item" href="products">
+                <NavLink class="side-link" href="products">
                     <i class="bi bi-cup-hot" aria-hidden="true"></i>
                     Món
                 </NavLink>
 
-                <NavLink class="nav-item" href="inventory">
+                <NavLink class="side-link" href="inventory">
                     <i class="bi bi-box-seam" aria-hidden="true"></i>
                     Kho nguyên liệu
                 </NavLink>
 
-                <NavLink class="nav-item" href="promotions">
+                <NavLink class="side-link" href="promotions">
                     <i class="bi bi-tag" aria-hidden="true"></i>
                     Khuyến mãi
                 </NavLink>
 
-                <NavLink class="nav-item" href="accounts">
+                <NavLink class="side-link" href="accounts">
                     <i class="bi bi-person" aria-hidden="true"></i>
                     Tài khoản
                 </NavLink>
@@ -58,7 +58,7 @@
             else
             {
                 @* Nhân viên: chỉ xử lý đơn hàng *@
-                <NavLink class="nav-item" href="orders">
+                <NavLink class="side-link" href="orders">
                     <i class="bi bi-receipt" aria-hidden="true"></i>
                     Đơn hàng
                 </NavLink>
@@ -127,7 +127,10 @@
 
         <main class="page-content">
             <SessionExpiryNotice />
-            @Body
+            @* Narrow: màn hình ≤ 700px (điện thoại) — các bảng ẩn cột phụ *@
+            <CascadingValue Name="Narrow" Value="narrow">
+                @Body
+            </CascadingValue>
         </main>
 
     </div>
@@ -136,11 +139,13 @@
 
 @* Khung chú thích khi rê chuột lên biểu đồ Radzen (bắt buộc theo hướng dẫn của Radzen.Blazor) *@
 <RadzenChartTooltip />
+<RadzenMediaQuery Query="(max-width: 700px)" Change="v => narrow = v" />
 </Authorized>
 </AuthorizeView>
 
 @code {
     private bool menuOpen;
+    private bool narrow;   // màn hình điện thoại (RadzenMediaQuery) — truyền xuống các trang để ẩn cột phụ của bảng
 
     // Trang chỉ dành cho chủ quán (khớp [Authorize(Roles = "Admin")] trên các trang)
     private static readonly HashSet<string> AdminPages = ["", "products", "inventory", "promotions", "accounts"];

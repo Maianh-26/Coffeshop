@@ -7,27 +7,20 @@
 
     <section class="panel filters-panel">
 
-        <div class="tabs">
-
-            <button class="tab @(ProductTab ? "active" : "")" aria-pressed="@(ProductTab ? "true" : "false")"
-                    @onclick='() => SwitchTab("products")'>
-                <i class="bi bi-cup-hot" aria-hidden="true"></i>
-                Món
-            </button>
-
-            <button class="tab @(CategoryTab ? "active" : "")" aria-pressed="@(CategoryTab ? "true" : "false")"
-                    @onclick='() => SwitchTab("categories")'>
-                <i class="bi bi-grid" aria-hidden="true"></i>
-                Danh mục
-            </button>
-
-            <button class="tab @(ToppingTab ? "active" : "")" aria-pressed="@(ToppingTab ? "true" : "false")"
-                    @onclick='() => SwitchTab("toppings")'>
-                <i class="bi bi-journal-text" aria-hidden="true"></i>
-                Topping
-            </button>
-
-        </div>
+        <ul class="nav nav-tabs">
+            <li class="nav-item">
+                <button type="button" class="nav-link @(ProductTab ? "active" : "")" aria-current="@(ProductTab ? "page" : null)"
+                        @onclick='() => SwitchTab("products")'>Món</button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link @(CategoryTab ? "active" : "")" aria-current="@(CategoryTab ? "page" : null)"
+                        @onclick='() => SwitchTab("categories")'>Danh mục</button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link @(ToppingTab ? "active" : "")" aria-current="@(ToppingTab ? "page" : null)"
+                        @onclick='() => SwitchTab("toppings")'>Topping</button>
+            </li>
+        </ul>
 
         @* Bộ lọc đồng bộ với trang Đơn hàng / Kho: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc (n)".
            Nút Làm mới (biểu tượng) bỏ mọi bộ lọc / tìm kiếm / sắp xếp của tab đang xem, về trang 1 và tải lại; có chấm khi đang lọc. *@
@@ -116,14 +109,14 @@
 
     @if (message is not null)
     {
-        <p class="alert success" role="status">
+        <p class="alert alert-success" role="status">
             @message
         </p>
     }
 
     @if (loadError is not null)
     {
-        <p class="alert error" role="alert">
+        <p class="alert alert-danger" role="alert">
             @loadError
             <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
@@ -131,187 +124,100 @@
 
     <section class="panel list-panel">
 
-        <div class="table-wrap">
-
-            @* menu-table: ẩn / gộp cột phụ của bảng món trên màn hình hẹp (CSS mục [12]) *@
-            <table class="products-table @(ProductTab ? "menu-table" : "")">
-
-                <thead>
-
-                    @if (ToppingTab)
-                    {
-                        <tr>
-                            <SortHeader Sort="sort" Key="@SortId" Label="Mã" Name="mã" OnSort="ToggleSort" />
-                            <th>Tên topping</th>
-                            <SortHeader Sort="sort" Key="@SortPrice" Label="Giá thêm" Name="giá thêm" OnSort="ToggleSort" />
-                            <th>Trạng thái</th>
-                        </tr>
-                    }
-                    else if (CategoryTab)
-                    {
-                        <tr>
-                            <SortHeader Sort="sort" Key="@SortId" Label="Mã danh mục" OnSort="ToggleSort" />
-                            <th>Tên danh mục</th>
-                            <th>Số món đang bán</th>
-                        </tr>
-                    }
-                    else
-                    {
-                        <tr>
-                            <SortHeader Sort="sort" Key="@SortId" Label="Mã món" Name="mã món" OnSort="ToggleSort" />
-                            <th>Ảnh</th>
-                            <th>Tên món</th>
-                            <th>Danh mục</th>
-                            @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi *@
-                            <SortHeader Sort="sort" Key="@SortPrice" Label="Giá bán theo size" Name="giá bán" OnSort="ToggleSort" />
-                            <th>Trạng thái</th>
-                        </tr>
-                    }
-
-                </thead>
-
-                <tbody>
-
-                    @if (ToppingTab)
-                    {
-                        @foreach (var item in Paged(ToppingMatches))
-                        {
-                            string key = item.MaTopping.ToString();
-                            string status = TrangThaiMon.Of(item);
-
-                            <tr class="selectable @(selected == key ? "selected" : "")"
-                                tabindex="0"
-                                @onkeydown="e => SelectKey(e, key)"
-                                @onclick="() => selected = key">
-
-                                <td><strong>@item.MaTopping</strong></td>
-                                <td>@item.TenTopping</td>
-                                <td><strong class="text-accent">+@Money(item.GiaThem)</strong></td>
-                                <td>
-                                    <div class="badge-stack">
-                                        <span class="badge @TrangThaiMon.Color(status)">@status</span>
-                                        @if (TrangThaiMon.MissingRecipe(item))
-                                        {
-                                            <span class="badge badge-note" title="Bán ra không trừ kho nguyên liệu — nhập ở nút Công thức">@TrangThaiMon.ChuaCoDinhLuong</span>
-                                        }
-                                    </div>
-                                </td>
-
-                            </tr>
-                        }
-                    }
-                    else if (CategoryTab)
-                    {
-                        @foreach (var item in Paged(CategoryMatches))
-                        {
-                            string key = item.MaDanhMuc.ToString();
-
-                            <tr class="selectable @(selected == key ? "selected" : "")"
-                                tabindex="0"
-                                @onkeydown="e => SelectKey(e, key)"
-                                @onclick="() => selected = key">
-
-                                <td><strong>@item.MaDanhMuc</strong></td>
-                                <td>@item.TenDanhMuc</td>
-                                <td>@item.SoMon</td>
-
-                            </tr>
-                        }
-                    }
-                    else
-                    {
-                        @foreach (var item in Paged(ProductMatches))
-                        {
-                            string key = item.MaTenMon.ToString();
-                            string status = TrangThaiMon.Of(item);
-
-                            <tr class="selectable @(selected == key ? "selected" : "")"
-                                tabindex="0"
-                                @onkeydown="e => SelectKey(e, key)"
-                                @onclick="() => selected = key">
-
-                                <td><strong>@item.MaTenMon</strong></td>
-
-                                <td>
-                                    @if (!string.IsNullOrWhiteSpace(item.HinhAnh))
-                                    {
-                                        <img class="product-image" src="@item.HinhAnh" alt="@item.TenMon" loading="lazy" />
-                                    }
-                                    else
-                                    {
-                                        <span class="image-placeholder">
-                                            <i class="bi bi-cup-hot" aria-hidden="true"></i>
-                                        </span>
-                                    }
-                                </td>
-
-                                <td>
-                                    @item.TenMon
-                                    @* Màn hình hẹp: cột Danh mục bị ẩn → hiện gọn dưới tên món *@
-                                    <span class="stock-sub">@item.TenDanhMuc</span>
-                                </td>
-                                <td>@item.TenDanhMuc</td>
-
-                                <td>
-                                    <div class="size-prices">
-                                        @foreach (var size in ActiveSizes(item))
-                                        {
-                                            <span class="size-price @(size.DuNguyenLieu ? "" : "is-short")"
-                                                  title="@(size.DuNguyenLieu ? "" : "Không đủ nguyên liệu")">
-                                                <strong>@size.MaKichThuoc</strong>
-                                                @Money(size.GiaBan)
-                                            </span>
-                                        }
-
-                                        @if (!ActiveSizes(item).Any())
-                                        {
-                                            <span class="muted">Chưa có giá</span>
-                                        }
-                                    </div>
-                                </td>
-
-                                <td>
-                                    <div class="badge-stack">
-                                        <span class="badge @TrangThaiMon.Color(status)">@status</span>
-                                        @if (TrangThaiMon.SizesWithoutRecipe(item) is { Count: > 0 } missing)
-                                        {
-                                            <span class="badge badge-note"
-                                                  title="@($"Size {string.Join(", ", missing.Select(s => s.MaKichThuoc))} chưa có công thức: bán ra không trừ kho — nhập ở nút Sửa")">
-                                                @TrangThaiMon.ChuaCoCongThuc
-                                            </span>
-                                        }
-                                    </div>
-                                </td>
-
-                            </tr>
-                        }
-                    }
-
-                    @if (Count == 0)
-                    {
-                        <EmptyRow Columns="@(ToppingTab ? 4 : CategoryTab ? 3 : 6)"
-                                  IconName="cup-hot"
-                                  Text="@EmptyText"
-                                  ShowClear="@(!loading && FiltersActive)"
-                                  OnClear="RefreshAll" />
-                    }
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="list-footer">
-
-            <span>
-                @Count @TabNoun
-                · Trang @(page)/@Pages
-            </span>
-
-            <Pager Page="page" TotalPages="Pages" OnMove="Move" />
-
-        </div>
+        @if (ToppingTab)
+        {
+            <DataTable @ref="toppingTable" TItem="Topping" Data="ToppingMatches" ItemName="topping" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
+                       IsLoading="loading" Selected="SelectedTopping" SelectedChanged="t => Select(t?.MaTopping)"
+                       SortedChanged="v => sorted = v">
+                <Columns>
+                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")">
+                        <Template Context="item"><strong>@item.MaTopping</strong></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
+                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
+                        <Template Context="item">+@Money(item.GiaThem)</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("260px")">
+                        <Template Context="item">
+                            @{ string status = TrangThaiMon.Of(item); }
+                            <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
+                            @if (TrangThaiMon.MissingRecipe(item))
+                            {
+                                <StatusBadge Text="@TrangThaiMon.ChuaCoDinhLuong" Note="true"
+                                             Title="Bán ra không trừ kho nguyên liệu — nhập ở nút Công thức" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </DataTable>
+        }
+        else if (CategoryTab)
+        {
+            <DataTable @ref="categoryTable" TItem="DanhMuc" Data="CategoryMatches" ItemName="danh mục" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
+                       IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
+                       SortedChanged="v => sorted = v">
+                <Columns>
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("140px")">
+                        <Template Context="item"><strong>@item.MaDanhMuc</strong></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
+                </Columns>
+            </DataTable>
+        }
+        else
+        {
+            <DataTable @ref="productTable" TItem="Mon" Data="ProductMatches" ItemName="món" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
+                       IsLoading="loading" Selected="SelectedProduct" SelectedChanged="m => Select(m?.MaTenMon)"
+                       SortedChanged="v => sorted = v">
+                <Columns>
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("100px")">
+                        <Template Context="item"><strong>@item.MaTenMon</strong></Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")">
+                        <Template Context="item">
+                            @if (!string.IsNullOrWhiteSpace(item.HinhAnh))
+                            {
+                                <img class="product-image" src="@item.HinhAnh" alt="@item.TenMon" loading="lazy" />
+                            }
+                            else
+                            {
+                                <span class="image-placeholder"><i class="bi bi-cup-hot" aria-hidden="true"></i></span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
+                    @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán theo size">
+                        <Template Context="item">
+                            @foreach (var size in ActiveSizes(item))
+                            {
+                                <div class="@(size.DuNguyenLieu ? "" : "text-danger")"
+                                     title="@(size.DuNguyenLieu ? null : "Không đủ nguyên liệu")">
+                                    <strong>@size.MaKichThuoc</strong> @Money(size.GiaBan)
+                                </div>
+                            }
+                            @if (!ActiveSizes(item).Any())
+                            {
+                                <span class="muted">Chưa có giá</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("240px")">
+                        <Template Context="item">
+                            @{ string status = TrangThaiMon.Of(item); }
+                            <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
+                            @if (TrangThaiMon.SizesWithoutRecipe(item) is { Count: > 0 } missing)
+                            {
+                                <StatusBadge Text="@TrangThaiMon.ChuaCoCongThuc" Note="true"
+                                             Title="@($"Size {string.Join(", ", missing.Select(s => s.MaKichThuoc))} chưa có công thức: bán ra không trừ kho — nhập ở nút Sửa")" />
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </DataTable>
+        }
 
     </section>
 
@@ -435,7 +341,7 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">
@@ -467,7 +373,7 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">
@@ -526,7 +432,7 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">
@@ -545,7 +451,7 @@
 
             @if (error is not null)
             {
-                <p class="alert error" role="alert">@error</p>
+                <p class="alert alert-danger" role="alert">@error</p>
             }
 
             <div class="modal-footer">
@@ -572,14 +478,14 @@
 
                         @if (lines.Count == 0)
                         {
-                            <p class="alert yellow" role="status">
+                            <p class="alert alert-warning" role="status">
                                 Size này <strong>chưa có công thức</strong>: bán ra sẽ không trừ kho. Nhập công thức ở nút <strong>Sửa</strong>.
                             </p>
                         }
                         else
                         {
-                            <div class="table-wrap recipe-table">
-                                <table>
+                            <div class="table-responsive">
+                                <table class="table table-sm align-middle mb-0">
                                     <thead>
                                         <tr>
                                             <th>Nguyên liệu</th>
@@ -611,7 +517,7 @@
 
             @if (error is not null)
             {
-                <p class="alert error" role="alert">@error</p>
+                <p class="alert alert-danger" role="alert">@error</p>
             }
 
             <div class="modal-footer">
@@ -648,7 +554,7 @@
                 @* Chưa có định lượng: topping vẫn bán được nhưng không trừ kho nguyên liệu *@
                 @if (error is null && recipe.Count == 0)
                 {
-                    <p class="alert yellow" role="status">
+                    <p class="alert alert-warning" role="status">
                         Topping này <strong>chưa có định lượng</strong>: vẫn bán được nhưng khi bán sẽ
                         <strong>không trừ kho</strong>. Thêm nguyên liệu nếu muốn theo dõi tồn kho.
                     </p>
@@ -657,7 +563,7 @@
 
             @if (error is not null)
             {
-                <p class="alert error" role="alert">@error</p>
+                <p class="alert alert-danger" role="alert">@error</p>
             }
 
             <div class="modal-footer">

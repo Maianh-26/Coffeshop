@@ -11,6 +11,9 @@ public static class OrderSortKeys
     public const string Total = "tongTien";
 }
 
+/// <summary>Bảng đơn báo người dùng muốn xem trang <see cref="Page"/> (đếm từ 1) theo cột <see cref="SortKey"/>.</summary>
+public sealed record OrderPageRequest(int Page, string SortKey, bool SortDesc);
+
 /// <summary>
 /// Bộ lọc, tìm kiếm và sắp xếp của danh sách đơn — trang giữ một bản; chỉ <see cref="OrderFilterBar"/> (ô nhập, ô chọn)
 /// và trang được sửa trực tiếp các giá trị này, trang luôn tải lại danh sách sau khi thanh lọc báo đổi.

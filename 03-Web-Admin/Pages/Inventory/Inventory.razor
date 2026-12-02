@@ -7,27 +7,16 @@
 
     <section class="panel filters-panel">
 
-        <div class="tabs">
-
-            <button class="tab @(!transactionTab ? "active" : "")"
-                    aria-pressed="@(!transactionTab ? "true" : "false")"
-                    @onclick="() => SwitchTab(false)">
-
-                <i class="bi bi-box-seam" aria-hidden="true"></i>
-                Nguyên liệu
-
-            </button>
-
-            <button class="tab @(transactionTab ? "active" : "")"
-                    aria-pressed="@(transactionTab ? "true" : "false")"
-                    @onclick="() => SwitchTab(true)">
-
-                <i class="bi bi-receipt" aria-hidden="true"></i>
-                Lịch sử kho
-
-            </button>
-
-        </div>
+        <ul class="nav nav-tabs">
+            <li class="nav-item">
+                <button type="button" class="nav-link @(!transactionTab ? "active" : "")" aria-current="@(!transactionTab ? "page" : null)"
+                        @onclick="() => SwitchTab(false)">Nguyên liệu</button>
+            </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link @(transactionTab ? "active" : "")" aria-current="@(transactionTab ? "page" : null)"
+                        @onclick="() => SwitchTab(true)">Lịch sử kho</button>
+            </li>
+        </ul>
 
         @* Bộ lọc đồng bộ với trang Đơn hàng: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc (n)".
            Nút Làm mới (biểu tượng) bỏ mọi bộ lọc của tab đang xem, về trang 1 và tải lại; có chấm khi đang lọc. *@
@@ -214,14 +203,14 @@
 
     @if (message is not null)
     {
-        <p class="alert success" role="status">
+        <p class="alert alert-success" role="status">
             @message
         </p>
     }
 
     @if (loadError is not null)
     {
-        <p class="alert error" role="alert">
+        <p class="alert alert-danger" role="alert">
             @loadError
             <button type="button" class="btn btn-link" @onclick="() => Load()">Thử lại</button>
         </p>
@@ -236,7 +225,7 @@
 
         @* Nêu rõ từng nguyên liệu cần nhập: hết hàng (chỉ tên) và sắp hết (tên + số còn lại) *@
         @* role="status" chỉ trên phần chữ: trình đọc màn hình đọc nội dung cảnh báo, không đọc lại nút *@
-        <div class="alert restock-alert @(outOfStock.Count > 0 ? "red" : "yellow")">
+        <div class="alert restock-alert @(outOfStock.Count > 0 ? "alert-danger" : "alert-warning")">
             <div class="restock-text" role="status">
                 <strong>Cần nhập thêm @NeedRestockCount nguyên liệu</strong>
                 @if (outOfStock.Count > 0)
@@ -275,130 +264,67 @@
     @* tabindex="-1": nhận focus bằng code sau khi bấm "Lọc danh sách" (nút đó tự ẩn), không nằm trong vòng Tab *@
     <section class="panel list-panel" tabindex="-1" aria-label="Danh sách" @ref="listPanel">
 
-        <div class="table-wrap">
-
-            @* Lớp riêng cho từng bảng để ẩn / gộp cột phụ trên màn hình hẹp (CSS mục [11]) *@
-            <table class="inventory-table @(transactionTab ? "stock-history-table" : "ingredient-table")">
-
-                <thead>
-
-                    @if (transactionTab)
-                    {
-                        <tr>
-                            <th>Mã</th>
-                            <th>Thời gian</th>
-                            <th>Nguyên liệu</th>
-                            <th>Loại</th>
-                            <th>Thay đổi</th>
-                            <th>Đơn hàng</th>
-                            <th>Ghi chú</th>
-                        </tr>
-                    }
-                    else
-                    {
-                        <tr>
-                            <SortHeader Sort="sort" Key="@SortId" Label="Mã NL" Name="mã nguyên liệu" OnSort="ToggleSort" />
-                            <th>Tên nguyên liệu</th>
-                            <SortHeader Sort="sort" Key="@SortStock" Label="Tồn kho" OnSort="ToggleSort" />
-                            <th>Mức cảnh báo</th>
-                            <th>Tình trạng</th>
-                        </tr>
-                    }
-
-                </thead>
-
-                <tbody>
-
-                    @if (transactionTab)
-                    {
-                        @foreach (var item in history)
-                        {
-                            <tr @key="item.MaLichSu">
-                                <td>@item.MaLichSu</td>
-                                <td>@item.ThoiGian.ToString("dd/MM/yyyy HH:mm")</td>
-                                <td>
-                                    @item.TenNguyenLieu
-                                    @* Điện thoại: cột Đơn hàng / Ghi chú bị ẩn → hiện gọn dưới tên nguyên liệu *@
-                                    @if (HistorySubText(item) is { } sub)
-                                    {
-                                        <span class="stock-sub">@sub</span>
-                                    }
-                                </td>
-
-                                <td>
-                                    <span class="badge @LoaiGiaoDichKho.Color(item.LoaiGiaoDich)">
-                                        @LoaiGiaoDichKho.Label(item.LoaiGiaoDich)
-                                    </span>
-                                </td>
-
-                                <td class="@(item.SoLuongThayDoi < 0 ? "text-danger" : "")">
-                                    @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
-                                </td>
-
-                                <td>@(item.MaDonHang is { } don ? $"#{don}" : "—")</td>
-                                <td class="history-note">@(item.GhiChu ?? "—")</td>
-                            </tr>
-                        }
-                    }
-                    else
-                    {
-                        @foreach (var item in VisibleIngredients)
-                        {
-                            string status = item.TinhTrang;
-
-                            <tr @key="item.MaNguyenLieu"
-                                class="selectable @(selected == item.MaNguyenLieu ? "selected" : "")"
-                                tabindex="0"
-                                @onclick="() => selected = item.MaNguyenLieu"
-                                @onkeydown="e => SelectKey(e, item.MaNguyenLieu)">
-
-                                <td>@item.MaNguyenLieu</td>
-                                <td>@item.TenNguyenLieu</td>
-                                <td>
-                                    <strong>@Number(item.SoLuongTon)</strong> @item.DonViTinh
-                                    @if (TinhTrangKho.Am(item))
-                                    {
-                                        <span class="stock-negative">Tồn âm — bán vượt tồn, cần kiểm kê lại</span>
-                                    }
-                                    @* Màn hình hẹp: cột Mức cảnh báo bị ẩn → hiện gọn dưới số tồn *@
-                                    <span class="stock-sub">Mức cảnh báo: @Number(item.MucCanhBaoToiThieu) @item.DonViTinh</span>
-                                </td>
-                                <td>@Number(item.MucCanhBaoToiThieu) @item.DonViTinh</td>
-
-                                <td>
-                                    <span class="badge @TinhTrangKho.Color(status)">
-                                        @TinhTrangKho.Label(status)
-                                    </span>
-                                </td>
-
-                            </tr>
-                        }
-                    }
-
-                    @if (ItemCount == 0)
-                    {
-                        <EmptyRow Columns="@(transactionTab ? 7 : 5)"
-                                  Text="@EmptyText"
-                                  ShowClear="@(!loading && FiltersActive)"
-                                  OnClear="RefreshAll" />
-                    }
-
-                </tbody>
-
-            </table>
-
-        </div>
-
-        <div class="list-footer">
-
-            <span>
-                @(transactionTab ? historyTotal : FilteredIngredients.Count()) @(transactionTab ? "giao dịch" : "nguyên liệu")
-                · Trang @(page)/@Pages
-            </span>
-
-            <Pager Page="page" TotalPages="Pages" Busy="loading" OnMove="Move" />
-
-        </div>
+        @if (transactionTab)
+        {
+            @* Lịch sử kho: có thể rất nhiều dòng → lọc và phân trang ở máy chủ; bảng chỉ để xem *@
+            <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage"
+                       IsLoading="loading" ItemName="giao dịch" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll" Selectable="false">
+                <Columns>
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")" />
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thời gian" Sortable="false" Width="@W("150px")">
+                        <Template Context="item">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm")</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(LichSuKho.TenNguyenLieu)" Title="Nguyên liệu" Sortable="false" />
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Loại" Sortable="false" Width="@W("170px")">
+                        <Template Context="item">
+                            <StatusBadge Text="@LoaiGiaoDichKho.Label(item.LoaiGiaoDich)" Tone="@LoaiGiaoDichKho.Color(item.LoaiGiaoDich)" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thay đổi" Sortable="false" Width="@W("130px")">
+                        <Template Context="item">
+                            <span class="@(item.SoLuongThayDoi < 0 ? "text-danger" : "")">
+                                @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
+                            </span>
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false" Width="@W("100px")">
+                        <Template Context="item">@(item.MaDonHang is { } don ? $"#{don}" : "—")</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
+                        <Template Context="item"><span class="text-wrap">@(item.GhiChu ?? "—")</span></Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </DataTable>
+        }
+        else
+        {
+            <DataTable @ref="ingredientTable" TItem="NguyenLieu" Data="FilteredIngredients" IsLoading="loading"
+                       ItemName="nguyên liệu" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
+                       Selected="Selected" SelectedChanged="i => selected = i?.MaNguyenLieu"
+                       SortedChanged="v => sorted = v">
+                <Columns>
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" Width="@W("100px")" />
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false" />
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Tồn kho">
+                        <Template Context="item">
+                            <strong>@Number(item.SoLuongTon)</strong> @item.DonViTinh
+                            @if (TinhTrangKho.Am(item))
+                            {
+                                <span class="d-block text-danger">Tồn âm — bán vượt tồn, cần kiểm kê lại</span>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
+                        <Template Context="item">@Number(item.MucCanhBaoToiThieu) @item.DonViTinh</Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Tình trạng" Sortable="false" Width="@W("160px")">
+                        <Template Context="item">
+                            <StatusBadge Text="@TinhTrangKho.Label(item.TinhTrang)" Tone="@TinhTrangKho.Color(item.TinhTrang)" />
+                        </Template>
+                    </RadzenDataGridColumn>
+                </Columns>
+            </DataTable>
+        }
 
     </section>
 
@@ -474,7 +400,7 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">
@@ -502,7 +428,7 @@
 
             @if (error is not null)
             {
-                <p class="alert error" role="alert">@error</p>
+                <p class="alert alert-danger" role="alert">@error</p>
             }
 
             <div class="modal-footer">
@@ -568,7 +494,7 @@
 
                 @if (error is not null)
                 {
-                    <p class="alert error" role="alert">@error</p>
+                    <p class="alert alert-danger" role="alert">@error</p>
                 }
 
                 <div class="modal-footer">

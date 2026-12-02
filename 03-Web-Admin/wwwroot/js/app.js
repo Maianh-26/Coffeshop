@@ -163,6 +163,16 @@ window.appHelpers = {
     },
 
     /**
+     * Đưa focus vào phần tử con đầu tiên khớp selector (bảng RadzenDataGrid: thẻ table là điểm dừng Tab của bảng).
+     * @param {HTMLElement} el Phần tử chứa
+     * @param {string} selector Bộ chọn CSS của phần tử nhận focus
+     */
+    focusInside: function (el, selector) {
+        var target = el && el.querySelector(selector);
+        if (target) target.focus();
+    },
+
+    /**
      * Nhớ phần tử đang có focus ngay trước khi mở hộp thoại (thường là nút đã mở hộp).
      * Chỉ nhớ MỘT phần tử: web không mở hộp lồng trong hộp — nếu sau này có thì đổi sang ngăn xếp.
      */

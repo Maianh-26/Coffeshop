@@ -4,7 +4,7 @@
     @if (!Hidden && Orders is { Count: > 0 } unseen)
     {
         var first = unseen[0];
-        <div class="alert new-order-alert">
+        <div class="alert alert-warning new-order-alert">
             <div class="new-order-text">
                 <i class="bi bi-receipt" aria-hidden="true"></i>
                 @if (unseen.Count == 1)

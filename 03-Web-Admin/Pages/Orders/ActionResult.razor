@@ -1,7 +1,7 @@
 @* Dòng kết quả thao tác (trang hiện ở thanh công cụ và ở đầu khung chi tiết). *@
 @if (Message is not null)
 {
-    <p class="alert @Type" role="@(Type == "error" ? "alert" : "status")">@Message</p>
+    <p class="alert @(Type == "error" ? "alert-danger" : "alert-success")" role="@(Type == "error" ? "alert" : "status")">@Message</p>
 }
 
 @code {

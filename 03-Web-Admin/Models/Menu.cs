@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CoffeeShop.Admin.Models;
 
 // ==========================================================
@@ -51,6 +53,10 @@ public class Mon
 
     public KhuyenMaiNgan? KhuyenMai { get; set; }
     public List<GiaTheoSize> KichThuoc { get; set; } = [];
+
+    /// <summary>Giá thấp nhất trong các size đang bán (0 khi chưa có) — chỉ để sắp xếp cột giá; không gửi lên máy chủ.</summary>
+    [JsonIgnore]
+    public decimal GiaThapNhat => KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).DefaultIfEmpty(0).Min();
 }
 
 public class GiaTheoSize

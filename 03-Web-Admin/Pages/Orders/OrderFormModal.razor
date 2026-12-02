@@ -12,7 +12,7 @@
 
         @if (menuError is not null)
         {
-            <p class="alert error" role="alert">@menuError</p>
+            <p class="alert alert-danger" role="alert">@menuError</p>
         }
 
         <div class="form-grid">
@@ -26,8 +26,8 @@
         </div>
 
         <!-- Bộ công cụ thêm món vào đơn -->
-        <div class="item-builder-card">
-            <strong class="builder-title">Thêm món & topping vào đơn</strong>
+        <section class="detail-section">
+            <h4 class="builder-title">Thêm món & topping vào đơn</h4>
 
             <div class="form-grid">
                 <div class="field">
@@ -71,15 +71,16 @@
             {
                 <fieldset class="field">
                     <legend>Topping thêm</legend>
-                    <div class="toppings-picker-grid">
+                    <div class="d-flex flex-wrap gap-3">
                         @foreach (var top in availableToppings)
                         {
-                            <label class="topping-checkbox-item">
-                                <input type="checkbox"
+                            string id = $"topping-{top.MaTopping}";
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="@id"
                                        checked="@selectedToppingIds.Contains(top.MaTopping)"
                                        @onchange="e => ToggleTopping(top.MaTopping, e)" />
-                                <span>@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</span>
-                            </label>
+                                <label class="form-check-label" for="@id">@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</label>
+                            </div>
                         }
                     </div>
                 </fieldset>
@@ -91,14 +92,14 @@
                     Thêm món này vào đơn
                 </button>
             </div>
-        </div>
+        </section>
 
         <!-- Bảng các món trong đơn đang tạo -->
-        <div>
-            <strong class="builder-title">Các món trong đơn (@draftLines.Count):</strong>
+        <section class="detail-section">
+            <h4 class="builder-title">Các món trong đơn (@draftLines.Count)</h4>
 
-            <div class="table-wrap builder-items-table">
-                <table>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
                             <th>Món & size</th>
@@ -122,7 +123,7 @@
                                 </td>
                                 <td>@OrderFormat.Money(line.DonGia)</td>
                                 <td><strong>@line.SoLuong</strong></td>
-                                <td><strong class="text-accent">@OrderFormat.Money(line.ThanhTien)</strong></td>
+                                <td><strong>@OrderFormat.Money(line.ThanhTien)</strong></td>
                                 <td>
                                     <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Bỏ @line.TenMon khỏi đơn" @onclick="() => draftLines.Remove(line)">
                                         <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -134,7 +135,7 @@
                         @if (draftLines.Count == 0)
                         {
                             <tr>
-                                <td colspan="6" class="empty-cell">
+                                <td colspan="6" class="text-center muted">
                                     Chưa có món nào.
                                 </td>
                             </tr>
@@ -143,7 +144,7 @@
                     <tfoot>
                         <tr>
                             <td colspan="4">Tạm tính:</td>
-                            <td colspan="2"><strong class="grand-total small">@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td>
+                            <td colspan="2"><strong>@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -154,13 +155,13 @@
                 @* Backend tính lại giá theo khuyến mãi tại GIỜ TẠO ĐƠN; dòng mới thêm ở đây hiện giá khuyến mãi lúc này *@
                 <p class="muted draft-price-note">Tổng chính thức do hệ thống tính lại khi lưu (khuyến mãi tính theo giờ tạo đơn).</p>
             }
-        </div>
+        </section>
 
     </div>
 
     @if (saveError is not null)
     {
-        <div class="alert error modal-error" role="alert">
+        <div class="alert alert-danger modal-error" role="alert">
             <span>@saveError</span>
             @if (shortages.Count > 0)
             {

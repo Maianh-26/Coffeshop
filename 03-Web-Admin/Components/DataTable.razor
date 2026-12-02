@@ -1,0 +1,194 @@
+@typeparam TItem where TItem : notnull
+@* Bảng danh sách dùng chung mọi trang (RadzenDataGrid): chọn một dòng, sắp xếp theo cột, phân trang, chữ tiếng Việt.
+   Trang chỉ khai báo cột (RadzenDataGridColumn) và giữ dòng đang chọn; mọi bảng cùng một kiểu.
+   Màn hình hẹp: trang ẩn cột phụ bằng Visible="@(!Narrow)" (Narrow = RadzenMediaQuery ở MainLayout); bảng vẫn rộng hơn
+   màn hình thì cuộn ngang trong khung bảng. *@
+
+<RadzenDataGrid @ref="grid"
+                TItem="TItem"
+                Data="@Data"
+                @attributes="ServerPaging"
+                IsLoading="@IsLoading"
+                SelectionMode="DataGridSelectionMode.Single"
+                AllowRowSelectOnRowClick="@Selectable"
+                Value="@selectedList"
+                ValueChanged="@OnValueChanged"
+                RowRender="@RowRender"
+                AllowSorting="true"
+                Sort="@OnSort"
+                AllowPaging="@AllowPaging"
+                Page="@OnPage"
+                PageSize="@PageSize"
+                PagerAlwaysVisible="true"
+                PagerHorizontalAlign="HorizontalAlign.Justify"
+                ShowPagingSummary="true"
+                PagingSummaryFormat="@($"Trang {{0}}/{{1}} · {{2}} {ItemName}")"
+                PageTitleFormat="Trang {0}"
+                PageAriaLabelFormat="Đến trang {0}"
+                FirstPageTitle="Trang đầu"
+                FirstPageAriaLabel="Trang đầu"
+                PrevPageTitle="Trang trước"
+                PrevPageAriaLabel="Trang trước"
+                NextPageTitle="Trang sau"
+                NextPageAriaLabel="Trang sau"
+                LastPageTitle="Trang cuối"
+                LastPageAriaLabel="Trang cuối"
+                PageNumbersCount="5"
+                GridLines="DataGridGridLines.Horizontal"
+                AllowAlternatingRows="false"
+                class="data-table">
+    <Columns>
+        @Columns
+    </Columns>
+    <EmptyTemplate>
+        <p class="muted mb-1">@EmptyText</p>
+        @if (ShowClear)
+        {
+            <button type="button" class="btn btn-link btn-sm" @onclick="OnClear">Bỏ lọc</button>
+        }
+    </EmptyTemplate>
+</RadzenDataGrid>
+
+@inject IJSRuntime JS
+
+@code {
+    private RadzenDataGrid<TItem>? grid;
+    private IList<TItem> selectedList = [];
+
+    [Parameter, EditorRequired] public IEnumerable<TItem>? Data { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+
+    /// <summary>Dòng đang chọn (null = chưa chọn).</summary>
+    [Parameter] public TItem? Selected { get; set; }
+
+    [Parameter] public EventCallback<TItem?> SelectedChanged { get; set; }
+
+    /// <summary>Tên bản ghi trong dòng tổng ở chân bảng: "món", "đơn hàng"…</summary>
+    [Parameter, EditorRequired] public string ItemName { get; set; } = "";
+
+    [Parameter] public string EmptyText { get; set; } = "Không có dữ liệu";
+
+    /// <summary>Bảng rỗng vì đang lọc → hiện nút "Bỏ lọc" (gọi OnClear = Làm mới và bỏ lọc).</summary>
+    [Parameter] public bool ShowClear { get; set; }
+
+    [Parameter] public EventCallback OnClear { get; set; }
+
+    [Parameter] public bool AllowPaging { get; set; } = true;
+
+    /// <summary>false = bảng chỉ để xem (Lịch sử kho): bấm dòng không chọn.</summary>
+    [Parameter] public bool Selectable { get; set; } = true;
+
+    [Parameter] public int PageSize { get; set; } = 10;
+
+    [Parameter] public bool IsLoading { get; set; }
+
+    /// <summary>Phân trang / sắp xếp ở máy chủ (trang Đơn hàng): Count = tổng số bản ghi, LoadData nhận trang / cột cần lấy.</summary>
+    [Parameter] public int Count { get; set; }
+
+    [Parameter] public EventCallback<LoadDataArgs> LoadData { get; set; }
+
+    /// <summary>Bấm tiêu đề cột: true = đang sắp xếp theo cột này, false = đã bỏ sắp xếp (nút Làm mới hiện chấm khi true).</summary>
+    [Parameter] public EventCallback<bool> SortedChanged { get; set; }
+
+    /// <summary>Chuyển trang thì bỏ chọn dòng (dòng đang chọn không còn nhìn thấy) — mặc định của các trang quản lý.</summary>
+    [Parameter] public bool ClearSelectionOnPage { get; set; } = true;
+
+    // Count / LoadData chỉ truyền khi phân trang ở máy chủ: truyền Count = 0 cho bảng thường sẽ làm chân bảng báo 0 dòng
+    private Dictionary<string, object>? ServerPaging => LoadData.HasDelegate
+        ? new() { [nameof(RadzenDataGrid<TItem>.Count)] = Count, [nameof(RadzenDataGrid<TItem>.LoadData)] = LoadData }
+        : null;
+
+    private async Task OnSort(DataGridColumnSortEventArgs<TItem> args)
+    {
+        // Sắp xếp làm các dòng đổi chỗ / đổi trang: bỏ chọn như khi chuyển trang
+        await ClearSelectionAsync();
+        await SortedChanged.InvokeAsync(args.SortOrder is not null);
+    }
+
+    private Task OnPage(PagerEventArgs args) => showingSelected ? Task.CompletedTask : ClearSelectionAsync();
+
+    private async Task ClearSelectionAsync()
+    {
+        if (!ClearSelectionOnPage || Selected is null) return;
+
+        selectedList = [];
+        await SelectedChanged.InvokeAsync(default);
+    }
+
+    private bool showingSelected;
+
+    // Bảng phân trang ở trình duyệt: dòng đang chọn (vừa thêm / vừa sửa) nằm ở trang khác thì chuyển tới trang đó,
+    // để nút Sửa / Xóa không bật cho một dòng người dùng không nhìn thấy
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (grid is null || Selected is null || LoadData.HasDelegate || !AllowPaging || showingSelected) return;
+        if (grid.PagedView.Contains(Selected)) return;
+
+        int index = grid.View.ToList().IndexOf(Selected);
+        if (index < 0) return;
+
+        showingSelected = true;
+        try
+        {
+            await grid.GoToPage(index / PageSize);
+        }
+        finally
+        {
+            showingSelected = false;
+        }
+    }
+
+    /// <summary>Thêm thuộc tính cho dòng (ví dụ lớp "is-new" cho đơn mới).</summary>
+    [Parameter] public Action<RowRenderEventArgs<TItem>>? RowRender { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        bool same = selectedList.Count == 1 && EqualityComparer<TItem>.Default.Equals(selectedList[0], Selected!);
+        if (Selected is null ? selectedList.Count > 0 : !same)
+        {
+            selectedList = Selected is null ? [] : [Selected];
+        }
+    }
+
+    private async Task OnValueChanged(IList<TItem> value)
+    {
+        // Bấm lại dòng đang chọn: giữ nguyên (mọi trang luôn có đúng một dòng đang chọn hoặc không chọn gì)
+        if (value.Count == 0 && Selected is not null)
+        {
+            selectedList = [Selected];
+            return;
+        }
+
+        selectedList = value;
+        await SelectedChanged.InvokeAsync(value.Count > 0 ? value[0] : default);
+    }
+
+    /// <summary>Về trang 1 (sau khi đổi bộ lọc / tìm kiếm).</summary>
+    public Task FirstPageAsync() => grid?.FirstPage() ?? Task.CompletedTask;
+
+    /// <summary>Đưa focus về bảng (sau khi đóng khung chi tiết) — không để focus rơi về &lt;body&gt;.</summary>
+    public async Task FocusAsync()
+    {
+        if (grid is null) return;
+        try
+        {
+            await JS.InvokeVoidAsync("appHelpers.focusInside", grid.Element, "table[tabindex]");
+        }
+        catch (JSException)
+        {
+            // app.js cũ trong cache: bỏ qua, chỉ mất bước đưa focus
+        }
+    }
+
+    /// <summary>Chuyển tới trang <paramref name="page"/> (đếm từ 1) — dùng khi trang giữ số trang (phân trang ở máy chủ).</summary>
+    public Task GoToPageAsync(int page) => grid?.GoToPage(Math.Max(0, page - 1)) ?? Task.CompletedTask;
+
+    /// <summary>Bỏ sắp xếp theo cột và về trang 1 (nút Làm mới).</summary>
+    public async Task ResetAsync()
+    {
+        if (grid is null) return;
+        grid.Reset(true);
+        await grid.FirstPage();
+    }
+}

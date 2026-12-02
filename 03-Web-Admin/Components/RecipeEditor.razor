@@ -1,8 +1,8 @@
 ﻿@* Bảng nhập công thức (định mức nguyên liệu) — dùng trong form Thêm / Sửa món (mỗi size một bảng)
    và hộp định lượng topping. Sửa trực tiếp danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
 
-<div class="table-wrap recipe-table">
-    <table>
+<div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
         <thead>
             <tr>
                 <th>Nguyên liệu</th>
@@ -56,7 +56,7 @@
             @if (Rows.Count == 0)
             {
                 <tr>
-                    <td colspan="4" class="empty-cell">Chưa có nguyên liệu.</td>
+                    <td colspan="4" class="text-center muted">Chưa có nguyên liệu.</td>
                 </tr>
             }
         </tbody>

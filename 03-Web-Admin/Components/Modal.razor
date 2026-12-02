@@ -1,39 +1,41 @@
 ﻿@implements IAsyncDisposable
 
-<div class="coffee-modal-overlay"
-     @onclick="CloseFromBackdrop">
+@* Hộp thoại dùng chung theo cấu trúc modal của Bootstrap (modal-backdrop · modal · modal-dialog · modal-content · modal-header · modal-body).
+   Blazor tự vẽ / gỡ hộp (không dùng bootstrap.js): mở = trang đặt điều kiện hiện component, đóng = OnClose. *@
+<div class="modal-backdrop show"></div>
+
+<div class="modal d-block" @onclick="CloseFromBackdrop">
 
     @* Chốt giữ focus: Tab / Shift+Tab ra khỏi hộp thì quay lại khung hộp (focus không lọt ra trang phía sau lớp nền tối,
        Escape vẫn đóng được vì focus luôn ở trong khung) *@
     <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
 
-    <section class="coffee-modal-window"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="@titleId"
-             tabindex="-1"
-             @ref="windowRef"
-             @onclick:stopPropagation="true"
-             @onkeydown="HandleKeyDown">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
 
-        <header class="coffee-modal-header">
+        <section class="modal-content"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="@titleId"
+                 tabindex="-1"
+                 @ref="windowRef"
+                 @onclick:stopPropagation="true"
+                 @onkeydown="HandleKeyDown">
 
-            <h2 id="@titleId">
-                @Title
-            </h2>
+            <header class="modal-header">
+                <h2 class="modal-title" id="@titleId">@Title</h2>
+                <button type="button"
+                        class="btn-close"
+                        aria-label="Đóng cửa sổ"
+                        @onclick="RequestClose"></button>
+            </header>
 
-            <button type="button"
-                    class="btn-close"
-                    aria-label="Đóng cửa sổ"
-                    @onclick="RequestClose"></button>
+            <div class="modal-body">
+                @ChildContent
+            </div>
 
-        </header>
+        </section>
 
-        <div class="coffee-modal-body">
-            @ChildContent
-        </div>
-
-    </section>
+    </div>
 
     <span class="sr-only" tabindex="0" @onfocus="KeepFocusInside"></span>
 
@@ -42,9 +44,6 @@
 @code {
     [Parameter]
     public string Title { get; set; } = "";
-
-    [Parameter]
-    public string Size { get; set; } = "";
 
     [Parameter]
     public bool Busy { get; set; }

@@ -111,7 +111,7 @@
 
         @if (loadError is not null)
         {
-            <p class="alert error" role="alert">
+            <p class="alert alert-danger" role="alert">
                 @loadError
                 <button type="button" class="btn btn-link" @onclick="() => LoadOrders()">Thử lại</button>
             </p>
@@ -123,15 +123,13 @@
                     SelectedId="selectedId"
                     NewOrderIds="newOrderIds"
                     SortKey="@filters.SortKey"
-                    SortDesc="filters.SortDesc"
                     EmptyText="@EmptyText"
                     TotalOrders="totalOrders"
                     Page="page"
-                    TotalPages="totalPages"
+                    PageSize="PageSize"
                     Loading="loading"
                     OnSelect="SelectOrder"
-                    OnSort="ToggleSort"
-                    OnMove="Move" />
+                    OnRequest="OnTableRequest" />
 
     </div>
 
@@ -144,8 +142,8 @@
                 <div>
                     <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng #@detail.MaDonHang</h3>
                     <div class="order-badges">
-                        <span class="status status-@TrangThaiPhucVus.Tone(detail)">@TrangThaiPhucVus.Label(detail)</span>
-                        <span class="status status-@PhuongThucThanhToans.Tone(detail)">@PhuongThucThanhToans.ShortLabel(detail)</span>
+                        <StatusBadge Text="@TrangThaiPhucVus.Label(detail)" Tone="@TrangThaiPhucVus.Tone(detail)" />
+                        <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(detail)" Tone="@PhuongThucThanhToans.Tone(detail)" />
                     </div>
                 </div>
 
@@ -168,27 +166,21 @@
                           OnConflict="OnConflict" />
 
             <!-- NGHIỆP VỤ: THANH TOÁN -->
-            <div class="order-action-group">
+            @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
+            {
+                <PaymentBox @ref="paymentBox" Order="detail" OnPayRequested="OpenPayConfirm" />
+            }
 
-                @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
-                {
-                    <PaymentBox @ref="paymentBox" Order="detail" OnPayRequested="OpenPayConfirm" />
-                }
-
-                <!-- Các nút hành động phụ -->
-                <div class="detail-actions">
+            <section class="detail-section">
                     <button type="button"
-                            class="btn btn-outline-secondary"
+                            class="btn btn-outline-secondary w-100"
                             disabled="@detail.DaHuy"
                             title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "In hóa đơn cho khách")"
                             @onclick="PrintReceipt">
                         <i class="bi bi-printer" aria-hidden="true"></i>
                         In hóa đơn
                     </button>
-
-                </div>
-
-            </div>
+            </section>
 
         </aside>
     }
@@ -220,8 +212,10 @@
    aria-hidden vì thông báo đơn mới (NewOrderBanner, aria-live) đã đọc cho trình đọc màn hình — tránh đọc hai lần. *@
 @if (toastText is not null)
 {
-    <div class="order-toast" aria-hidden="true">
-        <i class="bi bi-receipt" aria-hidden="true"></i>
-        <span>@toastText</span>
+    <div class="toast show order-toast" aria-hidden="true">
+        <div class="toast-body">
+            <i class="bi bi-receipt" aria-hidden="true"></i>
+            @toastText
+        </div>
     </div>
 }
