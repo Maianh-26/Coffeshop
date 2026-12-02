@@ -136,13 +136,22 @@ a {
         cursor: not-allowed;
     }
 
-.btn:focus:not(:focus-visible),
-.btn-close:focus:not(:focus-visible),
-.page-link:focus:not(:focus-visible) {
+/* Bootstrap 5.1 vẽ quầng màu quanh nút khi focus → thay bằng viền mặc định của trình duyệt, chỉ khi dùng phím Tab */
+.btn:focus,
+.btn-close:focus,
+.page-link:focus {
     box-shadow: none;
 }
 
+.btn:focus-visible,
+.btn-close:focus-visible,
+.page-link:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
 .btn-primary,
+.btn-primary:focus,
 .btn-primary:disabled {
     color: var(--surface);
     background-color: var(--coffee-600);
@@ -150,11 +159,28 @@ a {
 }
 
     .btn-primary:hover:not(:disabled),
-    .btn-primary:focus:not(:disabled),
     .btn-primary:active:not(:disabled) {
         color: var(--surface);
         background-color: var(--coffee-700);
         border-color: var(--coffee-700);
+    }
+
+/* Nút viền xám: chữ đậm hơn màu xám mặc định của Bootstrap (#6c757d trông như nút bị khóa) */
+.btn-outline-secondary {
+    color: var(--ink-soft);
+    border-color: var(--line-strong);
+}
+
+    .btn-outline-secondary:hover:not(:disabled),
+    .btn-outline-secondary:active:not(:disabled) {
+        color: var(--ink);
+        background-color: var(--surface-muted);
+        border-color: var(--line-strong);
+    }
+
+    .btn-outline-secondary:disabled {
+        color: var(--muted);
+        background-color: transparent;
     }
 
 .btn-outline-info {
@@ -681,6 +707,10 @@ tfoot td {
     background: var(--coffee-50);
     color: var(--coffee-300);
 }
+
+    .image-placeholder .bi {
+        font-size: 24px;
+    }
 
 .badge {
     display: inline-flex;
@@ -1713,6 +1743,7 @@ input:-webkit-autofill:focus {
 
     .logout-button {
         min-width: 44px;
+        min-height: 44px;
         padding: 6px;
     }
 
@@ -3003,7 +3034,8 @@ fieldset.field {
     }
 
     .choice-picker-option:has(input:focus-visible) {
-        outline: auto;
+        outline: 2px solid var(--ink);
+        outline-offset: 2px;
     }
 
 .choice-picker:disabled .choice-picker-option {
