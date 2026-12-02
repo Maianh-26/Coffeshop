@@ -5,6 +5,7 @@ using CoffeeShop.Api.Hubs;
 using CoffeeShop.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -28,6 +29,7 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<DonHangService>();
 builder.Services.AddScoped<KhoService>();
+builder.Services.AddScoped<AnhMonService>();
 
 // ---------------------------------------------------------------- Kênh đẩy SignalR (chuông "đơn vừa đổi", Hubs/DonHangHub.cs)
 builder.Services.AddSignalR();
@@ -126,6 +128,22 @@ if (config.GetValue("SeedSampleData", true))
 // ---------------------------------------------------------------- Pipeline
 app.UseMiddleware<ErrorHandlingMiddleware>();
 app.UseCors();
+
+// Ảnh món tải lên (POST /mon/anh) → GET /images/mon/<guid>.jpg; tên GUID không đổi nội dung nên cho trình duyệt giữ lâu
+var thuMucAnh = Directory.CreateDirectory(AnhMonService.ThuMuc(app.Environment)).FullName;
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(thuMucAnh),
+    RequestPath = AnhMonService.DuongDanUrl,
+    OnPrepareResponse = f =>
+    {
+        var h = f.Context.Response.Headers;
+        h.CacheControl = "public,max-age=31536000,immutable";
+        // File do người dùng tải lên: cấm trình duyệt đoán kiểu / chạy nội dung lạ trong file
+        h.XContentTypeOptions = "nosniff";
+        h.ContentSecurityPolicy = "default-src 'none'; sandbox";
+    },
+});
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -331,6 +331,29 @@ paths:
         '204': { description: Đã ngừng bán }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /mon/anh:
+    post:
+      tags: [Món]
+      summary: Tải ảnh món từ máy lên (QuanLy)
+      description: "multipart/form-data, trường `file`: ảnh **JPG, PNG hoặc WEBP, tối đa 2 MB** (loại ảnh xét theo nội dung file, không theo tên). Server lưu với tên mới (GUID) và trả `hinhAnh` = đường dẫn tương đối, vd `/images/mon/3f2a….jpg`, phục vụ tại `GET {server}/images/mon/…` (không cần token). Ảnh chưa gắn vào món nào: gửi `hinhAnh` này trong POST `/mon` hoặc PATCH `/mon/{id}`."
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Đã lưu ảnh
+          headers: { Location: { description: Đường dẫn ảnh, schema: { type: string } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/AnhMon' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /mon/{id}/con-hang:
     patch:
       tags: [Món]
@@ -1125,6 +1148,10 @@ components:
         tenKichThuoc: { type: string, example: Vừa }
 
     # ---------------------------------------------------------- Mon
+    AnhMon:
+      type: object
+      properties:
+        hinhAnh: { type: string, example: /images/mon/3f2a9c0d4b1e4f8a9e7d6c5b4a3f2e1d.jpg }
     Mon:
       type: object
       properties:
@@ -1132,7 +1159,7 @@ components:
         maDanhMuc: { type: integer, example: 1 }
         tenDanhMuc: { type: string, example: Cà phê }
         tenMon: { type: string, example: Bạc xỉu }
-        hinhAnh: { type: string, nullable: true }
+        hinhAnh: { type: string, nullable: true, description: 'URL đầy đủ, hoặc đường dẫn tương đối trên server (vd /images/mon/….jpg — ghép với gốc server, không có /api/v1)' }
         conHang: { type: boolean, description: Cờ thủ công TenMon.ConHang }
         ngungBan: { type: boolean }
         coTheBan: { type: boolean, description: 'Tự tính: conHang && !ngungBan && có ít nhất 1 size đang áp dụng và đủ nguyên liệu' }
@@ -1173,7 +1200,7 @@ components:
       properties:
         maDanhMuc: { type: integer }
         tenMon: { type: string, maxLength: 150 }
-        hinhAnh: { type: string, maxLength: 255 }
+        hinhAnh: { type: string, maxLength: 255, description: 'Đường dẫn trả về từ POST /mon/anh, hoặc URL ảnh' }
         kichThuoc: { type: array, minItems: 1, items: { $ref: '#/components/schemas/GiaSizeRequest' } }
     MonCapNhatRequest:
       type: object

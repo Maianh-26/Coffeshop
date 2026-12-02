@@ -134,6 +134,19 @@ GET {{host}}/mon?tuKhoa=cà phê&maDanhMuc=1
 ### Chi tiết món — lấy "maChiTietMon" của size muốn đặt
 GET {{host}}/mon/1
 
+### Tải ảnh món từ máy lên (QuanLy) → 201 { "hinhAnh": "/images/mon/<guid>.jpg" }, dán vào "hinhAnh" khi thêm / sửa món.
+### Đặt một ảnh tên anh-mau.jpg cạnh file này. Chỉ JPG / PNG / WEBP ≤ 2 MB (xét nội dung file); sai loại, quá cỡ, thiếu trường "file" → 400. Xem ảnh: GET http://localhost:3000/images/mon/<guid>.jpg
+POST {{host}}/mon/anh
+Authorization: Bearer {{tokenQL}}
+Content-Type: multipart/form-data; boundary=AnhMon
+
+--AnhMon
+Content-Disposition: form-data; name="file"; filename="ca-phe-muoi.jpg"
+Content-Type: image/jpeg
+
+< ./anh-mau.jpg
+--AnhMon--
+
 ### Thêm món + giá + công thức theo size (QuanLy) — mỗi size bắt buộc ≥ 1 dòng công thức
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}

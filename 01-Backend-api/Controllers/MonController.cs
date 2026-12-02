@@ -100,6 +100,33 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         return await menu.LayMonDto(id);
     }
 
+    /// <summary>POST /mon/anh — tải ảnh món từ máy lên (multipart, trường "file"; JPG / PNG / WEBP ≤ 2 MB).
+    /// Trả đường dẫn ảnh để gửi vào hinhAnh khi thêm / sửa món; chưa gắn vào món nào.</summary>
+    [HttpPost("mon/anh"), Authorize(Roles = VaiTros.QuanLy)]
+    [RequestSizeLimit(AnhMonService.KichThuocToiDa + 64 * 1024), KhongDocFormTruoc]   // dư chỗ cho phần đầu multipart
+    public async Task<IActionResult> TaiAnh([FromServices] AnhMonService anh, CancellationToken ct)
+    {
+        // Đọc form bằng tay (không bind IFormFile) để mọi lỗi đều theo định dạng { error } chung
+        if (!Request.HasFormContentType) throw ApiException.BadRequest("Gửi ảnh dạng multipart/form-data, trường \"file\"");
+        IFormFile? file;
+        try
+        {
+            file = (await Request.ReadFormAsync(ct)).Files.GetFile("file");
+        }
+        catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            throw ApiException.BadRequest("Ảnh tối đa 2 MB — chọn ảnh nhỏ hơn");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or BadHttpRequestException
+                                   || (ex is IOException && !ct.IsCancellationRequested))
+        {
+            // Multipart hỏng (thiếu boundary, phần đầu sai, body bị cắt) → 400 thay vì 500
+            throw ApiException.BadRequest("Gửi ảnh dạng multipart/form-data, trường \"file\"");
+        }
+        var duongDan = await anh.Luu(file, ct);
+        return Created(duongDan, new AnhMonDto(duongDan));
+    }
+
     /// <summary>PATCH /mon/{id}/con-hang — nhân viên báo tạm hết / có hàng lại trong ngày</summary>
     [HttpPatch("mon/{id:int}/con-hang"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<MonDto> ConHang(int id, ConHangRequest req)

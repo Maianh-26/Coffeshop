@@ -131,6 +131,9 @@ public record MonDto(
     bool CoTheBan,
     KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc);
 
+/// Kết quả POST /mon/anh: đường dẫn ảnh vừa lưu (vd "/images/mon/3f2a….jpg") — gửi vào hinhAnh khi thêm / sửa món
+public record AnhMonDto(string HinhAnh);
+
 public class MonQuery : PageQuery
 {
     [Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }

@@ -151,6 +151,7 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 | Món | `GET /mon` · `GET /mon/{id}` | 🌐 | TenMon, ChiTietMon |
 | | `POST /mon` · `PATCH /mon/{id}` · `DELETE /mon/{id}` · `PUT /mon/{id}/kich-thuoc` | 👑 | |
 | | `PATCH /mon/{id}/con-hang` | 👤 | |
+| | `POST /mon/anh` (multipart `file`: JPG/PNG/WEBP ≤ 2 MB → `{ hinhAnh: "/images/mon/<guid>.jpg" }`; ảnh xem ở `GET /images/mon/…`, không cần token, lưu trong `wwwroot/images/mon/`) | 👑 | (file) |
 | Công thức | `GET /chi-tiet-mon/{id}/cong-thuc` 👤 · `PUT …` 👑 | | CongThucMon |
 | Topping | `GET /topping` · `GET /topping/{id}` | 🌐 | Topping |
 | | `POST /topping` · `PUT, DELETE /topping/{id}` · `PUT /topping/{id}/cong-thuc` | 👑 | |
