@@ -130,6 +130,7 @@
         {
             <EditForm Model="model"
                       OnValidSubmit="Save"
+                      OnInvalidSubmit="ClearError"
                       novalidate>
 
                 <DataAnnotationsValidator />
@@ -148,8 +149,8 @@
                         <label class="form-label" for="pm-discount">Giảm giá (%) *</label>
                         <InputNumber class="form-control" id="pm-discount"
                                      @bind-Value="model.PhanTramGiam"
-                                     min="0"
                                      ParsingErrorMessage="Nhập phần trăm giảm bằng số (0,01 đến 100)."
+                                     min="0"
                                      max="100"
                                      step="1" />
                         <ValidationMessage For="@(() => model.PhanTramGiam)" />
@@ -558,6 +559,13 @@
     private string? formSnapshot;
 
     private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước (kể cả lỗi trùng ngày), chỉ còn lỗi dưới từng ô (CN-06)
+    private void ClearError()
+    {
+        error = null;
+        dateError = null;
+    }
 
     private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
 

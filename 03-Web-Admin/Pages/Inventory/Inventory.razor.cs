@@ -77,6 +77,9 @@ public partial class Inventory : IDisposable
     private bool saving;
     private string? error;
 
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06)
+    private void ClearError() => error = null;
+
     /// <summary>Hộp Xóa bị backend chặn (409: nguyên liệu còn trong công thức) — bấm lại chỉ ra cùng lỗi nên khóa nút.</summary>
     private bool deleteBlocked;
     private string? loadError;

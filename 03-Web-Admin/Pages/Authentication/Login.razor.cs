@@ -32,6 +32,9 @@ public partial class Login
     private bool loading;
     private string? error;
 
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi đăng nhập lần trước, chỉ còn lỗi dưới từng ô (CN-06)
+    private void ClearError() => error = null;
+
     protected override async Task OnInitializedAsync()
     {
         // Đã đăng nhập rồi (ví dụ F5 ở /login) thì vào thẳng trang quản lý

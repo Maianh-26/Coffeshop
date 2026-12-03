@@ -343,6 +343,7 @@
         {
             <EditForm Model="ingredientModel"
                       OnValidSubmit="SaveIngredient"
+                      OnInvalidSubmit="ClearError"
                       novalidate>
 
                 <DataAnnotationsValidator />
@@ -371,8 +372,8 @@
                             <label class="form-label" for="i-stock">Tồn kho ban đầu</label>
                             <InputNumber class="form-control" id="i-stock"
                                          @bind-Value="ingredientModel.SoLuongTon"
-                                         min="0"
                                          ParsingErrorMessage="Nhập tồn kho ban đầu bằng số (chưa có thì nhập 0)."
+                                         min="0"
                                          step="0.01" />
                             <ValidationMessage For="@(() => ingredientModel.SoLuongTon)" />
                         </div>
@@ -382,8 +383,8 @@
                         <label class="form-label" for="i-min">Mức cảnh báo</label>
                         <InputNumber class="form-control" id="i-min"
                                      @bind-Value="ingredientModel.MucCanhBaoToiThieu"
-                                     min="0"
                                      ParsingErrorMessage="Nhập mức cảnh báo bằng số (không cần cảnh báo thì nhập 0)."
+                                     min="0"
                                      step="0.01" />
                         <ValidationMessage For="@(() => ingredientModel.MucCanhBaoToiThieu)" />
                     </div>
@@ -455,6 +456,7 @@
         {
             <EditForm Model="transactionModel"
                       OnValidSubmit="SaveTransaction"
+                      OnInvalidSubmit="ClearError"
                       novalidate>
 
                 <DataAnnotationsValidator />
@@ -487,9 +489,9 @@
                         <label class="form-label" for="t-qty">Số lượng@(UnitOf(transactionModel.MaNguyenLieu) is { Length: > 0 } unit ? $" ({unit})" : "") *</label>
                         <InputNumber class="form-control" id="t-qty"
                                      @bind-Value="transactionModel.SoLuong"
+                                     ParsingErrorMessage="Nhập số lượng bằng số."
                                      min="0"
                                      step="0.01" />
-                                     ParsingErrorMessage="Nhập số lượng bằng số."
                         <ValidationMessage For="@(() => transactionModel.SoLuong)" />
                     </div>
 

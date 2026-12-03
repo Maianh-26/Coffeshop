@@ -121,7 +121,8 @@
         {
             <EditForm Model="model"
                       Context="formContext"
-                      OnValidSubmit="Save">
+                      OnValidSubmit="Save"
+                      OnInvalidSubmit="ClearError">
 
                 <DataAnnotationsValidator />
 
@@ -284,6 +285,9 @@
     private bool loading;
     private bool saving;
     private string? error;
+
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06)
+    private void ClearError() => error = null;
     private string? loadError;
     private string? message;
 

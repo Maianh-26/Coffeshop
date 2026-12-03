@@ -236,6 +236,7 @@
         {
             <EditForm Model="productModel"
                       OnValidSubmit="SaveProduct"
+                      OnInvalidSubmit="ClearError"
                       novalidate>
 
                 <DataAnnotationsValidator />
@@ -338,8 +339,8 @@
 
                                     <div class="col-5 col-sm-4">
                                     <InputNumber class="form-control" @bind-Value="price.GiaBan"
-                                                 disabled="@(!price.Ban)"
                                                  ParsingErrorMessage="Nhập giá bán bằng số."
+                                                 disabled="@(!price.Ban)"
                                                  min="0"
                                                  step="1000"
                                                  placeholder="Giá (đ)"
@@ -398,7 +399,8 @@
         @if (dialog == "category")
         {
             <EditForm Model="nameModel"
-                      OnValidSubmit="SaveCategory">
+                      OnValidSubmit="SaveCategory"
+                      OnInvalidSubmit="ClearError">
 
                 <DataAnnotationsValidator />
 
@@ -431,6 +433,7 @@
         {
             <EditForm Model="toppingModel"
                       OnValidSubmit="SaveTopping"
+                      OnInvalidSubmit="ClearError"
                       novalidate>
 
                 <DataAnnotationsValidator />
@@ -449,10 +452,10 @@
                         <label class="form-label" for="t-price">Giá thêm (đ) *</label>
                         <InputNumber class="form-control" id="t-price"
                                      @bind-Value="toppingModel.GiaThem"
+                                     ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)."
                                      min="0"
                                      step="1000" />
                         <ValidationMessage For="@(() => toppingModel.GiaThem)" />
-                                     ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)."
                     </div>
 
                 </div>

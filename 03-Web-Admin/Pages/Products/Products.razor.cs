@@ -690,6 +690,13 @@ public partial class Products : IDisposable
         }
     }
 
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06).
+    // Giữ lỗi "không tải được form" vì nó hướng dẫn đóng / mở lại.
+    private void ClearError()
+    {
+        if (!formLoadFailed) error = null;
+    }
+
     private async Task SaveProduct()
     {
         var prices = productModel.Prices.Where(p => p.Ban).ToList();
@@ -706,13 +713,6 @@ public partial class Products : IDisposable
             return;
         }
 
-        // Món bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn
-        foreach (var price in prices)
-        {
-            if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
-            {
-                error = $"Công thức size {price.MaKichThuoc}: {recipeError}";
-                return;
         // Chỉ chặn khi link ảnh vừa đổi trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
         // thì vẫn cho lưu các thay đổi khác
         string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
@@ -722,6 +722,13 @@ public partial class Products : IDisposable
             return;
         }
 
+        // Món bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn
+        foreach (var price in prices)
+        {
+            if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+            {
+                error = $"Công thức size {price.MaKichThuoc}: {recipeError}";
+                return;
             }
         }
 
