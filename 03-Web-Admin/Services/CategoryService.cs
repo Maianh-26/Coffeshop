@@ -18,11 +18,12 @@ public class CategoryService
     public Task<List<DanhMuc>> GetAllAsync(CancellationToken ct = default) =>
         _api.GetAsync<List<DanhMuc>>("api/v1/danh-muc", ct);
 
-    public Task<DanhMuc> CreateAsync(string tenDanhMuc, CancellationToken ct = default) =>
-        _api.PostAsync<DanhMuc>("api/v1/danh-muc", new DanhMucRequest { TenDanhMuc = tenDanhMuc }, ct);
+    public Task<DanhMuc> CreateAsync(DanhMucRequest req, CancellationToken ct = default) =>
+        _api.PostAsync<DanhMuc>("api/v1/danh-muc", req, ct);
 
-    public Task<DanhMuc> UpdateAsync(int id, string tenDanhMuc, CancellationToken ct = default) =>
-        _api.PutAsync<DanhMuc>($"api/v1/danh-muc/{id}", new DanhMucRequest { TenDanhMuc = tenDanhMuc }, ct);
+    /// <summary>Đổi kiểu món sang một giá → máy chủ tắt Size L các món của danh mục; sang bán sẵn → xóa công thức.</summary>
+    public Task<DanhMuc> UpdateAsync(int id, DanhMucRequest req, CancellationToken ct = default) =>
+        _api.PutAsync<DanhMuc>($"api/v1/danh-muc/{id}", req, ct);
 
     /// <summary>409 nếu danh mục còn món.</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>

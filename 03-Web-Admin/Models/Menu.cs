@@ -11,6 +11,9 @@ public class DanhMuc
     public int MaDanhMuc { get; set; }
     public string TenDanhMuc { get; set; } = "";
 
+    /// <summary>Cách bán các món của danh mục — một trong <see cref="KieuMons"/>.</summary>
+    public string KieuMon { get; set; } = KieuMons.TheoSize;
+
     /// <summary>Số món đang bán thuộc danh mục.</summary>
     public int SoMon { get; set; }
 }
@@ -18,6 +21,49 @@ public class DanhMuc
 public class DanhMucRequest
 {
     public string TenDanhMuc { get; set; } = "";
+    public string KieuMon { get; set; } = "";
+}
+
+/// <summary>
+/// Kiểu món theo danh mục (DanhMuc.KieuMon, chủ quán chốt 03/12/2026). Món một giá vẫn có đúng một dòng giá
+/// (size M ở máy chủ) nhưng web không hiện size cho các món này.
+/// </summary>
+public static class KieuMons
+{
+    /// <summary>Trà sữa: Size M bắt buộc + Size L tùy món, công thức theo size, được chọn topping.</summary>
+    public const string TheoSize = "THEO_SIZE";
+    /// <summary>Cà phê, trà: một giá, một công thức cố định, không size, không topping.</summary>
+    public const string CongThucCoDinh = "CONG_THUC_CO_DINH";
+    /// <summary>Bánh nhập về: chỉ có giá, không công thức (không trừ kho), không size, không topping.</summary>
+    public const string BanSan = "BAN_SAN";
+
+    public static readonly string[] All = [TheoSize, CongThucCoDinh, BanSan];
+
+    public static string Label(string? kieuMon) => kieuMon switch
+    {
+        TheoSize => "Pha chế theo size",
+        CongThucCoDinh => "Pha chế một công thức",
+        BanSan => "Bán sẵn",
+        _ => kieuMon ?? ""
+    };
+
+    /// <summary>Giải thích ngắn dưới ô chọn / trong bảng danh mục.</summary>
+    public static string Hint(string? kieuMon) => kieuMon switch
+    {
+        TheoSize => "Như trà sữa: Size M và Size L (tùy món), giá và công thức theo từng size, được thêm topping.",
+        CongThucCoDinh => "Như cà phê, trà: một giá, một công thức cố định, không chọn size, không topping.",
+        BanSan => "Như bánh nhập về: chỉ có giá, không công thức (bán ra không trừ kho), không size, không topping.",
+        _ => ""
+    };
+
+    /// <summary>Món một giá (không chọn size).</summary>
+    public static bool MotGia(string? kieuMon) => kieuMon != TheoSize;
+
+    /// <summary>Chỉ món theo size (trà sữa) được thêm topping — backend trả 422 TOPPING_KHONG_AP_DUNG.</summary>
+    public static bool ChoTopping(string? kieuMon) => kieuMon == TheoSize;
+
+    /// <summary>Món pha chế có công thức (bán sẵn thì không).</summary>
+    public static bool CoCongThuc(string? kieuMon) => kieuMon != BanSan;
 }
 
 /// <summary>Kích thước ly (Size M / Size L). Mã là khóa chính dạng chuỗi.</summary>
@@ -42,6 +88,10 @@ public class Mon
     public int MaTenMon { get; set; }
     public int MaDanhMuc { get; set; }
     public string TenDanhMuc { get; set; } = "";
+
+    /// <summary>Kiểu món của danh mục (<see cref="KieuMons"/>): món một giá chỉ có 1 dòng giá, chỉ món theo size được thêm topping.</summary>
+    public string KieuMon { get; set; } = KieuMons.TheoSize;
+
     public string TenMon { get; set; } = "";
     public string? HinhAnh { get; set; }
 
@@ -181,9 +231,9 @@ public static class TrangThaiMon
     public const string ChuaCoCongThuc = "Chưa có công thức";
     public const string ChuaCoDinhLuong = "Chưa có định lượng";
 
-    /// <summary>Các size đang bán chưa có công thức (món ngừng bán thì không nhắc).</summary>
+    /// <summary>Các size đang bán chưa có công thức (món ngừng bán / món bán sẵn không công thức thì không nhắc).</summary>
     public static List<GiaTheoSize> SizesWithoutRecipe(Mon m) =>
-        m.NgungBan ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
+        m.NgungBan || !KieuMons.CoCongThuc(m.KieuMon) ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
 
     /// <summary>Topping đang dùng nhưng chưa có định lượng.</summary>
     public static bool MissingRecipe(Topping t) => !t.NgungBan && !t.CoCongThuc;

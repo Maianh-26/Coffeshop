@@ -43,7 +43,7 @@
 | Mã | Mức | Chức năng | Kịch bản & kết quả | Đề xuất |
 |---|---|---|---|---|
 | CN-10 | TB | Tạo đơn tại quầy — ô "Chọn món" | [Đã thấy] Mở hộp là món **đầu danh sách đã được chọn sẵn** (Tiramisu, size Vừa) — bấm "Thêm món này vào đơn" ngay là thêm món khách không gọi. Trang Món lại cố ý không chọn sẵn danh mục "tránh lưu nhầm". | Thêm dòng "Chọn món" (value 0) và khóa nút thêm tới khi chọn. |
-| CN-11 | TB | Tạo / Sửa đơn — topping | [Đã thấy] Danh sách topping hiện cho **mọi** món: món bánh (Tiramisu) vẫn chọn được Kem cheese, Trân châu đen. Không có ràng buộc món ↔ topping ở web lẫn CSDL. | **Hỏi chủ quán** (luồng / dữ liệu mới): ẩn topping theo danh mục, hoặc giữ nguyên. |
+| CN-11 ✅ | TB | Tạo / Sửa đơn — topping | [Đã thấy] Danh sách topping hiện cho **mọi** món: món bánh (Tiramisu) vẫn chọn được Kem cheese, Trân châu đen. Không có ràng buộc món ↔ topping ở web lẫn CSDL. | ✅ Đã sửa 03/12/2026: kiểu món theo danh mục (`docs/phan-tich-topping-size-theo-danh-muc.md`) — chỉ danh mục Trà sữa được chọn topping; backend 422 `TOPPING_KHONG_AP_DUNG`. |
 
 ### 2.5. Tài khoản
 

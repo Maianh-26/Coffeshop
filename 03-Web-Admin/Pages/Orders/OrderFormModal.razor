@@ -48,17 +48,29 @@
                     </select>
                 </div>
 
-                <div class="field">
-                    <label class="form-label" for="builder-size">Kích cỡ</label>
-                    <select class="form-select" id="builder-size" @bind="builderSizeId">
-                        @foreach (var s in BuilderSizes)
-                        {
-                            <option value="@s.MaChiTietMon">
-                                @s.TenKichThuoc — @OrderFormat.Money(s.GiaSauGiam)@(s.GiaSauGiam < s.GiaBan ? $" (gốc {OrderFormat.Money(s.GiaBan)})" : "")
-                            </option>
-                        }
-                    </select>
-                </div>
+                @if (BuilderOneSize)
+                {
+                    @* Cà phê, trà, bánh: một giá cố định, không chọn size (chủ quán 03/12/2026) *@
+                    <div class="field">
+                        <label class="form-label" for="builder-price">Giá</label>
+                        <input class="form-control-plaintext" id="builder-price" readonly
+                               value="@(BuilderSize is { } one ? OrderFormat.Money(one.GiaSauGiam) + (one.GiaSauGiam < one.GiaBan ? $" (gốc {OrderFormat.Money(one.GiaBan)})" : "") : "")" />
+                    </div>
+                }
+                else
+                {
+                    <div class="field">
+                        <label class="form-label" for="builder-size">Kích cỡ</label>
+                        <select class="form-select" id="builder-size" @bind="builderSizeId">
+                            @foreach (var s in BuilderSizes)
+                            {
+                                <option value="@s.MaChiTietMon">
+                                    @s.TenKichThuoc — @OrderFormat.Money(s.GiaSauGiam)@(s.GiaSauGiam < s.GiaBan ? $" (gốc {OrderFormat.Money(s.GiaBan)})" : "")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                }
 
                 <div class="field">
                     <label class="form-label" for="builder-quantity">Số lượng</label>
@@ -75,11 +87,12 @@
 
                 <div class="field">
                     <label class="form-label" for="builder-note">Ghi chú món</label>
-                    <input class="form-control" id="builder-note" maxlength="255" @bind="builderNote" placeholder="70% đường, ít đá…" />
+                    <input class="form-control" id="builder-note" maxlength="255" @bind="builderNote" placeholder="@(BuilderProduct?.KieuMon == KieuMons.BanSan ? "Mang về, cắt sẵn…" : "70% đường, ít đá…")" />
                 </div>
             </div>
 
-            @if (availableToppings.Count > 0)
+            @* Chỉ món theo size (trà sữa) được thêm topping — cà phê, trà, bánh thì không; backend cũng chặn *@
+            @if (availableToppings.Count > 0 && KieuMons.ChoTopping(BuilderProduct?.KieuMon))
             {
                 <fieldset class="field">
                     <legend class="form-label">Topping thêm</legend>
@@ -133,16 +146,25 @@
                         {
                             int index = i;   // biến riêng cho lambda (i đổi theo vòng lặp)
                             var line = draftLines[index];
-                            var toppingText = line.Toppings.Count > 0 ? string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "Không";
+                            // Không topping (kể cả món không thêm được topping như cà phê, bánh): để "—", không ghi "Không"
+                            var toppingText = line.Toppings.Count > 0 ? string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "—";
                             // Tên đọc cho ô SL / nút ×: đủ món, size, topping để phân biệt hai dòng cùng món khác topping
-                            var lineName = $"{line.TenMon} {line.TenKichThuoc}{(line.Toppings.Count > 0 ? $", topping {toppingText}" : "")}";
+                            var lineName = $"{line.TenMon}{(line.TenKichThuoc == "" ? "" : " " + line.TenKichThuoc)}{(line.Toppings.Count > 0 ? $", topping {toppingText}" : "")}";
                             bool lineInvalid = lineQtyError is not null && lineQtyErrorIndex == index;
                             <tr>
                                 <td>
                                     @line.TenMon
-                                    <div class="text-muted small">@line.TenKichThuoc@(string.IsNullOrWhiteSpace(line.GhiChu) ? "" : $" · {line.GhiChu}")</div>
-                                    @* Màn hẹp ẩn cột Topping → hiện topping dưới tên món *@
-                                    <div class="text-muted small draft-topping-inline">Topping: @toppingText</div>
+                                    @* Món một giá không có size: chỉ hiện ghi chú (nếu có) *@
+                                    @{ var sub = string.Join(" · ", new[] { line.TenKichThuoc, line.GhiChu ?? "" }.Where(x => !string.IsNullOrWhiteSpace(x))); }
+                                    @if (sub != "")
+                                    {
+                                        <div class="text-muted small">@sub</div>
+                                    }
+                                    @* Màn hẹp ẩn cột Topping → hiện topping dưới tên món (chỉ khi có topping) *@
+                                    @if (line.Toppings.Count > 0)
+                                    {
+                                        <div class="text-muted small draft-topping-inline">Topping: @toppingText</div>
+                                    }
                                 </td>
                                 <td class="draft-topping-col">@toppingText</td>
                                 <td class="text-end text-nowrap draft-price-col">@OrderFormat.Money(line.DonGia)</td>
@@ -293,6 +315,9 @@
 
     private GiaTheoSize? BuilderSize => BuilderSizes.FirstOrDefault(s => s.MaChiTietMon == builderSizeId);
 
+    /// <summary>Món đang chọn chỉ có một giá (cà phê, trà, bánh) → không hiện ô Kích cỡ.</summary>
+    private bool BuilderOneSize => BuilderProduct is { } p && KieuMons.MotGia(p.KieuMon);
+
     protected override async Task OnInitializedAsync()
     {
         if (EditOrder is { } order)
@@ -366,7 +391,12 @@
             return;
         }
 
-        lineQtyError = $"Số lượng mỗi dòng từ 1 đến {SoLuongToiDa} — đã giữ {line.SoLuong} phần {line.TenMon} ({line.TenKichThuoc}{(line.Toppings.Count > 0 ? ", topping " + string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "")}). Muốn bỏ món thì bấm ×.";
+        string detail = string.Join(", ", new[]
+        {
+            line.TenKichThuoc,
+            line.Toppings.Count > 0 ? "topping " + string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : ""
+        }.Where(x => x != ""));
+        lineQtyError = $"Số lượng mỗi dòng từ 1 đến {SoLuongToiDa} — đã giữ {line.SoLuong} phần {line.TenMon}{(detail == "" ? "" : $" ({detail})")}. Muốn bỏ món thì bấm ×.";
         lineQtyErrorIndex = index;
         refocusQtyIndex = index;
         qtyVersion++;
@@ -424,7 +454,10 @@
         }
 
         string? note = string.IsNullOrWhiteSpace(builderNote) ? null : builderNote.Trim();
-        var toppings = availableToppings.Where(t => selectedToppingIds.Contains(t.MaTopping)).ToList();
+        // Đổi sang món không cho topping sau khi đã tick → không mang topping theo
+        var toppings = KieuMons.ChoTopping(product.KieuMon)
+            ? availableToppings.Where(t => selectedToppingIds.Contains(t.MaTopping)).ToList()
+            : [];
         int index = draftLines.FindIndex(l => l.MaChiTietMon == size.MaChiTietMon
             && string.Equals(l.GhiChu, note, StringComparison.CurrentCultureIgnoreCase)   // "ít đá" = "Ít đá"
             && l.Toppings.Select(t => t.MaTopping).Order().SequenceEqual(toppings.Select(t => t.MaTopping).Order()));
@@ -442,7 +475,9 @@
         }
         else
         {
-            draftLines.Add(new DraftLine(size.MaChiTietMon, product.TenMon, size.TenKichThuoc, size.GiaSauGiam, quantity, note, toppings));
+            // Món một giá: không ghi size (giống tên món lưu trên đơn của máy chủ)
+            string sizeName = KieuMons.MotGia(product.KieuMon) ? "" : size.TenKichThuoc;
+            draftLines.Add(new DraftLine(size.MaChiTietMon, product.TenMon, sizeName, size.GiaSauGiam, quantity, note, toppings));
         }
 
         saveError = null;

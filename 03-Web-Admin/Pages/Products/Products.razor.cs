@@ -143,6 +143,10 @@ public partial class Products : IDisposable
         [Required(ErrorMessage = "Nhập tên danh mục.")]
         [StringLength(100, ErrorMessage = "Tên tối đa 100 ký tự.")]
         public string Ten { get; set; } = "";
+
+        /// <summary>Kiểu món của danh mục (KieuMons) — danh mục mới phải tự chọn.</summary>
+        [Required(ErrorMessage = "Chọn kiểu món.")]
+        public string KieuMon { get; set; } = "";
     }
 
     public class ToppingForm
@@ -270,6 +274,36 @@ public partial class Products : IDisposable
 
     /// <summary>Giá theo size đang bán, ví dụ "M 29.000 đ · L 35.000 đ".</summary>
     private static IEnumerable<GiaTheoSize> ActiveSizes(Mon m) => m.KichThuoc.Where(s => s.DangApDung);
+
+    /// <summary>Kiểu món của danh mục đang chọn trong form món (null = chưa chọn danh mục).</summary>
+    private string? ProductKind => categories.FirstOrDefault(c => c.MaDanhMuc == productModel.MaDanhMuc)?.KieuMon;
+
+    /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
+    private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
+
+    /// <summary>
+    /// Báo trước khi đổi kiểu món của danh mục đang có món: máy chủ tắt Size L (sang kiểu một giá)
+    /// hoặc xóa công thức (sang bán sẵn) của các món đó.
+    /// </summary>
+    private string? CategoryKindWarning
+    {
+        get
+        {
+            if (!editing || categories.FirstOrDefault(c => c.MaDanhMuc == nameModel.Id) is not { } c) return null;
+            if (c.KieuMon == nameModel.KieuMon || nameModel.KieuMon == "") return null;
+            int n = products.Count(p => p.MaDanhMuc == c.MaDanhMuc);
+            if (n == 0) return null;
+            return nameModel.KieuMon switch
+            {
+                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — bán ra không trừ kho.",
+                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức — bán ra không trừ kho.",
+                KieuMons.CongThucCoDinh when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món.",
+                KieuMons.CongThucCoDinh => $"{n} món của danh mục sẽ chỉ còn một giá (giá Size M), Size L bị tắt. Đơn cũ giữ nguyên.",
+                _ when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món; thêm Size L nếu món có.",
+                _ => $"{n} món của danh mục giữ giá hiện có (Size M); thêm Size L ở nút Sửa của từng món nếu cần."
+            };
+        }
+    }
 
     protected override Task OnInitializedAsync() => Load();
 
@@ -481,7 +515,7 @@ public partial class Products : IDisposable
         }
         else if (SelectedCategory is { } c)
         {
-            nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc };
+            nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon };
             dialog = "category";
             TakeSnapshot();
         }
@@ -710,23 +744,29 @@ public partial class Products : IDisposable
 
     private async Task SaveProduct()
     {
-        var prices = productModel.Prices.Where(p => p.Ban).ToList();
-
-        if (prices.Count == 0)
+        // Danh mục đã chọn (EditForm bắt chọn danh mục trước) → kiểu món quyết định gửi giá / công thức nào
+        if (ProductKind is not { } kind)
         {
-            error = "Chọn ít nhất một kích thước và nhập giá bán.";
+            error = "Chọn danh mục của món.";
             return;
         }
+        bool motGia = KieuMons.MotGia(kind);
+        bool coCongThuc = KieuMons.CoCongThuc(kind);
+
+        // Món một giá (cà phê, trà, bánh): chỉ một giá, máy chủ lưu ở size M; món theo size: các size đang tick
+        var prices = productModel.Prices.Where(p => motGia ? p.BatBuoc : p.Ban).ToList();
 
         if (!prices.Any(p => p.BatBuoc))
         {
-            error = "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
+            error = motGia
+                ? "Chưa tải được bảng giá — đóng và mở lại form."
+                : "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
             return;
         }
 
         if (prices.FirstOrDefault(p => p.GiaBan is null or < 0) is { } badPrice)
         {
-            error = $"Nhập giá bán (không âm) cho {badPrice.TenKichThuoc}.";
+            error = motGia ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {badPrice.TenKichThuoc}.";
             return;
         }
 
@@ -739,20 +779,25 @@ public partial class Products : IDisposable
             return;
         }
 
-        // Món bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn
-        foreach (var price in prices)
+        // Món pha chế bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn.
+        // Món bán sẵn (bánh) không có công thức: bỏ qua phần công thức đang nhập dở nếu vừa đổi danh mục
+        if (coCongThuc)
         {
-            if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+            foreach (var price in prices)
             {
-                error = $"Công thức {price.TenKichThuoc}: {recipeError}";
-                return;
+                if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+                {
+                    error = motGia ? $"Công thức: {recipeError}" : $"Công thức {price.TenKichThuoc}: {recipeError}";
+                    return;
+                }
             }
         }
 
         var priceRequests = prices
             .Select(p => new GiaSizeRequest
             {
-                MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true, CongThuc = RecipeRules.ToRequest(p.Recipe)
+                MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true,
+                CongThuc = coCongThuc ? RecipeRules.ToRequest(p.Recipe) : []
             })
             .ToList();
         string? image = string.IsNullOrWhiteSpace(productModel.HinhAnh) ? null : productModel.HinhAnh.Trim();
@@ -812,9 +857,10 @@ public partial class Products : IDisposable
 
     private Task SaveCategory() => Execute(async () =>
     {
+        var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
         var saved = editing
-            ? await CategoryApi.UpdateAsync(nameModel.Id, nameModel.Ten.Trim(), pageCts.Token)
-            : await CategoryApi.CreateAsync(nameModel.Ten.Trim(), pageCts.Token);
+            ? await CategoryApi.UpdateAsync(nameModel.Id, request, pageCts.Token)
+            : await CategoryApi.CreateAsync(request, pageCts.Token);
 
         selected = saved.MaDanhMuc.ToString();
         return editing ? $"Đã cập nhật danh mục {saved.TenDanhMuc}." : $"Đã thêm danh mục {saved.TenDanhMuc}.";

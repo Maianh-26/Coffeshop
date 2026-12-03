@@ -157,9 +157,18 @@
                        IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Visible="@(!Narrow)" Width="@W("100px")" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Kiểu món" Sortable="false">
+                        <Template Context="item">
+                            <div>@KieuMons.Label(item.KieuMon)</div>
+                            @if (!Narrow)
+                            {
+                                <div class="text-muted small">@KieuMons.Hint(item.KieuMon)</div>
+                            }
+                        </Template>
+                    </RadzenDataGridColumn>
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("110px")" />
                 </Columns>
             </DataTable>
         }
@@ -185,15 +194,16 @@
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
                     @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán theo size">
+                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
                         <Template Context="item">
                             @foreach (var size in ActiveSizes(item))
                             {
                                 <div>
-                                    @size.MaKichThuoc @Money(size.GiaBan)
+                                    @* Món một giá (cà phê, trà, bánh) không có size: chỉ ghi giá *@
+                                    @(KieuMons.MotGia(item.KieuMon) ? "" : size.MaKichThuoc + " ")@Money(size.GiaBan)
                                     @if (!size.DuNguyenLieu)
                                     {
-                                        <small class="text-muted">(thiếu nguyên liệu)</small>
+                                        <small class="text-muted ms-1">(thiếu nguyên liệu)</small>
                                     }
                                 </div>
                             }
@@ -316,61 +326,109 @@
 
                 </div>
 
-                <fieldset class="field">
-                    <legend class="form-label">Giá bán (giá gốc) và công thức theo kích thước *</legend>
+                @* Khối giá đổi theo kiểu món của danh mục (chủ quán 03/12/2026): trà sữa theo size; cà phê, trà một giá + một
+                   công thức; bánh chỉ giá. Đổi danh mục thì khối này đổi theo ngay *@
+                @if (ProductKind is null)
+                {
+                    <p class="form-text field">Chọn danh mục trước — ô giá và công thức hiện theo kiểu món của danh mục.</p>
+                }
+                else if (KieuMons.MotGia(ProductKind) && SinglePrice is null)
+                {
+                    <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
+                }
+                else if (KieuMons.MotGia(ProductKind) && SinglePrice is { } single)
+                {
+                    <fieldset class="field">
+                        <legend class="form-label">@(KieuMons.CoCongThuc(ProductKind) ? "Giá bán (giá gốc) và công thức *" : "Giá bán (giá gốc) *")</legend>
+                        <p class="form-text mt-0" id="p-kind-hint">@KieuMons.Hint(ProductKind)</p>
 
-                    @if (formLoading)
-                    {
-                        <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
-                    }
+                        <div class="row g-2">
+                            <div class="col-7 col-sm-5">
+                                <label class="form-label" for="p-single-price">Giá bán (đ) *</label>
+                                <InputNumber class="form-control" id="p-single-price" @bind-Value="single.GiaBan"
+                                             ParsingErrorMessage="Nhập giá bán bằng số."
+                                             min="0"
+                                             step="1000"
+                                             placeholder="Giá (đ)"
+                                             aria-describedby="p-kind-hint" />
+                            </div>
+                        </div>
 
-                    <div class="d-flex flex-column gap-2">
-                        @foreach (var price in productModel.Prices)
+                        @if (KieuMons.CoCongThuc(ProductKind))
                         {
-                            string sizeId = $"size-{price.MaKichThuoc}";
-                            <div class="size-block">
-                                <div class="row g-2 align-items-center">
-                                    <div class="col">
-                                        <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
-                                            <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
-                                                           disabled="@price.BatBuoc"
-                                                           aria-describedby="@(price.BatBuoc ? $"{sizeId}-hint" : null)" />
-                                            <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
-                                            @if (price.BatBuoc)
-                                            {
-                                                <div id="@($"{sizeId}-hint")" class="form-text mt-0">Size cố định — mọi món đều có</div>
-                                            }
+                            @if (formLoading)
+                            {
+                                <p class="text-muted small mt-2 mb-0">Đang tải nguyên liệu và công thức…</p>
+                            }
+                            else
+                            {
+                                <div class="mt-2">
+                                    <p class="small fw-semibold mb-1">Công thức</p>
+                                    <RecipeEditor Rows="single.Recipe" Ingredients="ingredients" Label="món" Disabled="saving" RowsChanged="StateHasChanged" />
+                                </div>
+                            }
+                        }
+                    </fieldset>
+                }
+                else
+                {
+                    <fieldset class="field">
+                        <legend class="form-label">Giá bán (giá gốc) và công thức theo kích thước *</legend>
+                        <p class="form-text mt-0">@KieuMons.Hint(ProductKind)</p>
+
+                        @if (formLoading)
+                        {
+                            <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
+                        }
+
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var price in productModel.Prices)
+                            {
+                                string sizeId = $"size-{price.MaKichThuoc}";
+                                <div class="size-block">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col">
+                                            <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
+                                                <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
+                                                               disabled="@price.BatBuoc"
+                                                               aria-describedby="@(price.BatBuoc ? $"{sizeId}-hint" : null)" />
+                                                <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
+                                                @if (price.BatBuoc)
+                                                {
+                                                    <div id="@($"{sizeId}-hint")" class="form-text mt-0">Bắt buộc với món pha chế theo size</div>
+                                                }
+                                            </div>
+                                        </div>
+
+                                        <div class="col-5 col-sm-4">
+                                        <InputNumber class="form-control" @bind-Value="price.GiaBan"
+                                                     ParsingErrorMessage="Nhập giá bán bằng số."
+                                                     disabled="@(!price.Ban)"
+                                                     min="0"
+                                                     step="1000"
+                                                     placeholder="Giá (đ)"
+                                                     aria-label="@($"Giá size {price.MaKichThuoc}")" />
                                         </div>
                                     </div>
 
-                                    <div class="col-5 col-sm-4">
-                                    <InputNumber class="form-control" @bind-Value="price.GiaBan"
-                                                 ParsingErrorMessage="Nhập giá bán bằng số."
-                                                 disabled="@(!price.Ban)"
-                                                 min="0"
-                                                 step="1000"
-                                                 placeholder="Giá (đ)"
-                                                 aria-label="@($"Giá size {price.MaKichThuoc}")" />
-                                    </div>
+                                    @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
+                                    @if (price.Ban && !formLoading)
+                                    {
+                                        <div class="mt-2">
+                                            <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
+                                            <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
+                                        </div>
+                                    }
                                 </div>
+                            }
 
-                                @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
-                                @if (price.Ban && !formLoading)
-                                {
-                                    <div class="mt-2">
-                                        <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
-                                        <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
-                                    </div>
-                                }
-                            </div>
-                        }
-
-                        @if (productModel.Prices.Count == 0)
-                        {
-                            <p class="form-text mb-0">Chưa có kích thước nào.</p>
-                        }
-                    </div>
-                </fieldset>
+                            @if (productModel.Prices.Count == 0)
+                            {
+                                <p class="form-text mb-0">Chưa có kích thước nào.</p>
+                            }
+                        </div>
+                    </fieldset>
+                }
 
                 @* Món mới luôn Đang bán; khi sửa chọn trạng thái ("Hết nguyên liệu" do hệ thống tự tính nên không chọn tay) *@
                 @if (editing)
@@ -417,6 +475,27 @@
                                    @bind-Value="nameModel.Ten"
                                    placeholder="Nhập tên danh mục" />
                         <ValidationMessage For="@(() => nameModel.Ten)" />
+                    </div>
+
+                    <div class="field">
+                        <label class="form-label" for="c-kind">Kiểu món *</label>
+                        <InputSelect class="form-select" id="c-kind" @bind-Value="nameModel.KieuMon"
+                                     aria-describedby="@(nameModel.KieuMon == "" ? null : "c-kind-hint")">
+                            <option value="">Chọn kiểu món</option>
+                            @foreach (var kind in KieuMons.All)
+                            {
+                                <option value="@kind">@KieuMons.Label(kind)</option>
+                            }
+                        </InputSelect>
+                        @if (nameModel.KieuMon != "")
+                        {
+                            <div id="c-kind-hint" class="form-text">@KieuMons.Hint(nameModel.KieuMon)</div>
+                        }
+                        <ValidationMessage For="@(() => nameModel.KieuMon)" />
+                        @if (CategoryKindWarning is { } kindWarning)
+                        {
+                            <p class="alert alert-warning small mt-2 mb-0" role="status">@kindWarning</p>
+                        }
                     </div>
                 </div>
 
@@ -531,15 +610,20 @@
             }
             else
             {
+                var viewKind = SelectedProduct?.KieuMon;
                 @foreach (var (size, lines) in recipeView)
                 {
                     <section class="mb-3">
-                        <h3 class="h6 mb-2">@size.TenKichThuoc · @Money(size.GiaBan)</h3>
+                        <h3 class="h6 mb-2">@(KieuMons.MotGia(viewKind) ? "Giá bán" : size.TenKichThuoc) · @Money(size.GiaBan)</h3>
 
-                        @if (lines.Count == 0)
+                        @if (!KieuMons.CoCongThuc(viewKind))
+                        {
+                            <p class="small mb-0" role="status">Món bán sẵn (bánh nhập về): không có công thức, bán ra không trừ kho.</p>
+                        }
+                        else if (lines.Count == 0)
                         {
                             <p class="small mb-0" role="status">
-                                Size này <strong>chưa có công thức</strong>: bán ra sẽ không trừ kho. Nhập công thức ở nút <strong>Sửa</strong>.
+                                @(KieuMons.MotGia(viewKind) ? "Món" : "Size") này <strong>chưa có công thức</strong>: bán ra sẽ không trừ kho. Nhập công thức ở nút <strong>Sửa</strong>.
                             </p>
                         }
                         else

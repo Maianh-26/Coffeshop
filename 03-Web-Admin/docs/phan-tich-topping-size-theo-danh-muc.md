@@ -1,6 +1,24 @@
 # Phân tích: topping và size theo danh mục
 
-> Ngày 03/12/2026 · Yêu cầu của chủ quán · Trạng thái: **chờ chủ quán trả lời mục 4, sau đó mới triển khai**.
+> Ngày 03/12/2026 · Yêu cầu của chủ quán · Trạng thái: **đã triển khai 03/12/2026** — xem mục 0 (phương án cuối khác đề xuất ban đầu ở mục 3).
+
+## 0. Đã triển khai (03/12/2026)
+
+Chủ quán chốt: cà phê và bánh có định lượng cố định nên **không có size**, chỉ có món và giá, **không topping**. Bánh nhập từ lò nên **không có công thức**; cà phê chỉ **một công thức cố định**. Chỉ trà sữa có công thức và giá theo size và được thêm topping. Tách danh mục "Trà" thành "Trà" và "Trà sữa". Topping "Thêm shot espresso" ngừng bán. Backend chặn topping ngay (tablet chưa sửa sẽ bị 422 khi khách chọn topping cho cà phê).
+
+Thay 2 cờ đề xuất ở mục 3 bằng **một cột `DanhMuc.KieuMon`** với 3 giá trị:
+
+| KieuMon | Nhãn trên web | Danh mục | Size | Công thức | Topping |
+|---|---|---|---|---|---|
+| `THEO_SIZE` | Pha chế theo size | Trà sữa | Size M bắt buộc + Size L tùy món | theo từng size | có |
+| `CONG_THUC_CO_DINH` | Pha chế một công thức | Cà phê, Trà | không (1 giá) | 1 công thức | không |
+| `BAN_SAN` | Bán sẵn | Bánh ngọt | không (1 giá) | không (không trừ kho) | không |
+
+- Món một giá vẫn lưu **một dòng `ChiTietMon` size M** (đặt món bằng `maChiTietMon` như cũ, không đổi bảng đơn hàng, tablet không vỡ). `GET /mon` có thêm `kieuMon` và chỉ trả dòng M cho món một giá; tên món lưu trên đơn không kèm size ("Bạc xỉu").
+- Đổi kiểu của danh mục đang có món (form Sửa danh mục báo trước): sang kiểu một giá thì tắt Size L của các món; sang Bán sẵn thì xóa công thức.
+- Đổi danh mục của một món: form món đổi khối giá theo kiểu mới; gọi API đổi danh mục mà không gửi giá mới, giá cũ không hợp kiểu → 400.
+- Script vá `01-Backend-api/database/LoaiMonTheoDanhMuc_20261203.sql` (đã chạy trên CSDL thật và CSDL thử, có sao lưu trước): thêm cột, tách "Trà sữa", đặt kiểu cho Cà phê / Trà / Bánh ngọt, tắt Size L của cà phê và trà đào, xóa công thức Tiramisu, ngừng bán topping espresso. Nguyên liệu "Bánh tiramisu" trong kho không còn món nào dùng.
+- **Báo nhóm tablet:** đọc `kieuMon` thay cho `isDrink` (đoán theo tên); món khác `THEO_SIZE` thì ẩn ô Kích cỡ và Topping (hiện tablet vẫn hiện chip "M" và cho chọn topping → 422 `TOPPING_KHONG_AP_DUNG` khi gửi đơn).
 
 ## 1. Yêu cầu
 
