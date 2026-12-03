@@ -117,15 +117,15 @@
             }
 
             <div class="table-responsive">
-                <table class="table table-sm align-middle mb-0">
+                <table class="table table-sm align-middle mb-0 draft-table">
                     <thead>
                         <tr>
                             <th>Món & size</th>
                             <th class="draft-topping-col">Topping</th>
                             <th class="text-end draft-price-col">Đơn giá</th>
-                            <th>SL</th>
-                            <th class="text-end">Thành tiền</th>
-                            <th><span class="visually-hidden">Bỏ món</span></th>
+                            <th class="text-center draft-qty-col">SL</th>
+                            <th class="text-end draft-total-col">Thành tiền</th>
+                            <th class="draft-remove-col"><span class="visually-hidden">Bỏ món</span></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -146,7 +146,7 @@
                                 </td>
                                 <td class="draft-topping-col">@toppingText</td>
                                 <td class="text-end text-nowrap draft-price-col">@OrderFormat.Money(line.DonGia)</td>
-                                <td>
+                                <td class="text-center draft-qty-col">
                                     @* Sửa số lượng ngay tại dòng (D1); topping / ghi chú thì bỏ dòng rồi thêm lại.
                                        @key đổi khi nhập sai → ô vẽ lại với số cũ, rồi OnAfterRenderAsync đưa focus về lại ô đó *@
                                     <input type="number" class="@($"form-control form-control-sm line-qty{(lineInvalid ? " is-invalid" : "")}")"
@@ -157,8 +157,8 @@
                                            aria-describedby="@(lineInvalid ? "line-qty-error" : null)"
                                            @onchange="e => ChangeLineQuantity(index, e)" />
                                 </td>
-                                <td class="text-end text-nowrap">@OrderFormat.Money(line.ThanhTien)</td>
-                                <td>
+                                <td class="text-end text-nowrap draft-total-col">@OrderFormat.Money(line.ThanhTien)</td>
+                                <td class="text-end draft-remove-col">
                                     <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Bỏ @lineName khỏi đơn" @onclick="() => RemoveLine(index)">
                                         <i class="bi bi-x-lg" aria-hidden="true"></i>
                                     </button>
@@ -181,8 +181,9 @@
                             <td>Tạm tính</td>
                             <td class="draft-topping-col"></td>
                             <td class="draft-price-col"></td>
-                            <td></td>
-                            <td class="text-end"><strong>@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td><td></td>
+                            <td class="draft-qty-col"></td>
+                            <td class="text-end text-nowrap draft-total-col"><strong>@OrderFormat.Money(draftLines.Sum(l => l.ThanhTien))</strong></td>
+                            <td class="draft-remove-col"></td>
                         </tr>
                     </tfoot>
                 </table>

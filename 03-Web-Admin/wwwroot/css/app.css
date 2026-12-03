@@ -1378,13 +1378,37 @@ fieldset.field {
     width: 4.5rem;
 }
 
-/* Topping của dòng món: cột riêng trên màn rộng, dòng phụ dưới tên món trên điện thoại; điện thoại bỏ cột Đơn giá
-   (còn Thành tiền) — bảng không tràn ngang */
+/* Bảng món trong form tạo / sửa đơn: cột rộng cố định, chữ cách đều — Đơn giá và SL không dính nhau, số tiền thẳng cột */
+.draft-table {
+    table-layout: fixed;
+}
+
+    .draft-table > :not(caption) > * > * {
+        padding: 10px 12px;
+    }
+
+    .draft-table .draft-topping-col { width: 24%; }
+    .draft-table .draft-price-col { width: 16%; }
+    .draft-table .draft-qty-col { width: 6.5rem; }
+    .draft-table .draft-total-col { width: 17%; }
+    .draft-table .draft-remove-col { width: 3.5rem; padding-left: 0; }
+
+    .draft-table td:first-child,
+    .draft-table .draft-topping-col {
+        overflow-wrap: anywhere;
+    }
+
+    .draft-table .line-qty {
+        margin-inline: auto;
+    }
+
+/* Topping của dòng món: cột riêng khi hộp rộng 800px (màn ≥ 992px); hộp hẹp hơn (máy tính bảng, điện thoại — Bootstrap
+   thu modal-lg còn 500px) thì thành dòng phụ dưới tên món và bỏ cột Đơn giá (còn Thành tiền) — bảng không tràn ngang */
 .draft-topping-inline {
     display: none;
 }
 
-@media (max-width: 650px) {
+@media (max-width: 991.98px) {
     .draft-topping-col,
     .draft-price-col {
         display: none;
@@ -1397,6 +1421,14 @@ fieldset.field {
     .line-qty {
         width: 3.5rem;
     }
+
+    .draft-table > :not(caption) > * > * {
+        padding: 8px 4px;
+    }
+
+    .draft-table .draft-qty-col { width: 4.25rem; }   /* ô SL 3,5rem + đệm 2 × 4px */
+    .draft-table .draft-total-col { width: 5.75rem; }
+    .draft-table .draft-remove-col { width: 2.75rem; }
 }
 
 /* Hỏi "Bỏ dữ liệu đang nhập?" của Components/Modal: ngay dưới tiêu đề hộp, không cuộn theo nội dung form */
