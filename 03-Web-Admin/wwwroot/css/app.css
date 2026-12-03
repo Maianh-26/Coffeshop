@@ -570,6 +570,25 @@ textarea.form-control {
         min-width: 110px;
     }
 
+/* Nút Lưu / Hủy luôn ở đáy hộp thoại (GD-02, GD-22): chân hộp nằm cuối vùng cuộn .modal-body nên dính đáy bằng sticky —
+   form dài không phải cuộn mới thấy nút, và dòng lỗi hiện thêm phía trên không đẩy nút đi giữa lúc bấm.
+   Lề âm và bottom âm bù đệm 1rem của .modal-body (sticky tính từ mép trong phần đệm) để chân hộp sát đáy khung,
+   nền trắng phủ kín tới mép, nội dung cuộn chui dưới không lộ ra. */
+.modal-body .modal-footer {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 5;   /* trên tiêu đề nhóm sticky của form Khuyến mãi (3) và ô nhập đang focus trong input-group (3) */
+    margin: 20px -1rem -1rem;
+    padding: 12px 1rem 1rem;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+
+/* Ô đang focus (Tab tới) tự cuộn lên trên chân hộp, không bị chân hộp che (WCAG 2.4.11) */
+.modal-body {
+    scroll-padding-bottom: 96px;
+}
+
 /* Các trang chưa triển khai nghiệp vụ */
 
 .placeholder-page {
