@@ -11,7 +11,7 @@
 | Có dùng thư viện chuẩn của Blazor / Bootstrap / Radzen không? | **Có.** Bảng = `RadzenDataGrid` (qua `DataTable`), nhãn = `RadzenBadge`, biểu đồ = `RadzenChart`, form = `EditForm` + `InputText/InputSelect/InputNumber/InputDate/InputFile`, nút / tab / alert / modal = class Bootstrap 5.1. |
 | Có icon tự vẽ / SVG / emoji do AI sinh không? | **Không.** 24 icon, tất cả là Bootstrap Icons (`bi-*`). Không có `<svg>`, không có `style="..."` trong `.razor`. |
 | Có tràn ngang trang không? | **Không** ở cả 3 khổ (đo `scrollWidth`). |
-| Còn lỗi hiển thị? | **22 mục** (2 Cao, 8 TB, 12 Thấp — gồm GD-22 thấy khi thử lại; GD-03 đã sửa 03/12/2026) + 3 mục vệ sinh mã — chủ yếu: kích thước hộp thoại, nút chính bị khuất, chữ tiếng Anh của điều khiển gốc, tiêu đề cột bị cắt, tiền ngắt dòng, màu trạng thái trùng, icon dùng sai nghĩa. |
+| Còn lỗi hiển thị? | **22 mục** (2 Cao, 8 TB, 12 Thấp — gồm GD-22 thấy khi thử lại; đã sửa GD-02, GD-03, GD-22 ngày 03/12/2026) + 3 mục vệ sinh mã — chủ yếu: kích thước hộp thoại, nút chính bị khuất, chữ tiếng Anh của điều khiển gốc, tiêu đề cột bị cắt, tiền ngắt dòng, màu trạng thái trùng, icon dùng sai nghĩa. |
 
 ## 2. Danh sách lỗi / chưa tối ưu
 
@@ -20,7 +20,7 @@
 | Mã | Mức | Vị trí | Hiện trạng | Đề xuất sửa |
 |---|---|---|---|---|
 | GD-01 | **Cao** | `Components/Modal.razor` (mọi hộp) | [Đã thấy] Mọi hộp đều `modal-lg` (800px): hộp **Xóa** chỉ một câu, **Thêm danh mục** một ô, **Định lượng topping** một ô chọn, **Xác nhận thu tiền** — để trống rất lớn, ô nhập dài ~770px, nhìn mất cân đối. | Thêm tham số `Size` cho `Modal` (`modal-sm` / mặc định / `modal-lg` của Bootstrap): xác nhận + form 1–2 ô dùng cỡ vừa; chỉ form Món, Tạo đơn, Khuyến mãi dùng `lg`. |
-| GD-02 | **Cao** | `Modal` + `OrderFormModal`, form Sửa món | [Đã thấy] Ở 1366×768 nút **Tạo đơn hàng** / **Lưu thay đổi** nằm cuối phần cuộn của hộp — phải cuộn trong hộp mới thấy nút chính. `modal-footer` đang nằm **trong** `modal-body` nên cuộn theo nội dung. | Đưa `modal-footer` ra làm con trực tiếp của `modal-content` (đúng cấu trúc Bootstrap, `modal-dialog-scrollable` sẽ giữ footer dính đáy). Cần thêm `RenderFragment Footer` cho `Modal`. |
+| GD-02 ✅ | **Cao** | `Modal` + `OrderFormModal`, form Sửa món | [Đã thấy] Ở 1366×768 nút **Tạo đơn hàng** / **Lưu thay đổi** nằm cuối phần cuộn của hộp — phải cuộn trong hộp mới thấy nút chính. `modal-footer` đang nằm **trong** `modal-body` nên cuộn theo nội dung. | Đưa `modal-footer` ra làm con trực tiếp của `modal-content` (đúng cấu trúc Bootstrap, `modal-dialog-scrollable` sẽ giữ footer dính đáy). Cần thêm `RenderFragment Footer` cho `Modal`. **Đã sửa 03/12/2026** bằng cách khác, chỉ sửa CSS (`app.css`): chân hộp vẫn nằm cuối `modal-body` nhưng dùng `position: sticky` dính đáy vùng cuộn, có nền trắng và đường kẻ trên. Không đổi markup của 16 hộp, thứ tự Tab giữ nguyên; thêm `scroll-padding-bottom` để ô đang focus không bị chân hộp che. Đã thử ở 1366×768 và 375×740. |
 | GD-03 ✅ | TB | Form Nguyên liệu (`Tồn kho ban đầu`, `Mức cảnh báo`) — mọi `InputNumber` kiểu không-null | [Đã thấy] Xóa trống ô → câu **tiếng Anh** "The SoLuongTon field must be a number." / "The MucCanhBaoToiThieu field must be a number." (lộ cả tên biến). | Đặt `ParsingErrorMessage="Nhập số hợp lệ."` cho mọi `InputNumber`, hoặc đổi thuộc tính sang `decimal?` + `[Required]` tiếng Việt. **Đã sửa 03/12/2026 cùng CN-05.** |
 | GD-04 | TB | `InputFile` (ảnh món), `InputDate` / `type="date"` (Khuyến mãi, bộ lọc ngày 3 trang) | [Đã thấy] Điều khiển gốc hiện theo ngôn ngữ trình duyệt: "**Choose File / No file chosen**"; ô ngày hiện **12/03/2026** (tháng/ngày) trên Chrome tiếng Anh trong khi bảng ghi 03/12/2026 → dễ nhầm ngày bắt đầu khuyến mãi. | Ảnh: nút Bootstrap "Chọn ảnh" (`btn btn-outline-secondary`) + `InputFile` ẩn (`visually-hidden`) + tên file đã chọn. Ngày: dùng `RadzenDatePicker DateFormat="dd/MM/yyyy"` (đã có Radzen) cho cả form KM và bộ lọc. |
 | GD-05 | TB | `MainLayout` (điện thoại) | [Đã thấy] Thanh trên cùng có 3 phần tử khác cỡ: nút menu (viền, ~40px), biểu tượng người (không viền, **không bấm được**, chỉ có `title`), nút đăng xuất (viền, ~44px). Biểu tượng người nhìn như nút nhưng không làm gì. | Ẩn biểu tượng người ở ≤700px (tên + vai trò đã có ở cuối menu trượt) hoặc cho cùng cỡ không viền; nút menu và đăng xuất cùng kích thước. |
@@ -53,7 +53,7 @@
 |---|---|---|---|---|
 | GD-18 | Thấp | Form Nguyên liệu, Tài khoản | [Đã thấy] Form 1 cột (`form-stack`) trong hộp 800px → ô nhập dài cả hộp; Món / Topping / KM lại dùng lưới 2 cột. "Tồn kho ban đầu", "Mức cảnh báo" bắt buộc (để trống không lưu được) nhưng **không có dấu \***. Không ghi đơn vị cạnh ô số. | Làm cùng GD-01 (hộp cỡ vừa) hoặc chuyển sang `form-grid` 2 cột; thêm `*`; hiện đơn vị (`input-group-text`) theo ô "Đơn vị tính". |
 | GD-19 | Thấp | Form Món — khối giá theo size | [Đã thấy] Ô giá hiện "32000" (không dấu chấm nghìn, không "đ") trong khi bảng ghi 32.000 đ; ô tick size và ô giá cách nhau ~500px; tiêu đề "Giá bán (giá gốc) và công thức theo kích thước *" dài. | `input-group` với hậu tố "đ"; đặt ô giá sát nhãn size; rút tiêu đề ("Giá và công thức theo size *"). |
-| GD-22 | TB | Mọi form trong hộp thoại (thấy rõ ở form Món) | [Đã thử 03/12] Gõ sai một ô rồi bấm **Lưu** ngay: ô mất focus → dòng báo lỗi dưới ô hiện ra → nút Lưu bị đẩy xuống ~26px giữa lúc bấm → **cú bấm trượt**, phải bấm lần hai. Do nút nằm trong vùng cuộn của hộp (cùng gốc GD-02). | Làm cùng GD-02: đưa nút ra `modal-footer` cố định ngoài vùng cuộn để vị trí nút không đổi. |
+| GD-22 ✅ | TB | Mọi form trong hộp thoại (thấy rõ ở form Món) | [Đã thử 03/12] Gõ sai một ô rồi bấm **Lưu** ngay: ô mất focus → dòng báo lỗi dưới ô hiện ra → nút Lưu bị đẩy xuống ~26px giữa lúc bấm → **cú bấm trượt**, phải bấm lần hai. Do nút nằm trong vùng cuộn của hộp (cùng gốc GD-02). | Làm cùng GD-02: đưa nút ra `modal-footer` cố định ngoài vùng cuộn để vị trí nút không đổi. **Đã sửa 03/12/2026 cùng GD-02:** form dài (Món, Tạo đơn) thì nút đứng yên (lệch 0px). Form ngắn thì hộp được căn giữa và cao thêm nên nút chỉ lệch nửa dòng lỗi (~13px, vẫn trong nút cao 40px), nên bấm không còn trượt. |
 | GD-20 | Thấp | Khung chi tiết đơn (1366×768) | [Đã thấy] Trang và khung chi tiết **mỗi bên một thanh cuộn**; nút **In hóa đơn** khuất dưới đáy khung (đã có câu hỏi 7.3 trong Sổ việc phát sinh — chờ chủ quán chọn A/B/C). | Theo phương án chủ quán chọn ở 7.3. |
 | GD-21 | Thấp | Thứ bậc tiêu đề | [Theo mã] Trang `h1` → khung chi tiết đơn `h3` → các mục `h4` (bỏ cấp `h2`); hộp thoại `h2`. Trình đọc màn hình đọc lệch cấp. | Khung chi tiết `h2`, các mục `h3` (giữ cỡ chữ bằng class `h5`/`h6`). |
 
@@ -76,7 +76,7 @@
 
 ## 5. Thứ tự sửa đề xuất
 
-1. GD-02, GD-01 (cùng sửa `Modal`: footer dính đáy + cỡ hộp) — ảnh hưởng mọi trang.
+1. ~~GD-02~~ (đã sửa 03/12/2026), GD-01 (cỡ hộp) — ảnh hưởng mọi trang.
 2. GD-03, GD-04 (chữ tiếng Anh, ngày tháng dễ nhầm).
 3. GD-08, GD-09, GD-10 (bảng: cắt tiêu đề, tiền ngắt dòng).
 4. GD-14 (cần chủ quán chốt màu) → GD-15, GD-16.
