@@ -331,9 +331,15 @@
                             <div class="size-block">
                                 <div class="row g-2 align-items-center">
                                     <div class="col">
-                                        <div class="form-check mb-0">
-                                            <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)" />
-                                            <label class="form-check-label" for="@sizeId">@price.MaKichThuoc – @price.TenKichThuoc</label>
+                                        <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
+                                            <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
+                                                           disabled="@price.BatBuoc"
+                                                           aria-describedby="@(price.BatBuoc ? $"{sizeId}-hint" : null)" />
+                                            <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
+                                            @if (price.BatBuoc)
+                                            {
+                                                <div id="@($"{sizeId}-hint")" class="form-text mt-0">Size cố định — mọi món đều có</div>
+                                            }
                                         </div>
                                     </div>
 
@@ -352,7 +358,7 @@
                                 @if (price.Ban && !formLoading)
                                 {
                                     <div class="mt-2">
-                                        <p class="small fw-semibold mb-1">Công thức size @price.MaKichThuoc</p>
+                                        <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
                                         <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
                                     </div>
                                 }
@@ -528,7 +534,7 @@
                 @foreach (var (size, lines) in recipeView)
                 {
                     <section class="mb-3">
-                        <h3 class="h6 mb-2">@size.MaKichThuoc – @size.TenKichThuoc · @Money(size.GiaBan)</h3>
+                        <h3 class="h6 mb-2">@size.TenKichThuoc · @Money(size.GiaBan)</h3>
 
                         @if (lines.Count == 0)
                         {

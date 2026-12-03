@@ -1284,6 +1284,12 @@ fieldset.field {
 
 /* Hộp thoại tạo đơn tại quầy */
 /* Form món: mỗi size một phần (giá + công thức), các size cách nhau bằng đường kẻ mảnh */
+/* Size M bắt buộc: ô tick khóa nhưng không làm mờ như ô "không dùng được" của Bootstrap */
+.size-required .form-check-input:disabled,
+.size-required .form-check-input:disabled ~ .form-check-label {
+    opacity: 1;
+}
+
 .size-block + .size-block {
     padding-top: 8px;
     border-top: 1px solid var(--line);

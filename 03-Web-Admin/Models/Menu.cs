@@ -20,9 +20,12 @@ public class DanhMucRequest
     public string TenDanhMuc { get; set; } = "";
 }
 
-/// <summary>Kích thước ly (S/M/L…). Mã là khóa chính dạng chuỗi.</summary>
+/// <summary>Kích thước ly (Size M / Size L). Mã là khóa chính dạng chuỗi.</summary>
 public class KichThuoc
 {
+    /// <summary>Size cố định của quán (chủ quán chốt 03/12/2026): mọi món phải có giá size M, size L thêm nếu món có — backend cũng chặn.</summary>
+    public const string MacDinh = "M";
+
     public string MaKichThuoc { get; set; } = "";
     public string TenKichThuoc { get; set; } = "";
 }

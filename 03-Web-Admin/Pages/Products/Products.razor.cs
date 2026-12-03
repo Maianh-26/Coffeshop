@@ -129,6 +129,9 @@ public partial class Products : IDisposable
         public bool Ban { get; set; }
         public decimal? GiaBan { get; set; }
 
+        /// <summary>Size M: luôn bán, không bỏ tick được.</summary>
+        public bool BatBuoc => MaKichThuoc == KichThuoc.MacDinh;
+
         /// <summary>Công thức của size (bắt buộc ≥ 1 dòng khi size được bán).</summary>
         public List<RecipeRow> Recipe { get; set; } = [];
     }
@@ -431,7 +434,14 @@ public partial class Products : IDisposable
                 {
                     // Không chọn sẵn danh mục: người dùng phải tự chọn (tránh lưu nhầm danh mục đầu danh sách)
                     MaDanhMuc = 0,
-                    Prices = sizes.Select(s => new SizePrice { MaKichThuoc = s.MaKichThuoc, TenKichThuoc = s.TenKichThuoc }).ToList()
+                    // Size M tick sẵn (bắt buộc), mở sẵn một dòng công thức để nhập
+                    Prices = sizes.Select(s => new SizePrice
+                    {
+                        MaKichThuoc = s.MaKichThuoc,
+                        TenKichThuoc = s.TenKichThuoc,
+                        Ban = s.MaKichThuoc == KichThuoc.MacDinh,
+                        Recipe = s.MaKichThuoc == KichThuoc.MacDinh ? [new()] : []
+                    }).ToList()
                 };
                 dialog = "product";
                 await LoadProductForm(null);
@@ -460,7 +470,8 @@ public partial class Products : IDisposable
                     {
                         MaKichThuoc = s.MaKichThuoc,
                         TenKichThuoc = s.TenKichThuoc,
-                        Ban = price?.DangApDung ?? false,
+                        // Size M luôn bán: món cũ chưa có M thì tick sẵn để nhập giá
+                        Ban = (price?.DangApDung ?? false) || s.MaKichThuoc == KichThuoc.MacDinh,
                         GiaBan = price?.GiaBan
                     };
                 }).ToList()
@@ -707,9 +718,15 @@ public partial class Products : IDisposable
             return;
         }
 
+        if (!prices.Any(p => p.BatBuoc))
+        {
+            error = "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
+            return;
+        }
+
         if (prices.FirstOrDefault(p => p.GiaBan is null or < 0) is { } badPrice)
         {
-            error = $"Nhập giá bán (không âm) cho size {badPrice.MaKichThuoc}.";
+            error = $"Nhập giá bán (không âm) cho {badPrice.TenKichThuoc}.";
             return;
         }
 
@@ -727,7 +744,7 @@ public partial class Products : IDisposable
         {
             if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
             {
-                error = $"Công thức size {price.MaKichThuoc}: {recipeError}";
+                error = $"Công thức {price.TenKichThuoc}: {recipeError}";
                 return;
             }
         }

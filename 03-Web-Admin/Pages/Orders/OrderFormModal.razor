@@ -398,7 +398,8 @@
 
     private void OnBuilderProductChanged()
     {
-        builderSizeId = BuilderSizes.FirstOrDefault()?.MaChiTietMon ?? 0;
+        // Chọn sẵn Size M (size cố định của quán); món không có M bán được thì lấy size đầu tiên
+        builderSizeId = (BuilderSizes.FirstOrDefault(s => s.MaKichThuoc == KichThuoc.MacDinh) ?? BuilderSizes.FirstOrDefault())?.MaChiTietMon ?? 0;
     }
 
     private void ToggleTopping(int id, ChangeEventArgs e)
