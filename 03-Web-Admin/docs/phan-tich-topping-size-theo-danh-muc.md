@@ -7,14 +7,14 @@
 - Hiện **món nào cũng thêm được topping**, sai với cách quán bán.
 - **Chỉ trà sữa** được chọn thêm topping. **Cà phê** và **bánh** không được thêm topping.
 - Cà phê và bánh có **size cố định**, thường không chọn size. Hiện hai loại này vẫn chỉnh được size và thêm được topping.
-- Đã chốt trước đó (03/12/2026): size của quán là **Size M** (cố định, mọi món phải có) và **Size L** (thêm nếu món có). Size S sẽ bỏ hẳn, đang chờ chốt cách xử lý đơn #48.
+- Đã chốt trước đó (03/12/2026): size của quán là **Size M** (cố định, mọi món phải có) và **Size L** (thêm nếu món có). Size S đã bỏ hẳn ngày 03/12/2026 (`database/BoSizeS_20261203.sql`; đơn chạy thử #48 có size S đã xóa, kho trả lại).
 
 ## 2. Hiện trạng (CSDL thật `QuanCaPheDB`, đọc ngày 03/12/2026)
 
 | Danh mục | Món | Size đang bán | Dòng đơn đã bán có topping |
 |---|---|---|---|
 | Cà phê | Bạc xỉu, Cà phê đen | M, L | 5 dòng |
-| Cà phê | Cà phê sữa đá | S, M, L | |
+| Cà phê | Cà phê sữa đá | M, L (size S đã bỏ) | |
 | Trà | Trà sữa, Trà đào cam sả | M, L | 6 dòng |
 | Bánh ngọt | Tiramisu | M | 2 dòng |
 

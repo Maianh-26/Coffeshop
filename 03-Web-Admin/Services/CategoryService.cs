@@ -3,7 +3,7 @@ using CoffeeShop.Admin.Models;
 namespace CoffeeShop.Admin.Services;
 
 /// <summary>
-/// Danh mục món — api/v1/danh-muc; kích thước ly — api/v1/kich-thuoc (chỉ đọc: S/M/L có sẵn trong CSDL,
+/// Danh mục món — api/v1/danh-muc; kích thước ly — api/v1/kich-thuoc (chỉ đọc: Size M / Size L có sẵn trong CSDL,
 /// dùng cho ô giá theo size trong form món; web không thêm / sửa / xóa size).
 /// </summary>
 public class CategoryService

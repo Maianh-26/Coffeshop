@@ -13,7 +13,7 @@ namespace CoffeeShop.Admin.Pages.Products;
 
 /// <summary>
 /// Quản lý thực đơn: món (giá gốc theo size), danh mục, topping và công thức (định mức nguyên liệu).
-/// Danh sách size (S/M/L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
+/// Danh sách size (Size M / Size L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
 /// Khuyến mãi gắn cho món được quản lý ở trang Khuyến mãi — trang này chỉ hiện và lưu giá gốc.
 /// API: api/v1/mon, danh-muc, topping, kich-thuoc (chỉ đọc), chi-tiet-mon/{id}/cong-thuc, topping/{id}/cong-thuc.
 /// </summary>

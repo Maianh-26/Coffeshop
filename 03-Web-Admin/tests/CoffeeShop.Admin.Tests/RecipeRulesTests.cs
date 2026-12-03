@@ -102,13 +102,17 @@ public class RecipeRulesTests
         {
             KichThuoc =
             [
-                new() { MaKichThuoc = "S", DangApDung = true, CoCongThuc = true },
-                new() { MaKichThuoc = "M", DangApDung = true, CoCongThuc = false },
-                new() { MaKichThuoc = "L", DangApDung = false, CoCongThuc = false },  // size đã tắt: không nhắc
+                new() { MaKichThuoc = "M", DangApDung = true, CoCongThuc = true },
+                new() { MaKichThuoc = "L", DangApDung = true, CoCongThuc = false },
             ]
         };
 
-        Assert.Equal(["M"], TrangThaiMon.SizesWithoutRecipe(mon).Select(s => s.MaKichThuoc));
+        Assert.Equal(["L"], TrangThaiMon.SizesWithoutRecipe(mon).Select(s => s.MaKichThuoc));
+
+        mon.KichThuoc[1].DangApDung = false;  // size đã tắt: không nhắc
+        Assert.Empty(TrangThaiMon.SizesWithoutRecipe(mon));
+
+        mon.KichThuoc[1].DangApDung = true;
 
         mon.NgungBan = true;  // món ngừng bán: không nhắc nữa
         Assert.Empty(TrangThaiMon.SizesWithoutRecipe(mon));
