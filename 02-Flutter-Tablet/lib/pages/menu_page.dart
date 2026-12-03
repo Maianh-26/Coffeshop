@@ -480,7 +480,9 @@ class _MenuPageState extends State<MenuPage> {
             value: _sugar,
             onChanged: (v) => rebuild(() => _sugar = v),
           ),
-          if (toppings.isNotEmpty)
+                    if (toppings.isNotEmpty &&
+              (product.tenDanhMuc == 'Trà sữa' ||
+                  product.tenDanhMuc == 'Trà trái cây'))
             _ToppingGroup(
               toppings: toppings,
               selected: _toppings,
@@ -489,6 +491,8 @@ class _MenuPageState extends State<MenuPage> {
                 if (!_toppings.remove(id)) _toppings.add(id);
               }),
             ),
+
+
         ],
         if (discount > 0)
           _Note('Giá đã được áp dụng ưu đãi -$discount% (mã ${km!.code})')

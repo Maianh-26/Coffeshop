@@ -65,6 +65,7 @@ public class DonHangService(AppDbContext db)
 
         var ctms = await db.ChiTietMons
             .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMais)
+            .Include(c => c.Mon).ThenInclude(m => m!.DanhMuc)
             .Include(c => c.KichThuoc)
             .Include(c => c.CongThucs)
             .Where(c => maCtms.Contains(c.MaChiTietMon))
@@ -90,6 +91,12 @@ public class DonHangService(AppDbContext db)
             if (!ctm.DangApDung) throw ApiException.Unprocessable("SIZE_KHONG_AP_DUNG", $"Size {ctm.MaKichThuoc} của \"{mon.TenMon}\" không còn bán");
 
             var dsTopping = dong.Toppings ?? new();
+            var tenDanhMuc = mon.DanhMuc?.TenDanhMuc;
+            bool choPhepTopping = tenDanhMuc == "Trà sữa" || tenDanhMuc == "Trà trái cây";
+
+            if (!choPhepTopping && dsTopping.Count > 0)
+                throw ApiException.Unprocessable("DANH_MUC_KHONG_TOPPING", $"Món \"{mon.TenMon}\" không hỗ trợ thêm topping");
+
             if (dsTopping.Distinct().Count() != dsTopping.Count)
                 throw ApiException.BadRequest("Mỗi topping chỉ được chọn tối đa 1 phần/ly");
 

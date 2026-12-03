@@ -249,13 +249,15 @@
                     <div class="field">
                         <label class="form-label" for="p-category">Danh mục *</label>
                         <InputSelect class="form-select" id="p-category"
-                                     @bind-Value="productModel.MaDanhMuc">
-                            <option value="0">Chọn danh mục</option>
-                            @foreach (var item in categories)
-                            {
-                                <option value="@item.MaDanhMuc">@item.TenDanhMuc</option>
-                            }
-                        </InputSelect>
+             @bind-Value="productModel.MaDanhMuc"
+             @bind-Value:after="OnCategoryChanged">
+    <option value="0">Chọn danh mục</option>
+    @foreach (var item in categories)
+    {
+        <option value="@item.MaDanhMuc">@item.TenDanhMuc</option>
+    }
+</InputSelect>
+
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
                     </div>
 
@@ -288,7 +290,9 @@
                     }
 
                     <div class="d-flex flex-column gap-2">
-                        @foreach (var price in productModel.Prices)
+                        @foreach (var price in VisiblePrices)
+
+
                         {
                             string sizeId = $"size-{price.MaKichThuoc}";
                             <div class="size-block">

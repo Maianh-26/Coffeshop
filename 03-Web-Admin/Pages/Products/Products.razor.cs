@@ -11,7 +11,7 @@ namespace CoffeeShop.Admin.Pages.Products;
 
 /// <summary>
 /// Quản lý thực đơn: món (giá gốc theo size), danh mục, topping và công thức (định mức nguyên liệu).
-/// Danh sách size (S/M/L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
+/// Danh sách size (M/L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
 /// Khuyến mãi gắn cho món được quản lý ở trang Khuyến mãi — trang này chỉ hiện và lưu giá gốc.
 /// API: api/v1/mon, danh-muc, topping, kich-thuoc (chỉ đọc), chi-tiet-mon/{id}/cong-thuc, topping/{id}/cong-thuc.
 /// </summary>
@@ -857,6 +857,55 @@ public partial class Products : IDisposable
             saving = false;
         }
     }
+    private bool IsTeaCategory
+{
+    get
+    {
+        var tenDanhMuc = categories.FirstOrDefault(c => c.MaDanhMuc == productModel.MaDanhMuc)?.TenDanhMuc;
+        return tenDanhMuc is "Trà sữa" or "Trà trái cây";
+    }
+}
+
+private IEnumerable<SizePrice> VisiblePrices
+{
+    get
+    {
+        if (productModel.MaDanhMuc == 0) return [];
+        return IsTeaCategory
+            ? productModel.Prices.Where(p => p.MaKichThuoc != "MD")
+            : productModel.Prices.Where(p => p.MaKichThuoc == "MD");
+    }
+}
+
+private void OnCategoryChanged()
+{
+    if (productModel.MaDanhMuc == 0) return;
+
+    if (IsTeaCategory)
+    {
+        var md = productModel.Prices.FirstOrDefault(p => p.MaKichThuoc == "MD");
+        if (md is not null)
+        {
+            md.Ban = false;
+            md.GiaBan = null;
+        }
+    }
+    else
+    {
+        foreach (var p in productModel.Prices.Where(p => p.MaKichThuoc != "MD"))
+        {
+            p.Ban = false;
+            p.GiaBan = null;
+        }
+        var md = productModel.Prices.FirstOrDefault(p => p.MaKichThuoc == "MD");
+        if (md is not null && !md.Ban)
+        {
+            md.Ban = true;
+            SizeToggled(md);
+        }
+    }
+}
+
 
     public void Dispose()
     {
