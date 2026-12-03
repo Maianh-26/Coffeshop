@@ -149,6 +149,7 @@
                         <InputNumber class="form-control" id="pm-discount"
                                      @bind-Value="model.PhanTramGiam"
                                      min="0"
+                                     ParsingErrorMessage="Nhập phần trăm giảm bằng số (0,01 đến 100)."
                                      max="100"
                                      step="1" />
                         <ValidationMessage For="@(() => model.PhanTramGiam)" />

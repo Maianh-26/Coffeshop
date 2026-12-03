@@ -339,6 +339,7 @@
                                     <div class="col-5 col-sm-4">
                                     <InputNumber class="form-control" @bind-Value="price.GiaBan"
                                                  disabled="@(!price.Ban)"
+                                                 ParsingErrorMessage="Nhập giá bán bằng số."
                                                  min="0"
                                                  step="1000"
                                                  placeholder="Giá (đ)"
@@ -451,6 +452,7 @@
                                      min="0"
                                      step="1000" />
                         <ValidationMessage For="@(() => toppingModel.GiaThem)" />
+                                     ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)."
                     </div>
 
                 </div>
