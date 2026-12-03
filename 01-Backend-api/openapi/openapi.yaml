@@ -1204,14 +1204,14 @@ components:
       properties:
         maDanhMuc: { type: integer }
         tenMon: { type: string, maxLength: 150 }
-        hinhAnh: { type: string, maxLength: 255, description: 'Đường dẫn trả về từ POST /mon/anh, hoặc URL ảnh' }
+        hinhAnh: { type: string, maxLength: 255, pattern: '^(https?://\S+|/images/\S+)?$', description: 'Đường dẫn trả về từ POST /mon/anh (/images/…), hoặc URL ảnh http(s)://; sai dạng → 400 VALIDATION_ERROR' }
         kichThuoc: { type: array, minItems: 1, items: { $ref: '#/components/schemas/GiaSizeRequest' } }
     MonCapNhatRequest:
       type: object
       properties:
         maDanhMuc: { type: integer }
         tenMon: { type: string }
-        hinhAnh: { type: string }
+        hinhAnh: { type: string, maxLength: 255, pattern: '^(https?://\S+|/images/\S+)?$', description: 'Như MonTaoRequest; chuỗi rỗng = xóa ảnh' }
         ngungBan: { type: boolean }
         conHang: { type: boolean, description: 'false = tạm hết (như PATCH /mon/{id}/con-hang)' }
         kichThuoc: { type: array, minItems: 1, maxItems: 10, description: 'Giá + công thức từng size, như PUT /mon/{id}/kich-thuoc', items: { $ref: '#/components/schemas/GiaSizeRequest' } }

@@ -156,11 +156,18 @@ public class GiaSizeRequest
     [Required, MinLength(1), MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
+/// <summary>Luật đường dẫn ảnh món: URL http(s) hoặc đường dẫn tương đối trên server (/images/…); rỗng = không có ảnh.</summary>
+public static class AnhMonRules
+{
+    public const string MauDuongDan = @"^(https?://\S+|/images/\S+)?$";
+    public const string LoiDuongDan = "Link ảnh phải bắt đầu bằng http://, https:// hoặc /images/.";
+}
+
 public class MonTaoRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [Required, StringLength(150, MinimumLength = 1)] public string TenMon { get; set; } = "";
-    [StringLength(255)] public string? HinhAnh { get; set; }
+    [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
     [Required, MinLength(1), MaxLength(10)] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
 }
 
@@ -169,7 +176,7 @@ public class MonCapNhatRequest
 {
     [Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [StringLength(150, MinimumLength = 1)] public string? TenMon { get; set; }
-    [StringLength(255)] public string? HinhAnh { get; set; }
+    [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
     public bool? NgungBan { get; set; }
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
     public bool? ConHang { get; set; }
