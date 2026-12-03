@@ -29,7 +29,10 @@ public static class Mapping
     public static MonDto ToDto(this Mon m, DateTime now)
     {
         var khuyenMai = m.KhuyenMaiTai(now);
+        var kieuMon = m.DanhMuc?.KieuMon ?? KieuMons.TheoSize;
         var sizes = m.ChiTietMons
+            // Món một giá (cà phê, trà, bánh): chỉ dòng giá size M — size cũ đã tắt không hiện ra để chọn
+            .Where(c => !KieuMons.MotGia(kieuMon) || c.MaKichThuoc == KieuMons.KichThuocMacDinh)
             .OrderBy(c => c.GiaBan)
             .Select(c => new GiaTheoSizeDto(
                 c.MaChiTietMon, c.MaKichThuoc, c.KichThuoc?.TenKichThuoc ?? c.MaKichThuoc,
@@ -39,7 +42,7 @@ public static class Mapping
         var km = khuyenMai is { } k
             ? new KhuyenMaiNgan(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.DangApDung(now))
             : null;
-        return new MonDto(m.MaTenMon, m.MaDanhMuc, m.DanhMuc?.TenDanhMuc ?? "", m.TenMon, m.HinhAnh,
+        return new MonDto(m.MaTenMon, m.MaDanhMuc, m.DanhMuc?.TenDanhMuc ?? "", kieuMon, m.TenMon, m.HinhAnh,
             m.ConHang, m.NgungBan, coTheBan, km, sizes);
     }
 

@@ -185,7 +185,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/DanhMucRequest' }
-            example: { tenDanhMuc: 'Nước ép' }
+            example: { tenDanhMuc: 'Nước ép', kieuMon: CONG_THUC_CO_DINH }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -203,6 +203,7 @@ paths:
     put:
       tags: [Danh mục & Kích thước]
       summary: Sửa danh mục
+      description: "Đổi `kieuMon` sang kiểu một giá (`CONG_THUC_CO_DINH`, `BAN_SAN`) → mọi món của danh mục chỉ còn giá Size M (các size khác bị tắt `dangApDung = false`, đơn cũ giữ nguyên); sang `BAN_SAN` → xóa công thức của các món đó (bán sẵn không trừ kho)."
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMucRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
@@ -281,7 +282,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: Mỗi size bắt buộc có công thức (≥ 1 dòng nguyên liệu). **Bắt buộc có size M** (`dangApDung` true) — size cố định của quán, size L thêm nếu món có; thiếu M → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không công thức. Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.'
       requestBody:
         required: true
         content:
@@ -312,7 +313,7 @@ paths:
     patch:
       tags: [Món]
       summary: Sửa món / ngừng bán / còn hàng / giá + công thức từng size
-      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (mỗi size bắt buộc có công thức, bắt buộc có size M, size không gửi bị tắt). Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**."
+      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (theo `kieuMon` của danh mục — danh mục mới nếu đổi `maDanhMuc`; size không gửi bị tắt). Đổi `maDanhMuc` mà không gửi `kichThuoc`: giá / công thức đang có phải hợp kiểu món của danh mục mới, không thì **400**. Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**."
       requestBody:
         required: true
         content:
@@ -373,7 +374,7 @@ paths:
     put:
       tags: [Món]
       summary: Cập nhật giá + công thức theo size
-      description: Danh sách bắt buộc có size M đang áp dụng (thiếu → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức (bắt buộc ≥ 1 dòng). Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu).
+      description: Danh sách theo `kieuMon` của danh mục (như POST /mon; sai → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -548,10 +549,10 @@ paths:
       summary: Đặt món
       description: |
         Hệ thống tự động:
-        1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ.
+        1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ. Chỉ món thuộc danh mục `THEO_SIZE` được chọn topping — món khác gửi `toppings` → **422 TOPPING_KHONG_AP_DUNG**.
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
         3. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) → thiếu thì trả **422 HET_NGUYEN_LIEU**.
-        4. Lưu snapshot `tenMonLuu` ("Tên món - Size"), `tenToppingLuu`, `donGiaTopping`.
+        4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
       security:
@@ -572,7 +573,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422':
-          description: Món hết hàng / ngừng bán / thiếu nguyên liệu
+          description: Món hết hàng / ngừng bán / thiếu nguyên liệu / topping cho món không được thêm topping (TOPPING_KHONG_AP_DUNG)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1138,12 +1139,24 @@ components:
       properties:
         maDanhMuc: { type: integer, example: 1 }
         tenDanhMuc: { type: string, example: Cà phê }
+        kieuMon: { $ref: '#/components/schemas/KieuMon' }
         soMon: { type: integer, description: Số món đang kinh doanh, example: 3 }
     DanhMucRequest:
       type: object
-      required: [tenDanhMuc]
+      required: [tenDanhMuc, kieuMon]
       properties:
         tenDanhMuc: { type: string, maxLength: 100 }
+        kieuMon: { $ref: '#/components/schemas/KieuMon' }
+    KieuMon:
+      type: string
+      enum: [THEO_SIZE, CONG_THUC_CO_DINH, BAN_SAN]
+      example: CONG_THUC_CO_DINH
+      description: |
+        Cách bán các món của danh mục (chủ quán chốt 03/12/2026):
+        - `THEO_SIZE` (trà sữa): Size M bắt buộc + Size L tùy món, giá và công thức theo từng size, **được chọn topping**.
+        - `CONG_THUC_CO_DINH` (cà phê, trà): một giá, một công thức cố định, không chọn size, không topping.
+        - `BAN_SAN` (bánh nhập về): chỉ có giá, không công thức (không trừ kho), không size, không topping.
+        Món một giá vẫn lưu đúng một dòng giá với `maKichThuoc` M (để đặt món bằng `maChiTietMon` như mọi món) — client không hiện size cho các món này.
     KichThuoc:
       type: object
       required: [maKichThuoc, tenKichThuoc]
@@ -1162,6 +1175,7 @@ components:
         maTenMon: { type: integer, example: 1 }
         maDanhMuc: { type: integer, example: 1 }
         tenDanhMuc: { type: string, example: Cà phê }
+        kieuMon: { $ref: '#/components/schemas/KieuMon' }
         tenMon: { type: string, example: Bạc xỉu }
         hinhAnh: { type: string, nullable: true, description: 'URL đầy đủ, hoặc đường dẫn tương đối trên server (vd /images/mon/….jpg — ghép với gốc server, không có /api/v1)' }
         conHang: { type: boolean, description: Cờ thủ công TenMon.ConHang }
@@ -1178,6 +1192,7 @@ components:
             dangApDung: { type: boolean }
         kichThuoc:
           type: array
+          description: 'Giá theo size. Món một giá (kieuMon khác THEO_SIZE) chỉ trả đúng 1 phần tử (size M) — không hiện ô chọn size; chỉ THEO_SIZE mới cho chọn topping'
           items: { $ref: '#/components/schemas/GiaTheoSize' }
     GiaTheoSize:
       type: object
@@ -1192,12 +1207,13 @@ components:
         coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu. false = món cũ chưa có công thức, bán ra không trừ kho' }
     GiaSizeRequest:
       type: object
-      required: [maKichThuoc, giaBan, congThuc]
+      required: [maKichThuoc, giaBan]
+      description: 'THEO_SIZE: mỗi size bắt buộc có congThuc (≥ 1 dòng), bắt buộc có size M. Món một giá: gửi đúng 1 phần tử maKichThuoc M — CONG_THUC_CO_DINH bắt buộc congThuc, BAN_SAN không gửi congThuc (hoặc mảng rỗng). Sai → 400'
       properties:
         maKichThuoc: { type: string }
         giaBan: { type: number, minimum: 0 }
         dangApDung: { type: boolean, default: true }
-        congThuc: { type: array, minItems: 1, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
+        congThuc: { type: array, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
     MonTaoRequest:
       type: object
       required: [maDanhMuc, tenMon, kichThuoc]

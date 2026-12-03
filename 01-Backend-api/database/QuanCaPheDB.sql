@@ -52,7 +52,12 @@ EXEC sys.sp_addextendedproperty @name = N'DongBo_Dot3_DaChuyenTaiKhoanKhoa', @va
 -- ----------------------------------------------------------------------------
 CREATE TABLE DanhMuc (
     MaDanhMuc INT IDENTITY(1,1) PRIMARY KEY,
-    TenDanhMuc NVARCHAR(100) NOT NULL
+    TenDanhMuc NVARCHAR(100) NOT NULL,
+    -- Kiểu món (chủ quán 03/12/2026): THEO_SIZE = trà sữa (Size M + L tùy món, công thức theo size, có topping);
+    -- CONG_THUC_CO_DINH = cà phê, trà (1 giá, 1 công thức, không size, không topping); BAN_SAN = bánh (chỉ giá).
+    -- Món một giá lưu 1 dòng ChiTietMon size 'M'. Patch cho DB cũ: LoaiMonTheoDanhMuc_20261203.sql
+    KieuMon VARCHAR(20) NOT NULL CONSTRAINT DF_DanhMuc_KieuMon DEFAULT 'THEO_SIZE'
+        CONSTRAINT CK_DanhMuc_KieuMon CHECK (KieuMon IN ('THEO_SIZE', 'CONG_THUC_CO_DINH', 'BAN_SAN'))
 );
 
 -- Bảng Khuyến mãi (tạo trước để TenMon tham chiếu)

@@ -42,7 +42,7 @@ public class MenuService(AppDbContext db)
                 m.ChiTietMons.Add(ct);
             }
             (ct.GiaBan, ct.DangApDung) = (r.GiaBan!.Value, r.DangApDung);
-            GhiCongThuc(ct.CongThucs, r.CongThuc!);
+            GhiCongThuc(ct.CongThucs, r.CongThuc ?? []);   // món bán sẵn: không công thức
         }
 
         var giu = req.Select(r => r.MaKichThuoc.ToUpperInvariant()).ToHashSet();

@@ -35,7 +35,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Email).HasMaxLength(100).IsUnicode(false);
         });
 
-        b.Entity<DanhMuc>(e => e.ToTable("DanhMuc").HasKey(x => x.MaDanhMuc));
+        b.Entity<DanhMuc>(e =>
+        {
+            e.ToTable("DanhMuc").HasKey(x => x.MaDanhMuc);
+            e.Property(x => x.KieuMon).HasMaxLength(20).IsUnicode(false);
+        });
 
         b.Entity<KhuyenMai>(e =>
         {

@@ -21,10 +21,12 @@ public static class SeedData
                 new KichThuoc { MaKichThuoc = "M", TenKichThuoc = "Size M" },
                 new KichThuoc { MaKichThuoc = "L", TenKichThuoc = "Size L" });
 
-        var caPhe = new DanhMuc { TenDanhMuc = "Cà phê" };
-        var tra = new DanhMuc { TenDanhMuc = "Trà" };
-        var banh = new DanhMuc { TenDanhMuc = "Bánh ngọt" };
-        db.DanhMucs.AddRange(caPhe, tra, banh);
+        // Kiểu món theo danh mục (chủ quán 03/12/2026): chỉ trà sữa có size + topping; cà phê, trà 1 công thức; bánh chỉ giá
+        var caPhe = new DanhMuc { TenDanhMuc = "Cà phê", KieuMon = KieuMons.CongThucCoDinh };
+        var tra = new DanhMuc { TenDanhMuc = "Trà", KieuMon = KieuMons.CongThucCoDinh };
+        var traSuaDm = new DanhMuc { TenDanhMuc = "Trà sữa", KieuMon = KieuMons.TheoSize };
+        var banh = new DanhMuc { TenDanhMuc = "Bánh ngọt", KieuMon = KieuMons.BanSan };
+        db.DanhMucs.AddRange(caPhe, tra, traSuaDm, banh);
 
         NguyenLieu NL(string ten, string dvt, decimal ton, decimal canhBao) =>
             new() { TenNguyenLieu = ten, DonViTinh = dvt, SoLuongTon = ton, MucCanhBaoToiThieu = canhBao };
@@ -36,8 +38,7 @@ public static class SeedData
         var dao = NL("Đào ngâm", "gram", 3000, 300);
         var tranChau = NL("Trân châu", "gram", 2000, 300);
         var kem = NL("Kem cheese", "ml", 1500, 200);
-        var tiramisu = NL("Bánh tiramisu", "miếng", 3, 5); // dưới mức cảnh báo → demo "sắp hết"
-        NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, tiramisu];
+        NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem];
         db.NguyenLieus.AddRange(nguyenLieus);
         // Tồn ban đầu kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,
         // để tồn kho luôn bằng tổng lịch sử kho (đối soát kho)
@@ -59,7 +60,7 @@ public static class SeedData
         };
         db.KhuyenMais.AddRange(tra20, khaiTruong);
 
-        // Món + giá từng size + định mức từng size (size lớn dùng nhiều nguyên liệu hơn)
+        // Món + giá từng size + định mức từng size (size lớn dùng nhiều nguyên liệu hơn); món một giá chỉ có dòng size M
         ChiTietMon Size(string ma, decimal gia, double heSo, params (NguyenLieu nl, decimal luong)[] ct) => new()
         {
             MaKichThuoc = ma, GiaBan = gia,
@@ -74,17 +75,16 @@ public static class SeedData
         (NguyenLieu, decimal)[] traSua = { (traDen, 8), (suaTuoi, 100), (da, 120) };
 
         db.Mons.AddRange(
-            Mon(caPhe, "Cà phê sữa đá", null, Size("M", 29000, 1, cfsd), Size("L", 35000, 1.3, cfsd)),
-            Mon(caPhe, "Cà phê đen", null, Size("M", 25000, 1, (hat, 20)), Size("L", 30000, 1.3, (hat, 20))),
-            Mon(caPhe, "Bạc xỉu", khaiTruong, Size("M", 32000, 1, bacXiu), Size("L", 38000, 1.3, bacXiu)),
-            Mon(tra, "Trà đào cam sả", tra20, Size("M", 45000, 1, traDao), Size("L", 52000, 1.3, traDao)),
-            Mon(tra, "Trà sữa", tra20, Size("M", 39000, 1, traSua), Size("L", 45000, 1.3, traSua)),
-            Mon(banh, "Tiramisu", null, Size("M", 45000, 1, (tiramisu, 1))));
+            Mon(caPhe, "Cà phê sữa đá", null, Size("M", 29000, 1, cfsd)),
+            Mon(caPhe, "Cà phê đen", null, Size("M", 25000, 1, (hat, 20))),
+            Mon(caPhe, "Bạc xỉu", khaiTruong, Size("M", 32000, 1, bacXiu)),
+            Mon(tra, "Trà đào cam sả", tra20, Size("M", 45000, 1, traDao)),
+            Mon(traSuaDm, "Trà sữa", tra20, Size("M", 39000, 1, traSua), Size("L", 45000, 1.3, traSua)),
+            Mon(banh, "Tiramisu", null, Size("M", 45000, 1)));   // bánh nhập về: không công thức
 
         db.Toppings.AddRange(
             new Topping { TenTopping = "Trân châu đen", GiaThem = 5000, CongThucs = { new CongThucMon { NguyenLieu = tranChau, LuongSuDung = 30 } } },
-            new Topping { TenTopping = "Kem cheese", GiaThem = 10000, CongThucs = { new CongThucMon { NguyenLieu = kem, LuongSuDung = 30 } } },
-            new Topping { TenTopping = "Thêm shot espresso", GiaThem = 10000, CongThucs = { new CongThucMon { NguyenLieu = hat, LuongSuDung = 18 } } });
+            new Topping { TenTopping = "Kem cheese", GiaThem = 10000, CongThucs = { new CongThucMon { NguyenLieu = kem, LuongSuDung = 30 } } });
 
         db.SaveChanges();
     }

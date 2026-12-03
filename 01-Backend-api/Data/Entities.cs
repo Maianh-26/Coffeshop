@@ -20,6 +20,8 @@ public class DanhMuc
 {
     public int MaDanhMuc { get; set; }
     public string TenDanhMuc { get; set; } = "";
+    /// <summary>Cách bán các món của danh mục — một trong <see cref="KieuMons"/> (chủ quán chốt 03/12/2026).</summary>
+    public string KieuMon { get; set; } = KieuMons.TheoSize;
     public List<Mon> Mons { get; set; } = new();
 }
 
@@ -227,6 +229,24 @@ public static class TrangThaiPhucVus
     public const string Waiting = "WAITING";
     public const string Preparing = "PREPARING";
     public const string Served = "SERVED";
+}
+
+/// <summary>Kiểu món theo danh mục (DanhMuc.KieuMon). Món một giá vẫn lưu 1 dòng ChiTietMon size M (<see cref="KichThuocMacDinh"/>).</summary>
+public static class KieuMons
+{
+    /// <summary>Trà sữa: Size M bắt buộc + Size L tùy món, công thức theo size, được chọn topping.</summary>
+    public const string TheoSize = "THEO_SIZE";
+    /// <summary>Cà phê, trà: một giá, một công thức cố định, không size, không topping.</summary>
+    public const string CongThucCoDinh = "CONG_THUC_CO_DINH";
+    /// <summary>Bánh nhập về: chỉ có giá, không công thức (không trừ kho), không size, không topping.</summary>
+    public const string BanSan = "BAN_SAN";
+    public static readonly string[] TatCa = [TheoSize, CongThucCoDinh, BanSan];
+
+    /// <summary>Size cố định của quán: mọi món có giá Size M; món một giá chỉ có dòng này.</summary>
+    public const string KichThuocMacDinh = "M";
+
+    public static bool MotGia(string kieuMon) => kieuMon != TheoSize;
+    public static bool ChoTopping(string kieuMon) => kieuMon == TheoSize;
 }
 
 public static class LoaiGiaoDichs

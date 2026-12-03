@@ -53,31 +53,65 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public Task<MonDto> ChiTiet(int id) => menu.LayMonDto(id);
 
     // ============================================================ GHI (QuanLy)
-    private const string KichThuocMacDinh = "M";
+    /// <summary>Kiểu món của danh mục (404 nếu không có danh mục).</summary>
+    private async Task<string> KieuMonCua(int maDanhMuc) =>
+        await db.DanhMucs.Where(d => d.MaDanhMuc == maDanhMuc).Select(d => d.KieuMon).FirstOrDefaultAsync()
+        ?? throw ApiException.NotFound("Danh mục");
 
-    private async Task KiemTraThamChieu(int? maDanhMuc, List<GiaSizeRequest>? kichThuoc)
+    /// <summary>
+    /// Kiểm danh sách giá gửi lên theo kiểu món của danh mục (chủ quán chốt 03/12/2026):
+    ///  - THEO_SIZE (trà sữa): bắt buộc Size M đang bán, Size L tùy món, mỗi size có công thức;
+    ///  - CONG_THUC_CO_DINH (cà phê, trà): đúng 1 giá (lưu ở size M), có công thức;
+    ///  - BAN_SAN (bánh): đúng 1 giá (size M), không công thức.
+    /// Rồi kiểm nguyên liệu trong công thức (KiemTraCongThuc).
+    /// </summary>
+    private async Task KiemTraKichThuoc(string kieuMon, List<GiaSizeRequest> kichThuoc)
     {
-        var sizes = kichThuoc?.Select(k => k.MaKichThuoc);
-        if (maDanhMuc is { } dm && !await db.DanhMucs.AnyAsync(d => d.MaDanhMuc == dm)) throw ApiException.NotFound("Danh mục");
-        if (sizes is not null)
+        var list = kichThuoc.Select(k => k.MaKichThuoc.ToUpperInvariant()).ToList();
+        if (list.Distinct().Count() != list.Count) throw ApiException.BadRequest("Mỗi kích thước chỉ khai báo một lần");
+        var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
+        var thieu = list.Except(coSan).ToList();
+        if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");
+
+        static bool LaM(GiaSizeRequest k) => string.Equals(k.MaKichThuoc, KieuMons.KichThuocMacDinh, StringComparison.OrdinalIgnoreCase);
+        if (KieuMons.MotGia(kieuMon))
         {
-            var list = sizes.Select(s => s.ToUpperInvariant()).ToList();
-            if (list.Distinct().Count() != list.Count) throw ApiException.BadRequest("Mỗi kích thước chỉ khai báo một lần");
-            var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
-            var thieu = list.Except(coSan).ToList();
-            if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");
-            // Chủ quán chốt 03/12/2026: size M là size cố định của mọi món (tạo đơn chọn sẵn M), size L thêm nếu món có
-            if (!kichThuoc!.Any(k => k.DangApDung && string.Equals(k.MaKichThuoc, KichThuocMacDinh, StringComparison.OrdinalIgnoreCase)))
-                throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
-            await menu.KiemTraCongThuc(kichThuoc!.Select(k => k.CongThuc!));
+            if (kichThuoc.Count != 1 || !LaM(kichThuoc[0]) || !kichThuoc[0].DangApDung)
+                throw ApiException.BadRequest("Món của danh mục này chỉ có một giá, không chọn size — gửi đúng 1 giá (size M)");
+        }
+        else if (!kichThuoc.Any(k => k.DangApDung && LaM(k)))
+            throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
+
+        if (kieuMon == KieuMons.BanSan)
+        {
+            if (kichThuoc.Any(k => k.CongThuc is { Count: > 0 }))
+                throw ApiException.BadRequest("Món bán sẵn (bánh nhập về) không có công thức");
+        }
+        else
+        {
+            if (kichThuoc.Any(k => k.CongThuc is not { Count: > 0 }))
+                throw ApiException.BadRequest("Món pha chế phải có công thức (ít nhất 1 nguyên liệu)");
+            await menu.KiemTraCongThuc(kichThuoc.Select(k => k.CongThuc!));
         }
     }
 
-    /// <summary>POST /mon — tạo món kèm giá và công thức từng size (một lần lưu, không có món thiếu công thức)</summary>
+    /// <summary>Đổi danh mục mà không gửi giá mới: giá / công thức đang có phải hợp kiểu món của danh mục mới.</summary>
+    private static void KiemTraMonHienCo(Mon m, string kieuMon)
+    {
+        var dangBan = m.ChiTietMons.Where(c => c.DangApDung).ToList();
+        if (KieuMons.MotGia(kieuMon) && dangBan.Any(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh))
+            throw ApiException.BadRequest("Danh mục mới chỉ cho một giá — gửi kèm giá mới của món (bỏ size L)");
+        if (kieuMon == KieuMons.BanSan && dangBan.Any(c => c.CongThucs.Count > 0))
+            throw ApiException.BadRequest("Danh mục mới là món bán sẵn — gửi kèm giá mới của món (không công thức)");
+        if (kieuMon != KieuMons.BanSan && dangBan.Any(c => c.CongThucs.Count == 0))
+            throw ApiException.BadRequest("Danh mục mới là món pha chế — gửi kèm công thức của món");
+    }
+
+    /// <summary>POST /mon — tạo món kèm giá (và công thức) theo kiểu món của danh mục, một lần lưu</summary>
     [HttpPost("mon"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(MonTaoRequest req)
     {
-        await KiemTraThamChieu(req.MaDanhMuc, req.KichThuoc);
+        await KiemTraKichThuoc(await KieuMonCua(req.MaDanhMuc!.Value), req.KichThuoc);
         var mon = new Mon { MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh };
         menu.GhiKichThuoc(mon, req.KichThuoc);
         db.Mons.Add(mon);
@@ -91,7 +125,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public async Task<MonDto> Sua(int id, MonCapNhatRequest req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(req.MaDanhMuc, req.KichThuoc);
+        var kieuMon = await KieuMonCua(req.MaDanhMuc ?? m.MaDanhMuc);
+        if (req.KichThuoc is not null) await KiemTraKichThuoc(kieuMon, req.KichThuoc);
+        else if (req.MaDanhMuc is { } dm && dm != m.MaDanhMuc) KiemTraMonHienCo(m, kieuMon);
         // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
         // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
         if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
@@ -153,13 +189,13 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     }
 
     // ============================================================ GIÁ THEO SIZE (ChiTietMon)
-    /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size. Size không gửi lên sẽ bị tắt (DangApDung = 0),
+    /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size (theo kiểu món của danh mục). Size không gửi lên sẽ bị tắt (DangApDung = 0),
     /// không xóa vật lý vì ChiTietDonHang tham chiếu tới.</summary>
     [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraThamChieu(null, req);
+        await KiemTraKichThuoc(await KieuMonCua(m.MaDanhMuc), req);
         menu.GhiKichThuoc(m, req);
         await db.SaveChangesAsync();
         return await menu.LayMonDto(id);
@@ -178,8 +214,10 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50)] List<CongThucDongRequest> req)
     {
-        var ct = await db.ChiTietMons.Include(c => c.CongThucs).FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)
+        var ct = await db.ChiTietMons.Include(c => c.CongThucs).Include(c => c.Mon!.DanhMuc)
+                     .FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)
                  ?? throw ApiException.NotFound("Chi tiết món");
+        if (ct.Mon?.DanhMuc?.KieuMon == KieuMons.BanSan) throw ApiException.BadRequest("Món bán sẵn (bánh nhập về) không có công thức");
         await menu.KiemTraCongThuc([req]);
         menu.GhiCongThuc(ct.CongThucs, req);
         await db.SaveChangesAsync();

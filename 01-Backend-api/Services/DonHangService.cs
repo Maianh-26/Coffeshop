@@ -53,7 +53,8 @@ public class DonHangService(AppDbContext db)
 
     /// <summary>
     /// Dựng danh sách chi tiết đơn từ request (dùng chung cho đặt món và sửa món). Không ghi DB.
-    ///  - kiểm tra món/size/topping còn bán → 404 / 422 (MON_NGUNG_BAN, MON_HET_HANG, SIZE_KHONG_AP_DUNG, TOPPING_HET_HANG),
+    ///  - kiểm tra món/size/topping còn bán → 404 / 422 (MON_NGUNG_BAN, MON_HET_HANG, SIZE_KHONG_AP_DUNG, TOPPING_HET_HANG,
+    ///    TOPPING_KHONG_AP_DUNG = topping cho món không thuộc danh mục THEO_SIZE),
     ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn),
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon → 422 HET_NGUYEN_LIEU,
     ///  - snapshot tên món + size, tên & giá topping.
@@ -69,6 +70,7 @@ public class DonHangService(AppDbContext db)
 
         var ctms = await db.ChiTietMons
             .Include(c => c.Mon).ThenInclude(m => m!.KhuyenMais)
+            .Include(c => c.Mon).ThenInclude(m => m!.DanhMuc)
             .Include(c => c.KichThuoc)
             .Include(c => c.CongThucs)
             .Where(c => maCtms.Contains(c.MaChiTietMon))
@@ -89,6 +91,7 @@ public class DonHangService(AppDbContext db)
             if (!ctms.TryGetValue(dong.MaChiTietMon!.Value, out var ctm))
                 throw ApiException.NotFound($"Chi tiết món #{dong.MaChiTietMon}");
             var mon = ctm.Mon!;
+            var kieuMon = mon.DanhMuc?.KieuMon ?? KieuMons.TheoSize;
             var dsTopping = dong.Toppings ?? new();
             if (dsTopping.Distinct().Count() != dsTopping.Count)
                 throw ApiException.BadRequest("Mỗi topping chỉ được chọn tối đa 1 phần/ly");
@@ -109,12 +112,16 @@ public class DonHangService(AppDbContext db)
                 if (mon.NgungBan) throw ApiException.Unprocessable("MON_NGUNG_BAN", $"Món \"{mon.TenMon}\" đã ngừng kinh doanh");
                 if (!mon.ConHang) throw ApiException.Unprocessable("MON_HET_HANG", $"Món \"{mon.TenMon}\" tạm hết hàng");
                 if (!ctm.DangApDung) throw ApiException.Unprocessable("SIZE_KHONG_AP_DUNG", $"Size {ctm.MaKichThuoc} của \"{mon.TenMon}\" không còn bán");
+                // Chỉ món theo size (trà sữa) được thêm topping — cà phê, trà, bánh thì không (chủ quán 03/12/2026)
+                if (dsTopping.Count > 0 && !KieuMons.ChoTopping(kieuMon))
+                    throw ApiException.Unprocessable("TOPPING_KHONG_AP_DUNG", $"Món \"{mon.TenMon}\" không thêm được topping");
             }
 
             var chiTiet = new ChiTietDonHang
             {
                 MaChiTietMon = ctm.MaChiTietMon,
-                TenMonLuu = $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
+                // Món một giá không có size → hóa đơn / bếp chỉ ghi tên món
+                TenMonLuu = KieuMons.MotGia(kieuMon) ? mon.TenMon : $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
                 DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,

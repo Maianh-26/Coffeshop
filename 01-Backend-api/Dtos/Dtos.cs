@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using CoffeeShop.Api.Data;
 
 // DTO = hình dạng JSON vào/ra. Khớp 1-1 với components/schemas trong openapi/openapi.yaml.
 // Tên trường = tên cột trong QuanCaPheDB ở dạng camelCase (MaTenMon → maTenMon).
@@ -84,11 +85,13 @@ public class NguoiDungCapNhatRequest
 }
 
 // ================================================================== DANH MỤC, KÍCH THƯỚC
-public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, int SoMon);
+public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon);
 
 public class DanhMucRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenDanhMuc { get; set; } = "";
+    /// <summary>THEO_SIZE · CONG_THUC_CO_DINH · BAN_SAN (KieuMons)</summary>
+    [Required, AllowedValues(KieuMons.TheoSize, KieuMons.CongThucCoDinh, KieuMons.BanSan)] public string? KieuMon { get; set; }
 }
 
 public record KichThuocDto(string MaKichThuoc, string TenKichThuoc);
@@ -125,7 +128,10 @@ public record GiaTheoSizeDto(
     bool DangApDung, bool DuNguyenLieu, bool CoCongThuc);
 
 public record MonDto(
-    int MaTenMon, int MaDanhMuc, string TenDanhMuc, string TenMon, string? HinhAnh,
+    int MaTenMon, int MaDanhMuc, string TenDanhMuc,
+    /// Kiểu món của danh mục (KieuMons): món một giá chỉ có 1 size (M), chỉ THEO_SIZE được chọn topping
+    string KieuMon,
+    string TenMon, string? HinhAnh,
     bool ConHang, bool NgungBan,
     /// Tính tự động: đang bán + còn hàng + có ít nhất 1 size đủ nguyên liệu
     bool CoTheBan,
@@ -146,14 +152,15 @@ public class MonQuery : PageQuery
     [AllowedValues("ten", "gia_tang", "gia_giam", "ban_chay")] public string SapXep { get; set; } = "ten";
 }
 
-/// <summary>Giá + công thức của một size. Món bắt buộc có công thức (≥ 1 dòng) cho mỗi size gửi lên.</summary>
+/// <summary>Giá + công thức của một size. Theo kiểu món của danh mục: THEO_SIZE / CONG_THUC_CO_DINH bắt buộc công thức (≥ 1 dòng),
+/// BAN_SAN không có công thức — kiểm ở MonController.KiemTraKichThuoc.</summary>
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
     [Required, Range(0, 1_000_000_000)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
     /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
-    [Required, MinLength(1), MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 /// <summary>Luật đường dẫn ảnh món: URL http(s) hoặc đường dẫn tương đối trên server (/images/…); rỗng = không có ảnh.</summary>
