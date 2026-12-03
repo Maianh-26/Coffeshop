@@ -65,7 +65,7 @@ public class KhoService(AppDbContext db)
             join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
             join m in db.Mons on c.MaTenMon equals m.MaTenMon
             where ct.MaNguyenLieu == id && c.DangApDung && !m.NgungBan
-            orderby m.TenMon, c.GiaBan   // size nhỏ (rẻ) trước: S, M, L
+            orderby m.TenMon, c.GiaBan   // size nhỏ (rẻ) trước: M rồi L
             select new { m.TenMon, c.MaKichThuoc }).ToListAsync();
         // Gom size theo món cho câu báo ngắn: "Bạc xỉu (M, L)"
         var mons = monSize.GroupBy(x => x.TenMon)

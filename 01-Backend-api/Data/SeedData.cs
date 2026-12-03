@@ -18,7 +18,6 @@ public static class SeedData
 
         if (!db.KichThuocs.Any())
             db.KichThuocs.AddRange(
-                new KichThuoc { MaKichThuoc = "S", TenKichThuoc = "Nhỏ" },
                 new KichThuoc { MaKichThuoc = "M", TenKichThuoc = "Size M" },
                 new KichThuoc { MaKichThuoc = "L", TenKichThuoc = "Size L" });
 
@@ -75,7 +74,7 @@ public static class SeedData
         (NguyenLieu, decimal)[] traSua = { (traDen, 8), (suaTuoi, 100), (da, 120) };
 
         db.Mons.AddRange(
-            Mon(caPhe, "Cà phê sữa đá", null, Size("S", 25000, 0.8, cfsd), Size("M", 29000, 1, cfsd), Size("L", 35000, 1.3, cfsd)),
+            Mon(caPhe, "Cà phê sữa đá", null, Size("M", 29000, 1, cfsd), Size("L", 35000, 1.3, cfsd)),
             Mon(caPhe, "Cà phê đen", null, Size("M", 25000, 1, (hat, 20)), Size("L", 30000, 1.3, (hat, 20))),
             Mon(caPhe, "Bạc xỉu", khaiTruong, Size("M", 32000, 1, bacXiu), Size("L", 38000, 1.3, bacXiu)),
             Mon(tra, "Trà đào cam sả", tra20, Size("M", 45000, 1, traDao), Size("L", 52000, 1.3, traDao)),

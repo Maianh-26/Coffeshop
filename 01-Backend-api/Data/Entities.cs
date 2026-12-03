@@ -63,7 +63,7 @@ public class Mon
 
 public class KichThuoc
 {
-    public string MaKichThuoc { get; set; } = "";        // S, M, L
+    public string MaKichThuoc { get; set; } = "";        // M (cố định), L (tùy món)
     public string TenKichThuoc { get; set; } = "";
 }
 
