@@ -284,21 +284,22 @@
                         <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
 
                         <label class="form-label mt-2" for="p-image">Link ảnh (tự điền khi chọn file, hoặc dán link https://…)</label>
-                        <InputText class="@($"form-control{(imageBroken ? " is-invalid" : "")}")" id="p-image"
+                        <InputText class="@($"form-control{(imageBroken || !AnhMon.LinkHopLe(productModel.HinhAnh) ? " is-invalid" : "")}")" id="p-image"
                                    @bind-Value="productModel.HinhAnh"
                                    @bind-Value:after="ImageLinkChanged"
                                    disabled="@uploading"
-                                   aria-invalid="@(imageBroken ? "true" : null)"
-                                   aria-describedby="@(imageBroken ? "p-image-broken" : null)"
+                                   aria-invalid="@(imageBroken || !AnhMon.LinkHopLe(productModel.HinhAnh) ? "true" : null)"
+                                   aria-describedby="@(!AnhMon.LinkHopLe(productModel.HinhAnh) ? "p-image-link-error" : imageBroken ? "p-image-broken" : null)"
                                    placeholder="https://…" />
-                        <ValidationMessage For="@(() => productModel.HinhAnh)" />
+                        <div id="p-image-link-error"><ValidationMessage For="@(() => productModel.HinhAnh)" /></div>
 
-                        @if (ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
+                        @* Link sai dạng: chỉ hiện lỗi dạng link ở trên, không thử tải ảnh xem trước (tránh hai lỗi đỏ cùng lúc) *@
+                        @if (AnhMon.LinkHopLe(productModel.HinhAnh) && ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
                         {
                             <div class="d-flex align-items-center gap-3 mt-2">
                                 @if (imageBroken)
                                 {
-                                    <span id="p-image-broken" class="text-danger small" role="alert">Không mở được ảnh từ đường dẫn này — kiểm tra lại link hoặc chọn file khác.</span>
+                                    <span id="p-image-broken" class="text-danger small" role="alert">Ảnh không mở được — sửa link ảnh, chọn file khác hoặc bấm Xóa ảnh.</span>
                                 }
                                 else
                                 {

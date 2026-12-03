@@ -113,6 +113,7 @@ public partial class Products : IDisposable
         public int MaDanhMuc { get; set; }
 
         [StringLength(255, ErrorMessage = "Đường dẫn ảnh tối đa 255 ký tự.")]
+        [RegularExpression(AnhMon.MauLink, ErrorMessage = AnhMon.LoiLink)]
         public string? HinhAnh { get; set; }
 
         /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Món mới luôn Đang bán.</summary>
@@ -712,6 +713,15 @@ public partial class Products : IDisposable
             {
                 error = $"Công thức size {price.MaKichThuoc}: {recipeError}";
                 return;
+        // Chỉ chặn khi link ảnh vừa đổi trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
+        // thì vẫn cho lưu các thay đổi khác
+        string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
+        if (imageBroken && !string.Equals(productModel.HinhAnh?.Trim() ?? "", oldImage?.Trim() ?? "", StringComparison.Ordinal))
+        {
+            error = "Ảnh không mở được — sửa link ảnh, chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+            return;
+        }
+
             }
         }
 

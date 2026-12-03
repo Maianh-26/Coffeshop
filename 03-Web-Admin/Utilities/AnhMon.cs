@@ -15,6 +15,19 @@ public static class AnhMon
 
     private static readonly string[] Loai = ["image/jpeg", "image/png", "image/webp"];
 
+    /// <summary>
+    /// Dạng link ảnh hợp lệ cho ô "Link ảnh" — trùng luật backend (http(s)://… hoặc /images/…; rỗng = không có ảnh),
+    /// chỉ nới thêm khoảng trắng hai đầu vì web cắt bỏ trước khi gửi.
+    /// </summary>
+    public const string MauLink = @"^\s*(https?://\S+|/images/\S+)?\s*$";
+
+    /// <summary>Lỗi hiện dưới ô Link ảnh khi sai dạng — cùng câu với backend.</summary>
+    public const string LoiLink = "Link ảnh phải bắt đầu bằng http://, https:// hoặc /images/.";
+
+    /// <summary>Link rỗng hoặc đúng dạng <see cref="MauLink"/>.</summary>
+    public static bool LinkHopLe(string? link) =>
+        string.IsNullOrWhiteSpace(link) || System.Text.RegularExpressions.Regex.IsMatch(link, MauLink);
+
     /// <summary>Lỗi của file vừa chọn (kiểm tra sớm ở trình duyệt; backend kiểm tra lại theo nội dung file); null = hợp lệ.</summary>
     public static string? KiemTra(long kichThuoc, string? loai) =>
         !Loai.Contains(loai, StringComparer.OrdinalIgnoreCase) ? "Chỉ chọn được ảnh JPG, PNG hoặc WEBP."
