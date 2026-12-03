@@ -1149,7 +1149,7 @@ components:
       required: [maKichThuoc, tenKichThuoc]
       properties:
         maKichThuoc: { type: string, maxLength: 10, example: M }
-        tenKichThuoc: { type: string, example: Vừa }
+        tenKichThuoc: { type: string, example: 'Size M' }
 
     # ---------------------------------------------------------- Mon
     AnhMon:
@@ -1184,7 +1184,7 @@ components:
       properties:
         maChiTietMon: { type: integer, example: 7, description: Dùng mã này khi đặt món }
         maKichThuoc: { type: string, example: M }
-        tenKichThuoc: { type: string, example: Vừa }
+        tenKichThuoc: { type: string, example: 'Size M' }
         giaBan: { type: number, example: 32000 }
         giaSauGiam: { type: number, example: 28800 }
         dangApDung: { type: boolean }

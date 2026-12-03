@@ -200,7 +200,7 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
     "conHang": true, "ngungBan": false, "coTheBan": true,
     "khuyenMai": { "maKhuyenMai": 2, "code": "KHAITRUONG10", "phanTramGiam": 10, "dangApDung": true },
     "kichThuoc": [
-      { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Vừa", "giaBan": 32000, "giaSauGiam": 28800,
+      { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Size M", "giaBan": 32000, "giaSauGiam": 28800,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true },
       { "maChiTietMon": 7, "maKichThuoc": "L", "tenKichThuoc": "Lớn", "giaBan": 38000, "giaSauGiam": 34200,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true } ] } ],
@@ -221,7 +221,7 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
     { "maChiTietDon": 1, "maChiTietMon": 7, "tenMonLuu": "Bạc xỉu - Lớn", "donGiaBan": 34200, "soLuong": 2,
       "ghiChu": "Ít đá", "toppings": [ { "maTopping": 3, "tenToppingLuu": "Thêm shot espresso", "donGiaTopping": 10000 } ],
       "thanhTien": 88400 },
-    { "maChiTietDon": 2, "maChiTietMon": 2, "tenMonLuu": "Cà phê sữa đá - Vừa", "donGiaBan": 29000, "soLuong": 1,
+    { "maChiTietDon": 2, "maChiTietMon": 2, "tenMonLuu": "Cà phê sữa đá - Size M", "donGiaBan": 29000, "soLuong": 1,
       "ghiChu": null, "toppings": [], "thanhTien": 29000 } ] }
 ```
 

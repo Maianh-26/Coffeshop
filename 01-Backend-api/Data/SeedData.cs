@@ -19,8 +19,8 @@ public static class SeedData
         if (!db.KichThuocs.Any())
             db.KichThuocs.AddRange(
                 new KichThuoc { MaKichThuoc = "S", TenKichThuoc = "Nhỏ" },
-                new KichThuoc { MaKichThuoc = "M", TenKichThuoc = "Vừa" },
-                new KichThuoc { MaKichThuoc = "L", TenKichThuoc = "Lớn" });
+                new KichThuoc { MaKichThuoc = "M", TenKichThuoc = "Size M" },
+                new KichThuoc { MaKichThuoc = "L", TenKichThuoc = "Size L" });
 
         var caPhe = new DanhMuc { TenDanhMuc = "Cà phê" };
         var tra = new DanhMuc { TenDanhMuc = "Trà" };

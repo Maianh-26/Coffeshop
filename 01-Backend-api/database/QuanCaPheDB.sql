@@ -89,7 +89,7 @@ CREATE INDEX IX_KhuyenMaiMon_TenMon ON KhuyenMai_Mon (MaTenMon);
 
 CREATE TABLE KichThuoc (
     MaKichThuoc VARCHAR(10) PRIMARY KEY, -- 'S', 'M', 'L'
-    TenKichThuoc NVARCHAR(50) NOT NULL   -- Nhỏ, Vừa, Lớn
+    TenKichThuoc NVARCHAR(50) NOT NULL   -- Size M, Size L (tên hiển thị trên web, tablet, hóa đơn)
 );
 
 CREATE TABLE ChiTietMon (
