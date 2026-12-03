@@ -157,12 +157,9 @@
                        IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Visible="@(!Narrow)" Width="@W("100px")" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Kiểu món" Sortable="false">
-                        <Template Context="item">@KieuMons.Label(item.KieuMon)</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("110px")" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
                 </Columns>
             </DataTable>
         }
