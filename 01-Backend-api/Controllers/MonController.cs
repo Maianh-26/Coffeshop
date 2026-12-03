@@ -53,6 +53,8 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public Task<MonDto> ChiTiet(int id) => menu.LayMonDto(id);
 
     // ============================================================ GHI (QuanLy)
+    private const string KichThuocMacDinh = "M";
+
     private async Task KiemTraThamChieu(int? maDanhMuc, List<GiaSizeRequest>? kichThuoc)
     {
         var sizes = kichThuoc?.Select(k => k.MaKichThuoc);
@@ -64,6 +66,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
             var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
             var thieu = list.Except(coSan).ToList();
             if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");
+            // Chủ quán chốt 03/12/2026: size M là size cố định của mọi món (tạo đơn chọn sẵn M), size L thêm nếu món có
+            if (!kichThuoc!.Any(k => k.DangApDung && string.Equals(k.MaKichThuoc, KichThuocMacDinh, StringComparison.OrdinalIgnoreCase)))
+                throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
             await menu.KiemTraCongThuc(kichThuoc!.Select(k => k.CongThuc!));
         }
     }

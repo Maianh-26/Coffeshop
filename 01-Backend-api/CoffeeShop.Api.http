@@ -194,6 +194,15 @@ Content-Type: application/json
   { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
 ]
 
+### Thiếu size M (size cố định của quán) → 400
+PUT {{host}}/mon/7/kich-thuoc
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+[
+  { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
+]
+
 ### Nhân viên báo món tạm hết trong ngày
 PATCH {{host}}/mon/7/con-hang
 Authorization: Bearer {{tokenNV}}
