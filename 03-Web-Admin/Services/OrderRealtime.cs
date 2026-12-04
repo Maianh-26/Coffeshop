@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace CoffeeShop.Admin.Services;
@@ -7,13 +8,15 @@ namespace CoffeeShop.Admin.Services;
 /// trang nghe <see cref="Bell"/> rồi tự tải lại qua REST, nên chuông có rơi thì lần tải định kỳ vẫn lấy đủ.
 /// </summary>
 /// <remarks>
-/// Trang Đơn hàng tạo một bản khi mở và hủy khi rời trang (không đăng ký DI: container WASM giữ mọi bản có Dispose
+/// Trang Đơn hàng tạo một bản khi mở và hủy khi rời trang; Components/NewOrderNotice giữ một bản khi đang ở các trang
+/// khác (hủy khi vào trang Đơn hàng) — mỗi lúc chỉ một kết nối (không đăng ký DI: container WASM giữ mọi bản có Dispose
 /// tới hết phiên, mỗi lần mở trang sẽ sót một kết nối). Xem docs/ke-hoach-dong-bo-thoi-gian-thuc.md mục 6.0.1.
 /// </remarks>
 public sealed class OrderRealtime : IAsyncDisposable
 {
     // Tên sự kiện do backend gửi (Hubs/DonHangNotifier.cs)
-    private static readonly string[] Events = ["ReceiveNewOrder", "OrderPaymentConfirmed", "OrderUpdated"];
+    private const string NewOrderEvent = "ReceiveNewOrder";
+    private static readonly string[] Events = [NewOrderEvent, "OrderPaymentConfirmed", "OrderUpdated"];
 
     // Nối lần đầu thất bại (máy chủ chưa chạy, mất mạng): thử lại thưa dần, tối đa 30 giây một lần
     private static readonly TimeSpan[] StartRetryDelays =
@@ -25,6 +28,9 @@ public sealed class OrderRealtime : IAsyncDisposable
 
     /// <summary>Có chuông từ máy chủ (đơn mới / đã thu tiền / đơn đổi). Gọi ngoài luồng giao diện.</summary>
     public event Func<Task>? Bell;
+
+    /// <summary>Khách vừa đặt đơn trên tablet (mã đơn). Gọi ngoài luồng giao diện.</summary>
+    public event Func<int, Task>? TabletOrder;
 
     /// <summary>Trạng thái kết nối đổi (đã nối / đang nối lại).</summary>
     public event Func<Task>? StateChanged;
@@ -44,7 +50,19 @@ public sealed class OrderRealtime : IAsyncDisposable
 
         foreach (string name in Events)
         {
-            connection.On<object>(name, _ => Bell?.Invoke() ?? Task.CompletedTask);
+            connection.On<JsonElement>(name, async payload =>
+            {
+                await (Bell?.Invoke() ?? Task.CompletedTask);
+
+                // "ReceiveNewOrder" mang { maDonHang, tuTablet } (Hubs/DonHangNotifier.cs)
+                if (name == NewOrderEvent && TabletOrder is { } handler
+                    && payload.ValueKind == JsonValueKind.Object
+                    && payload.TryGetProperty("tuTablet", out var tuTablet) && tuTablet.ValueKind == JsonValueKind.True
+                    && payload.TryGetProperty("maDonHang", out var ma) && ma.TryGetInt32(out int maDonHang))
+                {
+                    await handler(maDonHang);
+                }
+            });
         }
 
         connection.Reconnecting += _ => RaiseStateChanged();
@@ -99,6 +117,7 @@ public sealed class OrderRealtime : IAsyncDisposable
     {
         cts.Cancel();
         Bell = null;
+        TabletOrder = null;
         StateChanged = null;
         await connection.DisposeAsync();
         cts.Dispose();

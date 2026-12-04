@@ -1640,6 +1640,11 @@ fieldset.field {
     pointer-events: none;
 }
 
+/* Thông báo đơn mới ở các trang khác trang Đơn hàng (Components/NewOrderNotice): có nút Xem / × nên bấm được */
+.order-toast-action {
+    pointer-events: auto;
+}
+
 @media (max-width: 480px) {
     .order-toast {
         top: 10px;

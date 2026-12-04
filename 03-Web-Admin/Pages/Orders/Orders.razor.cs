@@ -20,6 +20,8 @@ public partial class Orders : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<Orders> Logger { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private UnseenTabletOrders UnseenTablet { get; set; } = default!;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -57,6 +59,10 @@ public partial class Orders : IAsyncDisposable
     // Bộ lọc / tìm kiếm / sắp xếp (thanh lọc sửa trực tiếp)
     private readonly OrderFilters filters = new();
     private int searchVersion;          // tăng mỗi lần gõ, để lượt xử lý cũ không ghi đè lượt mới
+
+    /// <summary>Mã đơn cần mở sẵn khi vào trang (nút Xem của thông báo đơn mới ở trang khác — Components/NewOrderNotice).</summary>
+    [SupplyParameterFromQuery(Name = "don")]
+    public int? Don { get; set; }
 
     // Đơn đang xem chi tiết — giữ riêng để không mất khi đơn trôi sang trang khác lúc tự làm mới
     private int? selectedId;
@@ -112,7 +118,37 @@ public partial class Orders : IAsyncDisposable
             isAdmin = (await AuthState).User.IsInRole(Roles.Admin);
         }
 
+        // Đơn Tablet đã được báo khi đang ở trang khác: vẫn là "đơn mới" ở đây (thông báo đầu trang + nhãn Mới).
+        // Đơn vừa đặt nên nằm trong cửa sổ dò đơn mới — CheckNewOrders lấy bản của chúng từ lần dò đầu.
+        foreach (int id in UnseenTablet.TakeAll()) newOrderIds.Add(id);
+
+        // Mở từ nút Xem của thông báo đó (orders?don=N): chọn sẵn đơn, lần tải đầu lấy chi tiết
+        int? openFromNotice = Don;
+        if (openFromNotice is int don)
+        {
+            selectedId = don;
+            newOrderIds.Remove(don);   // mở xem rồi → hết là "đơn mới"
+        }
+
         await LoadOrders();
+
+        if (openFromNotice is not null)
+        {
+            if (selectedOrder is null && selectedId == openFromNotice)
+            {
+                selectedId = null;   // mã đơn sai / không tải được: không để kẹt khung chi tiết trống
+            }
+            else if (selectedOrder is not null)
+            {
+                // Chỉ cuộn / chuyển focus khi khung chi tiết đã có để vẽ
+                scrollToDetail = true;
+                focusDetailHeading = true;
+                StateHasChanged();
+            }
+
+            // Bỏ ?don khỏi địa chỉ: tải lại trang / Back không mở lại đơn này
+            Navigation.NavigateTo("orders", replace: true);
+        }
 
         // Rời trang khi lần tải đầu chưa xong → Dispose đã chạy, không tạo timer nữa
         if (pageCts.IsCancellationRequested) return;

@@ -32,6 +32,9 @@ builder.Services.AddScoped(sp =>
     return new HttpClient(authHandler) { BaseAddress = new Uri(baseUrl) };
 });
 
+// Đơn Tablet đã báo ở trang khác, chờ trang Đơn hàng nhận (Components/NewOrderNotice)
+builder.Services.AddScoped<UnseenTabletOrders>();
+
 // Thư viện component Radzen.Blazor (biểu đồ doanh thu trang Tổng quan)
 builder.Services.AddRadzenComponents();
 
