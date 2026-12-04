@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'common.dart';
 
-enum AppPage { menu, cart, about }
+enum AppPage { menu, cart, }
 
 class NavTab {
   final AppPage page;
@@ -15,7 +15,7 @@ class NavTab {
 const navTabs = [
   NavTab(AppPage.menu, 'Danh mục', Icons.local_cafe_outlined),
   NavTab(AppPage.cart, 'Giỏ hàng', Icons.shopping_bag_outlined),
-  NavTab(AppPage.about, 'Giới thiệu', Icons.coffee_outlined),
+ 
 ];
 
 /// Thanh header nâu. Trên màn rộng hiện tab ở giữa; trên điện thoại tab chuyển xuống bottom bar.
@@ -51,7 +51,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             child: Row(
               children: [
                 InkWell(
-                  onTap: () => onNavigate(AppPage.about),
+                  onTap: () => onNavigate(AppPage.menu),
                   child: Row(
                     children: [
                       const BrandLogo(size: 40),
