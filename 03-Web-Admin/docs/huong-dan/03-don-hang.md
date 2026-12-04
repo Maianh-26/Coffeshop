@@ -2,7 +2,7 @@
 
 ← [Mục lục](README.md)
 
-> **Viết lại 01/12/2026** theo code sau Module 5 (5B tách trang, 5C sửa nghiệp vụ). Tài liệu chỉ ghi **tên hàm / tên component**, không ghi số dòng — tìm bằng Ctrl+Shift+F.
+> **Viết lại 01/12/2026** theo code sau Module 5 (5B tách trang, 5C sửa nghiệp vụ). **Cập nhật 04/12/2026** theo giao diện mới: nút / ô / hộp thoại dùng lớp Bootstrap 5.1, biểu tượng Bootstrap Icons, bảng là `RadzenDataGrid`, nhãn trạng thái là `RadzenBadge`; thêm thông báo đơn mới ở mọi trang, sửa số lượng ngay tại dòng món, form đơn đổi theo kiểu món, nút In hóa đơn chỉ mở hộp xem. Tài liệu chủ yếu ghi **tên hàm / tên component** — tìm bằng Ctrl+Shift+F. Bản báo cáo có số dòng từng nút: [bao-cao-chi-tiet-trang-don-hang.md](bao-cao-chi-tiet-trang-don-hang.md).
 
 - **URL:** `/orders` · **Quyền:** cả **Quản lý** và **Nhân viên** (chỉ cần đăng nhập — `[Authorize]` chung trong `Pages/_Imports.razor`). Nhân viên đăng nhập xong vào thẳng đây (`Utilities/Roles.cs` → `HomeUrl`).
 - **Dữ liệu:** backend thật qua `Services/OrderService.cs` → các route `api/v1/don-hang/...`. **Model:** `Models/DonHang.cs` (`DonHang`, `ChiTietDon`, `DatMonRequest`, `ThanhToanResponse`…) cùng các lớp hằng `TrangThaiDon`, `TrangThaiPhucVus`, `PhuongThucThanhToans`.
@@ -13,7 +13,7 @@
 | `Orders.razor` + `Orders.razor.cs` | Trang: tải danh sách (`LoadOrders`), nhận đơn trực tiếp + tự làm mới dự phòng (`OnBell`, `OnRefreshTick`, `AutoRefresh`), chọn đơn (`SelectOrder`), dò đơn mới (`CheckNewOrders`) / đơn treo (`CheckStalePending`), xử lý 409 một chỗ (`OnConflict`), mở / đóng các hộp thoại |
 | `OrderFilters.cs`, `OrderFilterBar.razor` | Bộ lọc (tìm số, thời gian, trạng thái phục vụ, thanh toán, sắp xếp) và thanh lọc |
 | `OrderTable.razor` | Bảng đơn, sắp xếp theo mã / tổng tiền, phân trang 20 đơn |
-| `NewOrderBanner.razor`, `StaleOrdersBanner.razor` | Thanh cam "đơn mới từ Tablet", thanh vàng "đơn treo" |
+| `NewOrderBanner.razor`, `StaleOrdersBanner.razor` | Thanh vàng "đơn mới từ Tablet", thanh vàng "đơn treo" (cả hai `alert alert-warning`) |
 | `OrderSummary.razor` | Phần món đã đặt, topping, ghi chú, tổng tiền trong khung chi tiết |
 | `ServingPanel.razor` | Số nhận món + 3 bước phục vụ (Chờ phục vụ → Đang chuẩn bị → Đã phục vụ) |
 | `PaymentBox.razor`, `PayConfirmModal.razor` | Khối chọn hình thức thu tiền + hộp hỏi lại trước khi ghi thu tiền |
@@ -22,6 +22,7 @@
 | `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn) và hộp xem hóa đơn (`appHelpers.buildReceiptFrame`) — không in ra máy in |
 | `ActionResult.razor` | Dòng kết quả thao tác (bản sao ở đầu khung chi tiết chỉ hiện khi nói về đơn đang xem — 7.3) |
 | `Services/OrderRealtime.cs` | Kết nối SignalR tới `hubs/don-hang` (trang tạo khi mở, hủy khi rời trang; tự nối lại mãi) |
+| `Components/NewOrderNotice.razor` + `Services/UnseenTabletOrders.cs` | Báo đơn mới từ Tablet khi đang ở **trang khác** trang Đơn hàng (đặt trong `MainLayout`, 04/12/2026) — mục 3.4 |
 
 Các component **gọi API thì tự gọi** (`ServingPanel`, `PayConfirmModal`, `OrderFormModal`, `CancelOrderModal`) với `PageToken` của trang, rồi báo về trang qua `EventCallback` (`OnChanged`, `OnPaid`, `OnSaved`, `OnCancelled`, `OnConflict`). Các component còn lại chỉ vẽ.
 
@@ -95,7 +96,35 @@ Không thấy chỗ nào chạy sai luật đã chốt (Q3–Q5, P15).
 ```
 
 - Khung chi tiết chỉ hiện khi đã chọn đơn. Màn ≤ 1000px: khung nằm **dưới** danh sách, bấm đơn thì trang tự cuộn xuống (`OnAfterRenderAsync` → JS `appHelpers.scrollIntoViewOnNarrow`). Đóng khung thì focus về đúng dòng vừa xem.
-- Màu: một màu một nghĩa — cam = mới, vàng = chờ / chưa thu, xanh dương = đang chuẩn bị, xanh lá = đã phục vụ / đã thu, đỏ = hủy / hoàn tiền.
+- Màu: vàng = đơn mới (thanh `alert-warning`, nhãn **Mới**) và chờ / chưa thu, xanh dương = đang chuẩn bị, xanh lá = đã phục vụ / đã thu, đỏ = hủy / hoàn tiền. Nhãn màu là `Components/StatusBadge` (`RadzenBadge`, `Shade.Lighter`); màu lấy từ `Tone` của model (`TrangThaiPhucVus.Tone`, `PhuongThucThanhToans.Tone`).
+- Giao diện phẳng (chủ quán 02/12/2026): trong khung chi tiết các phần chỉ cách nhau bằng một đường kẻ mảnh (`.detail-section`), không khối nổi / tô màu; dòng đang chọn chỉ có nền xám nhạt; số nhận món là số in đậm. Nút **không có viền / quầng focus** khi bấm hoặc khi Tab (04/12/2026).
+
+### 3.2a. Các nút trên trang — thiết kế và hàm xử lý
+
+| Nút / ô | File | Thiết kế (lớp Bootstrap + biểu tượng) | Bấm thì chạy |
+|---------|------|----------------------------------------|--------------|
+| **Tạo đơn tại quầy** | `Orders.razor` | `btn btn-primary` (nâu) + `bi-plus-lg` | `OpenCreateOrder` |
+| **Sửa đơn** | `Orders.razor` | `btn btn-outline-secondary` + `bi-pencil-square`; khóa khi chưa chọn đơn / `CoTheSua = false`, lý do hiện thành dòng chữ dưới nhóm nút | `OpenEditOrder` |
+| **Hủy đơn** (chỉ Quản lý) | `Orders.razor` | `btn btn-outline-danger` + `bi-trash`; khóa khi `!CoTheHuy` | `OpenCancelOrder` |
+| Chữ trạng thái kết nối + nút loa | `Orders.razor` | `small text-muted` + `btn btn-outline-secondary` (`bi-volume-up` / `bi-volume-mute`, `active` khi tắt tiếng) | `ToggleSound` |
+| Ô tìm | `OrderFilterBar.razor` | `input-group` (biểu tượng `bi-search`) + `form-control` | `OnSearchInput` |
+| **Bộ lọc (n)** (màn ≤ 1000px) | `OrderFilterBar.razor` | `btn btn-outline-secondary filters-toggle` + `bi-funnel` | mở / đóng hàng lọc phụ |
+| Làm mới ⟳ | `OrderFilterBar.razor` → `Components/RefreshButton` | `btn btn-outline-secondary` + `bi-arrow-clockwise`, đang tải thì `spinner-border` | `RefreshAll` |
+| Thời gian / Trạng thái / Thanh toán | `OrderFilterBar.razor` | `form-select`; khoảng ngày = 2 ô `form-control type="date"` + nút **Áp dụng** `btn btn-outline-secondary` | `OnDatePresetChanged`, `ApplyCustomRange`, `ApplyFilter` |
+| Thanh vàng "Đơn mới…": **Xem**, × | `NewOrderBanner.razor` | `btn btn-outline-secondary btn-sm`, `btn-close` | `OpenFromBanner`, `HideNewBanner` |
+| Thanh vàng: **Xem các đơn này** | `StaleOrdersBanner.razor` | `btn btn-outline-secondary btn-sm` | `ShowStalePending` |
+| Bảng đơn (chọn dòng, sắp xếp, phân trang) | `OrderTable.razor` → `Components/DataTable` | `RadzenDataGrid`, 20 đơn / trang, phân trang ở máy chủ | `SelectOrder`, `OnTableRequest` |
+| × đóng khung chi tiết | `Orders.razor` | `btn-close` | `CloseDetail` |
+| **Lưu số / Đổi số** | `ServingPanel.razor` | ô số + `btn btn-outline-secondary` | `SavePickupNumber` |
+| **Bắt đầu chuẩn bị** | `ServingPanel.razor` | `btn btn-outline-secondary` + `bi-cup-hot` | `SetServing(…Preparing)` |
+| Hỏi lại khi chưa có số: **Nhập số nhận món** / **Vẫn bắt đầu (khách mang đi)** | `ServingPanel.razor` | 2 nút `btn btn-outline-secondary` | `FocusPickupInput` / `SetServing(…, confirmed: true)` |
+| **Xác nhận đã phục vụ** | `ServingPanel.razor` | `btn btn-outline-secondary` + `bi-check-lg`; khóa khi chưa thu | `SetServing(…Served)` |
+| Tiền mặt / Chuyển khoản | `PaymentBox.razor` | nhóm nút chọn `btn-group` + `btn-check` (radio) + `btn btn-outline-secondary` | chọn hình thức |
+| **Xác nhận đã thu tiền** | `PaymentBox.razor` | `btn btn-success w-100` (xanh lá — chủ quán giữ màu này) | `OnPayRequested` → `OpenPayConfirm` |
+| Hộp hỏi lại thu tiền: Đóng / **Đã thu tiền mặt** hoặc **Đã nhận chuyển khoản** | `PayConfirmModal.razor` | `btn btn-outline-secondary` / `btn btn-success` | `Close` / `Pay` |
+| **In hóa đơn** | `Orders.razor` | `btn btn-outline-secondary w-100` + `bi-printer`; khóa với đơn đã hủy | gán `receiptOrderId` → `OrderReceipt` mở hộp xem |
+| Hộp Hủy đơn: Đóng / **Xác nhận hủy đơn** | `CancelOrderModal.razor` | `btn btn-outline-secondary` / `btn btn-danger` (khóa khi chưa nhập lý do) | `RequestCloseAsync` / `Confirm` |
+| Hộp Tạo / Sửa đơn | `OrderFormModal.razor` | xem mục 3.6 | |
 
 ---
 
@@ -107,8 +136,8 @@ Không thấy chỗ nào chạy sai luật đã chốt (Q3–Q5, P15).
 | Thời gian | `tuNgay`, `denNgay` | Hôm nay (mặc định) · 24 giờ · 7 ngày · 30 ngày · Chọn khoảng ngày (bấm Áp dụng) — dùng chung `DatePresets` với Tổng quan |
 | Trạng thái | `trangThaiPhucVu` / đã hủy | Tất cả · Chờ phục vụ · Đang chuẩn bị · Đã phục vụ · Đã hủy |
 | Thanh toán | `trangThai` | Tất cả · Chưa thu · Đã thu |
-| Tiêu đề cột Mã / Tiền | `sapXep` (`maDonHang`, `-tongTien`…) | `ToggleSort`; mặc định mới nhất trước |
-| Nút ↻ | — | `RefreshAll`: bỏ mọi lọc / tìm / sắp xếp và tải lại; có chấm khi đang lọc |
+| Tiêu đề cột Mã / Tiền | `sapXep` (`maDonHang`, `-tongTien`…) | RadzenDataGrid báo về `OnTableRequest`; mặc định mới nhất trước |
+| Nút ⟳ | — | `RefreshAll`: bỏ mọi lọc / tìm / sắp xếp và tải lại; đang lọc thì chữ gợi ý khi rê chuột đổi theo |
 
 Lọc và phân trang làm **ở máy chủ** (`GET api/v1/don-hang`, trả `{ data, meta }`); trang chỉ giữ một trang 20 đơn.
 
@@ -122,7 +151,8 @@ Lọc và phân trang làm **ở máy chủ** (`GET api/v1/don-hang`, trả `{ d
 |------------|-----|--------|
 | Kênh trực tiếp | `OrderRealtime`, `OnBell`, `OnLiveStateChanged` | Nối khi mở trang (token gửi qua `?access_token=`), tự nối lại mãi. Chuông `ReceiveNewOrder` / `OrderPaymentConfirmed` / `OrderUpdated` → tải lại ngay (đơn mới hiện **dưới 1 giây**, kể cả thay đổi do máy khác làm). Chữ trạng thái bên phải thanh nút: **Đang kết nối… → Nhận đơn trực tiếp**, mất kết nối thì **Đang nối lại…** |
 | Làm mới dự phòng | `OnRefreshTick` (đồng hồ 3 giây), `AutoRefresh` | Luôn bật, không có nút tắt. Đang nối kênh trực tiếp: chỉ tải khi có chuông hoặc đã quá **30 giây** (bù chuông rơi); mất kết nối: tải **mỗi 3 giây** như trước. **Bỏ lượt** khi đang tải, đang mở hộp thoại, đang lưu / thu tiền / đổi bước, đang chờ ô tìm — chuông rơi vào lúc đó được tải ở lượt 3 giây kế tiếp |
-| Đơn mới từ Tablet | `CheckNewOrders`, `AnnounceNewOrders` | Xem lại 30 đơn mới nhất; đơn mới (tạo không token, `MaNguoiDung = null`) → thanh cam + chip **Mới** trên dòng + **thông báo nổi** giữa thanh tiêu đề 5 giây + **âm báo "tinh tinh"**. Bấm Xem trên thanh cam → `OpenFromBanner` |
+| Đơn mới từ Tablet | `CheckNewOrders`, `AnnounceNewOrders` | Xem lại 30 đơn mới nhất; đơn mới (tạo không token, `MaNguoiDung = null`) → thanh vàng + nhãn **Mới** trên dòng + **thông báo nổi** (`toast` của Bootstrap, lớp `.order-toast`) giữa thanh tiêu đề 5 giây + **âm báo "tinh tinh"**. Bấm Xem trên thanh vàng → `OpenFromBanner` |
+| Đơn mới khi đang ở **trang khác** (04/12/2026) | `Components/NewOrderNotice`, `Services/UnseenTabletOrders` | `NewOrderNotice` nằm trong `MainLayout`, chỉ tự nối SignalR khi **không** ở `/orders` (ở `/orders` trang tự nối — mỗi tab chỉ 1 kết nối). Đơn Tablet mới → thông báo nổi có nút **Xem** + × và âm báo (tôn trọng nút tắt tiếng). Thông báo **không tự ẩn**. Xem → mở `/orders?don=N` (trang Đơn hàng mở đúng đơn đó); × → chỉ ẩn thông báo. Mã đơn được giữ trong `UnseenTabletOrders` (Scoped); trang Đơn hàng mở lên gọi `TakeAll()` để các đơn này vẫn hiện thanh vàng + nhãn **Mới** |
 | Âm báo | `ToggleSound`, `appHelpers.playNewOrderSound` | Nút loa cạnh chữ trạng thái: tắt / bật tiếng (nhớ theo **trình duyệt của máy đó**, dùng chung cho mọi tài khoản đăng nhập trên máy — phù hợp máy quầy). Chỉ tắt **tiếng**, không tắt việc nhận đơn. Trình duyệt chỉ cho phát âm sau lần bấm / chạm đầu tiên trên trang (mở trang bằng F5 thì bấm một chỗ bất kỳ trước) |
 | Đơn treo | `CheckStalePending` (tối đa 60 giây / lần) | Đơn **chưa thu tạo trước hôm nay** → thanh vàng; "Xem các đơn này" → `ShowStalePending` lọc đúng các đơn đó |
 | Rời trang | `DisposeAsync` | Hủy timer, `CancellationTokenSource` của trang và đóng kết nối trực tiếp |
@@ -150,7 +180,20 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 
 ## 3.6. Tạo / Sửa / Hủy đơn
 
-**Tạo đơn tại quầy** (`OpenCreateOrder` → `OrderFormModal`): tải thực đơn (`LoadMenu`: món còn bán, size, topping, giá sau khuyến mãi), chọn món – size – số lượng – topping – ghi chú (ô một dòng ≤ 255 ký tự) → **Thêm món này vào đơn** (`AddItemToDraft`) → **Lưu** (`Save` → `POST api/v1/don-hang`). Tổng chính thức do backend tính.
+**Tạo đơn tại quầy** (`OpenCreateOrder` → `OrderFormModal`): tải thực đơn (`LoadMenu`: món còn bán, size, topping, giá sau khuyến mãi), chọn món – size – số lượng – topping – ghi chú (ô một dòng ≤ 255 ký tự) → **Thêm món này vào đơn** (`AddItemToDraft`) → **Tạo đơn hàng** (`Save` → `POST api/v1/don-hang`). Tổng chính thức do backend tính.
+
+Chi tiết hộp Tạo / Sửa đơn (`OrderFormModal.razor`):
+
+| Phần | Cách hoạt động |
+|------|----------------|
+| Khung hộp | `Components/Modal` với `StaticBackdrop="true"` (bấm nền tối **không** đóng) và `HasChanges` = `FormChanged` (so ảnh chụp `Utilities/FormSnapshot`): đã thêm / đổi món mà bấm Đóng / × / Esc → hỏi "Bỏ dữ liệu đang nhập?" (Tiếp tục nhập / Bỏ và đóng) |
+| Hình thức thanh toán | `form-select` (Tiền mặt / Chuyển khoản). Sửa đơn khách chưa chọn hình thức mà không đổi ô này thì vẫn giữ trống (5C.10) |
+| Chọn món | `form-select` liệt kê món còn bán; đổi món → `OnBuilderProductChanged` đặt lại size / topping |
+| Theo **kiểu món** của danh mục (03/12/2026) | Trà sữa (`THEO_SIZE`): ô **Kích cỡ** (chọn sẵn Size M) + danh sách **topping** (`form-check`). Cà phê, trà (`CONG_THUC_CO_DINH`) và bánh (`BAN_SAN`): không có Kích cỡ, chỉ hiện **Giá** (`form-control-plaintext`), không có topping (`KieuMons.MotGia`, `KieuMons.ChoTopping`) |
+| Số lượng | `form-control type="number"`; phải là số 1–50 — sai thì báo lỗi đỏ ngay dưới ô (`is-invalid`), **không tự đổi** số đã gõ |
+| **Thêm món này vào đơn** | `btn btn-outline-secondary` + `bi-plus-lg`. Món trùng (cùng món, size, topping, ghi chú) → **cộng dồn** vào dòng cũ thay vì thêm dòng mới |
+| Bảng món trong đơn | `table table-sm` trong `table-responsive`, cột căn đều, không tràn ngang trên máy tính bảng. **Sửa số lượng ngay tại dòng** (ô `line-qty`, `ChangeLineQuantity`, 02/12/2026); nhập sai → báo lỗi, giữ số cũ. Nút **×** (`btn btn-sm btn-outline-secondary` + `bi-x-lg`) → `RemoveLine`. Màn hẹp: cột Topping ẩn, topping hiện dưới tên món |
+| Nút cuối hộp | **Đóng** (`btn btn-outline-secondary` → `RequestCloseAsync`) · **Tạo đơn hàng** / **Lưu thay đổi** (`btn btn-primary`, khóa khi đang lưu hoặc chưa có món). Hai nút dính đáy hộp, không bị cuộn khuất |
 
 **Sửa đơn** (`OpenEditOrder`): chỉ đơn chưa thu và Chờ phục vụ. Thay toàn bộ món (`PUT api/v1/don-hang/{id}`); giá khuyến mãi tính theo giờ tạo đơn.
 
@@ -190,9 +233,11 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 | Bắt đầu chuẩn bị / Đã phục vụ | `SetServing` |
 | Thu tiền | `PayConfirmModal`, `OnPaid` |
 | Điều kiện khóa nút Sửa / Hủy | `CoTheSua` (model `DonHang`), `CoTheHuy` (trang) |
-| Lọc / sắp xếp | `OrderFilters`, `ToggleSort` |
+| Lọc / sắp xếp | `OrderFilters`, `OnTableRequest` |
 | Nhận đơn trực tiếp / tự làm mới | `OrderRealtime`, `OnBell`, `OnRefreshTick`, `AutoRefresh` |
 | Thông báo nổi / âm báo | `AnnounceNewOrders`, `ToggleSound`, `.order-toast` |
+| Báo đơn mới ở trang khác | `NewOrderNotice`, `UnseenTabletOrders` |
+| Sửa số lượng tại dòng | `ChangeLineQuantity`, `line-qty` |
 | Đơn mới / đơn treo | `CheckNewOrders`, `CheckStalePending` |
 | Mẫu hóa đơn / in | `OrderReceipt`, `buildReceiptFrame` |
 | Kịch bản kiểm thử tay | `docs/kiem-thu/kich-ban-don-hang.md` |

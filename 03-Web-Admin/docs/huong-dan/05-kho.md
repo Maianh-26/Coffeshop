@@ -2,13 +2,13 @@
 
 ← [Mục lục](README.md)
 
-> **Viết 01/12/2026 (Module 7 của kế hoạch cải tiến)** theo code thật, gọi backend `CoffeeShop.Api` (`api/v1/...`). Không ghi số dòng — tra bằng Ctrl+Shift+F theo tên hàm ở mục 5.7.
+> **Viết 01/12/2026 (Module 7 của kế hoạch cải tiến)** theo code thật, gọi backend `CoffeeShop.Api` (`api/v1/...`). **Cập nhật 04/12/2026** theo giao diện mới (tab `nav-tabs`, bảng `RadzenDataGrid`, khung cảnh báo `alert-warning`, nút Bootstrap + Bootstrap Icons, hỏi lại khi đóng form chưa lưu). Không ghi số dòng — tra bằng Ctrl+Shift+F theo tên hàm ở mục 5.7.
 
 - **URL:** `/inventory` · **Quyền:** chỉ Quản lý (`[Authorize(Roles = Roles.Admin)]`).
 - **Giao diện:** `Pages/Inventory/Inventory.razor` · **Logic:** `Pages/Inventory/Inventory.razor.cs` (`partial class Inventory`).
 - **Model:** `Models/Kho.cs` (`NguyenLieu`, `LichSuKho`, `NguyenLieuForm`, `GiaoDichKhoForm`, request DTO, `TinhTrangKho`, `LocSuDung`, `LoaiGiaoDichKho`).
 - **Service:** `InventoryService` — `nguyen-lieu` (danh sách / thêm / sửa / xóa), `nguyen-lieu/{id}/nhap-kho` và `/xuat-huy`, `lich-su-kho` (có phân trang).
-- **Dùng chung:** `CrudActions`, `SortHeader`, `EmptyRow`, `RefreshButton`, `Modal`, `Utilities/DatePresets`, `SearchText`, `SoGon`.
+- **Dùng chung:** `Components/CrudActions`, `Components/DataTable` (RadzenDataGrid), `Components/StatusBadge`, `Components/RefreshButton`, `Components/Modal`, `Utilities/DatePresets`, `SearchText`, `SoGon`, `FormSnapshot`.
 
 ---
 
@@ -18,15 +18,29 @@
 
 | Tab | Bộ lọc | Bảng |
 |---|---|---|
-| Nguyên liệu | Tìm theo tên / mã (không phân biệt dấu), Trạng thái sử dụng (`LocSuDung`), Tình trạng tồn (`TinhTrangKho`) | Mã NL · Tên · Tồn kho · Mức cảnh báo · Tình trạng. Sắp xếp theo mã / tồn. 10 dòng / trang, lọc ở trình duyệt |
-| Lịch sử kho | Thời gian (`DatePresets`, mặc định Hôm nay; "Chọn khoảng ngày…" chỉ lọc khi bấm Áp dụng), nguyên liệu, loại giao dịch | Mã · Thời gian · Nguyên liệu · Loại · Thay đổi · Đơn hàng · Ghi chú. Phân trang ở máy chủ (`GetHistoryAsync`) |
+| Nguyên liệu | Tìm theo tên / mã (không phân biệt dấu), Trạng thái sử dụng (`LocSuDung`), Tình trạng tồn (`TinhTrangKho`) | Mã NL · Tên · Tồn kho · Mức cảnh báo · Tình trạng. Bấm tiêu đề cột để sắp xếp (Radzen). 10 dòng / trang, lọc ở trình duyệt |
+| Lịch sử kho | Thời gian (`DatePresets`, mặc định Hôm nay; "Chọn khoảng ngày…" chỉ lọc khi bấm Áp dụng), nguyên liệu, loại giao dịch | Mã · Thời gian · Nguyên liệu · Loại · Thay đổi · Đơn hàng · Ghi chú. Chỉ xem (không chọn dòng). Phân trang ở máy chủ: `DataTable` có `Count` + `LoadData="OnHistoryPage"` → `GetHistoryAsync` |
 
-Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ quán). Màn hẹp: cột phụ gộp thành dòng nhỏ `.stock-sub` dưới tên; ghi chú dài xuống dòng (7.1).
+### Các nút trên trang
+
+| Nút / ô | Thiết kế | Bấm thì chạy (`Inventory.razor.cs`) |
+|---------|----------|--------------------------------------|
+| Tab **Nguyên liệu · Lịch sử kho** | `nav nav-tabs` + `button.nav-link` | `SwitchTab` |
+| Ô tìm, **Bộ lọc (n)**, Làm mới ⟳ | `input-group` + `bi-search`; `btn btn-outline-secondary filters-toggle` + `bi-funnel`; `Components/RefreshButton` | lọc ngay; mở / đóng lọc phụ; `RefreshAll` |
+| Ô lọc | `form-select filter-half`; khoảng ngày = 2 ô `type="date"` + nút **Áp dụng** `btn btn-outline-secondary` | `ApplyIngredientFilter`, `ApplyHistoryFilter`, `OnDatePresetChanged`, `ApplyCustomRange` |
+| **Thêm nguyên liệu** · **Sửa** · **Xóa** | `CrudActions` (`btn-primary` + `bi-plus-lg` · `btn-outline-secondary` + `bi-pencil-square` · `btn-outline-danger` + `bi-trash`). Nguyên liệu đã ngừng: Xóa khóa, dòng chữ "Không xóa được: Đã ngừng sử dụng — chọn Sửa để dùng lại" | `Add`, `Edit`, `AskDelete` |
+| **Nhập / xuất hủy** | `btn btn-outline-secondary` + `bi-box-seam` (nằm cuối thanh `CrudActions`) | `Transact` |
+| **Lọc danh sách** (trong khung cảnh báo) | `btn btn-link` | `ShowNeedRestock` |
+| Nút cuối hộp | **Hủy** `btn-outline-secondary` (`CancelDialog`) · **Thêm / Lưu / Lưu phiếu** `btn-primary` (submit) · hộp Xóa: **Xóa** `btn-danger` | `SaveIngredient`, `SaveTransaction`, `Delete` |
+
+Hộp có form (nguyên liệu, phiếu kho) dùng `StaticBackdrop` (bấm nền tối không đóng), nhập dở mà bấm Hủy / × / Esc → hỏi "Bỏ dữ liệu đang nhập?" (`FormChanged`). Ô số để trống / sai → câu lỗi tiếng Việt.
+
+Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ quán). Điện thoại (≤ 700px, `Narrow`): ẩn cột phụ (Mã NL, Mức cảnh báo, …); mọi cột tự xuống dòng (`WhiteSpace.Wrap`), ghi chú dài không tràn. Bảng trống vì đang lọc → có link **Bỏ lọc** (`ShowClear` + `OnClear="RefreshAll"`). Cột số căn phải; tình trạng là nhãn `StatusBadge`.
 
 ## 5.2. Tình trạng tồn và cảnh báo cần nhập
 
 - `TinhTrangKho.Of`: **Đủ dùng** · **Sắp hết** (tồn ≤ mức cảnh báo) · **Hết hàng** (tồn ≤ 0) · **Ngừng sử dụng**. Tồn âm (dữ liệu cũ) có thêm chữ đỏ "Tồn âm…".
-- Khung "Cần nhập thêm n nguyên liệu" (vàng / đỏ) liệt kê từng nguyên liệu hết / sắp hết; "Lọc danh sách" (`ShowNeedRestock`) lọc đúng các nguyên liệu đó và đưa focus vào bảng.
+- Khung "Cần nhập thêm n nguyên liệu" (`alert alert-warning` của Bootstrap) liệt kê từng nguyên liệu hết / sắp hết; "Lọc danh sách" (`ShowNeedRestock`) lọc đúng các nguyên liệu đó và đưa focus vào bảng.
 - Sau khi thu tiền ở trang Đơn hàng **không** còn khung cảnh báo kho (chủ quán P19, 01/12) — xem sắp hết ở đây.
 
 ## 5.3. Thêm / Sửa nguyên liệu
@@ -64,6 +78,6 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 | Việc | Hàm |
 |---|---|
 | Tải dữ liệu, đổi tab | `Load`, `LoadHistory`, `RunLoad`, `SwitchTab` |
-| Lọc, sắp xếp, phân trang | `ApplyIngredientFilter`, `ApplyHistoryFilter`, `OnDatePresetChanged`, `ApplyCustomRange`, `ToggleSort`, `Move`, `RefreshAll` |
-| Hộp thoại | `Add`, `Edit`, `Transact`, `AskDelete`, `Close` |
+| Lọc, phân trang | `ApplyIngredientFilter`, `ApplyHistoryFilter`, `OnDatePresetChanged`, `ApplyCustomRange`, `ResetPage`, `OnHistoryPage`, `RefreshAll` (sắp xếp do `RadzenDataGrid` làm) |
+| Hộp thoại | `Add`, `Edit`, `Transact`, `AskDelete`, `CancelDialog`, `Close`, `FormChanged` |
 | Ghi dữ liệu | `Save` (khung chung: khóa nút, báo lỗi, tải lại), `SaveIngredient`, `SaveTransaction`, `Delete` |

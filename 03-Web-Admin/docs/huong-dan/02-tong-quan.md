@@ -2,6 +2,8 @@
 
 ← [Mục lục](README.md)
 
+> **Cập nhật 04/12/2026:** viết lại theo giao diện mới — biểu đồ dùng **RadzenChart** (thư viện Radzen.Blazor) thay cho cột vẽ bằng CSS, 3 thẻ số liệu là `card` của Bootstrap, nút dùng lớp Bootstrap + Bootstrap Icons, bảng Món bán chạy là `DataTable` (RadzenDataGrid). Số dòng đúng với code ngày 04/12/2026.
+
 - **URL:** `/` · **Quyền:** chỉ chủ quán (`[Authorize(Roles = Roles.Admin)]`). Nhân viên mở `/` sẽ được chuyển sang `/orders`.
 - **Giao diện:** `Pages/Dashboard/Dashboard.razor` · **Logic:** `Pages/Dashboard/Dashboard.razor.cs` (partial class `Dashboard`).
 - **Gọi API:** `Services/DashboardService.cs` → `api/v1/bao-cao/doanh-thu`, `mon-ban-chay`, `gio-cao-diem`, `topping-ban-chay` (chỉ chủ quán, nhân viên bị 403).
@@ -13,16 +15,27 @@
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ [Hôm nay ▾]  [⟳]                              [Xuất Excel]  │  bộ lọc (khung .filters-panel)
+│ [Hôm nay ▾]  [⟳]  [⤓ Xuất Excel]                            │  bộ lọc (khung .filters-panel), dòng 7–72
 ├───────────────────┬───────────────────┬─────────────────────┤
-│ Doanh thu thuần   │ Đơn đã thanh toán │ Giá trị đơn TB      │  3 thẻ (.stat-grid)
-│ Tiền mặt · QR     │ Chờ TT · Đã hủy   │ doanh thu ÷ số đơn  │
+│ Doanh thu thuần   │ Đơn đã thanh toán │ Giá trị đơn TB      │  3 thẻ Bootstrap card (row-cols-md-3), dòng 88–148
+│ Tiền mặt · CK     │ Chờ TT · Đã hủy   │                     │
 ├───────────────────┴───────────────────┴─────────────────────┤
-│ Biểu đồ doanh thu   Hôm nay, 23/11/2026                     │  biểu đồ cột (.chart-panel)
+│ Biểu đồ doanh thu   Hôm nay, 23/11/2026                     │  RadzenChart (.chart-panel), dòng 150–207
 ├─────────────────────────────────────────────────────────────┤
-│ Món bán chạy (top 5)                                        │  bảng (.report-panel)
+│ Món bán chạy (top 5)                                        │  DataTable (.report-panel), dòng 209–228
 └─────────────────────────────────────────────────────────────┘
 ```
+
+### Các nút / ô trên trang
+
+| Nút / ô | Dòng trong `Dashboard.razor` | Thiết kế | Bấm thì chạy (`Dashboard.razor.cs`) |
+|---------|------------------------------|----------|-------------------------------------|
+| Ô chọn khoảng thời gian | 11–19 | `<select class="form-select">`, danh sách `DatePresets.Options` | `OnDatePresetChanged` (dòng 137) |
+| Nút Làm mới ⟳ | 21 | `Components/RefreshButton.razor`: `btn btn-outline-secondary`, biểu tượng `bi-arrow-clockwise`, đang tải thì thành vòng xoay `spinner-border` | `RefreshAll` (dòng 184) |
+| Nút **Xuất Excel** | 24–31 | `btn btn-primary` + biểu tượng `bi-download`; khóa khi chưa có số liệu / đang tải / đang xuất, chữ đổi "Đang xuất…" | `ExportExcel` (dòng 334) |
+| 2 ô Từ ngày / Đến ngày | 41–55 | `form-control type="date"` trong lưới `row g-2` (chỉ hiện khi chọn "Chọn khoảng ngày…") | — |
+| Nút **Áp dụng** | 58 | `btn btn-outline-secondary` (nút submit của form) | `ApplyCustomRange` (dòng 166) |
+| Hộp lỗi tải / lỗi xuất | 74–86 | `alert alert-danger` | — |
 
 Trang **không** có bảng "Báo cáo theo ngày", bảng "Topping bán chạy" hay nút in PDF (đã bỏ theo yêu cầu chủ quán). Số liệu từng ngày xem bằng cách rê chuột vào cột biểu đồ hoặc trong file Excel.
 
@@ -42,7 +55,7 @@ Trang **không** có bảng "Báo cáo theo ngày", bảng "Topping bán chạy"
 - Vì sao mặc định **Hôm nay**: chủ quán mở trang để xem hôm nay bán được bao nhiêu (giống Sapo, KiotViet). "24 giờ qua" lúc 8 giờ sáng vẫn gồm doanh thu tối hôm trước.
 - **Không có "Tất cả thời gian"** (chủ quán quyết định 23/11/2026: quá chung chung cho báo cáo); xem khoảng dài thì dùng "Chọn khoảng ngày…".
 - Từ 25/11/2026 trang Đơn hàng và Lịch sử kho dùng **cùng bộ lựa chọn và cùng mặc định "Hôm nay"** (`DatePresets.Options`, `DatePresets.Default`); mốc 7 / 30 ngày ở mọi trang đều là **ngày lịch**, tính cả hôm nay.
-- Nút **Làm mới** (⟳): tải lại; nếu đang lọc khác "Hôm nay" (có chấm nâu) thì đưa về Hôm nay.
+- Nút **Làm mới** (⟳): tải lại; nếu đang lọc khác "Hôm nay" thì đưa về Hôm nay — chữ gợi ý khi rê chuột đổi thành "Làm mới và về hôm nay" (`RefreshTitle`, dòng 72).
 - Khoảng đang xem ghi gọn cạnh tiêu đề biểu đồ (`Describe` trong `.razor.cs`): "Hôm nay, 23/11/2026", "17/11 – 23/11/2026", "Từ 15:00 22/11/2026 đến nay".
 
 ---
@@ -69,21 +82,26 @@ Ví dụ: hôm nay thu 6 đơn = 277.850 đ (tiền mặt 220.250 đ + chuyển 
 
 ## 2.4. Biểu đồ doanh thu
 
-Tự vẽ bằng HTML/CSS, không dùng thư viện. Tên cố định **"Biểu đồ doanh thu"** cho mọi khoảng lọc.
+Vẽ bằng **`RadzenChart` + `RadzenColumnSeries`** của thư viện Radzen.Blazor (MIT) — `Dashboard.razor:179–203` (từ 02/12/2026, thay cho cột tự vẽ bằng CSS). Trục, lưới, nhãn và hộp số liệu khi rê chuột do thư viện vẽ. Tên cố định **"Biểu đồ doanh thu"** cho mọi khoảng lọc; có hoàn tiền thì cạnh tiêu đề ghi thêm "Tiền đã thu, chưa trừ hoàn tiền" (dòng 161–164).
 
-| Thành phần | Cách hoạt động |
-|------------|----------------|
-| Trục tiền (trái) | `Utilities/AxisScale.For(max)` (có test `AxisScaleTests`, 7.5): tự co giãn theo mốc cao nhất, bước tròn 1 / 2 / 2,5 / 5 × 10ⁿ đ, tối đa 5 khoảng. Không có doanh thu → chỉ còn "0 đ" và dòng "Chưa có doanh thu trong khoảng thời gian này". Nhãn gọn: `200k đ`, `1,5tr đ` |
-| Cột | Mảnh (tối đa 28px), giữa ô; chiều cao = doanh thu ÷ đỉnh trục. Không ghi số trên đầu cột |
-| Thẻ số liệu | Rê chuột / chạm / Tab vào cột → tô nền ô và hiện mốc + doanh thu + số đơn, đặt ngay trên đỉnh cột; 1/3 số cột mỗi mép canh vào trong để không tràn khung |
-| Nhãn thời gian | Giờ `HH:mm`, ngày `dd/MM`, tháng `MM/yyyy`; chữ **luôn nằm thẳng** (không xoay); nhiều cột thì chỉ ghi khoảng 8 nhãn cách đều, **đếm ngược từ mốc cuối** nên giờ hiện tại / hôm nay luôn có chữ (`CategoryLabel`, 04/12/2026). Cột ở mốc không ghi chữ nằm giữa hai nhãn — rê chuột để xem đúng giờ / ngày |
-| Mốc 0 | Mọi giờ / ngày không bán vẫn có ô (cột 0) để trục thời gian liền mạch |
+| Thành phần | Cách hoạt động | Ở đâu |
+|------------|----------------|-------|
+| Dữ liệu | Danh sách `points` (`DongBaoCao`: `Moc`, `MocDayDu`, `DoanhThu`, `SoDon`), dựng trong `LoadAsync` bằng `HourPoints` / `DayOrMonthPoints` | `Dashboard.razor.cs:200, 264, 289` |
+| Cột | `RadzenColumnSeries` `CategoryProperty="Moc"`, `ValueProperty="DoanhThu"`, rộng tối đa 28px (`RadzenColumnOptions MaxWidth="28"`), màu `#89543a` (= `--coffee-600`; thuộc tính SVG nên phải ghi mã màu) | dòng 180–194 |
+| Hộp số liệu khi rê chuột | `TooltipTemplate`: mốc đầy đủ + doanh thu + số đơn; khung tooltip do `<RadzenChartTooltip />` trong `MainLayout` vẽ | dòng 186–192 |
+| Trục tiền (trái) | `RadzenValueAxis Min=0 Max=axis.Top Step=axis.Step`, tiêu đề "Doanh thu (đ)". Mốc chia bằng `Utilities/AxisScale.For(max)` (có test `AxisScaleTests`): bước tròn 1 / 2 / 2,5 / 5 × 10ⁿ đ, tối đa 5 khoảng; nhãn gọn `200k đ`, `1,5tr đ` (`AxisLabel`, dòng 405) | dòng 198–201 |
+| Trục thời gian | `RadzenCategoryAxis Formatter="CategoryLabel"`, tiêu đề "Thời gian". Giờ `HH:mm`, ngày `dd/MM`, tháng `MM/yyyy`; chữ **luôn nằm thẳng**; nhiều cột thì chỉ ghi khoảng 8 nhãn cách đều, **đếm ngược từ mốc cuối** nên giờ hiện tại / hôm nay luôn có chữ (04/12/2026) | dòng 195–197, `CategoryLabel` dòng 412 |
+| Không có doanh thu | Không vẽ biểu đồ, chỉ hiện dòng "Chưa có doanh thu trong khoảng thời gian này" (đang tải lần đầu: "Đang tải biểu đồ…") | dòng 169–176 |
+| Mốc 0 | Mọi giờ / ngày không bán vẫn có cột 0 để trục thời gian liền mạch | `HourPoints`, `DayOrMonthPoints` |
+| Màu, phông | Biến Radzen trong khối `:root` "GIAO DIỆN RADZEN" đầu `app.css`; khung `.revenue-chart` | `app.css:480` |
 
 ---
 
 ## 2.5. Món bán chạy
 
-Top 5 món (`mon-ban-chay?soLuong=5`), xếp theo số lượng. Cột Doanh thu = tiền món **gồm topping gọi kèm** (`DoanhThuGomTopping`).
+Top 5 món (`mon-ban-chay?soLuong=5`), xếp theo số lượng. Cột Doanh thu = tiền món **gồm topping gọi kèm** (`TongDoanhThu`).
+
+Bảng là `Components/DataTable` (bọc `RadzenDataGrid`) ở `Dashboard.razor:213–226`, chỉ để xem: `AllowPaging="false"`, `Selectable="false"`, không sắp xếp. Cột số căn phải; điện thoại (≤ 700px, `Narrow`) ẩn cột thứ hạng #.
 
 ---
 
@@ -120,5 +138,6 @@ File là **báo cáo số liệu** — không có chữ giải thích cách tín
 | Khoảng thời gian của từng mốc | `RangeOf` |
 | Chữ khoảng ngày cạnh tiêu đề biểu đồ | `Describe` |
 | Trục tiền | `Utilities/AxisScale` (`For`, `Compact`, `Label`) |
-| Cột / thẻ số liệu biểu đồ | `bar-column`, `bar-tip`, `TipSide` |
+| Biểu đồ | `RadzenChart`, `RadzenColumnSeries`, `CategoryLabel`, `AxisLabel` |
+| Nút Làm mới dùng chung | `Components/RefreshButton.razor` |
 | Xuất Excel | `ExportExcel`, `ReportExporter.Build`, `XlsxWriter` |
