@@ -405,14 +405,15 @@ public partial class Dashboard : IDisposable
     private static string AxisLabel(object value) => AxisScale.Label(Convert.ToDecimal(value));
 
     /// <summary>
-    /// Nhãn trục thời gian: nhiều mốc (30 ngày, 24 giờ) thì chỉ ghi khoảng 12 nhãn cách đều để chữ không dính nhau;
+    /// Nhãn trục thời gian (luôn nằm thẳng, không xoay): nhiều mốc (30 ngày, 24 giờ) thì chỉ ghi khoảng 8 nhãn cách đều
+    /// để chữ không dính nhau, đếm ngược từ mốc cuối nên giờ hiện tại / hôm nay luôn có chữ;
     /// số liệu từng cột vẫn xem được khi rê chuột.
     /// </summary>
     private string CategoryLabel(object value)
     {
-        int every = (int)Math.Ceiling(points.Count / 12.0);
+        int every = (int)Math.Ceiling(points.Count / 8.0);
         int index = points.FindIndex(p => p.Moc == (string)value);
-        return every <= 1 || index % every == 0 ? (string)value : "";
+        return every <= 1 || (points.Count - 1 - index) % every == 0 ? (string)value : "";
     }
 
     public void Dispose()
