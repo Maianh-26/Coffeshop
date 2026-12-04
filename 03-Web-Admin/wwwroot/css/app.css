@@ -1640,6 +1640,20 @@ fieldset.field {
     pointer-events: none;
 }
 
+/* Hộp xem hóa đơn (nút "In hóa đơn" — chỉ xem, không in ra máy in): tờ hóa đơn đúng khổ giấy, nằm giữa hộp */
+.receipt-preview {
+    display: flex;
+    justify-content: center;
+}
+
+.receipt-frame {
+    display: block;
+    box-sizing: content-box;   /* viền nằm ngoài khổ giấy, không ăn vào nội dung hóa đơn */
+    max-width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+}
+
 /* Thông báo đơn mới ở các trang khác trang Đơn hàng (Components/NewOrderNotice): có nút Xem / × nên bấm được */
 .order-toast-action {
     pointer-events: auto;

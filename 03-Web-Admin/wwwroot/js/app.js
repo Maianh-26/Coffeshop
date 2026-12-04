@@ -22,7 +22,9 @@ window.appHelpers = {
     },
 
     /**
-     * Dựng hóa đơn trong một iframe ẩn và tính khổ giấy (chưa in). Tách riêng để kiểm thử được.
+     * Dựng hóa đơn trong một iframe đúng khổ giấy. Có parent: iframe hiện trong phần tử đó (hộp xem hóa đơn ở trang
+     * Đơn hàng — chủ quán 04/12/2026: bấm "In hóa đơn" chỉ hiện thiết kế + nội dung hóa đơn, không mở hộp thoại máy in).
+     * Không có parent: iframe nằm ngoài màn hình (đo / kiểm thử bố cục).
      *
      * CHUẨN KHỔ GIẤY — giấy in nhiệt dạng cuộn của máy in hóa đơn:
      *  - K80 (mặc định): rộng 80mm, vùng in được 72mm (~48 ký tự/dòng font chuẩn). K58: rộng 58mm, vùng in 48mm.
@@ -36,9 +38,10 @@ window.appHelpers = {
      *
      * @param {string} selector CSS selector của phần tử chứa mẫu hóa đơn
      * @param {number} paperWidthMm 80 (K80) hoặc 58 (K58)
+     * @param {HTMLElement} [parent] khung chứa để hiện hóa đơn
      * @returns {{frame: HTMLIFrameElement, paperWidthMm: number, contentWidthMm: number, heightMm: number}}
      */
-    buildReceiptFrame: function (selector, paperWidthMm) {
+    buildReceiptFrame: function (selector, paperWidthMm, parent) {
         var source = document.querySelector(selector);
         if (!source) throw new Error("Không tìm thấy mẫu hóa đơn: " + selector);
 
@@ -93,11 +96,19 @@ window.appHelpers = {
             ".r-thanks { margin-top: 10px; padding-top: 6px; border-top: 1px dashed #000; font-style: italic; }";
 
         var frame = document.createElement("iframe");
-        frame.setAttribute("aria-hidden", "true");
         frame.setAttribute("tabindex", "-1");
-        // Iframe rộng đúng khổ giấy để bố cục như khi in, nhưng nằm ngoài màn hình
-        frame.style.cssText = "position:fixed;left:-10000px;top:0;width:" + paper + "mm;height:10px;border:0;";
-        document.body.appendChild(frame);
+        if (parent) {
+            // Hiện trong khung của trang (hộp xem hóa đơn): rộng đúng khổ giấy, cao theo nội dung (đặt bên dưới)
+            frame.title = "Hóa đơn";
+            frame.className = "receipt-frame";
+            frame.style.width = paper + "mm";
+            parent.replaceChildren(frame);
+        } else {
+            // Không có khung: iframe rộng đúng khổ giấy nhưng nằm ngoài màn hình (đo / kiểm thử bố cục)
+            frame.setAttribute("aria-hidden", "true");
+            frame.style.cssText = "position:fixed;left:-10000px;top:0;width:" + paper + "mm;height:10px;border:0;";
+            document.body.appendChild(frame);
+        }
 
         try {
             var doc = frame.contentWindow.document;
@@ -113,31 +124,17 @@ window.appHelpers = {
             var page = doc.createElement("style");
             page.textContent = "@page { size: " + paper + "mm " + heightMm + "mm; margin: 0; }";
             doc.head.appendChild(page);
+            if (parent) {
+                // Hiện cả tờ, không thanh cuộn: cao theo toàn bộ tài liệu (gồm lề trong body)
+                doc.documentElement.style.overflow = "hidden";
+                frame.style.height = Math.max(heightPx, doc.documentElement.scrollHeight) + "px";
+            }
 
             return { frame: frame, paperWidthMm: paper, contentWidthMm: content, heightMm: heightMm };
         } catch (e) {
             frame.remove();   // lỗi khi dựng hóa đơn → không để lại iframe ẩn
             throw e;
         }
-    },
-
-    /**
-     * In riêng hóa đơn cho khách (giấy nhiệt K80/K58) — chỉ in nội dung hóa đơn, không in giao diện trang.
-     * @param {string} selector CSS selector của phần tử chứa mẫu hóa đơn
-     * @param {number} paperWidthMm 80 (mặc định) hoặc 58
-     */
-    printReceipt: function (selector, paperWidthMm) {
-        var built = window.appHelpers.buildReceiptFrame(selector, paperWidthMm);
-        var frame = built.frame;
-
-        var cleanup = function () {
-            setTimeout(function () { if (frame.isConnected) frame.remove(); }, 500);
-        };
-        frame.contentWindow.onafterprint = cleanup;
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
-        // Một số trình duyệt không bắn afterprint trong iframe → dọn sau 1 phút
-        setTimeout(function () { if (frame.isConnected) frame.remove(); }, 60000);
     },
 
     /**

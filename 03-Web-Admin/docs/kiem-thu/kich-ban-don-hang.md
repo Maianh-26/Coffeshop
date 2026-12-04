@@ -137,8 +137,8 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 | DH-90 | QL: Hủy đơn **Đã thu · Đã phục vụ** | Hủy được, đánh dấu hoàn tiền | **5C.8**: đơn Đã phục vụ không hủy được → **đã đổi 30/11 (5C), xem mục 13** |
 | DH-91 | Đơn đã hủy | Nút Hủy đơn khóa; nút In hóa đơn khóa ("Đơn đã hủy, không in hóa đơn") | |
 | DH-92 | Đóng hộp Hủy đơn (Đóng / Escape) | Focus về nút Hủy đơn | |
-| DH-93 | In hóa đơn đơn **chưa thu** | Tiêu đề **HÓA ĐƠN THANH TOÁN**; tên quán + dòng chân lấy từ `Receipt:*`; "HĐ: 00NN" + "Số nhận món: x" (nếu có); Ngày / Giờ = giờ tạo; không có dòng hình thức thanh toán, không có tên người; khổ 80mm | |
-| DH-94 | In hóa đơn đơn **đã thu** có topping + ghi chú | Ngày / Giờ = **giờ thu tiền**; bảng TÊN HÀNG / SL / Đ.GIÁ / T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; TỔNG THANH TOÁN + số tiền bằng chữ; hình thức + số tiền | (5D.1, 5D.2 thử máy in thật) |
+| DH-93 | In hóa đơn đơn **chưa thu** | Mở hộp "Hóa đơn đơn #N" hiện hóa đơn, **không** có hộp thoại máy in (chủ quán 04/12/2026); tiêu đề **HÓA ĐƠN THANH TOÁN**; tên quán + dòng chân lấy từ `Receipt:*`; "HĐ: 00NN" + "Số nhận món: x" (nếu có); Ngày / Giờ = giờ tạo; không có dòng hình thức thanh toán, không có tên người; khổ 80mm | |
+| DH-94 | In hóa đơn đơn **đã thu** có topping + ghi chú | Ngày / Giờ = **giờ thu tiền**; bảng TÊN HÀNG / SL / Đ.GIÁ / T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; TỔNG THANH TOÁN + số tiền bằng chữ; hình thức + số tiền | (5D.2; không thử máy in — 5D.1 bỏ 04/12/2026) |
 | DH-95 | Mở Tạo / Sửa / Hủy đơn khi đang có dòng kết quả cũ | Dòng kết quả cũ mất | |
 
 ## 9. Hai máy cùng thao tác (tranh chấp)

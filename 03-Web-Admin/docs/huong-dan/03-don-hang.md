@@ -19,7 +19,7 @@
 | `PaymentBox.razor`, `PayConfirmModal.razor` | Khối chọn hình thức thu tiền + hộp hỏi lại trước khi ghi thu tiền |
 | `OrderFormModal.razor` | Hộp Tạo đơn tại quầy / Sửa đơn |
 | `CancelOrderModal.razor` | Hộp Hủy đơn (chỉ Quản lý) |
-| `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn), in qua `appHelpers.printReceipt` |
+| `OrderReceipt.razor` | Mẫu hóa đơn K80 / K58 (ẩn) và hộp xem hóa đơn (`appHelpers.buildReceiptFrame`) — không in ra máy in |
 | `ActionResult.razor` | Dòng kết quả thao tác (bản sao ở đầu khung chi tiết chỉ hiện khi nói về đơn đang xem — 7.3) |
 | `Services/OrderRealtime.cs` | Kết nối SignalR tới `hubs/don-hang` (trang tạo khi mở, hủy khi rời trang; tự nối lại mãi) |
 
@@ -144,7 +144,7 @@ Thử không cần tablet: gửi `POST api/v1/don-hang` **không kèm token** (S
 
 **Thu tiền** (đơn chưa thu, chưa hủy): `PaymentBox` cho chọn Tiền mặt / Chuyển khoản (mặc định = lựa chọn của khách, chưa chọn → gợi ý Tiền mặt) → `OpenPayConfirm` mở `PayConfirmModal` ("Xác nhận đã thu X tiền mặt…?" / "Đã kiểm tra tài khoản nhận được X…?") → `POST don-hang/{id}/thanh-toan` → `OnPaid`: dòng kết quả. Không còn khung cảnh báo kho (chủ quán P19, 01/12 — thu tiền không trừ kho; API vẫn trả `canhBaoKho`, web bỏ qua). Không có ô "tiền khách đưa".
 
-**In hóa đơn** (`PrintReceipt` → `OrderReceipt.PrintAsync` → JS `appHelpers.printReceipt`): dựng hóa đơn trong iframe ẩn đúng khổ giấy (`Receipt:PaperWidthMm` = 80 hoặc 58 trong `wwwroot/appsettings.json`) rồi mở hộp thoại in. Luôn tiêu đề **"HÓA ĐƠN THANH TOÁN"** (cả đơn chưa thu); bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; tổng + số tiền bằng chữ (`DocSoTien`); hình thức chỉ in khi đã thu; không in tên nhân viên. Header / footer của trình duyệt tắt bằng `@page { margin: 0 }`.
+**In hóa đơn** (chủ quán 04/12/2026: **không làm phần in ra máy in** — bấm nút chỉ hiện thiết kế + nội dung hóa đơn, không mở hộp thoại máy in): `receiptOrderId` → `OrderReceipt` mở hộp "Hóa đơn đơn #N", JS `appHelpers.buildReceiptFrame` dựng hóa đơn đúng khổ giấy (`Receipt:PaperWidthMm` = 80 hoặc 58 trong `wwwroot/appsettings.json`) trong khung của hộp; đơn tự làm mới thì hóa đơn trong hộp dựng lại. Luôn tiêu đề **"HÓA ĐƠN THANH TOÁN"** (cả đơn chưa thu); bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN, món đánh số, topping thụt vào, ghi chú in nghiêng; T.CỘNG; tổng + số tiền bằng chữ (`DocSoTien`); hình thức chỉ in khi đã thu; không in tên nhân viên. Header / footer của trình duyệt tắt bằng `@page { margin: 0 }`.
 
 ---
 

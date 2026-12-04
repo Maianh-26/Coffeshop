@@ -12,7 +12,7 @@ namespace CoffeeShop.Admin.Pages.Orders;
 /// qua kênh SignalR (<see cref="OrderRealtime"/>; tự tải lại định kỳ làm dự phòng), báo đơn mới từ Tablet (thông báo,
 /// thông báo nổi, âm báo) và đơn treo, khung chi tiết của đơn đang chọn. Các khối nghiệp vụ nằm ở component riêng trong thư mục này:
 /// phục vụ (<see cref="ServingPanel"/>), thu tiền (<see cref="PaymentBox"/>), tạo / sửa đơn (<see cref="OrderFormModal"/>),
-/// hủy đơn (<see cref="CancelOrderModal"/>), hóa đơn in (<see cref="OrderReceipt"/>). API: api/v1/don-hang.
+/// hủy đơn (<see cref="CancelOrderModal"/>), hóa đơn (<see cref="OrderReceipt"/>, chỉ xem — không in ra máy in). API: api/v1/don-hang.
 /// </summary>
 public partial class Orders : IAsyncDisposable
 {
@@ -85,7 +85,7 @@ public partial class Orders : IAsyncDisposable
     private OrderTable? orderTable;
     private ServingPanel? servingPanel;
     private PaymentBox? paymentBox;
-    private OrderReceipt? orderReceipt;
+    private int? receiptOrderId;   // đơn đang mở hộp xem hóa đơn (nút "In hóa đơn")
 
     /// <summary>
     /// Máy chủ tìm trên toàn bộ danh sách (tham số <c>timKiem</c>, xem <see cref="ReloadForSearch"/>).
@@ -582,6 +582,7 @@ public partial class Orders : IAsyncDisposable
         newOrderIds.Remove(id);
 
         selectedId = id;
+        receiptOrderId = null;
         selectedOrder = order;
         scrollToDetail = true;
     }
@@ -600,6 +601,7 @@ public partial class Orders : IAsyncDisposable
         focusRowId = selectedId; // đóng xong đưa focus về dòng vừa xem, không để rơi về <body>
         selectedId = null;
         selectedOrder = null;
+        receiptOrderId = null;
     }
 
     // =========================================================================
@@ -949,15 +951,6 @@ public partial class Orders : IAsyncDisposable
         ShowAlert(updated.MaDonHang, updated.DaHoanTien
             ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {OrderFormat.Money(updated.TongTien)} cho khách."
             : $"Đã hủy đơn #{updated.MaDonHang}.", "success");
-    }
-
-    /// <summary>In riêng hóa đơn (mẫu #receipt-source) cho khách — không in cả giao diện trang.</summary>
-    private async Task PrintReceipt()
-    {
-        if (orderReceipt is not null && !await orderReceipt.PrintAsync())
-        {
-            ShowAlert(selectedId, "Không mở được hộp thoại in. Hãy tải lại trang rồi thử lại.", "error");
-        }
     }
 
     // =========================================================================

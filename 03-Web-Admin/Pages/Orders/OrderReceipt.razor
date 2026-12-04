@@ -2,14 +2,29 @@
 @inject IJSRuntime JS
 @inject ILogger<OrderReceipt> Logger
 
-@* HÓA ĐƠN IN CHO KHÁCH — giấy nhiệt K80 (rộng 80mm, vùng in 72mm), dài theo nội dung. Ẩn trên trang;
-   appHelpers.printReceipt chép nội dung #receipt-source sang khung in riêng.
+@* HÓA ĐƠN CHO KHÁCH — thiết kế theo giấy nhiệt K80 (rộng 80mm, vùng in 72mm), dài theo nội dung. Mẫu ẩn trên trang;
+   bấm "In hóa đơn" mở hộp xem: appHelpers.buildReceiptFrame chép #receipt-source vào khung trong hộp.
+   Chủ quán 04/12/2026: không làm phần in ra máy in — chỉ hiện thiết kế + nội dung hóa đơn, không mở hộp thoại in.
    Bố cục theo mẫu hóa đơn quán cà phê / trà sữa phổ biến (KiotViet, Sapo, iPOS…), cá nhân hóa cho dự án:
    tên quán → HÓA ĐƠN THANH TOÁN → HĐ / Ngày / Giờ (+ số nhận món) → bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN
    → T.CỘNG → TỔNG THANH TOÁN + số tiền bằng chữ → hình thức (khi đã thu) → lời cảm ơn.
    Quyết định của chủ quán: tiêu đề LUÔN là "HÓA ĐƠN THANH TOÁN" (không có "phiếu tạm tính"), kể cả đơn chưa thu.
    Không in: trạng thái "chưa thu", tên nhân viên / tài khoản, mã nội bộ khác.
-   Header / footer của trình duyệt (ngày, tiêu đề, đường dẫn) bị tắt bằng @page margin 0 trong appHelpers. *@
+   Bố cục (cỡ chữ, cột, khổ giấy) nằm trong appHelpers.buildReceiptFrame. *@
+@if (Open)
+{
+    <Modal Title="@($"Hóa đơn đơn #{Order.MaDonHang}")" OnClose="OnClose">
+        @if (previewFailed)
+        {
+            <div class="alert alert-danger mb-0" role="alert">Không hiển thị được hóa đơn. Hãy tải lại trang rồi thử lại.</div>
+        }
+        else
+        {
+            <div class="receipt-preview" @ref="previewRef"></div>
+        }
+    </Modal>
+}
+
 <div id="receipt-source" hidden>
     <div class="r-center r-head">
         <div class="r-shop">@ShopName</div>
@@ -115,18 +130,40 @@
     /// <summary>Khổ giấy máy in hóa đơn: 80 (K80, mặc định) hoặc 58 (K58). Giá trị khác → 80.</summary>
     private int PaperWidthMm => Configuration.GetValue("Receipt:PaperWidthMm", 80) == 58 ? 58 : 80;
 
-    /// <summary>In riêng hóa đơn cho khách (không in cả trang). false = không mở được hộp thoại in.</summary>
-    public async Task<bool> PrintAsync()
+    /// <summary>Hộp xem hóa đơn đang mở.</summary>
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference previewRef;
+    private string? shownSignature;   // nội dung hóa đơn đang hiện trong hộp (đơn tự làm mới → dựng lại khi đổi)
+    private bool previewFailed;
+
+    protected override void OnParametersSet()
     {
+        if (Open) return;
+        shownSignature = null;   // đóng hộp: lần mở sau dựng lại
+        previewFailed = false;
+    }
+
+    /// <summary>Dựng hóa đơn vào khung của hộp sau khi vẽ (mẫu #receipt-source đã có nội dung mới nhất).</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!Open || previewFailed) return;
+
+        string signature = System.Text.Json.JsonSerializer.Serialize(Order);
+        if (signature == shownSignature) return;
+        shownSignature = signature;
+
         try
         {
-            await JS.InvokeVoidAsync("appHelpers.printReceipt", "#receipt-source", PaperWidthMm);
-            return true;
+            await JS.InvokeVoidAsync("appHelpers.buildReceiptFrame", "#receipt-source", PaperWidthMm, previewRef);
         }
         catch (JSException ex)
         {
-            Logger.LogError(ex, "Mở hộp thoại in thất bại.");
-            return false;
+            Logger.LogError(ex, "Không dựng được hóa đơn để xem.");
+            previewFailed = true;
+            StateHasChanged();
         }
     }
 }
