@@ -444,129 +444,67 @@ class _Summary extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Phương thức thanh toán',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _MethodOption(
-                  icon: Icons.qr_code_2,
-                  label: 'Chuyển khoản QR',
-                  selected: cart.phuongThuc == PhuongThuc.qr,
-                  onTap: () => cart.phuongThuc = PhuongThuc.qr,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _MethodOption(
-                  icon: Icons.payments_outlined,
-                  label: 'Tiền mặt',
-                  selected: cart.phuongThuc == PhuongThuc.cash,
-                  onTap: () => cart.phuongThuc = PhuongThuc.cash,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
+                    const SizedBox(height: 16),
           DarkButton(
             expand: true,
-            icon: cart.phuongThuc == PhuongThuc.cash
-                ? Icons.storefront_outlined
-                : Icons.arrow_forward,
-            label: cart.phuongThuc == PhuongThuc.cash
-                ? 'Đặt món · ${formatVnd(cart.total)}'
-                : 'Thanh toán · ${formatVnd(cart.total)}',
-            onPressed: cart.lines.isEmpty ? null : onCheckout,
+            icon: Icons.qr_code_2,
+            label: 'Thanh toán QR · ${formatVnd(cart.total)}',
+            onPressed: cart.lines.isEmpty
+                ? null
+                : () {
+                    cart.phuongThuc = PhuongThuc.qr;
+                    onCheckout();
+                  },
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.verified_user_outlined,
-                size: 13,
-                color: AppColors.muted,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  cart.phuongThuc == PhuongThuc.cash
-                      ? 'Đặt món xong, vui lòng trả tiền mặt tại quầy'
-                      : 'Quét mã QR bằng app ngân hàng để thanh toán',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Ô chọn "Chuyển khoản QR" / "Tiền mặt"
-class _MethodOption extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _MethodOption({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? AppColors.cream100 : Colors.white,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? AppColors.brown700 : AppColors.line,
-              width: selected ? 1.6 : 1,
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.cream100,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.line),
             ),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: selected ? AppColors.brown700 : AppColors.muted,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: AppColors.text,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: 16,
+                    color: AppColors.brown700,
                   ),
                 ),
-              ),
-              Icon(
-                selected ? Icons.radio_button_checked : Icons.radio_button_off,
-                size: 18,
-                color: selected ? AppColors.brown700 : AppColors.line,
-              ),
-            ],
+                const SizedBox(width: 8),
+                Expanded(
+                  child: RichText(
+                    text: TextSpan(
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.text,
+                      ),
+                      children: const [
+                        TextSpan(
+                          text: 'Quét mã QR để thanh toán. Nếu trả tiền mặt, vui lòng ',
+                        ),
+                        TextSpan(
+                          text: 'báo nhân viên tại quầy',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.brown700,
+                          ),
+                        ),
+                        TextSpan(text: '.'),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

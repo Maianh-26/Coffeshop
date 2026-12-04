@@ -480,7 +480,9 @@ class _MenuPageState extends State<MenuPage> {
             value: _sugar,
             onChanged: (v) => rebuild(() => _sugar = v),
           ),
-          if (toppings.isNotEmpty)
+                    if (toppings.isNotEmpty &&
+              (product.tenDanhMuc == 'Trà sữa' ||
+                  product.tenDanhMuc == 'Trà trái cây'))
             _ToppingGroup(
               toppings: toppings,
               selected: _toppings,
@@ -489,6 +491,8 @@ class _MenuPageState extends State<MenuPage> {
                 if (!_toppings.remove(id)) _toppings.add(id);
               }),
             ),
+           
+
         ],
         if (discount > 0)
           _Note('Giá đã được áp dụng ưu đãi -$discount% (mã ${km!.code})')
@@ -918,7 +922,7 @@ class _OptionGroup extends StatelessWidget {
 }
 
 /// Chọn nhiều topping, có hiển thị giá từng loại.
-class _ToppingGroup extends StatelessWidget {
+class _ToppingGroup extends StatefulWidget {
   final List<ToppingItem> toppings;
   final Set<int> selected;
   final ValueChanged<int> onToggle;
@@ -930,30 +934,116 @@ class _ToppingGroup extends StatelessWidget {
   });
 
   @override
+  State<_ToppingGroup> createState() => _ToppingGroupState();
+}
+
+class _ToppingGroupState extends State<_ToppingGroup> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Topping',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          for (final t in toppings) ...[
-            _ToppingTile(
-              topping: t,
-              active: selected.contains(t.maTopping) && t.duNguyenLieu,
-              onTap: t.duNguyenLieu ? () => onToggle(t.maTopping) : null,
+    const int initialCount = 4; // Hiện mặc định 4 topping đầu
+    final hasMore = widget.toppings.length > initialCount;
+    final visibleList = _expanded
+        ? widget.toppings
+        : widget.toppings.take(initialCount).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 12),
+        const Text(
+          'Topping',
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        ...visibleList.map((t) {
+          final isSelected = widget.selected.contains(t.maTopping);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              onTap: () => widget.onToggle(t.maTopping),
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.cream100 : const Color(0xFFF7F4F0),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isSelected ? AppColors.brown700 : Colors.transparent,
+                    width: 1.4,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                      size: 19,
+                      color: isSelected ? AppColors.brown700 : AppColors.muted,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        t.tenTopping,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '+${formatVnd(t.giaThem)}',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            if (t != toppings.last) const SizedBox(height: 6),
-          ],
-        ],
-      ),
+          );
+        }),
+        if (hasMore)
+          InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: AppColors.cream100,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.line),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    _expanded
+                        ? 'Thu gọn'
+                        : 'Xem thêm ${widget.toppings.length - initialCount} topping',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.brown700,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: AppColors.brown700,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
+
 
 class _ToppingTile extends StatelessWidget {
   final ToppingItem topping;

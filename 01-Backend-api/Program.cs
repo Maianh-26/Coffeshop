@@ -125,8 +125,17 @@ if (config.GetValue("SeedSampleData", true))
     }
 }
 
+
 // ---------------------------------------------------------------- Pipeline
 app.UseMiddleware<ErrorHandlingMiddleware>();
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = ctx =>
+    {
+        ctx.Context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+    }
+});
+
 app.UseCors();
 
 // Ảnh món tải lên (POST /mon/anh) → GET /images/mon/<guid>.jpg; tên GUID không đổi nội dung nên cho trình duyệt giữ lâu
