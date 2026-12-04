@@ -85,6 +85,8 @@
     --rz-primary-lighter: var(--coffee-50);
     --rz-on-primary-lighter: var(--coffee-800);
     --rz-outline-color: var(--ink-soft);
+    --rz-outline-focus: none;            /* chủ quán 04/12/2026: không viền quanh nút / ô phân trang khi focus */
+    --rz-button-focus-outline: none;
 
     /* Nhãn trạng thái (RadzenBadge Shade.Lighter): màu chữ / nền theo quy ước màu của chủ quán */
     --rz-badge-text-transform: none;
@@ -204,16 +206,24 @@ a {
         cursor: not-allowed;
     }
 
-/* Bootstrap 5.1 vẽ quầng màu quanh nút khi focus → thay bằng viền mặc định của trình duyệt, chỉ khi dùng phím Tab */
+/* Chủ quán 04/12/2026: không vẽ quầng / viền quanh nút khi bấm hay khi dùng phím Tab — bỏ hết quầng focus của
+   Bootstrap 5.1: nút, nút ×, nhãn của nhóm nút chọn (.btn-check: Tiền mặt / Chuyển khoản…), tab, phân trang.
+   Nút của Radzen (phân trang bảng) bỏ bằng biến --rz-*-focus-outline ở khối GIAO DIỆN RADZEN. */
 .btn:focus,
-.btn-close:focus {
-    box-shadow: none;
-}
-
 .btn:focus-visible,
-.btn-close:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+.btn:active:focus,
+.btn.active:focus,
+.btn-close:focus,
+.btn-close:focus-visible,
+.btn-check:focus + .btn,
+.btn-check:focus-visible + .btn,
+.btn-check:checked + .btn:focus,
+.btn-check:active + .btn:focus,
+.nav-link:focus,
+.nav-link:focus-visible,
+.page-link:focus {
+    outline: none;
+    box-shadow: none;
 }
 
 .btn-primary,

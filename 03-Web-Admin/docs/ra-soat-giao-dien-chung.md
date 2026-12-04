@@ -92,7 +92,7 @@ Tài liệu tham khảo trước khi làm:
 
 | Yêu cầu | Cách làm | Giải thích khi báo cáo |
 |---|---|---|
-| Bỏ viền nâu khi chọn ô / mục | Focus của ô nhập chỉ đổi màu viền xám đậm hơn, không quầng màu; nút / liên kết không còn viền nâu khi bấm chuột, chỉ giữ viền mặc định của trình duyệt khi dùng phím Tab (`:focus-visible`, yêu cầu tối thiểu WCAG 2.4.7) | Hành vi mặc định của trình duyệt |
+| Bỏ viền nâu khi chọn ô / mục | Focus của ô nhập chỉ đổi màu viền xám đậm hơn, không quầng màu; nút / liên kết không còn viền nâu khi bấm chuột, chỉ giữ viền mặc định của trình duyệt khi dùng phím Tab (`:focus-visible`, yêu cầu tối thiểu WCAG 2.4.7). **Đổi 04/12/2026 (chủ quán):** nút không còn viền / quầng nào, kể cả khi dùng phím Tab | Hành vi mặc định của trình duyệt |
 | Icon | Xóa 33 icon SVG tự vẽ trong `Icon.razor`; component `Icon` chỉ còn ánh xạ tên → class `bi bi-*` của Bootstrap Icons (thư viện đặt trong `wwwroot/lib/bootstrap-icons`) | Thư viện icon chuẩn của Bootstrap |
 | Nút thống nhất | Nạp Bootstrap 5.1 của template; mọi nút dùng `btn btn-primary` / `btn-outline-secondary` / `btn-danger` / `btn-outline-danger` / `btn-success` / `btn-sm`; xóa bộ CSS nút tự viết; màu chính đổi sang nâu thương hiệu bằng cách ghi đè đúng biến của Bootstrap | Bootstrap của template Blazor |
 | Biểu đồ doanh thu | Thay ~230 dòng CSS vẽ cột bằng `RadzenChart` + `RadzenColumnSeries` (trục, lưới, tooltip của thư viện) | Thư viện biểu đồ Blazor (C#) |
