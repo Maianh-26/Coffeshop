@@ -941,7 +941,7 @@ class _ToppingGroupState extends State<_ToppingGroup> {
 
   @override
   Widget build(BuildContext context) {
-    const int initialCount = 4;
+    const int initialCount = 3;
     final hasMore = widget.toppings.length > initialCount;
     final visibleList = _expanded
         ? widget.toppings
