@@ -176,7 +176,7 @@
     }
     else
     {
-        <RadzenChart class="revenue-chart">
+                <RadzenChart class="revenue-chart" Style="font-family: sans-serif;">
             <RadzenColumnSeries Data="@points"
                                 CategoryProperty="@nameof(DongBaoCao.Moc)"
                                 ValueProperty="@nameof(DongBaoCao.DoanhThu)"
@@ -192,12 +192,16 @@
                 </TooltipTemplate>
             </RadzenColumnSeries>
             <RadzenColumnOptions MaxWidth="28" />
-            <RadzenCategoryAxis Formatter="@CategoryLabel" LabelAutoRotation="-45" />
+            <RadzenCategoryAxis Formatter="@CategoryLabel" LabelAutoRotation="-45">
+                <RadzenAxisTitle Text="Thời gian" FontFamily="sans-serif" />
+            </RadzenCategoryAxis>
             <RadzenValueAxis Min="0" Max="@((double)axis.Top)" Step="@((double)axis.Step)" Formatter="@AxisLabel">
                 <RadzenGridLines Visible="true" />
+                <RadzenAxisTitle Text="Doanh thu (đ)" FontFamily="sans-serif" />
             </RadzenValueAxis>
             <RadzenLegend Visible="false" />
         </RadzenChart>
+
     }
 
 </section>

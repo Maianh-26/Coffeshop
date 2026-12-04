@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'cart.dart';
-import 'pages/about_page.dart';
 import 'pages/cart_page.dart';
 import 'pages/menu_page.dart';
 import 'providers/menu_provider.dart';
@@ -93,17 +92,6 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _body() {
     switch (_page) {
-      case AppPage.about:
-        return AboutPage(
-          onExplore: () => _navigate(AppPage.menu),
-          onOpenProduct: (id) {
-            context.read<MenuProvider>().focus(id);
-            setState(() {
-              _focusProductId = id;
-              _page = AppPage.menu;
-            });
-          },
-        );
       case AppPage.menu:
         return MenuPage(
           editing: _editing,

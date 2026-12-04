@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'common.dart';
 
-enum AppPage { menu, cart, about }
+enum AppPage { menu, cart }
 
 class NavTab {
   final AppPage page;
@@ -15,10 +15,9 @@ class NavTab {
 const navTabs = [
   NavTab(AppPage.menu, 'Danh mục', Icons.local_cafe_outlined),
   NavTab(AppPage.cart, 'Giỏ hàng', Icons.shopping_bag_outlined),
-  NavTab(AppPage.about, 'Giới thiệu', Icons.coffee_outlined),
 ];
 
-/// Thanh header nâu. Trên màn rộng hiện tab ở giữa; trên điện thoại tab chuyển xuống bottom bar.
+/// Thanh header nâu. Trên màn rộng hiện tab ở chính giữa; trên điện thoại tab chuyển xuống bottom bar.
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final AppPage page;
   final ValueChanged<AppPage> onNavigate;
@@ -48,42 +47,42 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             padding: EdgeInsets.symmetric(
               horizontal: isPhone(context) ? 16 : 24,
             ),
-            child: Row(
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                InkWell(
-                  onTap: () => onNavigate(AppPage.about),
-                  child: Row(
-                    children: [
-                      const BrandLogo(size: 40),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Coffee Shop',
-                        style: serif(size: 19, color: Colors.white),
-                      ),
-                    ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    onTap: () => onNavigate(AppPage.menu),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const BrandLogo(size: 40),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Coffee Shop',
+                          style: serif(size: 19, color: Colors.white),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: showTabs
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final t in navTabs)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                child: _HeaderTab(
-                                  tab: t,
-                                  active: page == t.page,
-                                  badge: t.page == AppPage.cart ? cartCount : 0,
-                                  onTap: () => onNavigate(t.page),
-                                ),
-                              ),
-                          ],
-                        )
-                      : const SizedBox(),
-                ),
+                if (showTabs)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final t in navTabs)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: _HeaderTab(
+                            tab: t,
+                            active: page == t.page,
+                            badge: t.page == AppPage.cart ? cartCount : 0,
+                            onTap: () => onNavigate(t.page),
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),

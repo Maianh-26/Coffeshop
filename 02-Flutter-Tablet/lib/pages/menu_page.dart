@@ -921,7 +921,6 @@ class _OptionGroup extends StatelessWidget {
   }
 }
 
-/// Chọn nhiều topping, có hiển thị giá từng loại.
 class _ToppingGroup extends StatefulWidget {
   final List<ToppingItem> toppings;
   final Set<int> selected;
@@ -942,7 +941,7 @@ class _ToppingGroupState extends State<_ToppingGroup> {
 
   @override
   Widget build(BuildContext context) {
-    const int initialCount = 4; // Hiện mặc định 4 topping đầu
+    const int initialCount = 3;
     final hasMore = widget.toppings.length > initialCount;
     final visibleList = _expanded
         ? widget.toppings
@@ -951,94 +950,103 @@ class _ToppingGroupState extends State<_ToppingGroup> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         const Text(
           'Topping',
-          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         ...visibleList.map((t) {
           final isSelected = widget.selected.contains(t.maTopping);
+          final disabled = !t.conHang || t.ngungBan || !t.duNguyenLieu;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 5),
             child: InkWell(
-              onTap: () => widget.onToggle(t.maTopping),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.cream100 : const Color(0xFFF7F4F0),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isSelected ? AppColors.brown700 : Colors.transparent,
-                    width: 1.4,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      isSelected ? Icons.check_box : Icons.check_box_outline_blank,
-                      size: 19,
-                      color: isSelected ? AppColors.brown700 : AppColors.muted,
+              onTap: disabled ? null : () => widget.onToggle(t.maTopping),
+              borderRadius: BorderRadius.circular(8),
+              child: Opacity(
+                opacity: disabled ? 0.5 : 1.0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: isSelected ? AppColors.cream100 : const Color(0xFFF7F4F0),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isSelected ? AppColors.brown700 : Colors.transparent,
+                      width: 1.2,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        t.tenTopping,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                        size: 16,
+                        color: isSelected ? AppColors.brown700 : AppColors.muted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          disabled ? '${t.tenTopping} (Hết hàng)' : t.tenTopping,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      '+${formatVnd(t.giaThem)}',
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
+                      Text(
+                        '+${formatVnd(t.giaThem)}',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           );
         }),
-        if (hasMore)
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                color: AppColors.cream100,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.line),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    _expanded
-                        ? 'Thu gọn'
-                        : 'Xem thêm ${widget.toppings.length - initialCount} topping',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+        if (hasMore) ...[
+          const SizedBox(height: 2),
+          Center(
+            child: InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEFE6DD),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.brown700, width: 0.9),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _expanded
+                          ? 'Thu gọn'
+                          : 'Xem thêm (${widget.toppings.length - initialCount})',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.brown700,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 14,
                       color: AppColors.brown700,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    size: 18,
-                    color: AppColors.brown700,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
+        ],
       ],
     );
   }
