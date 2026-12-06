@@ -265,19 +265,19 @@
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
                     </div>
 
-                    @* Ảnh: chọn file trong máy (tải lên máy chủ API ngay, lưu vào món khi bấm Thêm / Lưu) hoặc dán link ảnh *@
+                    @* Ảnh: chỉ một ô chọn file (chủ quán 06/12/2026 — bỏ ô dán link). File tải lên máy chủ API ngay,
+                       chỉ gắn vào món khi bấm Thêm / Lưu. Món cũ đang dùng link ngoài vẫn hiện ảnh xem trước *@
                     <div class="field field-wide">
                         <label class="form-label" for="p-image-file">Ảnh món</label>
                         @* Không khóa ô file lúc đang tải (khóa thì con trỏ bàn phím rơi ra ngoài hộp) — UploadImage tự bỏ qua lần chọn thêm.
-                           @key đổi sau mỗi lần tải / xóa ảnh / gõ link → ô file trống lại, chọn lại đúng file cũ vẫn tải được *@
+                           @key đổi sau mỗi lần tải / xóa ảnh → ô file trống lại, chọn lại đúng file cũ vẫn tải được *@
                         <InputFile @key="imageInputKey" @ref="imageFileInput"
-                                   class="@($"form-control{(imageError is null ? "" : " is-invalid")}")" id="p-image-file"
+                                   class="@($"form-control{(imageError is null && !imageBroken ? "" : " is-invalid")}")" id="p-image-file"
                                    accept="@AnhMon.LoaiChapNhan"
                                    disabled="@saving"
-                                   aria-invalid="@(imageError is null ? null : "true")"
-                                   aria-describedby="@($"p-image-help p-image-status{(imageError is null ? "" : " p-image-error")}")"
+                                   aria-invalid="@(imageError is null && !imageBroken ? null : "true")"
+                                   aria-describedby="@($"p-image-status{(imageError is null ? "" : " p-image-error")}{(imageBroken ? " p-image-broken" : "")}")"
                                    OnChange="UploadImage" />
-                        <div id="p-image-help" class="form-text">Ảnh JPG, PNG hoặc WEBP, tối đa 2 MB.</div>
                         @if (imageError is not null)
                         {
                             <div id="p-image-error" class="invalid-feedback d-block" role="alert">@imageError</div>
@@ -285,23 +285,12 @@
                         @* Vùng đọc tự động luôn có mặt (chỉ đổi chữ) để trình đọc màn hình đọc được "Đang tải…" / "Đã tải…" *@
                         <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
 
-                        <label class="form-label mt-2" for="p-image">Link ảnh (tự điền khi chọn file, hoặc dán link https://…)</label>
-                        <InputText class="@($"form-control{(imageBroken || !AnhMon.LinkHopLe(productModel.HinhAnh) ? " is-invalid" : "")}")" id="p-image"
-                                   @bind-Value="productModel.HinhAnh"
-                                   @bind-Value:after="ImageLinkChanged"
-                                   disabled="@uploading"
-                                   aria-invalid="@(imageBroken || !AnhMon.LinkHopLe(productModel.HinhAnh) ? "true" : null)"
-                                   aria-describedby="@(!AnhMon.LinkHopLe(productModel.HinhAnh) ? "p-image-link-error" : imageBroken ? "p-image-broken" : null)"
-                                   placeholder="https://…" />
-                        <div id="p-image-link-error"><ValidationMessage For="@(() => productModel.HinhAnh)" /></div>
-
-                        @* Link sai dạng: chỉ hiện lỗi dạng link ở trên, không thử tải ảnh xem trước (tránh hai lỗi đỏ cùng lúc) *@
-                        @if (AnhMon.LinkHopLe(productModel.HinhAnh) && ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
+                        @if (ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
                         {
                             <div class="d-flex align-items-center gap-3 mt-2">
                                 @if (imageBroken)
                                 {
-                                    <span id="p-image-broken" class="text-danger small" role="alert">Ảnh không mở được — sửa link ảnh, chọn file khác hoặc bấm Xóa ảnh.</span>
+                                    <span id="p-image-broken" class="text-danger small" role="alert">Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh.</span>
                                 }
                                 else
                                 {
@@ -319,106 +308,99 @@
 
                 @* Khối giá đổi theo kiểu món của danh mục (chủ quán 03/12/2026): trà sữa theo size; cà phê, trà một giá + một
                    công thức; bánh chỉ giá. Đổi danh mục thì khối này đổi theo ngay *@
-                @if (ProductKind is null)
+                @* Chưa chọn danh mục (ProductKind null): chưa hiện khối giá *@
+                @if (ProductKind is not null)
                 {
-                    <p class="form-text field">Chọn danh mục trước — ô giá và công thức hiện theo kiểu món của danh mục.</p>
-                }
-                else if (KieuMons.MotGia(ProductKind) && SinglePrice is null)
-                {
-                    <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
-                }
-                else if (KieuMons.MotGia(ProductKind) && SinglePrice is { } single)
-                {
-                    <fieldset class="field">
-                        <legend class="form-label">@(KieuMons.CoCongThuc(ProductKind) ? "Giá bán (giá gốc) và công thức *" : "Giá bán (giá gốc) *")</legend>
-                        <p class="form-text mt-0" id="p-kind-hint">@KieuMons.Hint(ProductKind)</p>
+                    if (KieuMons.MotGia(ProductKind) && SinglePrice is null)
+                    {
+                        <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
+                    }
+                    else if (KieuMons.MotGia(ProductKind) && SinglePrice is { } single)
+                    {
+                        <fieldset class="field">
+                            @* Bánh chỉ có một ô giá (đã có nhãn riêng) → tiêu đề nhóm chỉ để trình đọc màn hình *@
+                            <legend class="@(KieuMons.CoCongThuc(ProductKind) ? "form-label" : "visually-hidden")">@(KieuMons.CoCongThuc(ProductKind) ? "Giá và công thức *" : "Giá bán")</legend>
 
-                        <div class="row g-2">
-                            <div class="col-7 col-sm-5">
-                                <label class="form-label" for="p-single-price">Giá bán (đ) *</label>
-                                <InputNumber class="form-control" id="p-single-price" @bind-Value="single.GiaBan"
-                                             ParsingErrorMessage="Nhập giá bán bằng số."
-                                             min="0"
-                                             step="1000"
-                                             placeholder="Giá (đ)"
-                                             aria-describedby="p-kind-hint" />
+                            <div class="row g-2">
+                                <div class="col-7 col-sm-5">
+                                    <label class="form-label" for="p-single-price">Giá bán (đ) *</label>
+                                    <InputNumber class="form-control" id="p-single-price" @bind-Value="single.GiaBan"
+                                                 ParsingErrorMessage="Nhập giá bán bằng số."
+                                                 min="0"
+                                                 step="1000"
+                                                 placeholder="Giá (đ)" />
+                                </div>
                             </div>
-                        </div>
 
-                        @if (KieuMons.CoCongThuc(ProductKind))
-                        {
+                            @if (KieuMons.CoCongThuc(ProductKind))
+                            {
+                                @if (formLoading)
+                                {
+                                    <p class="text-muted small mt-2 mb-0">Đang tải nguyên liệu và công thức…</p>
+                                }
+                                else
+                                {
+                                    <div class="mt-2">
+                                        <p class="small fw-semibold mb-1">Công thức</p>
+                                        <RecipeEditor Rows="single.Recipe" Ingredients="ingredients" Label="món" Disabled="saving" RowsChanged="StateHasChanged" />
+                                    </div>
+                                }
+                            }
+                        </fieldset>
+                    }
+                    else
+                    {
+                        <fieldset class="field">
+                            <legend class="form-label">Giá và công thức theo size *</legend>
+
                             @if (formLoading)
                             {
-                                <p class="text-muted small mt-2 mb-0">Đang tải nguyên liệu và công thức…</p>
+                                <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
                             }
-                            else
-                            {
-                                <div class="mt-2">
-                                    <p class="small fw-semibold mb-1">Công thức</p>
-                                    <RecipeEditor Rows="single.Recipe" Ingredients="ingredients" Label="món" Disabled="saving" RowsChanged="StateHasChanged" />
-                                </div>
-                            }
-                        }
-                    </fieldset>
-                }
-                else
-                {
-                    <fieldset class="field">
-                        <legend class="form-label">Giá bán (giá gốc) và công thức theo kích thước *</legend>
-                        <p class="form-text mt-0">@KieuMons.Hint(ProductKind)</p>
 
-                        @if (formLoading)
-                        {
-                            <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
-                        }
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var price in productModel.Prices)
+                                {
+                                    string sizeId = $"size-{price.MaKichThuoc}";
+                                    <div class="size-block">
+                                        <div class="row g-2 align-items-center">
+                                            <div class="col">
+                                                <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
+                                                    <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
+                                                                   disabled="@price.BatBuoc" />
+                                                    <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
+                                                </div>
+                                            </div>
 
-                        <div class="d-flex flex-column gap-2">
-                            @foreach (var price in productModel.Prices)
-                            {
-                                string sizeId = $"size-{price.MaKichThuoc}";
-                                <div class="size-block">
-                                    <div class="row g-2 align-items-center">
-                                        <div class="col">
-                                            <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
-                                                <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
-                                                               disabled="@price.BatBuoc"
-                                                               aria-describedby="@(price.BatBuoc ? $"{sizeId}-hint" : null)" />
-                                                <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
-                                                @if (price.BatBuoc)
-                                                {
-                                                    <div id="@($"{sizeId}-hint")" class="form-text mt-0">Bắt buộc với món pha chế theo size</div>
-                                                }
+                                            <div class="col-5 col-sm-4">
+                                            <InputNumber class="form-control" @bind-Value="price.GiaBan"
+                                                         ParsingErrorMessage="Nhập giá bán bằng số."
+                                                         disabled="@(!price.Ban)"
+                                                         min="0"
+                                                         step="1000"
+                                                         placeholder="Giá (đ)"
+                                                         aria-label="@($"Giá size {price.MaKichThuoc}")" />
                                             </div>
                                         </div>
 
-                                        <div class="col-5 col-sm-4">
-                                        <InputNumber class="form-control" @bind-Value="price.GiaBan"
-                                                     ParsingErrorMessage="Nhập giá bán bằng số."
-                                                     disabled="@(!price.Ban)"
-                                                     min="0"
-                                                     step="1000"
-                                                     placeholder="Giá (đ)"
-                                                     aria-label="@($"Giá size {price.MaKichThuoc}")" />
-                                        </div>
+                                        @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
+                                        @if (price.Ban && !formLoading)
+                                        {
+                                            <div class="mt-2">
+                                                <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
+                                                <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
+                                            </div>
+                                        }
                                     </div>
+                                }
 
-                                    @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
-                                    @if (price.Ban && !formLoading)
-                                    {
-                                        <div class="mt-2">
-                                            <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
-                                            <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
-                                        </div>
-                                    }
-                                </div>
-                            }
-
-                            @if (productModel.Prices.Count == 0)
-                            {
-                                <p class="form-text mb-0">Chưa có kích thước nào.</p>
-                            }
-                        </div>
-                    </fieldset>
+                                @if (productModel.Prices.Count == 0)
+                                {
+                                    <p class="form-text mb-0">Chưa có kích thước nào.</p>
+                                }
+                            </div>
+                        </fieldset>
+                    }
                 }
 
                 @* Món mới luôn Đang bán; khi sửa chọn trạng thái ("Hết nguyên liệu" do hệ thống tự tính nên không chọn tay) *@
@@ -470,18 +452,13 @@
 
                     <div class="field">
                         <label class="form-label" for="c-kind">Kiểu món *</label>
-                        <InputSelect class="form-select" id="c-kind" @bind-Value="nameModel.KieuMon"
-                                     aria-describedby="@(nameModel.KieuMon == "" ? null : "c-kind-hint")">
+                        <InputSelect class="form-select" id="c-kind" @bind-Value="nameModel.KieuMon">
                             <option value="">Chọn kiểu món</option>
                             @foreach (var kind in KieuMons.All)
                             {
                                 <option value="@kind">@KieuMons.Label(kind)</option>
                             }
                         </InputSelect>
-                        @if (nameModel.KieuMon != "")
-                        {
-                            <div id="c-kind-hint" class="form-text">@KieuMons.Hint(nameModel.KieuMon)</div>
-                        }
                         <ValidationMessage For="@(() => nameModel.KieuMon)" />
                         @if (CategoryKindWarning is { } kindWarning)
                         {

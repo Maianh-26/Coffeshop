@@ -44,7 +44,7 @@ public partial class Products : IDisposable
     private bool uploading;      // đang tải ảnh món lên máy chủ (khóa nút lưu)
     private string? imageError;  // lỗi chọn / tải ảnh, hiện ngay dưới ô chọn file
     private string? imageStatus; // "Đã tải ảnh … lên" (chưa lưu vào món đến khi bấm lưu)
-    private bool imageBroken;    // ảnh xem trước không mở được (link sai)
+    private bool imageBroken;    // ảnh xem trước không mở được (file vừa tải hoặc link cũ của món)
     private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
     private bool focusImageInput;
     private InputFile? imageFileInput;
@@ -112,8 +112,7 @@ public partial class Products : IDisposable
         [Range(1, int.MaxValue, ErrorMessage = "Chọn danh mục.")]
         public int MaDanhMuc { get; set; }
 
-        [StringLength(255, ErrorMessage = "Đường dẫn ảnh tối đa 255 ký tự.")]
-        [RegularExpression(AnhMon.MauLink, ErrorMessage = AnhMon.LoiLink)]
+        /// <summary>Đường dẫn ảnh: chỉ đặt bằng ô chọn file (máy chủ trả "/images/mon/…") hoặc giữ ảnh cũ của món.</summary>
         public string? HinhAnh { get; set; }
 
         /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Món mới luôn Đang bán.</summary>
@@ -635,7 +634,7 @@ public partial class Products : IDisposable
 
             form.HinhAnh = path;
             imageBroken = false;
-            imageStatus = $"Đã tải ảnh {file.Name} lên. Bấm \"{(editing ? "Lưu thay đổi" : "Thêm món")}\" để lưu vào món.";
+            imageStatus = $"Đã tải ảnh {file.Name}.";
         }
         catch (ApiException ex) when (ReferenceEquals(form, productModel))
         {
@@ -672,19 +671,12 @@ public partial class Products : IDisposable
         focusImageInput |= focus;
     }
 
-    /// <summary>Gõ / dán link khác: bỏ câu báo của lần tải trước, xem trước lại từ đầu.</summary>
-    private void ImageLinkChanged()
-    {
-        imageBroken = false;
-        imageStatus = null;
-        imageError = null;
-        ResetImageInput(focus: false);
-    }
-
     private void ClearImage()
     {
         productModel.HinhAnh = null;
-        ImageLinkChanged();
+        imageBroken = false;
+        imageStatus = null;
+        imageError = null;
         ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
     }
 
@@ -770,12 +762,12 @@ public partial class Products : IDisposable
             return;
         }
 
-        // Chỉ chặn khi link ảnh vừa đổi trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
+        // Chỉ chặn khi ảnh vừa chọn trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
         // thì vẫn cho lưu các thay đổi khác
         string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
         if (imageBroken && !string.Equals(productModel.HinhAnh?.Trim() ?? "", oldImage?.Trim() ?? "", StringComparison.Ordinal))
         {
-            error = "Ảnh không mở được — sửa link ảnh, chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+            error = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
             return;
         }
 

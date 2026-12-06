@@ -47,15 +47,6 @@ public static class KieuMons
         _ => kieuMon ?? ""
     };
 
-    /// <summary>Giải thích ngắn dưới ô chọn / trong bảng danh mục.</summary>
-    public static string Hint(string? kieuMon) => kieuMon switch
-    {
-        TheoSize => "Như trà sữa: Size M và Size L (tùy món), giá và công thức theo từng size, được thêm topping.",
-        CongThucCoDinh => "Như cà phê, trà: một giá, một công thức cố định, không chọn size, không topping.",
-        BanSan => "Như bánh nhập về: chỉ có giá, không công thức (bán ra không trừ kho), không size, không topping.",
-        _ => ""
-    };
-
     /// <summary>Món một giá (không chọn size).</summary>
     public static bool MotGia(string? kieuMon) => kieuMon != TheoSize;
 

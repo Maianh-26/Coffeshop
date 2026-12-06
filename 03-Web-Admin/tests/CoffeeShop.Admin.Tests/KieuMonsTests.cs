@@ -16,7 +16,6 @@ public class KieuMonsTests
         Assert.Equal(choTopping, KieuMons.ChoTopping(kind));
         Assert.Equal(coCongThuc, KieuMons.CoCongThuc(kind));
         Assert.NotEqual("", KieuMons.Label(kind));
-        Assert.NotEqual("", KieuMons.Hint(kind));
     }
 
     [Fact]

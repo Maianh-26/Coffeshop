@@ -40,16 +40,16 @@ Hộp có form (món, danh mục, topping, định lượng topping) mở với 
 
 ## 4.2. Kiểu món theo danh mục (chủ quán chốt 03/12/2026)
 
-Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng `Models/Menu.cs` → `KieuMons`). Form Thêm / Sửa danh mục có ô **Kiểu món \*** (`InputSelect`, bắt buộc) và dòng giải thích ngắn dưới ô (`KieuMons.Hint`). Bảng danh mục **không** có cột Kiểu món.
+Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng `Models/Menu.cs` → `KieuMons`). Form Thêm / Sửa danh mục có ô **Kiểu món \*** (`InputSelect`, bắt buộc) (không có dòng giải thích dưới ô — quy ước 06/12/2026). Bảng danh mục **không** có cột Kiểu món.
 
 | Kiểu món | Ví dụ | Form món | Form đơn |
 |----------|-------|----------|----------|
-| `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa, ghi "Bắt buộc với món pha chế theo size"), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
+| `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa sẵn), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
 | `CONG_THUC_CO_DINH` — "Pha chế một công thức" | Cà phê, trà | Một ô **Giá bán** + một bảng công thức | Không chọn size, không topping |
 | `BAN_SAN` — "Bán sẵn" | Bánh | Chỉ ô **Giá bán**, không công thức (bán ra không trừ kho) | Không chọn size, không topping |
 
 - Món một giá vẫn lưu đúng **một dòng giá size M**; web không hiện chữ size cho các món này.
-- Form món: chưa chọn danh mục thì khối giá ghi "Chọn danh mục trước…"; đổi danh mục thì khối giá / công thức đổi theo ngay (`ProductKind`, `SinglePrice`).
+- Form món: chưa chọn danh mục thì chưa hiện khối giá; đổi danh mục thì khối giá / công thức đổi theo ngay (`ProductKind`, `SinglePrice`).
 - Sửa kiểu món của danh mục đang có món → hộp hiện cảnh báo vàng `alert alert-warning` (`CategoryKindWarning`).
 - Backend chặn topping cho món không theo size: 422 `TOPPING_KHONG_AP_DUNG`. Ghi chú chi tiết: `docs/phan-tich-topping-size-theo-danh-muc.md` mục 0.
 
@@ -68,13 +68,12 @@ Món / size chưa có công thức vẫn bán được nhưng **không trừ kho
 - Form có ô Tên, Danh mục (bắt buộc chọn), **Ảnh món**, rồi khối giá theo kiểu món (mục 4.2): trà sữa **mỗi size một khối** (tick bán + giá gốc + bảng công thức `RecipeEditor`); cà phê, trà một giá + một công thức; bánh chỉ giá.
 - **Mỗi size đang bán của món pha chế bắt buộc có công thức ≥ 1 dòng** — cả khi Thêm lẫn khi Sửa món cũ (chủ quán chốt 29/11). Tick một size chưa có công thức thì bảng mở sẵn một dòng trống.
 
-**Ảnh món** (02/12/2026, sửa 03/12):
+**Ảnh món** (02/12/2026, sửa 06/12 — chỉ còn một ô chọn file, bỏ ô dán link):
 
 | Cách | Hoạt động | Hàm |
 |------|-----------|-----|
-| **Chọn file** trong máy | `InputFile` (`form-control`), JPG / PNG / WEBP ≤ 2 MB. Chọn xong **tải ngay** lên `POST api/v1/mon/anh`, máy chủ API lưu và trả đường dẫn `/images/mon/<guid>.<ext>`, ô Link ảnh tự điền. Ảnh chỉ gắn vào món khi bấm Thêm / Lưu | `UploadImage`, `ProductService` |
-| **Dán link** `http(s)://…` | Ô "Link ảnh", ≤ 255 ký tự. Sai dạng → lỗi đỏ dưới ô; link mới không mở được → "Ảnh không mở được…" và **chặn lưu** | `ImageLinkChanged`, `AnhMon.LinkHopLe` |
-| Xem trước / **Xóa ảnh** | Ảnh 64×64 lấy qua máy chủ API (`ProductService.ImageUrl` / `AnhMon.Url` ghép với địa chỉ API, giống tablet); nút `btn btn-outline-secondary` "Xóa ảnh" | `ClearImage` |
+| **Chọn file** trong máy | `InputFile` (`form-control`), JPG / PNG / WEBP ≤ 2 MB. Chọn xong **tải ngay** lên `POST api/v1/mon/anh`, máy chủ API lưu và trả đường dẫn `/images/mon/<guid>.<ext>`, hiện "Đã tải ảnh …" và ảnh xem trước. Ảnh chỉ gắn vào món khi bấm Thêm / Lưu. Ảnh vừa chọn không mở được → "Ảnh không mở được…" và **chặn lưu** | `UploadImage`, `ProductService` |
+| Xem trước / **Xóa ảnh** | Ảnh 64×64 lấy qua máy chủ API (`ProductService.ImageUrl` / `AnhMon.Url` ghép với địa chỉ API, giống tablet); nút `btn btn-outline-secondary` "Xóa ảnh". Món cũ đang dùng link ngoài vẫn hiện ảnh, chỉ không gõ được link mới | `ClearImage` |
 - Mở Sửa: `LoadProductForm` tải danh sách nguyên liệu và công thức hiện có của **mọi** size (kể cả size đang tắt, để bật lại thì công thức cũ hiện sẵn). Tải lỗi → nút Lưu bị khóa, báo đóng mở lại form.
 - Kiểm tra trước khi gửi (`RecipeRules.Validate`): có nguyên liệu cho mọi dòng, định lượng > 0 và không quá lớn, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng. Lỗi báo kèm size, ví dụ "Công thức size M: Định lượng phải lớn hơn 0.".
 - **Lưu một lần:** Thêm → `POST mon` (giá + công thức từng size); Sửa → `PATCH mon/{id}` gửi tên, danh mục, ảnh, trạng thái (`ngungBan`, `conHang`) và `kichThuoc` (giá + công thức). Backend ghi tất cả trong **một lần lưu** (một transaction) → không còn món "nửa vời" khi một bước lỗi. Size không gửi lên bị tắt (không xóa vì đơn cũ tham chiếu).
