@@ -25,6 +25,7 @@
 - Ý tưởng hay thêm **không cần** cho đầu việc đang làm → ghi vào Sổ việc phát sinh, không làm.
 - Phân vân một việc là "sửa" hay "thêm mới", hoặc **muốn làm xong đầu việc thì buộc phải thêm luồng / nút / API / luật mới** → coi là thêm mới, **dừng và hỏi ngay** theo 1.8.
 - Sửa luật nghiệp vụ (ví dụ: thời điểm trừ kho) phải theo câu trả lời của chủ quán ở mục 4.1, không tự quyết.
+- **Không thêm chữ ghi chú / hướng dẫn / giải thích** (chủ quán 06/12/2026): mỗi lần sửa hay tinh chỉnh chức năng, không tạo thêm dòng `form-text`, đoạn mô tả, câu "Như …", tooltip dài hay khung chú thích trên form / trang. Chỉ được hiện: nhãn ô, thông báo lỗi, trạng thái đang xử lý, kết quả thao tác. Muốn thêm chữ giải thích → hỏi chủ quán trước.
 
 ### 1.3. Gặp lỗi của module khác
 
