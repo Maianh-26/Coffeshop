@@ -6,8 +6,8 @@
 
 - **URL:** `/inventory` · **Quyền:** chỉ Quản lý (`[Authorize(Roles = Roles.Admin)]`).
 - **Giao diện:** `Pages/Inventory/Inventory.razor` · **Logic:** `Pages/Inventory/Inventory.razor.cs` (`partial class Inventory`).
-- **Model:** `Models/Kho.cs` (`NguyenLieu`, `LichSuKho`, `NguyenLieuForm`, `GiaoDichKhoForm`, request DTO, `TinhTrangKho`, `LocSuDung`, `LoaiGiaoDichKho`).
-- **Service:** `InventoryService` — `nguyen-lieu` (danh sách / thêm / sửa / xóa), `nguyen-lieu/{id}/nhap-kho` và `/xuat-huy`, `lich-su-kho` (có phân trang).
+- **Model:** `Models/Kho.cs` (`NguyenLieu`, `LoNguyenLieu`, `LichSuKho`, `NguyenLieuForm`, `GiaoDichKhoForm`, `NhapKhoRequest` / `XuatHuyRequest`, `TinhTrangKho`, `TinhTrangHan`, `LocSuDung`, `LoaiGiaoDichKho`).
+- **Service:** `InventoryService` — `nguyen-lieu` (danh sách / thêm / sửa / xóa), `nguyen-lieu/{id}/lo` (`GetLotsAsync`), `nguyen-lieu/{id}/nhap-kho` (`ImportAsync`) và `/xuat-huy` (`DisposeLotAsync`), `lich-su-kho` (có phân trang).
 - **Dùng chung:** `Components/CrudActions`, `Components/DataTable` (RadzenDataGrid), `Components/StatusBadge`, `Components/RefreshButton`, `Components/Modal`, `Utilities/DatePresets`, `SearchText`, `SoGon`, `FormSnapshot`.
 
 ---
@@ -29,7 +29,8 @@
 | Ô tìm, **Bộ lọc (n)**, Làm mới ⟳ | `input-group` + `bi-search`; `btn btn-outline-secondary filters-toggle` + `bi-funnel`; `Components/RefreshButton` | lọc ngay; mở / đóng lọc phụ; `RefreshAll` |
 | Ô lọc | `form-select filter-half`; khoảng ngày = 2 ô `type="date"` + nút **Áp dụng** `btn btn-outline-secondary` | `ApplyIngredientFilter`, `ApplyHistoryFilter`, `OnDatePresetChanged`, `ApplyCustomRange` |
 | **Thêm nguyên liệu** · **Sửa** · **Xóa** | `CrudActions` (`btn-primary` + `bi-plus-lg` · `btn-outline-secondary` + `bi-pencil-square` · `btn-outline-danger` + `bi-trash`). Nguyên liệu đã ngừng: Xóa khóa, dòng chữ "Không xóa được: Đã ngừng sử dụng — chọn Sửa để dùng lại" | `Add`, `Edit`, `AskDelete` |
-| **Nhập / xuất hủy** | `btn btn-outline-secondary` + `bi-box-seam` (nằm cuối thanh `CrudActions`) | `Transact` |
+| **Nhập / xuất hủy** | `btn btn-outline-secondary` + `bi-box-seam` (nằm trong thanh `CrudActions`) | `Transact` |
+| **Lô hàng** | `btn btn-outline-secondary` + `bi-stack` (cuối thanh `CrudActions`, cần chọn một nguyên liệu) — hộp chỉ xem các lô còn hàng | `ShowLots` |
 | **Lọc danh sách** (trong khung cảnh báo) | `btn btn-link` | `ShowNeedRestock` |
 | Nút cuối hộp | **Hủy** `btn-outline-secondary` (`CancelDialog`) · **Thêm / Lưu / Lưu phiếu** `btn-primary` (submit) · hộp Xóa: **Xóa** `btn-danger` | `SaveIngredient`, `SaveTransaction`, `Delete` |
 
@@ -46,7 +47,7 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 ## 5.3. Thêm / Sửa nguyên liệu
 
 - `Add` / `Edit` mở hộp `dialog = "ingredient"`, sửa một `NguyenLieuForm` riêng; `SaveIngredient` gửi `POST nguyen-lieu` hoặc `PATCH nguyen-lieu/{id}`.
-- Thêm: tên, đơn vị, **tồn ban đầu** (backend ghi dòng lịch sử "Tồn kho ban đầu"), mức cảnh báo. Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng).
+- Thêm: tên, đơn vị, **tồn ban đầu** (> 0 thì hiện ô **Hạn sử dụng \*** — tồn ban đầu thành lô đầu tiên, backend ghi dòng lịch sử "Tồn kho ban đầu"), mức cảnh báo. Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng).
 - Ngừng sử dụng nguyên liệu còn trong công thức của món / topping đang bán → backend **409**, câu báo liệt kê món – size / topping cần sửa công thức trước (P7).
 
 ## 5.4. Xóa
@@ -58,8 +59,14 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 ## 5.5. Nhập kho / Xuất hủy
 
 - Nút **Nhập / xuất hủy** (`Transact`) bấm được ngay; đang chọn một nguyên liệu đang dùng thì điền sẵn.
-- Phiếu: loại (`NhapHang` / `XuatHuy`), nguyên liệu (chỉ nguyên liệu đang dùng, kèm tồn hiện tại), số lượng, ghi chú ≤ 255 ký tự → `SaveTransaction` gọi `TransactAsync`.
-- Xuất hủy quá tồn → backend **422** "Chỉ còn … không thể xuất hủy …" (trừ tồn có điều kiện, hai máy bấm cùng lúc không làm âm — 3.1).
+- **Quản lý theo lô** (chủ quán chốt 06/12/2026, phương án A trong `docs/ke-hoach-sua-loi-06-12.md`): mỗi lần nhập = **một lô** có hạn sử dụng; tồn kho = tổng còn lại của các lô. Khi bắt đầu pha, backend trừ **lô hạn sớm nhất trước** (lô "Tồn đầu kỳ" không hạn — tồn có từ trước khi quản lý theo lô — được trừ trước tiên) và **bỏ qua lô đã hết hạn**; đặt món cũng chỉ tính lô còn hạn. Lô hết hạn vẫn nằm trong tồn cho tới khi xuất hủy.
+- Phiếu: loại (`NhapHang` / `XuatHuy`), nguyên liệu (chỉ nguyên liệu đang dùng, kèm tồn hiện tại), rồi:
+  - **Nhập hàng**: số lượng, **Hạn sử dụng \*** (`InputDate`, không trước hôm nay), ghi chú tùy chọn → `ImportAsync`.
+  - **Xuất hủy**: ô **Lô \*** (tải `GetLotsAsync` khi đổi loại / nguyên liệu — `TransactionTargetChanged`; chữ mỗi lô "Lô #12 · HSD 08/12/2026 · còn 500 gram (Hết hạn)"), số lượng, **Lý do \*** (bắt buộc) → `DisposeLotAsync`.
+  - Kiểm tra trên form: `GiaoDichKhoForm.Validate` (test `LoHangTests`); backend kiểm lại.
+- Xuất hủy quá số còn của lô → backend **422** "Lô #… chỉ còn … không thể xuất hủy …" (trừ có điều kiện, hai máy bấm cùng lúc không làm âm). Nguyên liệu đã ngừng sử dụng → backend **409** (trước đây chỉ web chặn).
+- Bảng nguyên liệu: nhãn thứ hai ở cột Tình trạng (không có cột hạn riêng — bảng bị bóp chữ ở máy tính bảng; xem hạn từng lô ở nút **Lô hàng**): **Có hàng hết hạn** (đỏ) / **Sắp hết hạn** (vàng, còn ≤ 3 ngày) — `TinhTrangHan`.
+- Hộp **Lô hàng**: bảng Lô · Ngày nhập · Hạn sử dụng · Còn lại · Tình trạng, theo đúng thứ tự trừ kho.
 - Lưu lỗi: hộp vẫn mở, focus được đưa về trong hộp (`Modal` theo dõi `Busy`, 7.1) nên Escape đóng được.
 
 ## 5.6. Lịch sử kho
