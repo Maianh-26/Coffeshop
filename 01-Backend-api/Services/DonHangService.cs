@@ -152,14 +152,23 @@ public class DonHangService(AppDbContext db)
     private static ApiException HetNguyenLieu(object thieu) =>
         ApiException.Unprocessable("HET_NGUYEN_LIEU", "Không đủ nguyên liệu để pha chế đơn này", thieu);
 
-    /// <summary>Các nguyên liệu tồn ít hơn lượng cần (MaNguyenLieu → lượng cần).</summary>
+    /// <summary>
+    /// Các nguyên liệu còn ít hơn lượng cần (MaNguyenLieu → lượng cần). Chỉ tính lô còn hạn — đúng như sp_BatDauPhaVaTruKho
+    /// trừ (lô hết hạn vẫn nằm trong tồn cho tới khi xuất hủy nhưng không dùng để pha); conTon = lượng còn hạn.
+    /// </summary>
     private async Task<List<object>> TimThieu(Dictionary<int, decimal> canDung)
     {
         var maNls = canDung.Keys.ToList();
+        var homNay = GioViet.Today;
         var nls = await db.NguyenLieus.AsNoTracking().Where(n => maNls.Contains(n.MaNguyenLieu)).ToDictionaryAsync(n => n.MaNguyenLieu);
+        var conHan = await db.LoNguyenLieus
+            .Where(l => maNls.Contains(l.MaNguyenLieu) && l.SoLuongCon > 0 && (l.HanSuDung == null || l.HanSuDung >= homNay))
+            .GroupBy(l => l.MaNguyenLieu)
+            .Select(g => new { g.Key, Tong = g.Sum(l => l.SoLuongCon) })
+            .ToDictionaryAsync(x => x.Key, x => x.Tong);
         return canDung
-            .Where(kv => nls[kv.Key].SoLuongTon < kv.Value)
-            .Select(kv => (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = nls[kv.Key].SoLuongTon, donViTinh = nls[kv.Key].DonViTinh })
+            .Where(kv => conHan.GetValueOrDefault(kv.Key) < kv.Value)
+            .Select(kv => (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = conHan.GetValueOrDefault(kv.Key), donViTinh = nls[kv.Key].DonViTinh })
             .ToList();
     }
 
@@ -469,25 +478,49 @@ public class DonHangService(AppDbContext db)
 
     /// <summary>
     /// Trả lại kho lượng đã trừ theo đơn (đơn chưa bắt đầu pha nhưng đã bị trừ lúc thu tiền theo luật cũ), ghi LichSuKho
-    /// "HoanKhoHuyDon". Đơn chưa bị trừ (luật mới: chưa pha thì chưa trừ) → không làm gì. Gọi trong transaction của Huy.
+    /// "HoanKhoHuyDon". Trả về đúng lô đã trừ; dòng trừ từ trước khi có lô (MaLo null) → một lô mới không hạn
+    /// (giống lô "Tồn đầu kỳ"). Đơn chưa bị trừ (luật mới: chưa pha thì chưa trừ) → không làm gì. Gọi trong transaction của Huy.
     /// </summary>
     private async Task HoanKho(int id, DateTime now)
     {
         var daTru = await db.LichSuKhos
             .Where(l => l.MaDonHang == id && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon)
-            .GroupBy(l => l.MaNguyenLieu)
-            .Select(g => new { MaNguyenLieu = g.Key, SoLuong = -g.Sum(l => l.SoLuongThayDoi) })
+            .GroupBy(l => new { l.MaNguyenLieu, l.MaLo })
+            .Select(g => new { g.Key.MaNguyenLieu, g.Key.MaLo, SoLuong = -g.Sum(l => l.SoLuongThayDoi) })
             .ToListAsync();
 
-        foreach (var nl in daTru)
+        // Thứ tự khóa giống sp_BatDauPhaVaTruKho (mọi lô trước, rồi NguyenLieu theo mã tăng dần) để tránh deadlock.
+        foreach (var tru in daTru.OrderBy(t => t.MaNguyenLieu).ThenBy(t => t.MaLo))
         {
-            await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
-                .ExecuteUpdateAsync(s => s.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon + nl.SoLuong));
+            int maLo;
+            if (tru.MaLo is { } lo)
+            {
+                maLo = lo;
+                await db.LoNguyenLieus.Where(l => l.MaLo == lo)
+                    .ExecuteUpdateAsync(s => s.SetProperty(l => l.SoLuongCon, l => l.SoLuongCon + tru.SoLuong));
+            }
+            else
+            {
+                var moi = new LoNguyenLieu
+                {
+                    MaNguyenLieu = tru.MaNguyenLieu, NgayNhap = now, HanSuDung = null,
+                    SoLuongNhap = tru.SoLuong, SoLuongCon = tru.SoLuong, GhiChu = $"Hoàn kho do hủy đơn hàng #{id}",
+                };
+                db.LoNguyenLieus.Add(moi);
+                await db.SaveChangesAsync();
+                maLo = moi.MaLo;
+            }
             db.LichSuKhos.Add(new LichSuKho
             {
-                MaNguyenLieu = nl.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
-                SoLuongThayDoi = nl.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} (chưa pha)",
+                MaNguyenLieu = tru.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon, MaLo = maLo,
+                SoLuongThayDoi = tru.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} (chưa pha)",
             });
+        }
+        foreach (var nl in daTru.GroupBy(t => t.MaNguyenLieu).OrderBy(g => g.Key))
+        {
+            var cong = nl.Sum(t => t.SoLuong);
+            await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.Key)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon + cong));
         }
         await db.SaveChangesAsync();
     }

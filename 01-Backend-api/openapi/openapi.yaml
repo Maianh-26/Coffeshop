@@ -864,13 +864,13 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/NguyenLieu' } } } } }
     post:
       tags: [Kho]
-      summary: Thêm nguyên liệu — tồn ban đầu > 0 sẽ ghi LichSuKho NhapHang
+      summary: Thêm nguyên liệu — tồn ban đầu > 0 thành lô đầu tiên (bắt buộc hanSuDung), ghi LichSuKho NhapHang
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NguyenLieuRequest' }
-            example: { tenNguyenLieu: 'Muối biển', donViTinh: gram, soLuongTon: 1000, mucCanhBaoToiThieu: 100 }
+            example: { tenNguyenLieu: 'Muối biển', donViTinh: gram, soLuongTon: 1000, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 100 }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -907,37 +907,57 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /nguyen-lieu/{id}/lo:
+    get:
+      tags: [Kho]
+      summary: Lô còn hàng của nguyên liệu (quản lý theo lô — 06/12/2026)
+      description: |
+        Chỉ lô `soLuongCon > 0`, theo đúng thứ tự trừ kho khi pha (FEFO): lô không hạn (`hanSuDung` null — "Tồn đầu kỳ") trước,
+        rồi hạn sớm nhất, rồi lô nhập trước. Lô hết hạn vẫn liệt kê (để xuất hủy) nhưng không được trừ khi pha.
+      parameters: [{ $ref: '#/components/parameters/Id' }]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LoNguyenLieu' } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /nguyen-lieu/{id}/nhap-kho:
     post:
       tags: [Kho]
-      summary: Nhập hàng — ghi LichSuKho 'NhapHang'
+      summary: Nhập hàng — tạo một lô mới có hạn sử dụng, ghi LichSuKho 'NhapHang' gắn lô
+      description: |
+        `hanSuDung` bắt buộc, không trước hôm nay (400). Nguyên liệu đã ngừng sử dụng → **409**.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GiaoDichKhoRequest' }
-            example: { soLuong: 2000, ghiChu: 'Nhập từ NCC Trung Nguyên' }
+            schema: { $ref: '#/components/schemas/NhapKhoRequest' }
+            example: { soLuong: 2000, hanSuDung: '2026-12-31', ghiChu: 'Nhập từ NCC Trung Nguyên' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /nguyen-lieu/{id}/xuat-huy:
     post:
       tags: [Kho]
-      summary: Xuất hủy — ghi LichSuKho 'XuatHuy'
-      description: Trừ tồn bằng một câu UPDATE có điều kiện (tồn sau khi trừ ≥ 0) nên hai máy xuất cùng lúc không làm tồn âm. Không đủ tồn → **422 KHONG_DU_TON**.
+      summary: Xuất hủy từ một lô — bắt buộc lý do, ghi LichSuKho 'XuatHuy' gắn lô
+      description: |
+        Trừ lô và tồn bằng câu UPDATE có điều kiện (lô còn đủ) nên hai máy xuất cùng lúc không làm âm. Lô không đủ → **422 KHONG_DU_TON**;
+        lô không thuộc nguyên liệu → 404; nguyên liệu đã ngừng sử dụng → **409**; `ghiChu` (lý do) trống → 400.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/GiaoDichKhoRequest' }
-            example: { soLuong: 500, ghiChu: 'Sữa hết hạn' }
+            schema: { $ref: '#/components/schemas/XuatHuyRequest' }
+            example: { maLo: 12, soLuong: 500, ghiChu: 'Sữa hết hạn' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn tồn kho', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn số còn của lô', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /lich-su-kho:
     get:
@@ -1425,6 +1445,20 @@ components:
         sapHet: { type: boolean, description: 'soLuongTon ≤ mức cảnh báo hoặc soNgayConLai ≤ 2' }
         tieuHaoTrungBinhNgay: { type: number, example: 650.5, description: Trung bình 7 ngày từ LichSuKho }
         soNgayConLai: { type: number, nullable: true, example: 7.5, description: 'Dự báo; null nếu chưa có dữ liệu tiêu hao' }
+        hanSuDungGanNhat: { type: string, format: date-time, nullable: true, description: 'Hạn sớm nhất của các lô còn hàng chưa hết hạn' }
+        soLuongHetHan: { type: number, example: 0, description: 'Còn lại của các lô đã hết hạn — vẫn tính trong soLuongTon nhưng không dùng để pha; cần xuất hủy' }
+        tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: có lô hết hạn còn hàng; SAP_HET_HAN: có lô còn ≤ 3 ngày' }
+    LoNguyenLieu:
+      type: object
+      properties:
+        maLo: { type: integer }
+        maNguyenLieu: { type: integer }
+        ngayNhap: { type: string, format: date-time }
+        hanSuDung: { type: string, format: date-time, nullable: true, description: 'null: lô "Tồn đầu kỳ" / hoàn kho cũ — trừ trước tiên' }
+        soLuongNhap: { type: number }
+        soLuongCon: { type: number }
+        ghiChu: { type: string, nullable: true }
+        tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null] }
     NguyenLieuRequest:
       type: object
       required: [tenNguyenLieu, donViTinh]
@@ -1432,6 +1466,7 @@ components:
         tenNguyenLieu: { type: string, maxLength: 100 }
         donViTinh: { type: string, maxLength: 20 }
         soLuongTon: { type: number, minimum: 0, default: 0 }
+        hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0 (hạn của lô đầu tiên)' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10 }
         dangSuDung: { type: boolean, default: true }
     NguyenLieuCapNhatRequest:
@@ -1441,12 +1476,22 @@ components:
         donViTinh: { type: string }
         mucCanhBaoToiThieu: { type: number, minimum: 0 }
         dangSuDung: { type: boolean }
-    GiaoDichKhoRequest:
+    NhapKhoRequest:
       type: object
-      required: [soLuong]
+      additionalProperties: false
+      required: [soLuong, hanSuDung]
       properties:
         soLuong: { type: number, minimum: 0.01 }
+        hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
+    XuatHuyRequest:
+      type: object
+      additionalProperties: false
+      required: [maLo, soLuong, ghiChu]
+      properties:
+        maLo: { type: integer }
+        soLuong: { type: number, minimum: 0.01 }
+        ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
     LichSuKho:
       type: object
       properties:
@@ -1460,6 +1505,8 @@ components:
         soLuongThayDoi: { type: number, example: -40 }
         thoiGian: { type: string, format: date-time }
         ghiChu: { type: string, nullable: true }
+        maLo: { type: integer, nullable: true, description: 'Lô bị cộng / trừ; null với dòng trước khi quản lý theo lô' }
+        hanSuDungLo: { type: string, format: date-time, nullable: true }
 
     # ---------------------------------------------------------- Báo cáo
     ToppingBanChay:

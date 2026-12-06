@@ -21,30 +21,35 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     [HttpGet("nguyen-lieu/{id:int}")]
     public Task<NguyenLieuDto> ChiTiet(int id) => kho.Mot(id);
 
-    /// <summary>Tạo nguyên liệu. Nếu soLuongTon &gt; 0 sẽ ghi 1 dòng LichSuKho loại NhapHang.</summary>
+    /// <summary>
+    /// Tạo nguyên liệu. soLuongTon &gt; 0 → thành lô đầu tiên (bắt buộc hanSuDung) như một lần nhập kho, ghi LichSuKho NhapHang.
+    /// </summary>
     [HttpPost("nguyen-lieu")]
     public async Task<IActionResult> Tao(NguyenLieuRequest req)
     {
+        if (req.SoLuongTon > 0 && req.HanSuDung is null)
+            throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
         {
-            TenNguyenLieu = req.TenNguyenLieu, DonViTinh = req.DonViTinh, SoLuongTon = req.SoLuongTon,
-            MucCanhBaoToiThieu = req.MucCanhBaoToiThieu, DangSuDung = req.DangSuDung,
+            TenNguyenLieu = req.TenNguyenLieu, DonViTinh = req.DonViTinh, SoLuongTon = 0,
+            MucCanhBaoToiThieu = req.MucCanhBaoToiThieu, DangSuDung = true,
         };
         db.NguyenLieus.Add(nl);
         await db.SaveChangesAsync();
+        db.Entry(nl).State = EntityState.Detached;   // tồn do NhapKho cộng thẳng trong CSDL
         if (req.SoLuongTon > 0)
-        {
-            db.LichSuKhos.Add(new LichSuKho
-            {
-                MaNguyenLieu = nl.MaNguyenLieu, MaNguoiDung = User.MaNguoiDung(), LoaiGiaoDich = LoaiGiaoDichs.NhapHang,
-                SoLuongThayDoi = req.SoLuongTon, ThoiGian = GioViet.Now, GhiChu = "Tồn kho ban đầu",
-            });
-            await db.SaveChangesAsync();
-        }
+            await kho.NhapKho(nl.MaNguyenLieu, req.SoLuongTon, req.HanSuDung!.Value, "Tồn kho ban đầu", User.MaNguoiDung());
+        if (!req.DangSuDung)
+            await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
+                .ExecuteUpdateAsync(u => u.SetProperty(n => n.DangSuDung, false));
         await tx.CommitAsync();
         return StatusCode(201, await kho.Mot(nl.MaNguyenLieu));
     }
+
+    /// <summary>GET /nguyen-lieu/{id}/lo — lô còn hàng, theo thứ tự trừ kho (FEFO)</summary>
+    [HttpGet("nguyen-lieu/{id:int}/lo")]
+    public Task<List<LoNguyenLieuDto>> DanhSachLo(int id) => kho.DanhSachLo(id);
 
     /// <summary>Sửa thông tin. Không sửa trực tiếp SoLuongTon — dùng nhap-kho / xuat-huy để có lịch sử.</summary>
     [HttpPatch("nguyen-lieu/{id:int}")]
@@ -71,21 +76,21 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>POST /nguyen-lieu/{id}/nhap-kho — cộng tồn + ghi LichSuKho 'NhapHang'</summary>
+    /// <summary>POST /nguyen-lieu/{id}/nhap-kho — tạo lô mới (bắt buộc hạn sử dụng), cộng tồn + ghi LichSuKho 'NhapHang'</summary>
     [HttpPost("nguyen-lieu/{id:int}/nhap-kho")]
-    public Task<NguyenLieuDto> NhapKho(int id, GiaoDichKhoRequest req) =>
-        kho.GiaoDich(id, LoaiGiaoDichs.NhapHang, req.SoLuong!.Value, req.GhiChu, User.MaNguoiDung());
+    public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
+        kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GhiChu, User.MaNguoiDung());
 
-    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ tồn (hỏng, đổ vỡ, hết hạn) + ghi LichSuKho 'XuatHuy'</summary>
+    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ một lô (hỏng, đổ vỡ, hết hạn), bắt buộc lý do + ghi LichSuKho 'XuatHuy'</summary>
     [HttpPost("nguyen-lieu/{id:int}/xuat-huy")]
-    public Task<NguyenLieuDto> XuatHuy(int id, GiaoDichKhoRequest req) =>
-        kho.GiaoDich(id, LoaiGiaoDichs.XuatHuy, req.SoLuong!.Value, req.GhiChu, User.MaNguoiDung());
+    public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
+        kho.XuatHuy(id, req.MaLo!.Value, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
 
     /// <summary>GET /lich-su-kho — nhật ký nhập/xuất/tiêu hao</summary>
     [HttpGet("lich-su-kho")]
     public async Task<Paged<LichSuKhoDto>> LichSu([FromQuery] LichSuKhoQuery q)
     {
-        var query = db.LichSuKhos.AsNoTracking().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).AsQueryable();
+        var query = db.LichSuKhos.AsNoTracking().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).Include(l => l.Lo).AsQueryable();
         if (q.MaNguyenLieu is { } nl) query = query.Where(l => l.MaNguyenLieu == nl);
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);

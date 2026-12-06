@@ -197,6 +197,25 @@ CREATE TABLE NguyenLieu (
     CONSTRAINT CK_NguyenLieu_SoLuongTon CHECK (SoLuongTon >= 0)
 );
 
+-- Lô hàng (chủ quán chốt 06/12/2026 — phương án A): mỗi lần nhập kho = một lô có hạn sử dụng.
+-- Luật: NguyenLieu.SoLuongTon = tổng SoLuongCon các lô của nó (mọi lệnh ghi kho cập nhật cả hai trong một transaction).
+-- Trừ khi pha: lô hết hạn sớm nhất trước (FEFO), bỏ qua lô đã hết hạn (HanSuDung < hôm nay); xuất hủy chọn đúng lô.
+-- HanSuDung NULL chỉ cho lô "Tồn đầu kỳ" (tồn có từ trước khi quản lý theo lô) và lô hoàn kho cũ — dùng trước tiên.
+CREATE TABLE LoNguyenLieu (
+    MaLo INT IDENTITY(1,1) PRIMARY KEY,
+    MaNguyenLieu INT NOT NULL,
+    NgayNhap DATETIME NOT NULL CONSTRAINT DF_LoNguyenLieu_NgayNhap DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())),
+    HanSuDung DATE NULL,
+    SoLuongNhap DECIMAL(12, 2) NOT NULL,
+    SoLuongCon DECIMAL(12, 2) NOT NULL,
+    GhiChu NVARCHAR(255) NULL,
+    CONSTRAINT FK_LoNguyenLieu_NguyenLieu FOREIGN KEY (MaNguyenLieu) REFERENCES NguyenLieu(MaNguyenLieu),
+    CONSTRAINT CK_LoNguyenLieu_SoLuong CHECK (SoLuongNhap > 0 AND SoLuongCon >= 0 AND SoLuongCon <= SoLuongNhap)
+);
+-- Lô còn hàng của một nguyên liệu theo thứ tự trừ (FEFO)
+CREATE NONCLUSTERED INDEX IX_LoNguyenLieu_ConHang ON LoNguyenLieu (MaNguyenLieu, HanSuDung)
+    INCLUDE (SoLuongCon) WHERE SoLuongCon > 0;
+
 CREATE TABLE CongThucMon (
     MaCongThuc INT IDENTITY(1,1) PRIMARY KEY, --[cite: 6]
     MaChiTietMon INT NULL, -- Gắn với Món - Size cụ thể (bao gồm cả topping mặc định)
@@ -226,7 +245,9 @@ CREATE TABLE LichSuKho (
     SoLuongThayDoi DECIMAL(12, 2) NOT NULL, -- (+) khi nhập, (-) khi tiêu hao[cite: 6]
     ThoiGian DATETIME NOT NULL CONSTRAINT DF_LichSuKho_ThoiGian DEFAULT (DATEADD(HOUR, 7, SYSUTCDATETIME())), -- giờ Việt Nam
     GhiChu NVARCHAR(255) NULL,
+    MaLo INT NULL,          -- Lô bị cộng / trừ (NULL: dòng ghi trước khi quản lý theo lô 06/12/2026)
     CONSTRAINT FK_LichSuKho_NguyenLieu FOREIGN KEY (MaNguyenLieu) REFERENCES NguyenLieu(MaNguyenLieu),
+    CONSTRAINT FK_LichSuKho_Lo FOREIGN KEY (MaLo) REFERENCES LoNguyenLieu(MaLo),
     CONSTRAINT FK_LichSuKho_DonHang FOREIGN KEY (MaDonHang) REFERENCES DonHang(MaDonHang),
     CONSTRAINT FK_LichSuKho_NguoiDung FOREIGN KEY (MaNguoiDung) REFERENCES NguoiDung(MaNguoiDung)
 );
@@ -387,21 +408,51 @@ BEGIN
             ) x
             GROUP BY MaNguyenLieu;
 
-            -- Trừ CÓ ĐIỀU KIỆN: chỉ trừ nguyên liệu còn đủ. Thiếu dù một loại → hủy cả lần pha (tồn không bao giờ âm,
-            -- kể cả khi hai đơn bắt đầu pha cùng lúc lúc kho vừa đủ một đơn).
+            -- Lô còn hạn của các nguyên liệu cần trừ, khóa lại (UPDLOCK, HOLDLOCK) để hai đơn bắt đầu pha cùng lúc phải
+            -- xếp hàng — đơn sau thấy số còn lại sau khi đơn trước đã trừ. Thứ tự trừ (FEFO): lô không hạn (tồn đầu kỳ)
+            -- trước, rồi hạn sớm nhất, rồi lô nhập trước. Lô đã hết hạn (HanSuDung < hôm nay) không được dùng.
+            DECLARE @HomNay DATE = CAST(@Now AS DATE);
+            DECLARE @Lo TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuongCon DECIMAL(12, 2) NOT NULL, LuyKe DECIMAL(14, 2) NOT NULL);
+
+            INSERT INTO @Lo (MaLo, MaNguyenLieu, SoLuongCon, LuyKe)
+            SELECT lo.MaLo, lo.MaNguyenLieu, lo.SoLuongCon,
+                   SUM(lo.SoLuongCon) OVER (PARTITION BY lo.MaNguyenLieu
+                                            ORDER BY CASE WHEN lo.HanSuDung IS NULL THEN 0 ELSE 1 END, lo.HanSuDung, lo.MaLo
+                                            ROWS UNBOUNDED PRECEDING)
+            FROM LoNguyenLieu lo WITH (UPDLOCK, HOLDLOCK)
+            INNER JOIN @CanTru c ON c.MaNguyenLieu = lo.MaNguyenLieu
+            WHERE lo.SoLuongCon > 0 AND (lo.HanSuDung IS NULL OR lo.HanSuDung >= @HomNay);
+
+            -- Thiếu (chỉ tính lô còn hạn) dù một loại → hủy cả lần pha (tồn không bao giờ âm)
+            IF EXISTS (SELECT 1 FROM @CanTru c
+                       WHERE c.SoLuong > ISNULL((SELECT SUM(l.SoLuongCon) FROM @Lo l WHERE l.MaNguyenLieu = c.MaNguyenLieu), 0))
+                THROW 50001, N'Không đủ nguyên liệu để pha chế đơn này', 1;   -- API trả 422 HET_NGUYEN_LIEU kèm từng nguyên liệu thiếu
+
+            -- Phần trừ của từng lô: lấy hết lô đầu, tới lô cuối chỉ lấy phần còn thiếu
+            DECLARE @Tru TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuong DECIMAL(12, 2) NOT NULL);
+
+            INSERT INTO @Tru (MaLo, MaNguyenLieu, SoLuong)
+            SELECT l.MaLo, l.MaNguyenLieu,
+                   CASE WHEN l.LuyKe <= c.SoLuong THEN l.SoLuongCon ELSE c.SoLuong - (l.LuyKe - l.SoLuongCon) END
+            FROM @Lo l
+            INNER JOIN @CanTru c ON c.MaNguyenLieu = l.MaNguyenLieu
+            WHERE l.LuyKe - l.SoLuongCon < c.SoLuong;
+
+            UPDATE lo
+            SET lo.SoLuongCon = lo.SoLuongCon - t.SoLuong
+            FROM LoNguyenLieu lo
+            INNER JOIN @Tru t ON t.MaLo = lo.MaLo;
+
             UPDATE nl
             SET nl.SoLuongTon = nl.SoLuongTon - c.SoLuong
             FROM NguyenLieu nl
-            INNER JOIN @CanTru c ON c.MaNguyenLieu = nl.MaNguyenLieu
-            WHERE nl.SoLuongTon >= c.SoLuong;
+            INNER JOIN @CanTru c ON c.MaNguyenLieu = nl.MaNguyenLieu;
 
-            IF @@ROWCOUNT < (SELECT COUNT(*) FROM @CanTru)
-                THROW 50001, N'Không đủ nguyên liệu để pha chế đơn này', 1;   -- API trả 422 HET_NGUYEN_LIEU kèm từng nguyên liệu thiếu
-
-            INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+            -- Một dòng lịch sử cho mỗi lô bị trừ (hủy đơn cũ hoàn đúng lô)
+            INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
             SELECT MaNguyenLieu, @MaDonHang, NULL, N'TieuHaoTheoDon', -SoLuong, @Now,
-                   CONCAT(N'Tự động trừ kho khi bắt đầu pha đơn hàng #', @MaDonHang)
-            FROM @CanTru;
+                   CONCAT(N'Tự động trừ kho khi bắt đầu pha đơn hàng #', @MaDonHang), MaLo
+            FROM @Tru;
         END
 
         COMMIT TRANSACTION;

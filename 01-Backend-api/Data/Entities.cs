@@ -148,6 +148,22 @@ public class NguyenLieu
     public bool DangSuDung { get; set; } = true;
 }
 
+/// <summary>
+/// Lô hàng (06/12/2026): mỗi lần nhập kho = một lô có hạn sử dụng. NguyenLieu.SoLuongTon = tổng SoLuongCon các lô.
+/// HanSuDung null: lô "Tồn đầu kỳ" / hoàn kho cũ (không biết hạn, được trừ trước tiên).
+/// </summary>
+public class LoNguyenLieu
+{
+    public int MaLo { get; set; }
+    public int MaNguyenLieu { get; set; }
+    public DateTime NgayNhap { get; set; }
+    public DateTime? HanSuDung { get; set; }
+    public decimal SoLuongNhap { get; set; }
+    public decimal SoLuongCon { get; set; }
+    public string? GhiChu { get; set; }
+    public NguyenLieu? NguyenLieu { get; set; }
+}
+
 /// <summary>Định mức: gắn với ChiTietMon (món-size) HOẶC Topping, không đồng thời cả hai.</summary>
 public class CongThucMon
 {
@@ -169,8 +185,10 @@ public class LichSuKho
     public decimal SoLuongThayDoi { get; set; }          // (+) nhập, (-) tiêu hao / hủy
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
+    public int? MaLo { get; set; }                       // Lô bị cộng / trừ (null: dòng ghi trước khi quản lý theo lô)
     public NguyenLieu? NguyenLieu { get; set; }
     public NguoiDung? NguoiDung { get; set; }            // Người thực hiện (null: TieuHaoTheoDon do hệ thống ghi)
+    public LoNguyenLieu? Lo { get; set; }
 }
 
 // ============================================================ BÁO CÁO: indexed view (chỉ đọc, FromSql … WITH (NOEXPAND))
@@ -256,4 +274,19 @@ public static class LoaiGiaoDichs
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
     /// <summary>Trả lại kho khi hủy đơn đã bị trừ mà chưa pha (chủ quán Q4, P14).</summary>
     public const string HoanKhoHuyDon = "HoanKhoHuyDon";
+}
+
+/// <summary>Tình trạng hạn của lô / nguyên liệu (null = còn hạn hoặc không có hạn).</summary>
+public static class TinhTrangHans
+{
+    public const string HetHan = "HET_HAN";
+    public const string SapHetHan = "SAP_HET_HAN";
+    /// <summary>Còn ≤ 3 ngày (tính cả hôm nay) thì báo sắp hết hạn — chủ quán chốt 06/12/2026.</summary>
+    public const int SoNgayBaoTruoc = 3;
+
+    public static string? Cua(DateTime? hanSuDung, DateTime homNay) =>
+        hanSuDung is not { } han ? null
+        : han.Date < homNay ? HetHan
+        : han.Date <= homNay.AddDays(SoNgayBaoTruoc) ? SapHetHan
+        : null;
 }

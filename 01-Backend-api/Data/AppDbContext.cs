@@ -21,6 +21,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<NguyenLieu> NguyenLieus => Set<NguyenLieu>();
     public DbSet<CongThucMon> CongThucMons => Set<CongThucMon>();
     public DbSet<LichSuKho> LichSuKhos => Set<LichSuKho>();
+    public DbSet<LoNguyenLieu> LoNguyenLieus => Set<LoNguyenLieu>();
     public DbSet<BcDoanhThuGio> BcDoanhThuGios => Set<BcDoanhThuGio>();
     public DbSet<BcMonNgay> BcMonNgays => Set<BcMonNgay>();
     public DbSet<BcToppingNgay> BcToppingNgays => Set<BcToppingNgay>();
@@ -134,6 +135,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.ThoiGian).HasColumnType("datetime");
             e.HasOne(x => x.NguyenLieu).WithMany().HasForeignKey(x => x.MaNguyenLieu);
             e.HasOne(x => x.NguoiDung).WithMany().HasForeignKey(x => x.MaNguoiDung); // FK_LichSuKho_NguoiDung (đã có trong DB)
+            e.HasOne(x => x.Lo).WithMany().HasForeignKey(x => x.MaLo);               // FK_LichSuKho_Lo
+        });
+
+        b.Entity<LoNguyenLieu>(e =>
+        {
+            e.ToTable("LoNguyenLieu").HasKey(x => x.MaLo);
+            e.Property(x => x.NgayNhap).HasColumnType("datetime");
+            e.Property(x => x.HanSuDung).HasColumnType("date");
+            e.Property(x => x.SoLuongNhap).HasColumnType("decimal(12,2)");
+            e.Property(x => x.SoLuongCon).HasColumnType("decimal(12,2)");
+            e.HasOne(x => x.NguyenLieu).WithMany().HasForeignKey(x => x.MaNguyenLieu);
         });
 
         // Indexed view báo cáo doanh thu: không khóa, chỉ đọc bằng FromSql … WITH (NOEXPAND) (BaoCaoController)

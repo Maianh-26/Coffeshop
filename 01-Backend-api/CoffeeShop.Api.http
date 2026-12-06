@@ -558,6 +558,7 @@ Content-Type: application/json
   "tenNguyenLieu": "Muối biển",
   "donViTinh": "gram",
   "soLuongTon": 1000,
+  "hanSuDung": "2027-06-30",
   "mucCanhBaoToiThieu": 100
 }
 
@@ -568,8 +569,13 @@ Content-Type: application/json
 
 {
   "soLuong": 2000,
+  "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
 }
+
+### Lô còn hàng của nguyên liệu (thứ tự trừ kho: không hạn → hạn sớm nhất)
+GET {{host}}/nguyen-lieu/1/lo
+Authorization: Bearer {{tokenQL}}
 
 ### Xuất hủy
 POST {{host}}/nguyen-lieu/3/xuat-huy
@@ -577,6 +583,7 @@ Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
+  "maLo": 3,
   "soLuong": 500,
   "ghiChu": "Sữa hết hạn"
 }

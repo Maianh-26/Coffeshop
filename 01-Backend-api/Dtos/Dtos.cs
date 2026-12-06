@@ -223,13 +223,26 @@ public record NguyenLieuDto(
     /// Trung bình tiêu hao/ngày trong 7 ngày gần nhất (từ LichSuKho)
     decimal TieuHaoTrungBinhNgay,
     /// Dự báo số ngày còn dùng được (null nếu chưa có dữ liệu tiêu hao)
-    decimal? SoNgayConLai);
+    decimal? SoNgayConLai,
+    /// Hạn sớm nhất trong các lô còn hàng chưa hết hạn (null: không có lô nào có hạn)
+    DateTime? HanSuDungGanNhat,
+    /// Tổng còn lại của các lô đã hết hạn (vẫn nằm trong SoLuongTon, không dùng để pha — cần xuất hủy)
+    decimal SoLuongHetHan,
+    /// HET_HAN (có lô hết hạn còn hàng) | SAP_HET_HAN (có lô còn ≤ 3 ngày) | null
+    string? TinhTrangHan);
+
+/// Lô hàng còn hàng của một nguyên liệu (GET nguyen-lieu/{id}/lo), theo thứ tự trừ kho
+public record LoNguyenLieuDto(
+    int MaLo, int MaNguyenLieu, DateTime NgayNhap, DateTime? HanSuDung, decimal SoLuongNhap, decimal SoLuongCon,
+    string? GhiChu, string? TinhTrangHan);
 
 public class NguyenLieuRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenNguyenLieu { get; set; } = "";
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
     [Range(0, 9_999_999_999)] public decimal SoLuongTon { get; set; }
+    /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0 (thành lô đầu tiên)
+    public DateTime? HanSuDung { get; set; }
     [Range(0, 9_999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
@@ -242,16 +255,27 @@ public class NguyenLieuCapNhatRequest
     public bool? DangSuDung { get; set; }
 }
 
-public class GiaoDichKhoRequest
+/// Nhập kho = một lô mới, bắt buộc hạn sử dụng (không trước hôm nay)
+public class NhapKhoRequest
 {
     [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
+}
+
+/// Xuất hủy từ một lô, bắt buộc ghi lý do
+public class XuatHuyRequest
+{
+    [Required, Range(1, int.MaxValue)] public int? MaLo { get; set; }
+    [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required, StringLength(255, MinimumLength = 1)] public string? GhiChu { get; set; }
 }
 
 public record LichSuKhoDto(
     int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, int? MaDonHang, int? MaNguoiDung,
     string? TenNguoiDung, // Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi
-    string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu);
+    string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu,
+    int? MaLo, DateTime? HanSuDungLo); // Lô bị cộng / trừ và hạn của lô (null: dòng trước khi quản lý theo lô)
 
 public class LichSuKhoQuery : PageQuery
 {
