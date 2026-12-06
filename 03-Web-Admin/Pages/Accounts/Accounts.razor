@@ -59,7 +59,7 @@
     <CrudActions AddLabel="Thêm tài khoản"
                  ItemName="tài khoản"
                  HasSelection="@(Selected is not null)"
-                 DeleteBlockedReason="@(IsMe(Selected) ? "Không thể xóa tài khoản đang đăng nhập" : null)"
+                 DeleteBlockedReason="@(Selected is { VaiTro: Roles.Admin } ? "đây là tài khoản Quản lý (chủ quán)" : null)"
                  OnAdd="Add"
                  OnEdit="Edit"
                  OnDelete="AskDelete" />
@@ -144,18 +144,6 @@
                                    @bind-Value="model.HoTen"
                                    placeholder="Nhập họ và tên" />
                         <ValidationMessage For="@(() => model.HoTen)" />
-                    </div>
-
-                    <div class="field">
-                        <label class="form-label" for="a-role">Vai trò</label>
-                        @* Không cho tự đổi vai trò của chính mình (backend cũng chặn: 409) — tránh tự mất quyền quản lý *@
-                        <InputSelect class="form-select" id="a-role"
-                                     @bind-Value="model.VaiTro"
-                                     disabled="@editingSelf"
-                                     title="@(editingSelf ? "Không thể đổi vai trò của tài khoản đang đăng nhập" : null)">
-                            <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
-                            <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
-                        </InputSelect>
                     </div>
 
                     @if (editingLocked)
@@ -281,7 +269,7 @@
     private bool editing;
     private bool editingLocked;   // đang sửa tài khoản bị khóa → hiện ô Trạng thái để mở khóa
     private bool showPassword;    // nút con mắt: hiện chữ ở hai ô mật khẩu
-    private bool editingSelf;     // đang sửa tài khoản đang đăng nhập → khóa ô Vai trò
+    private bool editingSelf;     // đang sửa tài khoản đang đăng nhập (đổi mật khẩu xong phải đăng nhập lại)
     private bool loading;
     private bool saving;
     private string? error;
@@ -296,7 +284,7 @@
     // Chỉ tính dòng đang thấy: tài khoản bị lọc / ở trang khác không còn được "chọn" ngầm cho nút Sửa / Xóa
     private NguoiDung? Selected => FilteredAccounts.Find(a => a.MaNguoiDung == selected);
 
-    /// <summary>Mã tài khoản đang đăng nhập (không cho tự xóa; backend cũng chặn tự hạ quyền — 409).</summary>
+    /// <summary>Mã tài khoản đang đăng nhập: sửa chính mình mà đổi mật khẩu thì đăng xuất ngay.</summary>
     private int? myId;
 
     private bool IsMe(NguoiDung? account) => account is not null && account.MaNguoiDung == myId;
@@ -413,7 +401,7 @@
         editingSelf = false;
         error = null;
         message = null;
-        model = new NguoiDungForm { VaiTro = Roles.Staff, IsNew = true };
+        model = new NguoiDungForm { IsNew = true };
         showPassword = false;
         dialog = "form";
         TakeSnapshot();
@@ -431,11 +419,11 @@
             MaNguoiDung = source.MaNguoiDung,
             TenDangNhap = source.TenDangNhap,
             HoTen = source.HoTen,
-            VaiTro = source.VaiTro,
             TrangThai = source.TrangThai
         };
         editingLocked = !source.TrangThai;
-        editingSelf = IsMe(source);
+        // Người mở trang này luôn là Quản lý duy nhất → dòng Quản lý là chính mình (kể cả khi chưa tải được GetMe)
+        editingSelf = IsMe(source) || source.VaiTro == Roles.Admin;
         showPassword = false;
         dialog = "form";
         TakeSnapshot();
@@ -443,7 +431,7 @@
 
     private void AskDelete()
     {
-        if (Selected is null || IsMe(Selected)) return;
+        if (Selected is null or { VaiTro: Roles.Admin }) return;
 
         error = null;
         message = null;
@@ -503,7 +491,7 @@
                 saved = await AccountApi.UpdateAsync(model.MaNguoiDung, new NguoiDungCapNhatRequest
                 {
                     HoTen = model.HoTen.Trim(),
-                    VaiTro = editingSelf ? null : model.VaiTro,   // không tự đổi vai trò (null = giữ nguyên)
+                    VaiTro = null,   // không đổi vai trò: chỉ một Quản lý (chủ quán), còn lại là Nhân viên
                     MatKhauMoi = string.IsNullOrEmpty(model.MatKhau) ? null : model.MatKhau,
                     // Chỉ gửi khi mở khóa tài khoản đang bị khóa (web không khóa tài khoản: dùng Xóa)
                     TrangThai = editingLocked && model.TrangThai ? true : null
@@ -528,7 +516,8 @@
                     HoTen = model.HoTen.Trim(),
                     // Web không nhập email (không có quên mật khẩu); backend cho phép không có email
                     Email = null,
-                    VaiTro = model.VaiTro
+                    // Chỉ một tài khoản Quản lý (chủ quán chốt 06/12/2026): tài khoản mới luôn là Nhân viên
+                    VaiTro = Roles.Staff
                 }, pageCts.Token);
 
                 message = $"Đã thêm tài khoản {saved.HoTen}.";
@@ -560,7 +549,7 @@
 
     private async Task Delete()
     {
-        if (saving || Selected is not { } target || IsMe(target)) return;
+        if (saving || Selected is not { } target || target.VaiTro == Roles.Admin) return;
 
         saving = true;
         error = null;

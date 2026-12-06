@@ -87,8 +87,6 @@ public class NguoiDungForm
     [StringLength(100, ErrorMessage = "Họ tên không được vượt quá 100 ký tự.")]
     public string HoTen { get; set; } = "";
 
-    public string VaiTro { get; set; } = "NhanVien";
-
     public bool TrangThai { get; set; } = true;
 
     /// <summary>Bắt buộc khi thêm; khi sửa để trống = giữ mật khẩu cũ.</summary>

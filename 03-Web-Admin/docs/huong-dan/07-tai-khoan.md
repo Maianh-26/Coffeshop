@@ -19,7 +19,7 @@
 |---------|----------|--------------|
 | Ô tìm, **Bộ lọc (n)**, Làm mới ⟳ | `input-group` + `bi-search`; `btn btn-outline-secondary filters-toggle` + `bi-funnel`; `Components/RefreshButton` | lọc ngay (`Filter`); mở / đóng lọc phụ; `RefreshAll` |
 | Lọc vai trò | `form-select` | `Filter` |
-| **Thêm tài khoản** · **Sửa** · **Xóa** | `CrudActions` (`btn-primary` + `bi-plus-lg` · `btn-outline-secondary` + `bi-pencil-square` · `btn-outline-danger` + `bi-trash`). Chọn chính mình: Xóa khóa và hiện dòng "Không xóa được: Không thể xóa tài khoản đang đăng nhập" | `Add`, `Edit`, `AskDelete` |
+| **Thêm tài khoản** · **Sửa** · **Xóa** | `CrudActions` (`btn-primary` + `bi-plus-lg` · `btn-outline-secondary` + `bi-pencil-square` · `btn-outline-danger` + `bi-trash`). Chọn dòng Quản lý (chủ quán): Xóa khóa và hiện dòng "Không xóa được: đây là tài khoản Quản lý (chủ quán)" | `Add`, `Edit`, `AskDelete` |
 | Nút mắt cạnh ô mật khẩu | `input-group` + `btn btn-outline-secondary pw-toggle`, biểu tượng `bi-eye` / `bi-eye-slash`; hiện / ẩn **cả hai** ô mật khẩu (`aria-pressed`) | đổi `showPassword` |
 | Nút cuối form | **Hủy** `btn-outline-secondary` (`CancelDialog`) · **Thêm / Lưu** `btn-primary` | `Save` |
 | Nút cuối hộp Xóa | **Hủy** · **Xóa** `btn-danger` | `Delete` |
@@ -33,18 +33,20 @@ Hộp Thêm / Sửa dùng `StaticBackdrop` (bấm nền tối không đóng); nh
 
 ## 7.2. Thêm / Sửa
 
-- `Add` / `Edit` mở `NguoiDungForm`: tên đăng nhập, họ tên, vai trò, mật khẩu (bắt buộc khi thêm, ≥ 6 ký tự — `RequiredWhenNew`; khi sửa ô tên là "Đặt lại mật khẩu", để trống = giữ mật khẩu cũ).
+- **Chỉ một tài khoản Quản lý — chủ quán** (chủ quán chốt 06/12/2026). Form không có ô Vai trò: tài khoản mới luôn là **Nhân viên**, sửa không đổi vai trò. Backend chặn thêm (409): tạo / nâng lên Quản lý, sửa / xóa Quản lý khác; CSDL có index `UX_NguoiDung_MotQuanLy` (script `01-Backend-api/database/MotQuanLy_20261206.sql` hạ các Quản lý thừa xuống Nhân viên).
+
+- `Add` / `Edit` mở `NguoiDungForm`: tên đăng nhập, họ tên, mật khẩu (bắt buộc khi thêm, ≥ 6 ký tự — `RequiredWhenNew`; khi sửa ô tên là "Đặt lại mật khẩu", để trống = giữ mật khẩu cũ).
 - Ô **Nhập lại mật khẩu** (02/12/2026, T1): phải gõ giống ô mật khẩu, sai thì báo lỗi dưới ô. Ô này dùng `InputTextLive` nên lỗi "chưa giống nhau" mất ngay khi gõ khớp; sửa ô mật khẩu thì ô nhập lại được kiểm lại (`RecheckConfirm`). Có test `NguoiDungFormTests`.
 - Thêm → `POST nguoi-dung` (gửi `email: null`). Trùng tên đăng nhập → 409, câu báo gợi ý có thể bị một tài khoản đã xóa trước đây giữ tên.
 - Sửa → `PATCH nguoi-dung/{id}` (không gửi `email`):
-  - **Sửa chính mình** (`editingSelf`): ô Vai trò bị khóa (không tự hạ quyền); đổi mật khẩu của chính mình → lưu xong **đăng xuất gọn** vì token cũ hết hiệu lực ngay (1.2).
+  - **Sửa chính mình** (`editingSelf`) — cách chủ quán tự đổi mật khẩu: đổi họ tên / mật khẩu; đổi mật khẩu của chính mình → lưu xong **đăng xuất gọn** vì token cũ hết hiệu lực ngay (1.2).
   - Tài khoản đang **Bị khóa**: form có ô **Trạng thái** để mở khóa; chỉ gửi `trangThai: true` khi mở khóa.
 - Đặt lại mật khẩu cho người khác → token của người đó hết hiệu lực, máy của họ bị đăng xuất ở lần gọi API kế tiếp.
 
 ## 7.3. Xóa
 
 - `AskDelete` → `Delete` → `DELETE nguoi-dung/{id}`: backend xóa mềm và giải phóng tên đăng nhập.
-- Không xóa được tài khoản đang đăng nhập (nút Xóa khóa, lý do "Không thể xóa tài khoản đang đăng nhập"). Backend chặn thêm: không xóa / hạ quyền Quản lý cuối cùng (409).
+- Không xóa được tài khoản Quản lý — cũng là tài khoản đang đăng nhập (nút Xóa khóa, lý do "đây là tài khoản Quản lý (chủ quán)"). Backend cũng chặn (409).
 
 ## 7.4. Phân quyền liên quan
 

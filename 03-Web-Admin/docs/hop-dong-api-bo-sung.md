@@ -225,7 +225,7 @@ if (!string.IsNullOrEmpty(q.TimKiem))
 |---|---|---|---|
 | 404 | `NOT_FOUND` | Không có tài khoản (hoặc đã xóa) | `Người dùng không tồn tại` |
 | 409 | `CONFLICT` | Xóa chính mình | `Không thể xóa tài khoản của chính mình` |
-| 409 | `CONFLICT` | Xóa quản lý cuối cùng còn hoạt động | `Phải còn ít nhất một tài khoản Quản lý` |
+| 409 | `CONFLICT` | Xóa tài khoản Quản lý (từ 06/12/2026 thay luật "Quản lý cuối cùng" — chỉ một Quản lý) | `Không xóa được tài khoản Quản lý` |
 
 **Cách xóa (xóa mềm, vì `DonHang.MaNguoiDung`, `LichSuKho.MaNguoiDung`, `DonHang.MaNguoiThu` tham chiếu tới):**
 - Thêm cột `DaXoa BIT NOT NULL DEFAULT 0`.
