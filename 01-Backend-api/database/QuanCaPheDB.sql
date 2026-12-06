@@ -42,6 +42,8 @@ CREATE TABLE NguoiDung (
 );
 -- Email duy nhất khi có giá trị (nhiều tài khoản không có email). Cần QUOTED_IDENTIFIER ON (sqlcmd -I).
 CREATE UNIQUE NONCLUSTERED INDEX UX_NguoiDung_Email ON NguoiDung (Email) WHERE Email IS NOT NULL;
+-- Chỉ MỘT tài khoản Quản lý (chủ quán) chưa xóa — chủ quán chốt 06/12/2026 (API cũng chặn, đây là chốt cuối ở CSDL)
+CREATE UNIQUE NONCLUSTERED INDEX UX_NguoiDung_MotQuanLy ON NguoiDung (VaiTro) WHERE VaiTro = N'QuanLy' AND DaXoa = 0;
 -- DB tạo mới không có tài khoản "xóa tạm" cũ → đánh dấu sẵn để patch DongBoWebAdmin_20261118.sql
 -- không bao giờ chuyển tài khoản bị khóa (PATCH trangThai=false) thành đã xóa.
 EXEC sys.sp_addextendedproperty @name = N'DongBo_Dot3_DaChuyenTaiKhoanKhoa', @value = N'DB tạo mới — không cần chuyển',

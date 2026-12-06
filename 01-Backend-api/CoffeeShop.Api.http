@@ -91,7 +91,7 @@ Content-Type: application/json
   "trangThai": false
 }
 
-### Đổi vai trò → token cũ của tài khoản đó bị 401, phải đăng nhập lại để nhận quyền mới
+### Nâng lên Quản lý → 409 (chỉ một tài khoản Quản lý — chủ quán, 06/12/2026)
 PATCH {{host}}/nguoi-dung/3
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json

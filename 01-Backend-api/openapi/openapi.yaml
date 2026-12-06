@@ -111,6 +111,7 @@ paths:
         `email` không bắt buộc: bỏ trường hoặc gửi `null` (server cũng chấp nhận chuỗi rỗng như không có email).
         Tên đăng nhập của tài khoản đã xóa được giải phóng → tạo lại được cùng tên.
         409 khi trùng tên đăng nhập hoặc trùng email (không phân biệt hoa thường).
+        **Chỉ một tài khoản Quản lý** (chủ quán, 06/12/2026): `vaiTro: QuanLy` → 409 — chỉ tạo được Nhân viên.
       requestBody:
         required: true
         content:
@@ -146,17 +147,19 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Xóa chính mình hoặc xóa Quản lý cuối cùng còn hoạt động
+          description: Xóa chính mình hoặc xóa tài khoản Quản lý
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: { code: CONFLICT, message: Không thể xóa tài khoản của chính mình } }
     patch:
       tags: [Người dùng]
-      summary: Sửa thông tin / đổi vai trò / khóa tài khoản / đặt lại mật khẩu (tài khoản đã xóa → 404)
+      summary: Sửa thông tin / mở khóa / đặt lại mật khẩu (đổi vai trò luôn bị chặn — chỉ một Quản lý; tài khoản đã xóa → 404)
       description: |
         Đổi vai trò, khóa tài khoản hoặc đặt lại mật khẩu (matKhauMoi): token đang dùng của tài khoản đó bị 401 ngay ở request kế tiếp
         (phải đăng nhập lại để nhận quyền mới).
+        **Chỉ một tài khoản Quản lý** (06/12/2026) → 409 khi: nâng Nhân viên lên `QuanLy`; sửa tài khoản Quản lý khác
+        (không phải chính mình); tự khóa / tự hạ quyền. Chủ quán sửa chính mình được (họ tên, `matKhauMoi`).
       requestBody:
         required: true
         content:
