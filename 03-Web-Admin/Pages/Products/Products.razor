@@ -368,7 +368,7 @@
                                                 <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
                                                     <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
                                                                    disabled="@price.BatBuoc" />
-                                                    <label class="form-check-label" for="@sizeId">@price.TenKichThuoc</label>
+                                                    <label class="form-check-label" for="@sizeId">@(price.BatBuoc ? $"{price.TenKichThuoc} *" : price.TenKichThuoc)</label>
                                                 </div>
                                             </div>
 

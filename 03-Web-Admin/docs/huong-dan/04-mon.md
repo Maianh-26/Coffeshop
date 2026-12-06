@@ -44,7 +44,7 @@ Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng 
 
 | Kiểu món | Ví dụ | Form món | Form đơn |
 |----------|-------|----------|----------|
-| `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa sẵn), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
+| `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa sẵn, nhãn "Size M *"), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
 | `CONG_THUC_CO_DINH` — "Pha chế một công thức" | Cà phê, trà | Một ô **Giá bán** + một bảng công thức | Không chọn size, không topping |
 | `BAN_SAN` — "Bán sẵn" | Bánh | Chỉ ô **Giá bán**, không công thức (bán ra không trừ kho) | Không chọn size, không topping |
 
