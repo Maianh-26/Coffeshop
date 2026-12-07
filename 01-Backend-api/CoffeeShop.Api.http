@@ -91,7 +91,7 @@ Content-Type: application/json
   "trangThai": false
 }
 
-### Đổi vai trò → token cũ của tài khoản đó bị 401, phải đăng nhập lại để nhận quyền mới
+### Nâng lên Quản lý → 409 (chỉ một tài khoản Quản lý — chủ quán, 06/12/2026)
 PATCH {{host}}/nguoi-dung/3
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -109,16 +109,18 @@ Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
-  "tenDanhMuc": "Nước ép"
+  "tenDanhMuc": "Nước ép",
+  "kieuMon": "CONG_THUC_CO_DINH"
 }
 
-###
+### Sửa danh mục — đổi kieuMon sang kiểu một giá thì món của danh mục chỉ còn giá Size M; sang BAN_SAN thì xóa công thức
 PUT {{host}}/danh-muc/4
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
-  "tenDanhMuc": "Nước ép tươi"
+  "tenDanhMuc": "Nước ép tươi",
+  "kieuMon": "CONG_THUC_CO_DINH"
 }
 
 ###
@@ -134,7 +136,36 @@ GET {{host}}/mon?tuKhoa=cà phê&maDanhMuc=1
 ### Chi tiết món — lấy "maChiTietMon" của size muốn đặt
 GET {{host}}/mon/1
 
-### Thêm món + giá + công thức theo size (QuanLy) — mỗi size bắt buộc ≥ 1 dòng công thức
+### Tải ảnh món từ máy lên (QuanLy) → 201 { "hinhAnh": "/images/mon/<guid>.jpg" }, dán vào "hinhAnh" khi thêm / sửa món.
+### Đặt một ảnh tên anh-mau.jpg cạnh file này. Chỉ JPG / PNG / WEBP ≤ 2 MB (xét nội dung file); sai loại, quá cỡ, thiếu trường "file" → 400. Xem ảnh: GET http://localhost:3000/images/mon/<guid>.jpg
+POST {{host}}/mon/anh
+Authorization: Bearer {{tokenQL}}
+Content-Type: multipart/form-data; boundary=AnhMon
+
+--AnhMon
+Content-Disposition: form-data; name="file"; filename="ca-phe-muoi.jpg"
+Content-Type: image/jpeg
+
+< ./anh-mau.jpg
+--AnhMon--
+
+### Thêm món theo kieuMon của danh mục (QuanLy). Danh mục THEO_SIZE (trà sữa, mã 4 ở dữ liệu mẫu):
+### bắt buộc Size M, Size L tùy món, mỗi size bắt buộc ≥ 1 dòng công thức
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 4,
+  "tenMon": "Trà sữa matcha",
+  "hinhAnh": "/images/ca-phe-muoi.jpg",
+  "kichThuoc": [
+    { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }, { "maNguyenLieu": 3, "luongSuDung": 30 }] },
+    { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }, { "maNguyenLieu": 3, "luongSuDung": 40 }] }
+  ]
+}
+
+### Món CONG_THUC_CO_DINH (cà phê, trà): đúng 1 giá ở size M kèm 1 công thức — không size, không topping
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -142,10 +173,42 @@ Content-Type: application/json
 {
   "maDanhMuc": 1,
   "tenMon": "Cà phê muối",
-  "hinhAnh": "/images/ca-phe-muoi.jpg",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] } ]
+}
+
+### Món BAN_SAN (bánh nhập sẵn): 1 giá + đúng 1 nguyên liệu kho, định lượng 1 (thiếu / nhiều dòng / định lượng khác 1 → 400)
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 3,
+  "tenMon": "Bánh bông lan",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000, "congThuc": [ { "maNguyenLieu": 9, "luongSuDung": 1 } ] } ]
+}
+
+### Món BAN_SAN không gắn nguyên liệu kho → 400
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 3,
+  "tenMon": "Bánh chưa gắn kho",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000 } ]
+}
+
+### Món cà phê gửi thêm Size L → 400 (danh mục chỉ có một giá)
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 1,
+  "tenMon": "Cà phê thử",
   "kichThuoc": [
-    { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }, { "maNguyenLieu": 3, "luongSuDung": 30 }] },
-    { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }, { "maNguyenLieu": 3, "luongSuDung": 40 }] }
+    { "maKichThuoc": "M", "giaBan": 30000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] },
+    { "maKichThuoc": "L", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
   ]
 }
 
@@ -171,13 +234,22 @@ Content-Type: application/json
   ]
 }
 
-### Cập nhật giá + công thức từng size (size không gửi lên sẽ bị tắt)
+### Cập nhật giá + công thức từng size (size không gửi lên sẽ bị tắt) — món 7 thuộc danh mục THEO_SIZE
 PUT {{host}}/mon/7/kich-thuoc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 [
   { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] },
+  { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
+]
+
+### Món THEO_SIZE thiếu size M (size cố định của quán) → 400
+PUT {{host}}/mon/7/kich-thuoc
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+[
   { "maKichThuoc": "L", "giaBan": 42000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 25 }] }
 ]
 
@@ -222,7 +294,7 @@ Content-Type: application/json
   "giaThem": 7000
 }
 
-###
+### Gắn topping với nguyên liệu kho: đúng 1 dòng (định lượng mỗi lần thêm); 0 hoặc ≥ 2 dòng → 400
 PUT {{host}}/topping/4/cong-thuc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -303,6 +375,15 @@ Content-Type: application/json
   "chiTiet": [
     { "maChiTietMon": 10, "soLuong": 1, "toppings": [1, 2] }
   ]
+}
+
+### 8.2a Topping cho món không thuộc danh mục THEO_SIZE (cà phê, trà, bánh) → 422 TOPPING_KHONG_AP_DUNG
+###      maChiTietMon 2 = Cà phê sữa đá (dữ liệu mẫu)
+POST {{host}}/don-hang
+Content-Type: application/json
+
+{
+  "chiTiet": [ { "maChiTietMon": 2, "soLuong": 1, "toppings": [1] } ]
 }
 
 ### 8.3 Đặt quá số lượng nguyên liệu → 422 HET_NGUYEN_LIEU
@@ -436,6 +517,19 @@ Content-Type: application/json
   ]
 }
 
+### 8.15b Món của dòng cũ vừa tạm hết (PATCH mon/{id}/con-hang false): giữ nguyên dòng đó (cùng size, cùng topping,
+###       số lượng không tăng; ghi chú đổi được) và thêm món khác → 200. Tăng số lượng / đổi topping dòng đó → 422 MON_HET_HANG.
+PUT {{host}}/don-hang/9
+Authorization: Bearer {{tokenNV}}
+Content-Type: application/json
+
+{
+  "chiTiet": [
+    { "maChiTietMon": 3, "soLuong": 2, "ghiChu": "Nhiều đá", "toppings": [3] },
+    { "maChiTietMon": 1, "soLuong": 1 }
+  ]
+}
+
 ### 8.16 Sửa đơn đã thanh toán → 409 CONFLICT
 PUT {{host}}/don-hang/1
 Authorization: Bearer {{tokenNV}}
@@ -475,6 +569,7 @@ Content-Type: application/json
   "tenNguyenLieu": "Muối biển",
   "donViTinh": "gram",
   "soLuongTon": 1000,
+  "hanSuDung": "2027-06-30",
   "mucCanhBaoToiThieu": 100
 }
 
@@ -485,8 +580,13 @@ Content-Type: application/json
 
 {
   "soLuong": 2000,
+  "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
 }
+
+### Lô còn hàng của nguyên liệu (thứ tự trừ kho: không hạn → hạn sớm nhất)
+GET {{host}}/nguyen-lieu/1/lo
+Authorization: Bearer {{tokenQL}}
 
 ### Xuất hủy
 POST {{host}}/nguyen-lieu/3/xuat-huy
@@ -494,6 +594,7 @@ Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
+  "maLo": 3,
   "soLuong": 500,
   "ghiChu": "Sữa hết hạn"
 }

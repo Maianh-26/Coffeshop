@@ -88,8 +88,9 @@ dotnet run
 ```
 Hoặc mở `CoffeeShop.Api/CoffeeShop.Api.csproj` bằng Visual Studio → nhấn **F5**.
 
-Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ liệu mẫu**: 2 tài khoản, 3 kích thước, 3 danh mục,
-6 món (kèm giá từng size + công thức), 3 topping, 9 nguyên liệu, 2 khuyến mãi.
+Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ liệu mẫu**: 2 tài khoản, 2 kích thước (Size M, Size L), 4 danh mục
+(Cà phê, Trà: một giá + một công thức; Trà sữa: theo size, có topping; Bánh ngọt: bán sẵn, chỉ giá),
+6 món, 2 topping, 8 nguyên liệu, 2 khuyến mãi.
 (Tắt bằng `"SeedSampleData": false` trong appsettings.json.)
 
 | Tài khoản | Mật khẩu | Vai trò |
@@ -110,7 +111,7 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 ### Bước 6. Kịch bản demo (bảo vệ đồ án)
 1. `GET /mon?coTheBan=true` – menu, giá từng size, **giá sau khuyến mãi tự tính**
 2. `POST /don-hang` (không token) – khách tự đặt món, có topping
-3. `POST /don-hang` với `soLuong` lớn món Tiramisu → **422 HET_NGUYEN_LIEU** (hệ thống chặn đơn không pha được)
+3. `POST /don-hang` với `soLuong` lớn món Trà sữa → **422 HET_NGUYEN_LIEU** (hệ thống chặn đơn không pha được)
 4. `PUT /don-hang/{id}/trang-thai-phuc-vu` → `PREPARING` – gọi **sp_BatDauPhaVaTruKho** (bắt đầu pha = trừ kho; thiếu → 422)
 5. `POST /don-hang/{id}/thanh-toan` – gọi **sp_ThanhToan** (không trừ kho) → xem `canhBaoKho`; `GET /lich-su-kho` – thấy các dòng `TieuHaoTheoDon` do stored procedure ghi
 6. `GET /nguyen-lieu?sapHet=true` – nguyên liệu cần nhập + **dự báo số ngày còn dùng**
@@ -131,7 +132,7 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 - Mọi lỗi cùng 1 định dạng:
 ```json
 { "error": { "code": "HET_NGUYEN_LIEU", "message": "Không đủ nguyên liệu để pha chế đơn này",
-             "details": [ { "tenNguyenLieu": "Bánh tiramisu", "canDung": 5, "conTon": 3, "donViTinh": "mieng" } ] } }
+             "details": [ { "tenNguyenLieu": "Trà đen", "canDung": 2400, "conTon": 2000, "donViTinh": "gram" } ] } }
 ```
 
 ---
@@ -151,6 +152,7 @@ Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ li�
 | Món | `GET /mon` · `GET /mon/{id}` | 🌐 | TenMon, ChiTietMon |
 | | `POST /mon` · `PATCH /mon/{id}` · `DELETE /mon/{id}` · `PUT /mon/{id}/kich-thuoc` | 👑 | |
 | | `PATCH /mon/{id}/con-hang` | 👤 | |
+| | `POST /mon/anh` (multipart `file`: JPG/PNG/WEBP ≤ 2 MB → `{ hinhAnh: "/images/mon/<guid>.jpg" }`; ảnh xem ở `GET /images/mon/…`, không cần token, lưu trong `wwwroot/images/mon/`) | 👑 | (file) |
 | Công thức | `GET /chi-tiet-mon/{id}/cong-thuc` 👤 · `PUT …` 👑 | | CongThucMon |
 | Topping | `GET /topping` · `GET /topping/{id}` | 🌐 | Topping |
 | | `POST /topping` · `PUT, DELETE /topping/{id}` · `PUT /topping/{id}/cong-thuc` | 👑 | |
@@ -199,7 +201,7 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
     "conHang": true, "ngungBan": false, "coTheBan": true,
     "khuyenMai": { "maKhuyenMai": 2, "code": "KHAITRUONG10", "phanTramGiam": 10, "dangApDung": true },
     "kichThuoc": [
-      { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Vừa", "giaBan": 32000, "giaSauGiam": 28800,
+      { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Size M", "giaBan": 32000, "giaSauGiam": 28800,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true },
       { "maChiTietMon": 7, "maKichThuoc": "L", "tenKichThuoc": "Lớn", "giaBan": 38000, "giaSauGiam": 34200,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true } ] } ],
@@ -217,10 +219,10 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
   "phuongThucThanhToan": "CASH", "trangThaiThanhToan": "PENDING", "thoiGianTao": "2026-11-08T00:03:51",
   "lyDoHuy": null, "daHoanTien": false, "gioHoanTien": null,
   "chiTiet": [
-    { "maChiTietDon": 1, "maChiTietMon": 7, "tenMonLuu": "Bạc xỉu - Lớn", "donGiaBan": 34200, "soLuong": 2,
-      "ghiChu": "Ít đá", "toppings": [ { "maTopping": 3, "tenToppingLuu": "Thêm shot espresso", "donGiaTopping": 10000 } ],
+    { "maChiTietDon": 1, "maChiTietMon": 7, "tenMonLuu": "Trà sữa - Size L", "donGiaBan": 34200, "soLuong": 2,
+      "ghiChu": "Ít đá", "toppings": [ { "maTopping": 3, "tenToppingLuu": "Kem cheese", "donGiaTopping": 10000 } ],
       "thanhTien": 88400 },
-    { "maChiTietDon": 2, "maChiTietMon": 2, "tenMonLuu": "Cà phê sữa đá - Vừa", "donGiaBan": 29000, "soLuong": 1,
+    { "maChiTietDon": 2, "maChiTietMon": 2, "tenMonLuu": "Cà phê sữa đá", "donGiaBan": 29000, "soLuong": 1,
       "ghiChu": null, "toppings": [], "thanhTien": 29000 } ] }
 ```
 
@@ -231,8 +233,8 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
 // Ra 200
 { "donHang": { "maDonHang": 1, "trangThaiThanhToan": "PAID", "tongTien": 117400, "...": "..." },
   "tienThua": 82600,
-  "canhBaoKho": [ { "maNguyenLieu": 9, "tenNguyenLieu": "Bánh tiramisu", "soLuongTon": 3,
-                    "mucCanhBaoToiThieu": 5, "donViTinh": "mieng" } ] }
+  "canhBaoKho": [ { "maNguyenLieu": 5, "tenNguyenLieu": "Trà đen", "soLuongTon": 150,
+                    "mucCanhBaoToiThieu": 200, "donViTinh": "gram" } ] }
 ```
 
 ### Tồn kho — `GET /nguyen-lieu?sapHet=true`
@@ -249,6 +251,7 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
 | Tính năng | Cách hoạt động |
 |---|---|
 | **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng; mỗi ngày tối đa 1 khuyến mãi — tạo / sửa trùng ngày → 409 `KHUYEN_MAI_TRUNG_NGAY`) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
+| **Kiểu món theo danh mục** | `DanhMuc.KieuMon` (03/12/2026): `THEO_SIZE` (trà sữa — Size M bắt buộc + L tùy món, công thức theo size, **chỉ kiểu này được chọn topping**), `CONG_THUC_CO_DINH` (cà phê, trà — 1 giá, 1 công thức), `BAN_SAN` (bánh — chỉ giá, không công thức, không trừ kho). Món một giá lưu 1 dòng `ChiTietMon` size M, `GET /mon` chỉ trả dòng đó, tên món lưu trên đơn không kèm size. Topping cho món khác `THEO_SIZE` → 422 `TOPPING_KHONG_AP_DUNG`. |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
 | **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
 | **Bắt đầu pha tự trừ kho** | `PUT /trang-thai-phuc-vu` → PREPARING gọi `EXEC sp_BatDauPhaVaTruKho` → trừ kho có điều kiện (thiếu → 422, tồn không âm, `CHECK (SoLuongTon >= 0)`) + ghi `LichSuKho (TieuHaoTheoDon)`. Thu tiền (`sp_ThanhToan`) không trừ kho, trả về cảnh báo nguyên liệu dưới mức tối thiểu. |

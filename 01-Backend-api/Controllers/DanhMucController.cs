@@ -16,12 +16,12 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     private async Task<DanhMuc> Tim(int id) => await db.DanhMucs.FindAsync(id) ?? throw ApiException.NotFound("Danh mục");
 
     private async Task<DanhMucDto> Dto(DanhMuc d) =>
-        new(d.MaDanhMuc, d.TenDanhMuc, await db.Mons.CountAsync(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan));
+        new(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, await db.Mons.CountAsync(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan));
 
     [HttpGet("danh-muc"), AllowAnonymous]
     public async Task<List<DanhMucDto>> DanhSach() =>
         await db.DanhMucs.OrderBy(d => d.TenDanhMuc)
-            .Select(d => new DanhMucDto(d.MaDanhMuc, d.TenDanhMuc, d.Mons.Count(m => !m.NgungBan)))
+            .Select(d => new DanhMucDto(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, d.Mons.Count(m => !m.NgungBan)))
             .ToListAsync();
 
     [HttpGet("danh-muc/{id:int}"), AllowAnonymous]
@@ -30,7 +30,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     [HttpPost("danh-muc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(DanhMucRequest req)
     {
-        var d = new DanhMuc { TenDanhMuc = req.TenDanhMuc };
+        var d = new DanhMuc { TenDanhMuc = req.TenDanhMuc, KieuMon = req.KieuMon! };
         db.DanhMucs.Add(d);
         await db.SaveChangesAsync();
         return StatusCode(201, await Dto(d));
@@ -41,8 +41,34 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     {
         var d = await Tim(id);
         d.TenDanhMuc = req.TenDanhMuc;
+        if (d.KieuMon != req.KieuMon) await DoiKieuMon(d, req.KieuMon!);
         await db.SaveChangesAsync();
         return await Dto(d);
+    }
+
+    /// <summary>
+    /// Đổi kiểu món của danh mục: đưa các món của danh mục về đúng kiểu mới (cùng lần lưu).
+    /// Sang kiểu một giá → tắt các size khác M (không xóa vì đơn cũ tham chiếu); sang bán sẵn → xóa công thức không hợp bánh
+    /// (khác đúng 1 dòng định lượng 1) — món đó chưa bán được tới khi gắn nguyên liệu kho ở PATCH /mon (chủ quán 07/12/2026).
+    /// Sang THEO_SIZE → giữ nguyên (món đang có Size M, thêm Size L ở form món nếu cần).
+    /// </summary>
+    private async Task DoiKieuMon(DanhMuc d, string kieuMoi)
+    {
+        d.KieuMon = kieuMoi;
+        if (!KieuMons.MotGia(kieuMoi)) return;
+        // Món một giá bán bằng dòng Size M: món đang bán mà chưa có Size M đang bán thì đổi xong sẽ không bán được → chặn
+        var thieuM = await db.Mons
+            .Where(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan
+                        && !m.ChiTietMons.Any(c => c.MaKichThuoc == KieuMons.KichThuocMacDinh && c.DangApDung))
+            .Select(m => m.TenMon).ToListAsync();
+        if (thieuM.Count > 0)
+            throw ApiException.BadRequest($"Món {string.Join(", ", thieuM)} chưa có giá Size M — thêm giá Size M cho món trước khi đổi kiểu danh mục");
+        var ctms = await db.ChiTietMons.Include(c => c.CongThucs)
+            .Where(c => c.Mon!.MaDanhMuc == d.MaDanhMuc).ToListAsync();
+        foreach (var c in ctms.Where(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh)) c.DangApDung = false;
+        if (kieuMoi == KieuMons.BanSan)
+            foreach (var c in ctms.Where(c => !(c.CongThucs.Count == 1 && c.CongThucs[0].LuongSuDung == 1)))
+                db.CongThucMons.RemoveRange(c.CongThucs);
     }
 
     [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]

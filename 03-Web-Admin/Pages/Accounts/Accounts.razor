@@ -59,7 +59,7 @@
     <CrudActions AddLabel="Thêm tài khoản"
                  ItemName="tài khoản"
                  HasSelection="@(Selected is not null)"
-                 DeleteBlockedReason="@(IsMe(Selected) ? "Không thể xóa tài khoản đang đăng nhập" : null)"
+                 DeleteBlockedReason="@(Selected is { VaiTro: Roles.Admin } ? "đây là tài khoản Quản lý (chủ quán)" : null)"
                  OnAdd="Add"
                  OnEdit="Edit"
                  OnDelete="AskDelete" />
@@ -109,14 +109,20 @@
 
 @if (dialog != "")
 {
+    @* Form tài khoản: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
+           HasChanges="@FormChanged"
+           @ref="formModal"
            Busy="@saving">
 
         @if (dialog == "form")
         {
             <EditForm Model="model"
-                      OnValidSubmit="Save">
+                      Context="formContext"
+                      OnValidSubmit="Save"
+                      OnInvalidSubmit="ClearError">
 
                 <DataAnnotationsValidator />
 
@@ -140,18 +146,6 @@
                         <ValidationMessage For="@(() => model.HoTen)" />
                     </div>
 
-                    <div class="field">
-                        <label class="form-label" for="a-role">Vai trò</label>
-                        @* Không cho tự đổi vai trò của chính mình (backend cũng chặn: 409) — tránh tự mất quyền quản lý *@
-                        <InputSelect class="form-select" id="a-role"
-                                     @bind-Value="model.VaiTro"
-                                     disabled="@editingSelf"
-                                     title="@(editingSelf ? "Không thể đổi vai trò của tài khoản đang đăng nhập" : null)">
-                            <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
-                            <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
-                        </InputSelect>
-                    </div>
-
                     @if (editingLocked)
                     {
                         <div class="field">
@@ -165,13 +159,37 @@
 
                     <div class="field">
                         <label class="form-label" for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
-                        <InputText class="form-control" id="a-password"
-                                   type="password"
-                                   @bind-Value="model.MatKhau"
-                                   placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
-                                   title="@(editingSelf ? "Đổi mật khẩu của chính mình: lưu xong phải đăng nhập lại" : null)"
-                                   autocomplete="new-password" />
+                        <div class="input-group">
+                            <InputText class="form-control" id="a-password"
+                                       type="@(showPassword ? "text" : "password")"
+                                       @bind-Value="model.MatKhau"
+                                       @bind-Value:after="() => RecheckConfirm(formContext)"
+                                       placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
+                                       title="@(editingSelf ? "Đổi mật khẩu của chính mình: lưu xong phải đăng nhập lại" : null)"
+                                       autocomplete="new-password" />
+                            @* Hiện / ẩn cả hai ô mật khẩu để chủ quán đọc lại trước khi lưu (T1) *@
+                            @* Nút bật / tắt: nhãn cố định + aria-pressed (trình đọc màn hình: "Hiện mật khẩu, đã nhấn") *@
+                            <button type="button" class="btn btn-outline-secondary pw-toggle"
+                                    aria-pressed="@(showPassword ? "true" : "false")"
+                                    aria-label="Hiện mật khẩu"
+                                    aria-controls="a-password a-password2"
+                                    title="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
+                                    @onclick="() => showPassword = !showPassword">
+                                <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
+                            </button>
+                        </div>
                         <ValidationMessage For="@(() => model.MatKhau)" />
+                    </div>
+
+                    <div class="field">
+                        <label class="form-label" for="a-password2">@(editing ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *")</label>
+                        @* Cập nhật theo từng phím: lỗi "chưa giống nhau" mất ngay khi gõ khớp *@
+                        <InputTextLive class="form-control" id="a-password2"
+                                   type="@(showPassword ? "text" : "password")"
+                                   @bind-Value="model.NhapLaiMatKhau"
+                                   placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Gõ lại đúng mật khẩu trên")"
+                                   autocomplete="new-password" />
+                        <ValidationMessage For="@(() => model.NhapLaiMatKhau)" />
                     </div>
 
                 </div>
@@ -185,7 +203,7 @@
 
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@saving"
-                            @onclick="Close">
+                            @onclick="CancelDialog">
                         Hủy
                     </button>
 
@@ -211,7 +229,7 @@
 
             <div class="modal-footer">
 
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="Close">
+                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">
                     Hủy
                 </button>
 
@@ -250,10 +268,14 @@
     private string dialog = "";
     private bool editing;
     private bool editingLocked;   // đang sửa tài khoản bị khóa → hiện ô Trạng thái để mở khóa
-    private bool editingSelf;     // đang sửa tài khoản đang đăng nhập → khóa ô Vai trò
+    private bool showPassword;    // nút con mắt: hiện chữ ở hai ô mật khẩu
+    private bool editingSelf;     // đang sửa tài khoản đang đăng nhập (đổi mật khẩu xong phải đăng nhập lại)
     private bool loading;
     private bool saving;
     private string? error;
+
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06)
+    private void ClearError() => error = null;
     private string? loadError;
     private string? message;
 
@@ -262,7 +284,7 @@
     // Chỉ tính dòng đang thấy: tài khoản bị lọc / ở trang khác không còn được "chọn" ngầm cho nút Sửa / Xóa
     private NguoiDung? Selected => FilteredAccounts.Find(a => a.MaNguoiDung == selected);
 
-    /// <summary>Mã tài khoản đang đăng nhập (không cho tự xóa; backend cũng chặn tự hạ quyền — 409).</summary>
+    /// <summary>Mã tài khoản đang đăng nhập: sửa chính mình mà đổi mật khẩu thì đăng xuất ngay.</summary>
     private int? myId;
 
     private bool IsMe(NguoiDung? account) => account is not null && account.MaNguoiDung == myId;
@@ -379,8 +401,10 @@
         editingSelf = false;
         error = null;
         message = null;
-        model = new NguoiDungForm { VaiTro = Roles.Staff, IsNew = true };
+        model = new NguoiDungForm { IsNew = true };
+        showPassword = false;
         dialog = "form";
+        TakeSnapshot();
     }
 
     private void Edit()
@@ -395,22 +419,47 @@
             MaNguoiDung = source.MaNguoiDung,
             TenDangNhap = source.TenDangNhap,
             HoTen = source.HoTen,
-            VaiTro = source.VaiTro,
             TrangThai = source.TrangThai
         };
         editingLocked = !source.TrangThai;
-        editingSelf = IsMe(source);
+        // Người mở trang này luôn là Quản lý duy nhất → dòng Quản lý là chính mình (kể cả khi chưa tải được GetMe)
+        editingSelf = IsMe(source) || source.VaiTro == Roles.Admin;
+        showPassword = false;
         dialog = "form";
+        TakeSnapshot();
     }
 
     private void AskDelete()
     {
-        if (Selected is null || IsMe(Selected)) return;
+        if (Selected is null or { VaiTro: Roles.Admin }) return;
 
         error = null;
         message = null;
         dialog = "delete";
     }
+
+    /// <summary>
+    /// Ô Mật khẩu đổi → kiểm lại ô Nhập lại (lỗi "chưa giống nhau" tự mất / hiện ngay, không chờ bấm Lưu).
+    /// Ô Nhập lại còn trống thì chưa kiểm — tránh báo lỗi khi người dùng chưa kịp gõ ô thứ hai.
+    /// </summary>
+    private void RecheckConfirm(EditContext context)
+    {
+        if (!string.IsNullOrEmpty(model.NhapLaiMatKhau))
+            context.NotifyFieldChanged(context.Field(nameof(NguoiDungForm.NhapLaiMatKhau)));
+    }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
+
+    private object? FormState => dialog == "form" ? model : null;
 
     private void Close()
     {
@@ -442,7 +491,7 @@
                 saved = await AccountApi.UpdateAsync(model.MaNguoiDung, new NguoiDungCapNhatRequest
                 {
                     HoTen = model.HoTen.Trim(),
-                    VaiTro = editingSelf ? null : model.VaiTro,   // không tự đổi vai trò (null = giữ nguyên)
+                    VaiTro = null,   // không đổi vai trò: chỉ một Quản lý (chủ quán), còn lại là Nhân viên
                     MatKhauMoi = string.IsNullOrEmpty(model.MatKhau) ? null : model.MatKhau,
                     // Chỉ gửi khi mở khóa tài khoản đang bị khóa (web không khóa tài khoản: dùng Xóa)
                     TrangThai = editingLocked && model.TrangThai ? true : null
@@ -467,7 +516,8 @@
                     HoTen = model.HoTen.Trim(),
                     // Web không nhập email (không có quên mật khẩu); backend cho phép không có email
                     Email = null,
-                    VaiTro = model.VaiTro
+                    // Chỉ một tài khoản Quản lý (chủ quán chốt 06/12/2026): tài khoản mới luôn là Nhân viên
+                    VaiTro = Roles.Staff
                 }, pageCts.Token);
 
                 message = $"Đã thêm tài khoản {saved.HoTen}.";
@@ -499,7 +549,7 @@
 
     private async Task Delete()
     {
-        if (saving || Selected is not { } target || IsMe(target)) return;
+        if (saving || Selected is not { } target || target.VaiTro == Roles.Admin) return;
 
         saving = true;
         error = null;

@@ -192,12 +192,12 @@
                 </TooltipTemplate>
             </RadzenColumnSeries>
             <RadzenColumnOptions MaxWidth="28" />
-            <RadzenCategoryAxis Formatter="@CategoryLabel" LabelAutoRotation="-45">
-                <RadzenAxisTitle Text="Thời gian" FontFamily="sans-serif" />
+            <RadzenCategoryAxis Formatter="@CategoryLabel">
+                <RadzenAxisTitle Text="Thời gian" />
             </RadzenCategoryAxis>
             <RadzenValueAxis Min="0" Max="@((double)axis.Top)" Step="@((double)axis.Step)" Formatter="@AxisLabel">
                 <RadzenGridLines Visible="true" />
-                <RadzenAxisTitle Text="Doanh thu (đ)" FontFamily="sans-serif" />
+                <RadzenAxisTitle Text="Doanh thu (đ)" />
             </RadzenValueAxis>
             <RadzenLegend Visible="false" />
         </RadzenChart>

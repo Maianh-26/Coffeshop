@@ -85,6 +85,8 @@
     --rz-primary-lighter: var(--coffee-50);
     --rz-on-primary-lighter: var(--coffee-800);
     --rz-outline-color: var(--ink-soft);
+    --rz-outline-focus: none;            /* chủ quán 04/12/2026: không viền quanh nút / ô phân trang khi focus */
+    --rz-button-focus-outline: none;
 
     /* Nhãn trạng thái (RadzenBadge Shade.Lighter): màu chữ / nền theo quy ước màu của chủ quán */
     --rz-badge-text-transform: none;
@@ -204,16 +206,24 @@ a {
         cursor: not-allowed;
     }
 
-/* Bootstrap 5.1 vẽ quầng màu quanh nút khi focus → thay bằng viền mặc định của trình duyệt, chỉ khi dùng phím Tab */
+/* Chủ quán 04/12/2026: không vẽ quầng / viền quanh nút khi bấm hay khi dùng phím Tab — bỏ hết quầng focus của
+   Bootstrap 5.1: nút, nút ×, nhãn của nhóm nút chọn (.btn-check: Tiền mặt / Chuyển khoản…), tab, phân trang.
+   Nút của Radzen (phân trang bảng) bỏ bằng biến --rz-*-focus-outline ở khối GIAO DIỆN RADZEN. */
 .btn:focus,
-.btn-close:focus {
-    box-shadow: none;
-}
-
 .btn:focus-visible,
-.btn-close:focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 2px;
+.btn:active:focus,
+.btn.active:focus,
+.btn-close:focus,
+.btn-close:focus-visible,
+.btn-check:focus + .btn,
+.btn-check:focus-visible + .btn,
+.btn-check:checked + .btn:focus,
+.btn-check:active + .btn:focus,
+.nav-link:focus,
+.nav-link:focus-visible,
+.page-link:focus {
+    outline: none;
+    box-shadow: none;
 }
 
 .btn-primary,
@@ -444,9 +454,24 @@ textarea.form-control {
     color: var(--danger) !important;
 }
 
+/* Ô lỗi chỉ đổi viền đỏ — không quầng / biểu tượng "!" của Bootstrap, kể cả khi đang có con trỏ (vd. ô chọn ảnh) */
 .form-control.is-invalid,
-.form-select.is-invalid {
+.form-select.is-invalid,
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
     border-color: var(--danger);
+    box-shadow: none;
+}
+
+    /* Chỉ ô nhập bỏ biểu tượng "!" — ô sổ xuống giữ mũi tên (cũng là ảnh nền) */
+    .form-control.is-invalid {
+        background-image: none;
+        padding-right: .75rem;
+    }
+
+/* Dòng trạng thái luôn có mặt cho trình đọc màn hình — rỗng thì không chiếm chỗ */
+.form-text:empty {
+    margin-top: 0;
 }
 
 .validation-message {
@@ -569,6 +594,25 @@ textarea.form-control {
     .modal-footer .btn {
         min-width: 110px;
     }
+
+/* Nút Lưu / Hủy luôn ở đáy hộp thoại (GD-02, GD-22): chân hộp nằm cuối vùng cuộn .modal-body nên dính đáy bằng sticky —
+   form dài không phải cuộn mới thấy nút, và dòng lỗi hiện thêm phía trên không đẩy nút đi giữa lúc bấm.
+   Lề âm và bottom âm bù đệm 1rem của .modal-body (sticky tính từ mép trong phần đệm) để chân hộp sát đáy khung,
+   nền trắng phủ kín tới mép, nội dung cuộn chui dưới không lộ ra. */
+.modal-body .modal-footer {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 5;   /* trên tiêu đề nhóm sticky của form Khuyến mãi (3) và ô nhập đang focus trong input-group (3) */
+    margin: 20px -1rem -1rem;
+    padding: 12px 1rem 1rem;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+
+/* Ô đang focus (Tab tới) tự cuộn lên trên chân hộp, không bị chân hộp che (WCAG 2.4.11) */
+.modal-body {
+    scroll-padding-bottom: 96px;
+}
 
 /* Các trang chưa triển khai nghiệp vụ */
 
@@ -1231,12 +1275,13 @@ fieldset.field {
     min-width: 0;
 }
 
-    fieldset.field legend {
+    /* Tiêu đề nhóm ô: cùng màu nhãn, cách ô con 6px (.field > legend.form-label thắng .field .form-label) */
+    fieldset.field > legend.form-label {
         margin-bottom: 6px;
         padding: 0;
         font-size: var(--fs-sm);
         font-weight: 600;
-        color: var(--ink-soft);
+        color: var(--ink);
     }
 
 /* Thanh thao tác chia hai đầu (trang Đơn hàng) */
@@ -1265,6 +1310,12 @@ fieldset.field {
 
 /* Hộp thoại tạo đơn tại quầy */
 /* Form món: mỗi size một phần (giá + công thức), các size cách nhau bằng đường kẻ mảnh */
+/* Size M bắt buộc: ô tick khóa nhưng không làm mờ như ô "không dùng được" của Bootstrap */
+.size-required .form-check-input:disabled,
+.size-required .form-check-input:disabled ~ .form-check-label {
+    opacity: 1;
+}
+
 .size-block + .size-block {
     padding-top: 8px;
     border-top: 1px solid var(--line);
@@ -1339,6 +1390,81 @@ fieldset.field {
 .orders-toolbar .action-reason {
     margin: 8px 0 0;
     font-size: var(--fs-sm);
+}
+
+/* Lý do khóa nút Xóa (CrudActions): máy tính = cùng hàng với các nút (bảng không bị đẩy xuống khi chọn dòng);
+   điện thoại (lưới 2 cột) = hàng riêng dưới các nút */
+.crud-actions .crud-reason {
+    align-self: center;
+    grid-column: 1 / -1;
+}
+
+/* Ô số lượng sửa tại dòng trong bảng món của form tạo / sửa đơn: vừa 2 chữ số + nút tăng giảm */
+.line-qty {
+    width: 4.5rem;
+}
+
+/* Bảng món trong form tạo / sửa đơn: cột rộng cố định, chữ cách đều — Đơn giá và SL không dính nhau, số tiền thẳng cột */
+.draft-table {
+    table-layout: fixed;
+}
+
+    .draft-table > :not(caption) > * > * {
+        padding: 10px 12px;
+    }
+
+    .draft-table .draft-topping-col { width: 24%; }
+    .draft-table .draft-price-col { width: 16%; }
+    .draft-table .draft-qty-col { width: 6.5rem; }
+    .draft-table .draft-total-col { width: 17%; }
+    .draft-table .draft-remove-col { width: 3.5rem; padding-left: 0; }
+
+    .draft-table td:first-child,
+    .draft-table .draft-topping-col {
+        overflow-wrap: anywhere;
+    }
+
+    .draft-table .line-qty {
+        margin-inline: auto;
+    }
+
+/* Topping của dòng món: cột riêng khi hộp rộng 800px (màn ≥ 992px); hộp hẹp hơn (máy tính bảng, điện thoại — Bootstrap
+   thu modal-lg còn 500px) thì thành dòng phụ dưới tên món và bỏ cột Đơn giá (còn Thành tiền) — bảng không tràn ngang */
+.draft-topping-inline {
+    display: none;
+}
+
+@media (max-width: 991.98px) {
+    .draft-topping-col,
+    .draft-price-col {
+        display: none;
+    }
+
+    .draft-topping-inline {
+        display: block;
+    }
+
+    .line-qty {
+        width: 3.5rem;
+    }
+
+    .draft-table > :not(caption) > * > * {
+        padding: 8px 4px;
+    }
+
+    .draft-table .draft-qty-col { width: 4.25rem; }   /* ô SL 3,5rem + đệm 2 × 4px */
+    .draft-table .draft-total-col { width: 5.75rem; }
+    .draft-table .draft-remove-col { width: 2.75rem; }
+}
+
+/* Hỏi "Bỏ dữ liệu đang nhập?" của Components/Modal: ngay dưới tiêu đề hộp, không cuộn theo nội dung form */
+.modal-discard {
+    margin: 12px 16px 0;
+}
+
+/* Nút con mắt hiện mật khẩu (form tài khoản): đủ 44px để bấm trên màn cảm ứng */
+.pw-toggle {
+    min-width: 44px;
 }
 
 /* Kết quả thao tác: dưới nhóm nút (cách 12px, không thêm khoảng trống cuối khung) */
@@ -1538,6 +1664,25 @@ fieldset.field {
     translate: -50% 0;
     z-index: 1040;   /* dưới hộp thoại (Bootstrap: nền tối 1050, hộp 1055) */
     pointer-events: none;
+}
+
+/* Hộp xem hóa đơn (nút "In hóa đơn" — chỉ xem, không in ra máy in): tờ hóa đơn đúng khổ giấy, nằm giữa hộp */
+.receipt-preview {
+    display: flex;
+    justify-content: center;
+}
+
+.receipt-frame {
+    display: block;
+    box-sizing: content-box;   /* viền nằm ngoài khổ giấy, không ăn vào nội dung hóa đơn */
+    max-width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+}
+
+/* Thông báo đơn mới ở các trang khác trang Đơn hàng (Components/NewOrderNotice): có nút Xem / × nên bấm được */
+.order-toast-action {
+    pointer-events: auto;
 }
 
 @media (max-width: 480px) {

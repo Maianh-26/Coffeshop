@@ -174,8 +174,8 @@
                     <button type="button"
                             class="btn btn-outline-secondary w-100"
                             disabled="@detail.DaHuy"
-                            title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "In hóa đơn cho khách")"
-                            @onclick="PrintReceipt">
+                            title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "Xem hóa đơn cho khách")"
+                            @onclick="() => receiptOrderId = detail.MaDonHang">
                         <i class="bi bi-printer" aria-hidden="true"></i>
                         In hóa đơn
                     </button>
@@ -204,7 +204,7 @@
 
 @if (selectedOrder is { } receipt)
 {
-    <OrderReceipt @ref="orderReceipt" Order="receipt" />
+    <OrderReceipt Order="receipt" Open="receipt.MaDonHang == receiptOrderId && !receipt.DaHuy" OnClose="() => receiptOrderId = null" />
 }
 
 @* Thông báo nổi khi có đơn mới từ Tablet: chỉ để nhìn thấy ngay cả khi đang cuộn xuống dưới, tự ẩn sau vài giây.

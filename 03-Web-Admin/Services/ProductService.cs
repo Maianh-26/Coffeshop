@@ -1,4 +1,5 @@
 using CoffeeShop.Admin.Models;
+using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Services;
 
@@ -28,6 +29,22 @@ public class ProductService
     /// <summary>Sửa món — thông tin, trạng thái, giá + công thức từng size — trong một lần lưu.</summary>
     public Task<Mon> UpdateAsync(int id, MonCapNhatRequest request, CancellationToken ct = default) =>
         _api.PatchAsync<Mon>($"api/v1/mon/{id}", request, ct);
+
+    /// <summary>
+    /// Tải ảnh món từ máy lên (POST api/v1/mon/anh, multipart trường "file").
+    /// Trả đường dẫn ảnh của backend (vd "/images/mon/….jpg") để gửi vào HinhAnh khi lưu món.
+    /// </summary>
+    public async Task<string> UploadImageAsync(Stream content, string fileName, string contentType, CancellationToken ct = default)
+    {
+        var file = new StreamContent(content);
+        file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+        var form = new MultipartFormDataContent { { file, "file", fileName } };
+
+        return (await _api.PostAsync<AnhMonResponse>("api/v1/mon/anh", form, ct)).HinhAnh;
+    }
+
+    /// <summary>Đường dẫn hiển thị của ảnh món (đường dẫn tương đối của backend → ghép gốc máy chủ API).</summary>
+    public string? ImageUrl(string? hinhAnh) => AnhMon.Url(hinhAnh, _api.BaseAddress);
 
     /// <summary>Xóa mềm: món chuyển sang "Ngừng bán".</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>

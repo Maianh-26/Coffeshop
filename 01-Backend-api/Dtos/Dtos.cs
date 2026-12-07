@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using CoffeeShop.Api.Data;
 
 // DTO = hình dạng JSON vào/ra. Khớp 1-1 với components/schemas trong openapi/openapi.yaml.
 // Tên trường = tên cột trong QuanCaPheDB ở dạng camelCase (MaTenMon → maTenMon).
@@ -84,11 +85,13 @@ public class NguoiDungCapNhatRequest
 }
 
 // ================================================================== DANH MỤC, KÍCH THƯỚC
-public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, int SoMon);
+public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon);
 
 public class DanhMucRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenDanhMuc { get; set; } = "";
+    /// <summary>THEO_SIZE · CONG_THUC_CO_DINH · BAN_SAN (KieuMons)</summary>
+    [Required, AllowedValues(KieuMons.TheoSize, KieuMons.CongThucCoDinh, KieuMons.BanSan)] public string? KieuMon { get; set; }
 }
 
 public record KichThuocDto(string MaKichThuoc, string TenKichThuoc);
@@ -125,11 +128,17 @@ public record GiaTheoSizeDto(
     bool DangApDung, bool DuNguyenLieu, bool CoCongThuc);
 
 public record MonDto(
-    int MaTenMon, int MaDanhMuc, string TenDanhMuc, string TenMon, string? HinhAnh,
+    int MaTenMon, int MaDanhMuc, string TenDanhMuc,
+    /// Kiểu món của danh mục (KieuMons): món một giá chỉ có 1 size (M), chỉ THEO_SIZE được chọn topping
+    string KieuMon,
+    string TenMon, string? HinhAnh,
     bool ConHang, bool NgungBan,
     /// Tính tự động: đang bán + còn hàng + có ít nhất 1 size đủ nguyên liệu
     bool CoTheBan,
     KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc);
+
+/// Kết quả POST /mon/anh: đường dẫn ảnh vừa lưu (vd "/images/mon/3f2a….jpg") — gửi vào hinhAnh khi thêm / sửa món
+public record AnhMonDto(string HinhAnh);
 
 public class MonQuery : PageQuery
 {
@@ -143,21 +152,29 @@ public class MonQuery : PageQuery
     [AllowedValues("ten", "gia_tang", "gia_giam", "ban_chay")] public string SapXep { get; set; } = "ten";
 }
 
-/// <summary>Giá + công thức của một size. Món bắt buộc có công thức (≥ 1 dòng) cho mỗi size gửi lên.</summary>
+/// <summary>Giá + công thức của một size. Theo kiểu món của danh mục: THEO_SIZE / CONG_THUC_CO_DINH bắt buộc công thức (≥ 1 dòng),
+/// BAN_SAN đúng 1 dòng (nguyên liệu kho của bánh, định lượng 1) — kiểm ở MonController.KiemTraKichThuoc.</summary>
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
     [Required, Range(0, 1_000_000_000)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
     /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
-    [Required, MinLength(1), MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+}
+
+/// <summary>Luật đường dẫn ảnh món: URL http(s) hoặc đường dẫn tương đối trên server (/images/…); rỗng = không có ảnh.</summary>
+public static class AnhMonRules
+{
+    public const string MauDuongDan = @"^(https?://\S+|/images/\S+)?$";
+    public const string LoiDuongDan = "Link ảnh phải bắt đầu bằng http://, https:// hoặc /images/.";
 }
 
 public class MonTaoRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [Required, StringLength(150, MinimumLength = 1)] public string TenMon { get; set; } = "";
-    [StringLength(255)] public string? HinhAnh { get; set; }
+    [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
     [Required, MinLength(1), MaxLength(10)] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
 }
 
@@ -166,7 +183,7 @@ public class MonCapNhatRequest
 {
     [Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [StringLength(150, MinimumLength = 1)] public string? TenMon { get; set; }
-    [StringLength(255)] public string? HinhAnh { get; set; }
+    [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
     public bool? NgungBan { get; set; }
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
     public bool? ConHang { get; set; }
@@ -206,13 +223,26 @@ public record NguyenLieuDto(
     /// Trung bình tiêu hao/ngày trong 7 ngày gần nhất (từ LichSuKho)
     decimal TieuHaoTrungBinhNgay,
     /// Dự báo số ngày còn dùng được (null nếu chưa có dữ liệu tiêu hao)
-    decimal? SoNgayConLai);
+    decimal? SoNgayConLai,
+    /// Hạn sớm nhất trong các lô còn hàng chưa hết hạn (null: không có lô nào có hạn)
+    DateTime? HanSuDungGanNhat,
+    /// Tổng còn lại của các lô đã hết hạn (vẫn nằm trong SoLuongTon, không dùng để pha — cần xuất hủy)
+    decimal SoLuongHetHan,
+    /// HET_HAN (có lô hết hạn còn hàng) | SAP_HET_HAN (có lô còn ≤ 3 ngày) | null
+    string? TinhTrangHan);
+
+/// Lô hàng còn hàng của một nguyên liệu (GET nguyen-lieu/{id}/lo), theo thứ tự trừ kho
+public record LoNguyenLieuDto(
+    int MaLo, int MaNguyenLieu, DateTime NgayNhap, DateTime? HanSuDung, decimal SoLuongNhap, decimal SoLuongCon,
+    string? GhiChu, string? TinhTrangHan);
 
 public class NguyenLieuRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenNguyenLieu { get; set; } = "";
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
     [Range(0, 9_999_999_999)] public decimal SoLuongTon { get; set; }
+    /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0 (thành lô đầu tiên)
+    public DateTime? HanSuDung { get; set; }
     [Range(0, 9_999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
@@ -225,16 +255,27 @@ public class NguyenLieuCapNhatRequest
     public bool? DangSuDung { get; set; }
 }
 
-public class GiaoDichKhoRequest
+/// Nhập kho = một lô mới, bắt buộc hạn sử dụng (không trước hôm nay)
+public class NhapKhoRequest
 {
     [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
+}
+
+/// Xuất hủy từ một lô, bắt buộc ghi lý do
+public class XuatHuyRequest
+{
+    [Required, Range(1, int.MaxValue)] public int? MaLo { get; set; }
+    [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required, StringLength(255, MinimumLength = 1)] public string? GhiChu { get; set; }
 }
 
 public record LichSuKhoDto(
     int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, int? MaDonHang, int? MaNguoiDung,
     string? TenNguoiDung, // Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi
-    string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu);
+    string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu,
+    int? MaLo, DateTime? HanSuDungLo); // Lô bị cộng / trừ và hạn của lô (null: dòng trước khi quản lý theo lô)
 
 public class LichSuKhoQuery : PageQuery
 {

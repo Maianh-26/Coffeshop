@@ -15,7 +15,7 @@
         </p>
     }
 
-    <EditForm Model="model" OnValidSubmit="HandleLogin" novalidate>
+    <EditForm Model="model" OnValidSubmit="HandleLogin" OnInvalidSubmit="ClearError" novalidate>
 
         <DataAnnotationsValidator />
 

@@ -48,7 +48,7 @@ Chuỗi và tông màu nằm một chỗ: `TrangThaiDon.Label`, `TrangThaiPhucVu
 - Phục vụ khi chưa thu tiền → hộp hỏi lại "Thu tiền trước" / "Vẫn xác nhận đã phục vụ".
 - **Thu tiền**: nút xanh lá đặc chữ trắng (từ 01/12/2026; trước là cam chữ tối), **không có ô tiền khách đưa** (chủ quán chọn đơn giản), có link đổi tiền mặt ↔ chuyển khoản.
 - **Sửa đơn** (nút trên thanh công cụ): chỉ đơn chưa thu và chưa phục vụ. Dùng lại hộp thoại tạo đơn, gửi `PUT api/v1/don-hang/{id}`.
-- **In hóa đơn**: chỉ in hóa đơn khổ 80mm qua iframe ẩn (`appHelpers.printReceipt` trong `wwwroot/js/app.js`, mẫu `#receipt-source`), không in cả trang.
+- **In hóa đơn**: ~~in hóa đơn khổ 80mm qua iframe ẩn~~ — từ 04/12/2026 (chủ quán) chỉ mở hộp xem hóa đơn (thiết kế + nội dung, mẫu `#receipt-source` dựng bằng `appHelpers.buildReceiptFrame`), không mở hộp thoại máy in.
 - Bàn phím: đóng chi tiết thì focus về dòng vừa xem; đóng hộp Hủy đơn thì focus về nút Hủy đơn; bấm Xem thì focus vào tiêu đề chi tiết.
 
 ## 4. Backend: chưa hỗ trợ, đã gửi đề xuất

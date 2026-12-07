@@ -5,13 +5,15 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 
 namespace CoffeeShop.Admin.Pages.Products;
 
 /// <summary>
 /// Quản lý thực đơn: món (giá gốc theo size), danh mục, topping và công thức (định mức nguyên liệu).
-/// Danh sách size (M/L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
+/// Danh sách size (Size M / Size L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
 /// Khuyến mãi gắn cho món được quản lý ở trang Khuyến mãi — trang này chỉ hiện và lưu giá gốc.
 /// API: api/v1/mon, danh-muc, topping, kich-thuoc (chỉ đọc), chi-tiet-mon/{id}/cong-thuc, topping/{id}/cong-thuc.
 /// </summary>
@@ -21,6 +23,7 @@ public partial class Products : IDisposable
     [Inject] private CategoryService CategoryApi { get; set; } = default!;
     [Inject] private ToppingService ToppingApi { get; set; } = default!;
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
+    [Inject] private ILogger<Products> Logger { get; set; } = default!;
 
     private readonly CancellationTokenSource pageCts = new();
 
@@ -38,6 +41,18 @@ public partial class Products : IDisposable
 
     private bool loading;
     private bool refreshing;     // đang tải lại do bấm nút Làm mới (biểu tượng xoay)
+    private bool uploading;      // đang tải ảnh món lên máy chủ (khóa nút lưu)
+    private string? imageError;  // lỗi chọn / tải ảnh, hiện ngay dưới ô chọn file
+    private string? imageStatus; // "Đã tải ảnh … lên" (chưa lưu vào món đến khi bấm lưu)
+    private bool imageBroken;    // ảnh xem trước không mở được (file vừa tải hoặc link cũ của món)
+    private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
+    private bool focusImageInput;
+
+    // Bánh: ô "Nguyên liệu kho" — đánh dấu đỏ + đưa con trỏ vào khi lưu mà chưa chọn
+    private ElementReference stockSelectRef;
+    private bool stockMissing;
+    private bool focusStockSelect;
+    private InputFile? imageFileInput;
     private bool saving;
     private bool editing;
     private string? loadError;
@@ -102,7 +117,7 @@ public partial class Products : IDisposable
         [Range(1, int.MaxValue, ErrorMessage = "Chọn danh mục.")]
         public int MaDanhMuc { get; set; }
 
-        [StringLength(255, ErrorMessage = "Đường dẫn ảnh tối đa 255 ký tự.")]
+        /// <summary>Đường dẫn ảnh: chỉ đặt bằng ô chọn file (máy chủ trả "/images/mon/…") hoặc giữ ảnh cũ của món.</summary>
         public string? HinhAnh { get; set; }
 
         /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Món mới luôn Đang bán.</summary>
@@ -118,6 +133,9 @@ public partial class Products : IDisposable
         public bool Ban { get; set; }
         public decimal? GiaBan { get; set; }
 
+        /// <summary>Size M: luôn bán, không bỏ tick được.</summary>
+        public bool BatBuoc => MaKichThuoc == KichThuoc.MacDinh;
+
         /// <summary>Công thức của size (bắt buộc ≥ 1 dòng khi size được bán).</summary>
         public List<RecipeRow> Recipe { get; set; } = [];
     }
@@ -129,6 +147,10 @@ public partial class Products : IDisposable
         [Required(ErrorMessage = "Nhập tên danh mục.")]
         [StringLength(100, ErrorMessage = "Tên tối đa 100 ký tự.")]
         public string Ten { get; set; } = "";
+
+        /// <summary>Kiểu món của danh mục (KieuMons) — danh mục mới phải tự chọn.</summary>
+        [Required(ErrorMessage = "Chọn kiểu món.")]
+        public string KieuMon { get; set; } = "";
     }
 
     public class ToppingForm
@@ -257,6 +279,55 @@ public partial class Products : IDisposable
     /// <summary>Giá theo size đang bán, ví dụ "M 29.000 đ · L 35.000 đ".</summary>
     private static IEnumerable<GiaTheoSize> ActiveSizes(Mon m) => m.KichThuoc.Where(s => s.DangApDung);
 
+    /// <summary>Kiểu món của danh mục đang chọn trong form món (null = chưa chọn danh mục).</summary>
+    private string? ProductKind => categories.FirstOrDefault(c => c.MaDanhMuc == productModel.MaDanhMuc)?.KieuMon;
+
+    /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
+    private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
+
+    /// <summary>Dòng nguyên liệu kho của bánh (dòng công thức đầu của size M) — chưa có thì mở sẵn một dòng.</summary>
+    private static RecipeRow StockRow(SizePrice single)
+    {
+        if (single.Recipe.Count == 0) single.Recipe.Add(new());
+        return single.Recipe[0];
+    }
+
+    /// <summary>
+    /// Đổi danh mục trong form món: sang kiểu bán sẵn (bánh) từ kiểu pha chế thì bỏ công thức đang có — không để bánh tự gắn
+    /// nhầm nguyên liệu đầu tiên của công thức cũ (vd. hạt cà phê); người dùng phải tự chọn nguyên liệu kho.
+    /// </summary>
+    private void ProductCategoryChanged()
+    {
+        if (!KieuMons.GanMotNguyenLieu(ProductKind) || SinglePrice is not { } single) return;
+        bool wasBanh = editing && products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon) is { } old
+                       && KieuMons.GanMotNguyenLieu(old.KieuMon);
+        if (!wasBanh) single.Recipe = [new()];
+    }
+
+    /// <summary>
+    /// Báo trước khi đổi kiểu món của danh mục đang có món: máy chủ tắt Size L (sang kiểu một giá)
+    /// hoặc xóa công thức (sang bán sẵn) của các món đó.
+    /// </summary>
+    private string? CategoryKindWarning
+    {
+        get
+        {
+            if (!editing || categories.FirstOrDefault(c => c.MaDanhMuc == nameModel.Id) is not { } c) return null;
+            if (c.KieuMon == nameModel.KieuMon || nameModel.KieuMon == "") return null;
+            int n = products.Count(p => p.MaDanhMuc == c.MaDanhMuc);
+            if (n == 0) return null;
+            return nameModel.KieuMon switch
+            {
+                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
+                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức (trừ món chỉ có 1 nguyên liệu định lượng 1) — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
+                KieuMons.CongThucCoDinh when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món.",
+                KieuMons.CongThucCoDinh => $"{n} món của danh mục sẽ chỉ còn một giá (giá Size M), Size L bị tắt. Đơn cũ giữ nguyên.",
+                _ when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món; thêm Size L nếu món có.",
+                _ => $"{n} món của danh mục giữ giá hiện có (Size M); thêm Size L ở nút Sửa của từng món nếu cần."
+            };
+        }
+    }
+
     protected override Task OnInitializedAsync() => Load();
 
     private async Task Load()
@@ -355,9 +426,36 @@ public partial class Products : IDisposable
 
     private void Prepare()
     {
+        formSnapshot = null;   // chụp lại khi form mới mở / tải xong
         error = null;
         message = null;
+        uploading = false;
+        imageError = null;
+        imageStatus = null;
+        imageBroken = false;
+        focusImageInput = false;
     }
+
+    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
+    private Modal? formModal;
+    private string? formSnapshot;
+
+    /// <summary>Nội dung đang sửa của hộp đang mở; hộp chỉ xem / xác nhận → null (đóng không hỏi).</summary>
+    private object? FormState => dialog switch
+    {
+        "product" => productModel,
+        "category" => nameModel,
+        "topping" => toppingModel,
+        "recipe" when ToppingTab => recipe,
+        _ => null,
+    };
+
+    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
+    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
 
     private void Close()
     {
@@ -381,18 +479,28 @@ public partial class Products : IDisposable
             case "categories":
                 nameModel = new NameForm();
                 dialog = "category";
+                TakeSnapshot();
                 break;
             case "toppings":
                 toppingModel = new ToppingForm();
                 dialog = "topping";
+                TakeSnapshot();
                 break;
             default:
                 productModel = new ProductForm
                 {
                     // Không chọn sẵn danh mục: người dùng phải tự chọn (tránh lưu nhầm danh mục đầu danh sách)
                     MaDanhMuc = 0,
-                    Prices = sizes.Select(s => new SizePrice { MaKichThuoc = s.MaKichThuoc, TenKichThuoc = s.TenKichThuoc }).ToList()
+                    // Size M tick sẵn (bắt buộc), mở sẵn một dòng công thức để nhập
+                    Prices = sizes.Select(s => new SizePrice
+                    {
+                        MaKichThuoc = s.MaKichThuoc,
+                        TenKichThuoc = s.TenKichThuoc,
+                        Ban = s.MaKichThuoc == KichThuoc.MacDinh,
+                        Recipe = s.MaKichThuoc == KichThuoc.MacDinh ? [new()] : []
+                    }).ToList()
                 };
+                stockMissing = false;
                 dialog = "product";
                 await LoadProductForm(null);
                 break;
@@ -420,18 +528,21 @@ public partial class Products : IDisposable
                     {
                         MaKichThuoc = s.MaKichThuoc,
                         TenKichThuoc = s.TenKichThuoc,
-                        Ban = price?.DangApDung ?? false,
+                        // Size M luôn bán: món cũ chưa có M thì tick sẵn để nhập giá
+                        Ban = (price?.DangApDung ?? false) || s.MaKichThuoc == KichThuoc.MacDinh,
                         GiaBan = price?.GiaBan
                     };
                 }).ToList()
             };
+            stockMissing = false;
             dialog = "product";
             await LoadProductForm(p);
         }
         else if (SelectedCategory is { } c)
         {
-            nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc };
+            nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon };
             dialog = "category";
+            TakeSnapshot();
         }
         else if (SelectedTopping is { } t)
         {
@@ -440,6 +551,7 @@ public partial class Products : IDisposable
                 MaTopping = t.MaTopping, TenTopping = t.TenTopping, GiaThem = t.GiaThem, TrangThai = StatusOf(t.ConHang, t.NgungBan)
             };
             dialog = "topping";
+            TakeSnapshot();
         }
     }
 
@@ -488,7 +600,12 @@ public partial class Products : IDisposable
         }
         finally
         {
-            if (ReferenceEquals(form, productModel)) formLoading = false;
+            if (ReferenceEquals(form, productModel))
+            {
+                formLoading = false;
+                // giá + công thức đã nạp đủ: từ đây mới tính là "đã sửa" (hộp món đã đóng / đổi sang form khác thì thôi)
+                if (dialog == "product") TakeSnapshot();
+            }
         }
     }
 
@@ -508,6 +625,105 @@ public partial class Products : IDisposable
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
         }
+    }
+
+    // ---------------------------------------------------------------- Ảnh món
+
+    /// <summary>
+    /// Chọn file ảnh trong máy: kiểm tra loại / cỡ rồi tải lên máy chủ API ngay (POST mon/anh) và điền đường dẫn
+    /// vào form. Ảnh chỉ gắn vào món khi bấm Thêm món / Lưu thay đổi.
+    /// </summary>
+    private async Task UploadImage(InputFileChangeEventArgs e)
+    {
+        // Đóng hộp rồi mở form khác trong lúc chờ → kết quả không rơi sang form mới
+        if (uploading) return;   // đang tải ảnh trước: bỏ qua lần chọn thêm (ô file không khóa để giữ con trỏ trong hộp)
+
+        var form = productModel;
+        var file = e.File;
+        imageError = null;
+        imageStatus = null;
+
+        if (AnhMon.KiemTra(file.Size, file.ContentType) is { } loi)
+        {
+            imageError = loi;
+            ResetImageInput(focus: true);
+            return;
+        }
+
+        uploading = true;
+
+        try
+        {
+            await using var stream = file.OpenReadStream(AnhMon.KichThuocToiDa, pageCts.Token);
+            string path = await ProductApi.UploadImageAsync(stream, file.Name, file.ContentType, pageCts.Token);
+            if (!ReferenceEquals(form, productModel)) return;
+
+            form.HinhAnh = path;
+            imageBroken = false;
+            imageStatus = $"Đã tải ảnh {file.Name}.";
+        }
+        catch (ApiException ex) when (ReferenceEquals(form, productModel))
+        {
+            imageError = ex.Message;
+        }
+        catch (ApiException)
+        {
+        }
+        catch (Exception ex) when (ex is IOException or JSException && ReferenceEquals(form, productModel))
+        {
+            Logger.LogWarning(ex, "Không đọc được file ảnh {Name}.", file.Name);
+            imageError = "Không đọc được file ảnh này. Chọn lại file khác.";
+        }
+        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (ReferenceEquals(form, productModel))
+            {
+                uploading = false;
+                ResetImageInput(focus: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Làm trống ô chọn file (đổi @key → vẽ ô mới): ô không còn ghi tên file cũ, chọn lại đúng file đó vẫn tải được.
+    /// <paramref name="focus"/>: đưa con trỏ về ô file sau khi vẽ (không để rơi ra ngoài hộp thoại).
+    /// </summary>
+    private void ResetImageInput(bool focus)
+    {
+        imageInputKey++;
+        focusImageInput |= focus;
+    }
+
+    private void ClearImage()
+    {
+        productModel.HinhAnh = null;
+        imageBroken = false;
+        imageStatus = null;
+        imageError = null;
+        ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusStockSelect)
+        {
+            focusStockSelect = false;
+            await stockSelectRef.FocusSafelyAsync();
+        }
+
+        if (focusRecipeTarget)
+        {
+            focusRecipeTarget = false;
+            await recipeTargetRef.FocusSafelyAsync();
+        }
+
+        if (!focusImageInput) return;
+
+        focusImageInput = false;
+        if (imageFileInput?.Element is { } input) await input.FocusSafelyAsync();
     }
 
     /// <summary>Tick chọn bán một size: chưa có công thức thì mở sẵn một dòng nguyên liệu.</summary>
@@ -543,36 +759,83 @@ public partial class Products : IDisposable
         }
     }
 
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06).
+    // Giữ lỗi "không tải được form" vì nó hướng dẫn đóng / mở lại.
+    private void ClearError()
+    {
+        if (!formLoadFailed) error = null;
+    }
+
     private async Task SaveProduct()
     {
-        var prices = productModel.Prices.Where(p => p.Ban).ToList();
-
-        if (prices.Count == 0)
+        // Danh mục đã chọn (EditForm bắt chọn danh mục trước) → kiểu món quyết định gửi giá / công thức nào
+        if (ProductKind is not { } kind)
         {
-            error = "Chọn ít nhất một kích thước và nhập giá bán.";
+            error = "Chọn danh mục của món.";
+            return;
+        }
+        bool motGia = KieuMons.MotGia(kind);
+        bool coCongThuc = KieuMons.CoCongThuc(kind);
+        bool motNguyenLieu = KieuMons.GanMotNguyenLieu(kind);
+
+        // Món một giá (cà phê, trà, bánh): chỉ một giá, máy chủ lưu ở size M; món theo size: các size đang tick
+        var prices = productModel.Prices.Where(p => motGia ? p.BatBuoc : p.Ban).ToList();
+
+        if (!prices.Any(p => p.BatBuoc))
+        {
+            error = motGia
+                ? "Chưa tải được bảng giá — đóng và mở lại form."
+                : "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
             return;
         }
 
         if (prices.FirstOrDefault(p => p.GiaBan is null or < 0) is { } badPrice)
         {
-            error = $"Nhập giá bán (không âm) cho size {badPrice.MaKichThuoc}.";
+            error = motGia ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {badPrice.TenKichThuoc}.";
             return;
         }
 
-        // Món bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn
-        foreach (var price in prices)
+        // Chỉ chặn khi ảnh vừa chọn trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
+        // thì vẫn cho lưu các thay đổi khác
+        string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
+        if (imageBroken && !string.Equals(productModel.HinhAnh?.Trim() ?? "", oldImage?.Trim() ?? "", StringComparison.Ordinal))
         {
-            if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+            error = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+            return;
+        }
+
+        // Món pha chế bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn.
+        // Món bán sẵn (bánh): bắt buộc chọn 1 nguyên liệu kho (chủ quán 07/12/2026); các dòng công thức khác (vừa đổi danh mục) bỏ qua
+        if (motNguyenLieu)
+        {
+            var stock = prices[0].Recipe.FirstOrDefault();
+            stockMissing = stock is not { MaNguyenLieu: > 0 };
+            if (stockMissing || RecipeRules.IsStopped(stock!, ingredients))
             {
-                error = $"Công thức size {price.MaKichThuoc}: {recipeError}";
+                error = stockMissing ? "Chọn nguyên liệu kho của món." : "Nguyên liệu kho đã ngừng sử dụng — chọn nguyên liệu khác.";
+                focusStockSelect = true;
                 return;
+            }
+        }
+        else if (coCongThuc)
+        {
+            foreach (var price in prices)
+            {
+                if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+                {
+                    error = motGia ? $"Công thức: {recipeError}" : $"Công thức {price.TenKichThuoc}: {recipeError}";
+                    return;
+                }
             }
         }
 
         var priceRequests = prices
             .Select(p => new GiaSizeRequest
             {
-                MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true, CongThuc = RecipeRules.ToRequest(p.Recipe)
+                MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true,
+                CongThuc = motNguyenLieu
+                    ? [new CongThucDongRequest { MaNguyenLieu = p.Recipe[0].MaNguyenLieu, LuongSuDung = KieuMons.DinhLuongBanSan }]
+                    : RecipeRules.ToRequest(p.Recipe)
             })
             .ToList();
         string? image = string.IsNullOrWhiteSpace(productModel.HinhAnh) ? null : productModel.HinhAnh.Trim();
@@ -632,9 +895,10 @@ public partial class Products : IDisposable
 
     private Task SaveCategory() => Execute(async () =>
     {
+        var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
         var saved = editing
-            ? await CategoryApi.UpdateAsync(nameModel.Id, nameModel.Ten.Trim(), pageCts.Token)
-            : await CategoryApi.CreateAsync(nameModel.Ten.Trim(), pageCts.Token);
+            ? await CategoryApi.UpdateAsync(nameModel.Id, request, pageCts.Token)
+            : await CategoryApi.CreateAsync(request, pageCts.Token);
 
         selected = saved.MaDanhMuc.ToString();
         return editing ? $"Đã cập nhật danh mục {saved.TenDanhMuc}." : $"Đã thêm danh mục {saved.TenDanhMuc}.";
@@ -687,11 +951,14 @@ public partial class Products : IDisposable
         else if (SelectedTopping is { } t) await ToppingApi.DeleteAsync(t.MaTopping, pageCts.Token);
         else if (SelectedCategory is { } c) await CategoryApi.DeleteAsync(c.MaDanhMuc, pageCts.Token);
 
-        // Món / topping đã có trong đơn hàng → backend giữ lại ở trạng thái Ngừng bán (vẫn hiện trong bảng)
-        bool soft = ProductTab || ToppingTab;
-        if (!soft) selected = null;
-        // Món / topping: backend chuyển sang Ngừng bán (dòng vẫn hiện, nhãn đã đủ rõ)
-        return $"Đã xóa {TabNoun} {name}.";
+        // Danh mục: xóa hẳn. Món / topping: backend xóa mềm — chuyển sang Ngừng bán, dòng vẫn hiện trong bảng
+        if (CategoryTab)
+        {
+            selected = null;
+            return $"Đã xóa danh mục {name}.";
+        }
+
+        return $"Đã chuyển {TabNoun} {name} sang {TrangThaiMon.NgungBan}.";
     });
 
     // =====================================================================
@@ -771,8 +1038,21 @@ public partial class Products : IDisposable
         }
     }
 
+    private int recipeTargetVersion;
+    private ElementReference recipeTargetRef;
+    private bool focusRecipeTarget;
+
     private async Task PickRecipe(ChangeEventArgs e)
     {
+        if (FormChanged)
+        {
+            // Đang sửa định lượng chưa lưu: không đổi sang topping khác (mất số vừa sửa) — giữ ô chọn ở topping cũ
+            error = "Định lượng đang sửa chưa lưu. Bấm Lưu định lượng, hoặc Đóng → Bỏ và đóng, rồi mới chọn topping khác.";
+            recipeTargetVersion++;
+            focusRecipeTarget = true;
+            return;
+        }
+
         recipeOwner = int.TryParse(e.Value?.ToString(), out int id) ? id : 0;
         error = null;
         await LoadRecipe();
@@ -797,6 +1077,8 @@ public partial class Products : IDisposable
         try
         {
             var rows = RecipeRules.FromLines(await ToppingApi.GetRecipeAsync(owner, pageCts.Token));
+            // Topping gắn đúng 1 nguyên liệu kho: chưa gắn thì mở sẵn một dòng để chọn
+            if (rows.Count == 0) rows.Add(new());
             if (Current()) recipe = rows;
         }
         catch (ApiException ex) when (Current())
@@ -811,11 +1093,22 @@ public partial class Products : IDisposable
         }
         finally
         {
-            if (Current()) recipeLoading = false;
+            if (Current())
+            {
+                recipeLoading = false;
+                TakeSnapshot();   // định lượng topping đã nạp (chỉ tính khi đang ở tab Topping — FormState)
+            }
         }
     }
 
-    /// <summary>Lưu định lượng topping (không bắt buộc có dòng nào — topping là nguyên liệu mua sẵn).</summary>
+    /// <summary>Sửa dòng định lượng topping: bỏ câu lỗi của lần lưu trước (đã sửa theo nó), vẽ lại.</summary>
+    private void ToppingRecipeChanged()
+    {
+        if (!recipeLoading) error = null;
+        StateHasChanged();
+    }
+
+    /// <summary>Lưu định lượng topping: đúng 1 nguyên liệu kho + định lượng mỗi lần thêm (chủ quán 07/12/2026 — backend cũng chặn).</summary>
     private async Task SaveRecipe()
     {
         if (saving) return;
@@ -826,7 +1119,18 @@ public partial class Products : IDisposable
             return;
         }
 
-        if (RecipeRules.Validate(recipe, ingredients, required: false) is { } recipeError)
+        // Topping gắn đúng 1 nguyên liệu kho (backend cũng chặn); topping cũ có nhiều dòng phải xóa bớt
+        if (recipe.Count == 0 || recipe.All(r => r.MaNguyenLieu == 0))
+        {
+            error = "Chọn nguyên liệu kho của topping.";
+            return;
+        }
+        if (recipe.Count > 1)
+        {
+            error = "Topping chỉ gắn 1 nguyên liệu kho — xóa bớt dòng.";
+            return;
+        }
+        if (RecipeRules.Validate(recipe, ingredients, required: true) is { } recipeError)
         {
             error = recipeError;
             return;
@@ -857,55 +1161,6 @@ public partial class Products : IDisposable
             saving = false;
         }
     }
-    private bool IsTeaCategory
-{
-    get
-    {
-        var tenDanhMuc = categories.FirstOrDefault(c => c.MaDanhMuc == productModel.MaDanhMuc)?.TenDanhMuc;
-        return tenDanhMuc is "Trà sữa" or "Trà trái cây";
-    }
-}
-
-private IEnumerable<SizePrice> VisiblePrices
-{
-    get
-    {
-        if (productModel.MaDanhMuc == 0) return [];
-        return IsTeaCategory
-            ? productModel.Prices.Where(p => p.MaKichThuoc != "MD")
-            : productModel.Prices.Where(p => p.MaKichThuoc == "MD");
-    }
-}
-
-private void OnCategoryChanged()
-{
-    if (productModel.MaDanhMuc == 0) return;
-
-    if (IsTeaCategory)
-    {
-        var md = productModel.Prices.FirstOrDefault(p => p.MaKichThuoc == "MD");
-        if (md is not null)
-        {
-            md.Ban = false;
-            md.GiaBan = null;
-        }
-    }
-    else
-    {
-        foreach (var p in productModel.Prices.Where(p => p.MaKichThuoc != "MD"))
-        {
-            p.Ban = false;
-            p.GiaBan = null;
-        }
-        var md = productModel.Prices.FirstOrDefault(p => p.MaKichThuoc == "MD");
-        if (md is not null && !md.Ban)
-        {
-            md.Ban = true;
-            SizeToggled(md);
-        }
-    }
-}
-
 
     public void Dispose()
     {

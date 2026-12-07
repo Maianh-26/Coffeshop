@@ -31,12 +31,17 @@ public class InventoryService
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
 
-    /// <summary>Nhập hàng (+) hoặc xuất hủy (−); luôn ghi lịch sử kho.</summary>
-    public Task<NguyenLieu> TransactAsync(int id, string loai, GiaoDichKhoRequest request, CancellationToken ct = default) =>
-        _api.PostAsync<NguyenLieu>(
-            $"api/v1/nguyen-lieu/{id}/{(loai == LoaiGiaoDichKho.XuatHuy ? "xuat-huy" : "nhap-kho")}",
-            request,
-            ct);
+    /// <summary>Lô còn hàng của nguyên liệu, theo thứ tự trừ kho (lô không hạn trước, rồi hạn sớm nhất).</summary>
+    public Task<List<LoNguyenLieu>> GetLotsAsync(int id, CancellationToken ct = default) =>
+        _api.GetAsync<List<LoNguyenLieu>>($"api/v1/nguyen-lieu/{id}/lo", ct);
+
+    /// <summary>Nhập hàng: tạo một lô mới có hạn sử dụng; ghi lịch sử kho.</summary>
+    public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>
+        _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
+
+    /// <summary>Xuất hủy từ một lô (bắt buộc lý do); ghi lịch sử kho.</summary>
+    public Task<NguyenLieu> DisposeLotAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
+        _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
 
     /// <param name="tuNgay">Mốc bắt đầu chính xác (đã là 00:00 nếu người dùng chọn ngày).</param>
     /// <param name="denNgay">Ngày kết thúc; service tự đổi thành hết ngày 23:59:59.</param>

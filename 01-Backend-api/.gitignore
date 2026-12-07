@@ -426,3 +426,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Ảnh món người dùng tải lên qua POST /mon/anh (dữ liệu của từng máy, không đưa lên git)
+wwwroot/images/mon/

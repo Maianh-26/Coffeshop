@@ -12,7 +12,7 @@ namespace CoffeeShop.Admin.Pages.Orders;
 /// qua kênh SignalR (<see cref="OrderRealtime"/>; tự tải lại định kỳ làm dự phòng), báo đơn mới từ Tablet (thông báo,
 /// thông báo nổi, âm báo) và đơn treo, khung chi tiết của đơn đang chọn. Các khối nghiệp vụ nằm ở component riêng trong thư mục này:
 /// phục vụ (<see cref="ServingPanel"/>), thu tiền (<see cref="PaymentBox"/>), tạo / sửa đơn (<see cref="OrderFormModal"/>),
-/// hủy đơn (<see cref="CancelOrderModal"/>), hóa đơn in (<see cref="OrderReceipt"/>). API: api/v1/don-hang.
+/// hủy đơn (<see cref="CancelOrderModal"/>), hóa đơn (<see cref="OrderReceipt"/>, chỉ xem — không in ra máy in). API: api/v1/don-hang.
 /// </summary>
 public partial class Orders : IAsyncDisposable
 {
@@ -20,6 +20,8 @@ public partial class Orders : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<Orders> Logger { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private UnseenTabletOrders UnseenTablet { get; set; } = default!;
 
     [CascadingParameter]
     private Task<AuthenticationState>? AuthState { get; set; }
@@ -58,6 +60,10 @@ public partial class Orders : IAsyncDisposable
     private readonly OrderFilters filters = new();
     private int searchVersion;          // tăng mỗi lần gõ, để lượt xử lý cũ không ghi đè lượt mới
 
+    /// <summary>Mã đơn cần mở sẵn khi vào trang (nút Xem của thông báo đơn mới ở trang khác — Components/NewOrderNotice).</summary>
+    [SupplyParameterFromQuery(Name = "don")]
+    public int? Don { get; set; }
+
     // Đơn đang xem chi tiết — giữ riêng để không mất khi đơn trôi sang trang khác lúc tự làm mới
     private int? selectedId;
     private DonHang? selectedOrder;
@@ -79,7 +85,7 @@ public partial class Orders : IAsyncDisposable
     private OrderTable? orderTable;
     private ServingPanel? servingPanel;
     private PaymentBox? paymentBox;
-    private OrderReceipt? orderReceipt;
+    private int? receiptOrderId;   // đơn đang mở hộp xem hóa đơn (nút "In hóa đơn")
 
     /// <summary>
     /// Máy chủ tìm trên toàn bộ danh sách (tham số <c>timKiem</c>, xem <see cref="ReloadForSearch"/>).
@@ -112,7 +118,37 @@ public partial class Orders : IAsyncDisposable
             isAdmin = (await AuthState).User.IsInRole(Roles.Admin);
         }
 
+        // Đơn Tablet đã được báo khi đang ở trang khác: vẫn là "đơn mới" ở đây (thông báo đầu trang + nhãn Mới).
+        // Đơn vừa đặt nên nằm trong cửa sổ dò đơn mới — CheckNewOrders lấy bản của chúng từ lần dò đầu.
+        foreach (int id in UnseenTablet.TakeAll()) newOrderIds.Add(id);
+
+        // Mở từ nút Xem của thông báo đó (orders?don=N): chọn sẵn đơn, lần tải đầu lấy chi tiết
+        int? openFromNotice = Don;
+        if (openFromNotice is int don)
+        {
+            selectedId = don;
+            newOrderIds.Remove(don);   // mở xem rồi → hết là "đơn mới"
+        }
+
         await LoadOrders();
+
+        if (openFromNotice is not null)
+        {
+            if (selectedOrder is null && selectedId == openFromNotice)
+            {
+                selectedId = null;   // mã đơn sai / không tải được: không để kẹt khung chi tiết trống
+            }
+            else if (selectedOrder is not null)
+            {
+                // Chỉ cuộn / chuyển focus khi khung chi tiết đã có để vẽ
+                scrollToDetail = true;
+                focusDetailHeading = true;
+                StateHasChanged();
+            }
+
+            // Bỏ ?don khỏi địa chỉ: tải lại trang / Back không mở lại đơn này
+            Navigation.NavigateTo("orders", replace: true);
+        }
 
         // Rời trang khi lần tải đầu chưa xong → Dispose đã chạy, không tạo timer nữa
         if (pageCts.IsCancellationRequested) return;
@@ -546,6 +582,7 @@ public partial class Orders : IAsyncDisposable
         newOrderIds.Remove(id);
 
         selectedId = id;
+        receiptOrderId = null;
         selectedOrder = order;
         scrollToDetail = true;
     }
@@ -564,6 +601,7 @@ public partial class Orders : IAsyncDisposable
         focusRowId = selectedId; // đóng xong đưa focus về dòng vừa xem, không để rơi về <body>
         selectedId = null;
         selectedOrder = null;
+        receiptOrderId = null;
     }
 
     // =========================================================================
@@ -913,15 +951,6 @@ public partial class Orders : IAsyncDisposable
         ShowAlert(updated.MaDonHang, updated.DaHoanTien
             ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {OrderFormat.Money(updated.TongTien)} cho khách."
             : $"Đã hủy đơn #{updated.MaDonHang}.", "success");
-    }
-
-    /// <summary>In riêng hóa đơn (mẫu #receipt-source) cho khách — không in cả giao diện trang.</summary>
-    private async Task PrintReceipt()
-    {
-        if (orderReceipt is not null && !await orderReceipt.PrintAsync())
-        {
-            ShowAlert(selectedId, "Không mở được hộp thoại in. Hãy tải lại trang rồi thử lại.", "error");
-        }
     }
 
     // =========================================================================
