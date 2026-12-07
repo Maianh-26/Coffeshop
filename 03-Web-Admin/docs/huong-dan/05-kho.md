@@ -47,7 +47,9 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 ## 5.3. Thêm / Sửa nguyên liệu
 
 - `Add` / `Edit` mở hộp `dialog = "ingredient"`, sửa một `NguyenLieuForm` riêng; `SaveIngredient` gửi `POST nguyen-lieu` hoặc `PATCH nguyen-lieu/{id}`.
-- Thêm: tên, đơn vị, **tồn ban đầu** (> 0 thì hiện ô **Hạn sử dụng \*** — tồn ban đầu thành lô đầu tiên, backend ghi dòng lịch sử "Tồn kho ban đầu"), mức cảnh báo. Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng).
+- **Loại hàng** (`LoaiHangKho`, 07/12/2026 — cột + bộ lọc "Loại hàng" trên bảng): **Nguyên liệu pha chế** (gam, ml, quả… — dùng trong công thức đồ uống và định lượng topping; không được dùng đơn vị "phần") · **Hàng bán sẵn** (bánh — đếm theo cái, gắn cho món bán sẵn). Đổi loại của hàng đang nằm trong công thức → backend 409.
+- Thêm: tên, **loại hàng \*** (phải chọn), đơn vị, **tồn ban đầu** và **hạn sử dụng** (ô hạn luôn hiện: tồn ban đầu > 0 thì bắt buộc — thành lô đầu tiên, backend ghi dòng lịch sử "Tồn kho ban đầu"; tồn ban đầu = 0 thì để trống, hạn nhập ở lần Nhập kho đầu tiên), mức cảnh báo. Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Loại hàng** và **Trạng thái** (Đang sử dụng / Ngừng sử dụng).
+- Bốn thao tác khác nhau: **Thêm** = tạo mặt hàng mới trong danh mục kho (kèm lô đầu nếu có hàng sẵn); **Nhập kho** = thêm một lô mới (số lượng + hạn) cho mặt hàng đã có; **Xuất hủy** = bỏ một phần của một lô (hỏng, hết hạn — bắt buộc lý do); **Xóa** = ngừng dùng cả mặt hàng (không đụng tồn, dòng vẫn còn để tra lịch sử).
 - Ngừng sử dụng nguyên liệu còn trong công thức của món / topping đang bán → backend **409**, câu báo liệt kê món – size / topping cần sửa công thức trước (P7).
 
 ## 5.4. Xóa

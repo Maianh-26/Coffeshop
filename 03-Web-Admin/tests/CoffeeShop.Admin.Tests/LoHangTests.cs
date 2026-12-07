@@ -64,7 +64,7 @@ public class LoHangTests
     {
         var form = new NguyenLieuForm
         {
-            IsNew = true, TenNguyenLieu = "Sữa", DonViTinh = "ml", SoLuongTon = ton,
+            IsNew = true, TenNguyenLieu = "Sữa", DonViTinh = "ml", LoaiHang = LoaiHangKho.PhaChe, SoLuongTon = ton,
             HanSuDung = sauSoNgay is { } n ? DateTime.Today.AddDays(n) : null,
         };
         Assert.Equal(hopLe, Validate(form).Count == 0);
@@ -72,7 +72,27 @@ public class LoHangTests
 
     [Fact]
     public void SuaNguyenLieu_KhongKiemHan() =>
-        Assert.Empty(Validate(new NguyenLieuForm { TenNguyenLieu = "Sữa", DonViTinh = "ml", SoLuongTon = 100 }));
+        Assert.Empty(Validate(new NguyenLieuForm { TenNguyenLieu = "Sữa", DonViTinh = "ml", LoaiHang = LoaiHangKho.PhaChe, SoLuongTon = 100 }));
+
+    [Fact]
+    public void ThemNguyenLieu_TonBanDauBang0_KhongNhanHan() =>
+        Assert.Contains(Validate(new NguyenLieuForm
+        {
+            IsNew = true, TenNguyenLieu = "Sữa", DonViTinh = "ml", LoaiHang = LoaiHangKho.PhaChe, SoLuongTon = 0,
+            HanSuDung = DateTime.Today.AddDays(5),
+        }), r => r.ErrorMessage!.StartsWith("Tồn kho ban đầu bằng 0", StringComparison.Ordinal));
+
+    [Fact]
+    public void ThemNguyenLieu_BatBuocChonLoaiHang() =>
+        Assert.Contains(Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Sữa", DonViTinh = "ml" }), r => r.ErrorMessage == "Chọn loại hàng.");
+
+    [Theory]
+    [InlineData(LoaiHangKho.PhaChe, "phần", false)]
+    [InlineData(LoaiHangKho.PhaChe, " Phần ", false)]
+    [InlineData(LoaiHangKho.PhaChe, "gam", true)]
+    [InlineData(LoaiHangKho.BanSan, "phần", true)]
+    public void NguyenLieuPhaChe_KhongTinhTheoPhan(string loai, string donVi, bool hopLe) =>
+        Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = donVi, LoaiHang = loai }).Count == 0);
 
     [Theory]
     [InlineData(TinhTrangHan.HetHan, "Có hàng hết hạn", "Hết hạn", "red")]

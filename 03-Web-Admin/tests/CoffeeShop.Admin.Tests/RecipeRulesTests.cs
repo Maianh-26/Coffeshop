@@ -11,6 +11,7 @@ public class RecipeRulesTests
         new() { MaNguyenLieu = 1, TenNguyenLieu = "Cà phê hạt", DonViTinh = "gram", DangSuDung = true },
         new() { MaNguyenLieu = 2, TenNguyenLieu = "Sữa đặc", DonViTinh = "ml", DangSuDung = true },
         new() { MaNguyenLieu = 3, TenNguyenLieu = "Trân châu", DonViTinh = "gram", DangSuDung = false },
+        new() { MaNguyenLieu = 4, TenNguyenLieu = "Bánh Tiramisu", DonViTinh = "cái", DangSuDung = true, LoaiHang = LoaiHangKho.BanSan },
     ];
 
     private static RecipeRow Row(int id, decimal? amount) => new() { MaNguyenLieu = id, LuongSuDung = amount };
@@ -68,6 +69,30 @@ public class RecipeRulesTests
         string? error = RecipeRules.Validate([Row(1, 20), Row(3, 30)], Ingredients, required: false);
 
         Assert.Equal("Nguyên liệu đã ngừng sử dụng: Trân châu — thay bằng nguyên liệu đang dùng.", error);
+    }
+
+    [Fact]
+    public void Validate_BanhInDrinkRecipe_IsRejectedByName()
+    {
+        string? error = RecipeRules.Validate([Row(1, 20), Row(4, 1)], Ingredients, required: true, LoaiHangKho.PhaChe);
+
+        Assert.Equal("Hàng bán sẵn không dùng làm nguyên liệu pha chế: Bánh Tiramisu.", error);
+    }
+
+    [Fact]
+    public void Validate_BanSanItem_RejectsBrewingIngredient()
+    {
+        Assert.Null(RecipeRules.Validate([Row(4, 1)], Ingredients, required: true, LoaiHangKho.BanSan));
+        Assert.Equal("Món bán sẵn phải gắn hàng bán sẵn, không gắn nguyên liệu pha chế: Cà phê hạt.",
+            RecipeRules.Validate([Row(1, 1)], Ingredients, required: true, LoaiHangKho.BanSan));
+    }
+
+    [Fact]
+    public void IsWrongKind_ComparesWithExpectedKind()
+    {
+        Assert.True(RecipeRules.IsWrongKind(Row(4, 1), Ingredients, LoaiHangKho.PhaChe));
+        Assert.False(RecipeRules.IsWrongKind(Row(1, 1), Ingredients, LoaiHangKho.PhaChe));
+        Assert.False(RecipeRules.IsWrongKind(Row(0, 1), Ingredients, LoaiHangKho.PhaChe));   // dòng chưa chọn
     }
 
     [Fact]

@@ -528,7 +528,7 @@ textarea.form-control {
 .search-field {
     position: relative;
     flex: 1;
-    min-width: 200px;
+    min-width: 240px;
 }
 
 .filter-row .form-select {
@@ -1560,8 +1560,9 @@ fieldset.field {
         height: 0;
     }
 
+    /* Hai ô một hàng; ô lẻ cuối chiếm cả hàng (trang Kho có 3 ô lọc) */
     .filter-row .form-select.filter-half {
-        flex: 1 1 0;
+        flex: 1 1 calc(50% - 6px);
         min-width: 0;
     }
 }
@@ -1580,6 +1581,13 @@ fieldset.field {
 /* Ô "Ảnh món" chiếm cả hàng (đường dẫn ảnh dài, không để trống nửa phải) */
 .form-grid > .field-wide {
     grid-column: 1 / -1;
+}
+
+/* Form món: Tên + Danh mục ("Tên — Kiểu món" dài) chiếm cả hàng khi màn hình hẹp, tránh cắt chữ */
+@media (max-width: 1000px) {
+    .form-grid > .field-wide-md {
+        grid-column: 1 / -1;
+    }
 }
 
 @media (max-width: 1000px) {

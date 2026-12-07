@@ -104,7 +104,7 @@
                     title="@(ProductTab && SelectedProduct is null ? "Chọn một món trong bảng để xem công thức" : null)"
                     @onclick="OpenRecipe">
                 <i class="bi bi-journal-text" aria-hidden="true"></i>
-                Công thức
+                @(ToppingTab ? "Định lượng" : "Công thức")
             </button>
         }
     </CrudActions>
@@ -144,7 +144,7 @@
                             @if (TrangThaiMon.MissingRecipe(item))
                             {
                                 <StatusBadge Text="@TrangThaiMon.ChuaCoDinhLuong" Note="true"
-                                             Title="Chưa gắn nguyên liệu kho nên chưa bán được — nhập ở nút Công thức" />
+                                             Title="Chưa gắn nguyên liệu kho nên chưa bán được — nhập ở nút Định lượng" />
                             }
                         </Template>
                     </RadzenDataGridColumn>
@@ -244,7 +244,7 @@
 
                 <div class="form-grid">
 
-                    <div class="field">
+                    <div class="field field-wide-md">
                         <label class="form-label" for="p-name">Tên món *</label>
                         <InputText class="form-control" id="p-name"
                                    @bind-Value="productModel.TenMon"
@@ -252,14 +252,14 @@
                         <ValidationMessage For="@(() => productModel.TenMon)" />
                     </div>
 
-                    <div class="field">
+                    <div class="field field-wide-md">
                         <label class="form-label" for="p-category">Danh mục *</label>
                         <InputSelect class="form-select" id="p-category"
                                      @bind-Value="productModel.MaDanhMuc" @bind-Value:after="ProductCategoryChanged">
                             <option value="0">Chọn danh mục</option>
                             @foreach (var item in categories)
                             {
-                                <option value="@item.MaDanhMuc">@item.TenDanhMuc</option>
+                                <option value="@item.MaDanhMuc">@item.TenDanhMuc — @KieuMons.Label(item.KieuMon)</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
@@ -318,8 +318,8 @@
                     else if (KieuMons.MotGia(ProductKind) && SinglePrice is { } single)
                     {
                         <fieldset class="field">
-                            @* Bánh: ô giá + ô nguyên liệu kho (đã có nhãn riêng) → tiêu đề nhóm chỉ để trình đọc màn hình *@
-                            <legend class="@(KieuMons.CoCongThuc(ProductKind) ? "form-label" : "visually-hidden")">@(KieuMons.CoCongThuc(ProductKind) ? "Giá và công thức *" : "Giá bán và nguyên liệu kho")</legend>
+                            @* Bánh: ô giá + ô hàng bán sẵn (đã có nhãn riêng) → tiêu đề nhóm chỉ để trình đọc màn hình *@
+                            <legend class="@(KieuMons.CoCongThuc(ProductKind) ? "form-label" : "visually-hidden")">@(KieuMons.CoCongThuc(ProductKind) ? "Giá và công thức *" : "Giá bán và hàng bán sẵn trong kho")</legend>
 
                             <div class="row g-2">
                                 <div class="col-7 col-sm-5">
@@ -331,7 +331,7 @@
                                                  placeholder="Giá (đ)" />
                                 </div>
 
-                                @* Bánh: ô nguyên liệu kho cùng hàng với ô giá (1 món = 1 đơn vị của nguyên liệu đó) *@
+                                @* Bánh: ô hàng bán sẵn cùng hàng với ô giá (1 món = 1 đơn vị của hàng đó trong kho) *@
                                 @if (KieuMons.GanMotNguyenLieu(ProductKind))
                                 {
                                     <div class="col-12 col-sm-7">
@@ -343,23 +343,29 @@
                                         {
                                             var stock = StockRow(single);
                                             bool stockStopped = RecipeRules.IsStopped(stock, ingredients);
-                                            bool stockInvalid = stockStopped || (stockMissing && stock.MaNguyenLieu == 0);
-                                            <label class="form-label" for="p-stock-item">Nguyên liệu kho *</label>
+                                            bool stockWrongKind = !stockStopped && RecipeRules.IsWrongKind(stock, ingredients, LoaiHangKho.BanSan);
+                                            bool stockInvalid = stockStopped || stockWrongKind || (stockMissing && stock.MaNguyenLieu == 0);
+                                            <label class="form-label" for="p-stock-item">Hàng bán sẵn trong kho *</label>
                                             <select class="@(stockInvalid ? "form-select is-invalid" : "form-select")" id="p-stock-item"
                                                     @ref="stockSelectRef"
                                                     aria-invalid="@(stockInvalid ? "true" : null)"
-                                                    aria-describedby="@(stockStopped ? "p-stock-item-error" : null)"
+                                                    aria-describedby="@(stockStopped || stockWrongKind ? "p-stock-item-error" : null)"
                                                     disabled="@saving"
                                                     @bind="stock.MaNguyenLieu" @bind:after="StateHasChanged">
-                                                <option value="0">Chọn nguyên liệu</option>
-                                                @foreach (var ingredient in ingredients.Where(i => (i.DangSuDung && KieuMons.LaDonViDem(i.DonViTinh)) || i.MaNguyenLieu == stock.MaNguyenLieu))
+                                                <option value="0">Chọn hàng bán sẵn</option>
+                                                @* Chỉ hàng bán sẵn (LoaiHangKho.BanSan); hàng đang chọn mà ngừng dùng / sai loại vẫn hiện để thấy và thay *@
+                                                @foreach (var ingredient in ingredients.Where(i => (i.DangSuDung && i.LoaiHang == LoaiHangKho.BanSan) || i.MaNguyenLieu == stock.MaNguyenLieu))
                                                 {
                                                     <option value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu (@ingredient.DonViTinh)@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
                                                 }
                                             </select>
                                             @if (stockStopped)
                                             {
-                                                <div class="invalid-feedback d-block" id="p-stock-item-error">Đã ngừng sử dụng — chọn nguyên liệu khác</div>
+                                                <div class="invalid-feedback d-block" id="p-stock-item-error">Đã ngừng sử dụng — chọn hàng khác</div>
+                                            }
+                                            else if (stockWrongKind)
+                                            {
+                                                <div class="invalid-feedback d-block" id="p-stock-item-error">Nguyên liệu pha chế — chọn hàng bán sẵn</div>
                                             }
                                         }
                                     </div>
@@ -621,7 +627,7 @@
                         @if (lines.Count == 0)
                         {
                             <p class="small mb-0" role="status">
-                                @(KieuMons.MotGia(viewKind) ? "Món" : "Size") này <strong>@(KieuMons.GanMotNguyenLieu(viewKind) ? "chưa gắn nguyên liệu kho" : "chưa có công thức")</strong> nên chưa bán được. Nhập ở nút <strong>Sửa</strong>.
+                                @(KieuMons.MotGia(viewKind) ? "Món" : "Size") này <strong>@(KieuMons.GanMotNguyenLieu(viewKind) ? "chưa gắn hàng bán sẵn trong kho" : "chưa có công thức")</strong> nên chưa bán được. Nhập ở nút <strong>Sửa</strong>.
                             </p>
                         }
                         else
@@ -669,7 +675,8 @@
 
         @if (dialog == "recipe" && ToppingTab)
         {
-            @* Topping: gắn đúng 1 nguyên liệu kho + định lượng mỗi lần thêm (chủ quán 07/12/2026); chưa gắn thì chưa bán được *@
+            @* Topping: gắn đúng 1 nguyên liệu pha chế + lượng dùng cho 1 phần khách thêm, theo đơn vị đo của nguyên liệu (gam, ml…);
+               chưa gắn thì chưa bán được (chủ quán 07/12/2026) *@
             <div class="field">
                 <label class="form-label" for="recipe-target">Topping</label>
 
@@ -695,7 +702,8 @@
             else if (recipeOwner != 0)
             {
                 <div class="mt-2">
-                    <RecipeEditor Rows="recipe" Ingredients="ingredients" Label="topping" MaxRows="1" Disabled="saving" RowsChanged="ToppingRecipeChanged" />
+                    <RecipeEditor Rows="recipe" Ingredients="ingredients" Label="topping" MaxRows="1" AmountHeader="Lượng cho 1 phần"
+                                  Disabled="saving" RowsChanged="ToppingRecipeChanged" />
                 </div>
             }
 
