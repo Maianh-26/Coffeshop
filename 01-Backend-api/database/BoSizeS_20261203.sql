@@ -1,7 +1,7 @@
 -- ============================================================================
 -- BỎ HẲN SIZE S (chủ quán chốt 03/12/2026: quán chỉ bán Size M — cố định — và Size L — tùy món) — patch cho QuanCaPheDB ĐÃ TẠO.
 --   sqlcmd -S . -E -C -I -f 65001 -i database\BoSizeS_20261203.sql
--- Đồng bộ tương ứng: database/QuanCaPheDB.sql + Data/SeedData.cs không còn size S.
+-- Đồng bộ tương ứng: database/CoffeeShopDB_Final.sql + Data/SeedData.cs không còn size S.
 --
 -- Đơn có món size S là dữ liệu chạy thử (chủ quán xác nhận 03/12/2026) → XÓA HẲN các đơn đó cùng chi tiết / topping.
 -- Kho đã trừ cho các đơn này (LichSuKho có MaDonHang) được trả lại vào NguyenLieu.SoLuongTon rồi xóa dòng lịch sử,

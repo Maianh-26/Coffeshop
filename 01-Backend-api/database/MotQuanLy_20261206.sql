@@ -1,7 +1,7 @@
 -- ============================================================================
 -- CHỈ MỘT TÀI KHOẢN QUẢN LÝ (chủ quán chốt 06/12/2026) — patch cho QuanCaPheDB ĐÃ TẠO.
 --   sqlcmd -S . -E -C -I -f 65001 -i database\MotQuanLy_20261206.sql
--- Đồng bộ tương ứng: database/QuanCaPheDB.sql (DB tạo mới đã có index), Controllers/NguoiDungController.cs.
+-- Đồng bộ tương ứng: database/CoffeeShopDB_Final.sql (DB tạo mới đã có index), Controllers/NguoiDungController.cs.
 --
 -- 1. Giữ MỘT Quản lý chưa xóa: ưu tiên tài khoản đang hoạt động, rồi mã nhỏ nhất (tạo sớm nhất).
 --    Các Quản lý chưa xóa khác → hạ xuống Nhân viên (không xóa, không khóa; token đang dùng bị 401 vì đổi vai trò).

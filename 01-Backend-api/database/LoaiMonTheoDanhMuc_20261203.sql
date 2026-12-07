@@ -1,7 +1,7 @@
 -- ============================================================================
 -- KIỂU MÓN THEO DANH MỤC (chủ quán chốt 03/12/2026) — patch cho QuanCaPheDB ĐÃ TẠO.
 --   sqlcmd -S . -E -C -I -f 65001 -i database\LoaiMonTheoDanhMuc_20261203.sql
--- Đồng bộ tương ứng: database/QuanCaPheDB.sql (DB tạo mới đã có cột), Data/SeedData.cs.
+-- Đồng bộ tương ứng: database/CoffeeShopDB_Final.sql (DB tạo mới đã có cột), Data/SeedData.cs.
 --
 -- Luật:
 --   THEO_SIZE         — trà sữa: Size M bắt buộc + Size L tùy món, công thức theo size, ĐƯỢC chọn topping.
