@@ -9,16 +9,8 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 ├── CoffeeShop.Api.http           ← Mọi request mẫu (JSON vào) — bấm Send để chạy
 ├── openapi/openapi.yaml          ← HỢP ĐỒNG API (viết TRƯỚC, nguồn chuẩn duy nhất)
 ├── database/
-│   ├── QuanCaPheDB.sql           ← Script tạo CSDL (đã sửa 1 lỗi UNIQUE, xem mục 6)
-│   ├── BoSoBan_ThuTuHienThi.sql  ← Chạy 1 lần nếu DB cũ còn cột SoBan / ThuTuHienThi
-│   ├── FixCongThucUnique.sql     ← Chỉ dùng nếu DB đã tạo từ bản script gốc
-│   ├── DongBoWebAdmin_20261118.sql ← Chạy cho DB đã tạo trước 18/11/2026 (số nhận món, trạng thái phục vụ…)
-│   ├── GioVietNam_20261128.sql   ← Chạy cho DB đã tạo trước 28/11/2026, SAU DongBoWebAdmin (mọi mốc giờ = giờ Việt Nam)
-│   ├── KhuyenMaiMon_20261129.sql ← Chạy cho DB đã tạo trước 29/11/2026 (bảng nối khuyến mãi – món, bỏ cột TenMon.MaKhuyenMai)
-│   ├── BoGioVang_20261129.sql    ← Chạy SAU KhuyenMaiMon: xóa khuyến mãi theo giờ vàng, chuẩn hóa khoảng ngày 00:00 → 23:59:59
-│   ├── ThuTienMotLan_20261130.sql      ← (30/11) thu tiền chỉ một lần (chuyển PAID có điều kiện)
-│   ├── HinhThucChuaChon_20261130.sql   ← (30/11) hình thức thanh toán được để trống (NULL) khi khách chưa chọn
-│   └── TruKhoLucPha_20261130.sql       ← (30/11) trừ kho lúc bắt đầu pha, thu tiền không trừ kho, tồn không âm — xem thứ tự cài bên dưới
+│   ├── CoffeeShopDB_Final.sql    ← Script tạo CSDL + dữ liệu mẫu (file gốc duy nhất của nhóm, xuất bằng SSMS)
+│   └── <NoiDung>_<yyyyMMdd>.sql  ← Script vá cho DB đã tạo trước đó (chạy lại nhiều lần không hỏng) — thứ tự ở Bước 2
 ├── Data/                         ← Entity ánh xạ 1-1 với các bảng + DbContext + dữ liệu mẫu
 ├── Dtos/                         ← JSON đầu vào / đầu ra (khớp openapi.yaml)
 ├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, gợi ý
@@ -36,36 +28,22 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 - (Khuyên dùng) **Visual Studio 2022** hoặc **VS Code** + extension *C# Dev Kit* và *REST Client*
 
 ### Bước 2. Tạo database `QuanCaPheDB`
-**Cách A – SSMS:** mở `database/QuanCaPheDB.sql` → bấm **Execute (F5)**.
+**Cách A – SSMS:** mở `database/CoffeeShopDB_Final.sql` → bấm **Execute (F5)**.
 
 **Cách B – dòng lệnh** (mở PowerShell tại thư mục dự án):
 ```powershell
-sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\QuanCaPheDB.sql
+sqlcmd -S .\SQLEXPRESS -E -C -I -i database\CoffeeShopDB_Final.sql
 ```
 > ⚠️ Script **xóa và tạo lại** `QuanCaPheDB` nếu đã tồn tại. Có dữ liệu thật thì sao lưu trước.
-> Nếu DB của bạn đã tạo từ **bản script gốc** và không muốn xóa → chỉ chạy:
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -i database\FixCongThucUnique.sql`
+> Script có sẵn dữ liệu mẫu: 2 tài khoản, 4 danh mục, 40 món, 12 topping, 61 hàng kho (có lô), 2 khuyến mãi, vài đơn mẫu.
 >
-> DB đã có dữ liệu, tạo trước 18/11/2026 → chạy thêm patch đồng bộ Web Admin (giữ dữ liệu, chạy lại nhiều lần không sao).
-> **Bắt buộc có `-I`**, thiếu thì thanh toán sẽ lỗi vì index lọc:
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\DongBoWebAdmin_20261118.sql`
->
-> Rồi chạy tiếp (mọi mốc giờ lưu theo giờ Việt Nam, không theo múi giờ máy chủ — cần khi máy chủ chạy UTC):
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\GioVietNam_20261128.sql`
->
-> Rồi (bảng nối khuyến mãi – món: một món nằm được trong nhiều khuyến mãi khác ngày; thiếu bước này API món / khuyến mãi / đặt đơn lỗi 500):
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\KhuyenMaiMon_20261129.sql`
->
-> Rồi (bỏ giờ vàng: khuyến mãi theo giờ bị xóa, món về giá gốc; đơn cũ giữ giá đã lưu):
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\BoGioVang_20261129.sql`
->
-> **Đợt 30/11/2026 (luật đơn hàng mới — trừ kho lúc bắt đầu pha):** TẮT backend cũ, chạy lần lượt 3 script rồi mới chạy backend mới
-> (backend cũ còn gọi `sp_ThanhToanVaTruKho`, script thứ ba xóa thủ tục đó):
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\ThuTienMotLan_20261130.sql`
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\HinhThucChuaChon_20261130.sql`
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -d QuanCaPheDB -i database\TruKhoLucPha_20261130.sql`
-> Script cuối trừ kho bù một lần cho đơn chưa thu đã pha theo luật cũ; nếu còn nguyên liệu tồn âm thì nó liệt kê và CHƯA thêm
-> ràng buộc `CK_NguyenLieu_SoLuongTon` — nhập kho bù ở trang Kho rồi chạy lại script đó.
+> **DB đã có dữ liệu, không muốn xóa** → chạy các script vá (giữ dữ liệu, chạy lại nhiều lần không sao), mỗi lệnh dạng
+> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\<TenScript>.sql`:
+> - DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 (món một giá còn size "MD - Mặc định"), lần lượt:
+>   `DoiMDSangM_20261207` → `LoaiMonTheoDanhMuc_20261203` → `MotQuanLy_20261206` → `LoHangHanDung_20261206`
+>   → `GanKhoBanhTopping_20261207` → `PhanLoaiKho_20261207`.
+> - DB tạo từ script cũ `QuanCaPheDB.sql` (trước 07/12/2026): chạy những script trong danh sách trên mà DB chưa chạy
+>   (`BoSizeS_20261203` nếu còn size S), theo đúng thứ tự ngày.
 >
 > ⚠️ Bảng `DonHang` có **index lọc**: mọi lệnh SQL tay ghi vào `DonHang` (UPDATE/INSERT/DELETE) phải chạy với
 > `SET QUOTED_IDENTIFIER ON`. `sqlcmd` mặc định là OFF → luôn thêm `-I`; SSMS mặc định ON nên không cần.
@@ -88,9 +66,8 @@ dotnet run
 ```
 Hoặc mở `CoffeeShop.Api/CoffeeShop.Api.csproj` bằng Visual Studio → nhấn **F5**.
 
-Lần chạy đầu, nếu bảng `NguoiDung` trống, API tự thêm **dữ liệu mẫu**: 2 tài khoản, 2 kích thước (Size M, Size L), 4 danh mục
-(Cà phê, Trà: một giá + một công thức; Trà sữa: theo size, có topping; Bánh ngọt: bán sẵn, chỉ giá),
-6 món, 2 topping, 8 nguyên liệu, 2 khuyến mãi.
+DB tạo từ `CoffeeShopDB_Final.sql` đã có sẵn dữ liệu mẫu (Bước 2). Nếu bảng `NguoiDung` trống (DB tự tạo không có dữ liệu),
+lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài khoản, 2 kích thước, 4 danh mục, 6 món, 2 topping, 8 nguyên liệu, 2 khuyến mãi.
 (Tắt bằng `"SeedSampleData": false` trong appsettings.json.)
 
 | Tài khoản | Mật khẩu | Vai trò |
@@ -285,8 +262,7 @@ CREATE UNIQUE INDEX UQ_CongThuc_Topping    ON CongThucMon(MaTopping, MaNguyenLie
 | Hiện tượng | Cách xử lý |
 |---|---|
 | `A network-related ... error` khi chạy | SQL Server chưa chạy hoặc sai tên server trong connection string (Bước 3). |
-| `Cannot open database "QuanCaPheDB"` | Chưa chạy `database/QuanCaPheDB.sql` (Bước 2). |
-| `Violation of UNIQUE KEY constraint 'UQ_CongThuc_Topping'` | DB tạo từ bản script gốc → chạy `database/FixCongThucUnique.sql`. |
+| `Cannot open database "QuanCaPheDB"` | Chưa chạy `database/CoffeeShopDB_Final.sql` (Bước 2). |
 | `CREATE INDEX failed ... QUOTED_IDENTIFIER` | Chạy sqlcmd thiếu cờ `-I`. |
 | 401 khi gọi API | Chưa bấm Authorize / token hết hạn (12 giờ) → đăng nhập lại. |
 | 403 | Đúng token nhưng sai vai trò (ví dụ NhanVien gọi API của QuanLy). |

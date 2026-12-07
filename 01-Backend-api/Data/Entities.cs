@@ -1,4 +1,4 @@
-// Entity ánh xạ 1-1 với các bảng trong database/QuanCaPheDB.sql (giữ nguyên tên bảng & tên cột).
+// Entity ánh xạ 1-1 với các bảng trong database/CoffeeShopDB_Final.sql (giữ nguyên tên bảng & tên cột).
 namespace CoffeeShop.Api.Data;
 
 // ============================================================ KHỐI 1: NGƯỜI DÙNG

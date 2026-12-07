@@ -109,7 +109,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyOrigin().AllowAn
 
 var app = builder.Build();
 
-// ---------------------------------------------------------------- Dữ liệu mẫu (DB phải được tạo trước bằng database/QuanCaPheDB.sql)
+// ---------------------------------------------------------------- Dữ liệu mẫu (DB phải được tạo trước bằng database/CoffeeShopDB_Final.sql)
 if (config.GetValue("SeedSampleData", true))
 {
     using var scope = app.Services.CreateScope();
@@ -120,7 +120,7 @@ if (config.GetValue("SeedSampleData", true))
     }
     catch (Exception ex)
     {
-        app.Logger.LogError(ex, "Không kết nối/ghi được QuanCaPheDB. Đã chạy database/QuanCaPheDB.sql và kiểm tra ConnectionStrings chưa?");
+        app.Logger.LogError(ex, "Không kết nối/ghi được QuanCaPheDB. Đã chạy database/CoffeeShopDB_Final.sql và kiểm tra ConnectionStrings chưa?");
         throw;
     }
 }

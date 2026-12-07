@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace CoffeeShop.Api.Data;
 
 /// <summary>
-/// Database-first: schema do database/QuanCaPheDB.sql tạo ra.
+/// Database-first: schema do database/CoffeeShopDB_Final.sql tạo ra.
 /// DbContext chỉ khai báo ánh xạ, KHÔNG tự tạo/sửa bảng.
 /// </summary>
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)

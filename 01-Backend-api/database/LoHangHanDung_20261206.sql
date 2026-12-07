@@ -1,7 +1,7 @@
 -- ============================================================================
 -- LÔ HÀNG & HẠN SỬ DỤNG (chủ quán chốt 06/12/2026 — phương án A) — patch cho QuanCaPheDB ĐÃ TẠO.
 --   sqlcmd -S . -E -C -I -f 65001 -i database\LoHangHanDung_20261206.sql
--- Đồng bộ tương ứng: database/QuanCaPheDB.sql (DB tạo mới đã có), Data/Entities.cs, Services/KhoService.cs.
+-- Đồng bộ tương ứng: database/CoffeeShopDB_Final.sql (DB tạo mới đã có), Data/Entities.cs, Services/KhoService.cs.
 --
 -- 1. Bảng LoNguyenLieu (mỗi lần nhập kho = một lô có hạn sử dụng) + index lô còn hàng.
 -- 2. LichSuKho.MaLo (lô bị cộng / trừ).

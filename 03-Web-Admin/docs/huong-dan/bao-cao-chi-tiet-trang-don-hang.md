@@ -598,7 +598,7 @@ Mỗi nút trình bày theo cùng khuôn: **Vị trí · Thiết kế/màu · Kh
   1. Kiểm 1–50 (`SoNhanMons.KiemTra`, Models/DonHang.cs dòng 256).
   2. `PUT api/v1/don-hang/{id}/so-nhan-mon` body `{ "soNhanMon": 7 }` (để trống = bỏ số → `null`).
 - **Backend** `GanSoNhanMon`: đơn đã phục vụ/hủy → 409; số đang được **đơn khác chưa phục vụ** giữ → **409 `SO_NHAN_MON_DANG_DUNG`** "Số 7 đang được dùng cho đơn #…". Ghi `UPDATE DonHang SET SoNhanMon = 7 WHERE …` có điều kiện.
-- **CSDL bảo vệ thêm:** chỉ mục duy nhất có lọc `UX_DonHang_SoNhanMon_DangGiu` (QuanCaPheDB.sql, ngay dưới bảng `DonHang`): mỗi số chỉ thuộc **một** đơn đang chờ/đang pha → hai máy gán cùng số cùng lúc thì máy sau bị chặn. Đơn `SERVED`/`CANCELLED` ra khỏi điều kiện lọc → số **tự giải phóng**.
+- **CSDL bảo vệ thêm:** chỉ mục duy nhất có lọc `UX_DonHang_SoNhanMon_DangGiu` (`CoffeeShopDB_Final.sql`): mỗi số chỉ thuộc **một** đơn đang chờ/đang pha → hai máy gán cùng số cùng lúc thì máy sau bị chặn. Đơn `SERVED`/`CANCELLED` ra khỏi điều kiện lọc → số **tự giải phóng**.
 - **Kết quả:** `OnChanged` → trang `OnServingChanged` (Orders.razor.cs dòng 827) thay đơn + báo "Đã gán số nhận món 7 cho đơn #…". Lỗi số trùng hiện đỏ ngay dưới ô.
 
 ### 5.15. Nút "Bắt đầu chuẩn bị" (và hộp hỏi lại khi chưa có số)
@@ -608,7 +608,7 @@ Mỗi nút trình bày theo cùng khuôn: **Vị trí · Thiết kế/màu · Kh
   1. Ô số đã gõ mà chưa lưu → **tự lưu số trước** (đỡ một lần bấm).
   2. Đơn chưa có số → hiện **hộp hỏi lại** (dòng 56–73) "Đơn #… chưa có số nhận món" với 2 nút: **"Nhập số nhận món"** (đưa con trỏ vào ô số) / **"Vẫn bắt đầu (khách mang đi)"** (gọi lại `SetServing` với `confirmed: true`). Esc = quay lại.
   3. Gọi `PUT api/v1/don-hang/{id}/trang-thai-phuc-vu` body `{ "trangThaiPhucVu": "PREPARING" }`.
-- **Backend** `DoiTrangThaiPhucVu` → `BatDauPha` → **stored procedure `sp_BatDauPhaVaTruKho`** (QuanCaPheDB.sql dòng 347), trong **một transaction**:
+- **Backend** `DoiTrangThaiPhucVu` → `BatDauPha` → **stored procedure `sp_BatDauPhaVaTruKho`** (`CoffeeShopDB_Final.sql`), trong **một transaction**:
   1. `UPDATE DonHang SET TrangThaiPhucVu='PREPARING' WHERE MaDonHang=@id AND TrangThaiPhucVu='WAITING' AND TrangThaiThanhToan<>'CANCELLED'` — 0 dòng → lỗi "đơn vừa đổi ở máy khác" (409).
   2. Tính nguyên liệu cần = `CongThucMon` của món-size × số lượng + `CongThucMon` của topping × số lượng.
   3. `UPDATE NguyenLieu SET SoLuongTon = SoLuongTon - cần WHERE SoLuongTon >= cần` — thiếu dù một loại → **hủy cả lần pha** (lỗi 50001 → API **422 `HET_NGUYEN_LIEU`**). Tồn kho **không bao giờ âm**.
@@ -637,7 +637,7 @@ Mỗi nút trình bày theo cùng khuôn: **Vị trí · Thiết kế/màu · Kh
 - Câu hỏi: "Xác nhận đã thu **59.000 đ** tiền mặt cho đơn **#123**?" (chuyển khoản: "Đã kiểm tra tài khoản nhận được…").
 - **Nút "Đóng"** → không ghi gì, con trỏ về nút thu tiền. **Nút "Đã thu tiền mặt" / "Đã nhận chuyển khoản"** (`btn-success`) → `Pay()` (dòng 60–88):
   - `POST api/v1/don-hang/{id}/thanh-toan` body `{ "phuongThucThanhToan": "CASH", "tienKhachDua": null }`.
-- **Backend** `ThanhToan` → **stored procedure `sp_ThanhToan`** (QuanCaPheDB.sql dòng 278), trong một transaction:
+- **Backend** `ThanhToan` → **stored procedure `sp_ThanhToan`** (`CoffeeShopDB_Final.sql`), trong một transaction:
   1. `UPDATE DonHang SET TrangThaiThanhToan='PAID', PhuongThucThanhToan=@pt, ThoiGianThanhToan=@Now, MaNguoiThu=@nv WHERE MaDonHang=@id AND TrangThaiThanhToan='PENDING'` — 0 dòng (đã thu/đã hủy) → lỗi → **409**. Hai máy bấm cùng lúc chỉ một máy thành công.
   2. Cộng dồn số liệu bán hàng trong ngày vào bảng tổng hợp **`BC_MonNgay`**, **`BC_ToppingNgay`** (để báo cáo nhanh).
   3. **Không trừ kho** (kho đã trừ lúc bắt đầu chuẩn bị).
@@ -721,7 +721,7 @@ ORDER BY ThoiGianTao DESC, MaDonHang DESC OFFSET 0 ROWS FETCH NEXT 20 ROWS ONLY;
 | 2. Đăng ký CSDL | `01-Backend-api/Program.cs` dòng 22–24 | `UseSqlServer(config.GetConnectionString("QuanCaPheDB"))` |
 | 3. Tập bản ghi | `01-Backend-api/Data/AppDbContext.cs` dòng 18–20 | `DbSet<DonHang> DonHangs`, `ChiTietDonHangs`, `ChiTietDonHangToppings` |
 | 4. Ánh xạ bảng | `AppDbContext.cs` dòng 89, 105, 112 | `ToTable("DonHang")`, `ToTable("ChiTietDonHang")`, `ToTable("ChiTietDonHang_Topping")` |
-| 5. Tạo bảng | `01-Backend-api/database/QuanCaPheDB.sql` dòng 122, 159, 173 | `CREATE TABLE DonHang (…)` … |
+| 5. Tạo bảng | `01-Backend-api/database/CoffeeShopDB_Final.sql` | `CREATE TABLE DonHang (…)` … |
 | 6. API trả JSON | `DonHangDto` (`ToDto()`) | Tên trường = tên cột, viết camelCase |
 | 7. Web nhận | `03-Web-Admin/Models/DonHang.cs` | Lớp `DonHang` có thuộc tính trùng tên cột: `MaDonHang`, `TongTien`, `TrangThaiThanhToan`, `SoNhanMon`… |
 

@@ -40,7 +40,7 @@
 Máy này có sẵn project backend (`C:\dev\Coffeshop\01-Backend-api`, build được). Việc nào cần backend thì **nhóm web sửa luôn**, không chờ:
 
 - Chỉ sửa trong `01-Backend-api/` (không dùng thư mục `C:\dev\Coffeshop\CoffeeShop.Api` — chỉ còn `bin/obj` cũ).
-- Theo đúng quy ước của backend (`01-Backend-api/CLAUDE.md`): **`openapi/openapi.yaml` trước** → `Dtos/Dtos.cs` → Service + Controller → mẫu trong `CoffeeShop.Api.http`. Đổi CSDL: sửa `database/QuanCaPheDB.sql` **và** viết script vá riêng cho DB đang chạy (đặt tên `database/<NoiDung>_<yyyyMMdd>.sql`, chạy lại nhiều lần không hỏng), rồi sửa `Data/Entities.cs` / `AppDbContext`.
+- Theo đúng quy ước của backend (`01-Backend-api/CLAUDE.md`): **`openapi/openapi.yaml` trước** → `Dtos/Dtos.cs` → Service + Controller → mẫu trong `CoffeeShop.Api.http`. Đổi CSDL: viết script vá riêng cho DB đang chạy (đặt tên `database/<NoiDung>_<yyyyMMdd>.sql`, chạy lại nhiều lần không hỏng) **và** xuất lại `database/CoffeeShopDB_Final.sql` (file CSDL gốc duy nhất, từ 07/12/2026), rồi sửa `Data/Entities.cs` / `AppDbContext`.
 - Sửa backend xong thì sửa luôn `Models/` + `Services/` của web trong **cùng module** — không để một phía xong một phía dở.
 - Commit backend **tách riêng** commit web (tiền tố `api`, xem 1.6). Mô tả PR có mục "Thay đổi backend" liệt kê route / DTO / script SQL để nhóm backend duyệt và gộp vào nhánh `API-HIHI`.
 - Backend vẫn là nơi giữ luật nghiệp vụ: luật nào cũng phải chặn ở **backend**; web chỉ hiển thị và chặn sớm cho tiện.

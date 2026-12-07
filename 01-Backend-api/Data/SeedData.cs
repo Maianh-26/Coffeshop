@@ -3,7 +3,7 @@ using CoffeeShop.Api.Common;
 namespace CoffeeShop.Api.Data;
 
 /// <summary>
-/// Dữ liệu mẫu — CHỈ chạy khi bảng NguoiDung đang trống (DB vừa tạo từ QuanCaPheDB.sql).
+/// Dữ liệu mẫu — CHỈ chạy khi bảng NguoiDung đang trống (CoffeeShopDB_Final.sql đã có sẵn dữ liệu nên DB tạo từ nó không chạy phần này).
 /// Tắt bằng "SeedSampleData": false trong appsettings.json.
 /// </summary>
 public static class SeedData

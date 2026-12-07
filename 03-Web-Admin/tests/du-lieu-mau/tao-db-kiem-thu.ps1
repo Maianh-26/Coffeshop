@@ -3,9 +3,8 @@
   Tạo (hoặc tạo lại) CSDL kiểm thử QuanCaPheDB_KiemThu từ script gốc của backend — KHÔNG đụng QuanCaPheDB thật.
 
 .DESCRIPTION
-  1. Đọc 01-Backend-api/database/QuanCaPheDB.sql, đổi tên CSDL thành $TenDb rồi chạy (script gốc tự DROP + CREATE).
-  2. Chạy FixCongThucUnique.sql (cũng đổi tên CSDL) — thiếu bước này backend seed lỗi UQ_CongThuc_Topping.
-  Sau đó chạy backend trỏ vào CSDL này: backend tự tạo tài khoản mẫu + thực đơn + kho + khuyến mãi khi CSDL trống.
+  Đọc 01-Backend-api/database/CoffeeShopDB_Final.sql (cấu trúc + dữ liệu mẫu), đổi tên CSDL thành $TenDb rồi chạy
+  (script gốc tự DROP + CREATE). Sau đó chạy backend trỏ vào CSDL này.
 
 .EXAMPLE
   ./tao-db-kiem-thu.ps1
@@ -25,9 +24,9 @@ $thuMucDb = Join-Path $PSScriptRoot "..\..\..\01-Backend-api\database"
 $tam = Join-Path ([IO.Path]::GetTempPath()) "coffeeshop-kiem-thu"
 New-Item -ItemType Directory -Force $tam | Out-Null
 
-foreach ($tenFile in @("QuanCaPheDB.sql", "FixCongThucUnique.sql")) {
-    # Đổi đúng tên CSDL (\b: không đụng tên khác bắt đầu bằng QuanCaPheDB)
-    $noiDung = [IO.File]::ReadAllText((Join-Path $thuMucDb $tenFile), [Text.Encoding]::UTF8)
+foreach ($tenFile in @("CoffeeShopDB_Final.sql")) {
+    # Đổi đúng tên CSDL (\b: không đụng tên khác bắt đầu bằng QuanCaPheDB). File xuất từ SSMS là UTF-16: ReadAllText tự nhận theo BOM
+    $noiDung = [IO.File]::ReadAllText((Join-Path $thuMucDb $tenFile))
     $noiDung = [regex]::Replace($noiDung, '\bQuanCaPheDB\b', $TenDb)
     $fileTam = Join-Path $tam $tenFile
     [IO.File]::WriteAllText($fileTam, $noiDung, (New-Object Text.UTF8Encoding $false))
