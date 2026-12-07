@@ -29,6 +29,17 @@ public class KieuMonsTests
     public void GanMotNguyenLieu_OnlyBanSan(string kind, bool expected) =>
         Assert.Equal(expected, KieuMons.GanMotNguyenLieu(kind));
 
+    [Theory]
+    [InlineData("cái", true)]
+    [InlineData(" Phần ", true)]
+    [InlineData("hộp", true)]
+    [InlineData("gam", false)]
+    [InlineData("ml", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void LaDonViDem_OnlyCountUnits(string? donVi, bool expected) =>
+        Assert.Equal(expected, KieuMons.LaDonViDem(donVi));
+
     [Fact]
     public void SizesWithoutRecipe_BanSanChuaGanKho_StillWarns()
     {

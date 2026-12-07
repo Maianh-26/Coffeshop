@@ -60,6 +60,11 @@ public static class KieuMons
     public static bool GanMotNguyenLieu(string? kieuMon) => kieuMon == BanSan;
 
     public const decimal DinhLuongBanSan = 1;
+
+    /// <summary>Đơn vị đếm được — ô "Nguyên liệu kho" của bánh chỉ liệt kê nguyên liệu tính theo các đơn vị này (chủ quán 07/12/2026).</summary>
+    private static readonly HashSet<string> DonViDem = new(["cái", "chiếc", "miếng", "phần", "hộp", "gói"], StringComparer.OrdinalIgnoreCase);
+
+    public static bool LaDonViDem(string? donViTinh) => donViTinh is not null && DonViDem.Contains(donViTinh.Trim().Normalize());
 }
 
 /// <summary>Kích thước ly (Size M / Size L). Mã là khóa chính dạng chuỗi.</summary>

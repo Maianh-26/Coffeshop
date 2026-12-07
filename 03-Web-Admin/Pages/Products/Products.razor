@@ -352,7 +352,7 @@
                                                     disabled="@saving"
                                                     @bind="stock.MaNguyenLieu" @bind:after="StateHasChanged">
                                                 <option value="0">Chọn nguyên liệu</option>
-                                                @foreach (var ingredient in ingredients.Where(i => i.DangSuDung || i.MaNguyenLieu == stock.MaNguyenLieu))
+                                                @foreach (var ingredient in ingredients.Where(i => (i.DangSuDung && KieuMons.LaDonViDem(i.DonViTinh)) || i.MaNguyenLieu == stock.MaNguyenLieu))
                                                 {
                                                     <option value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu (@ingredient.DonViTinh)@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
                                                 }
