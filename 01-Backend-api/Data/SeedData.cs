@@ -38,7 +38,8 @@ public static class SeedData
         var dao = NL("Đào ngâm", "gram", 3000, 300);
         var tranChau = NL("Trân châu", "gram", 2000, 300);
         var kem = NL("Kem cheese", "ml", 1500, 200);
-        NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem];
+        var banhTiramisu = NL("Bánh Tiramisu", "cái", 20, 5);   // bánh nhập sẵn: 1 món = 1 cái trong kho
+        NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, banhTiramisu];
         db.NguyenLieus.AddRange(nguyenLieus);
         // Tồn ban đầu = một lô (hạn 30 ngày) kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,
         // để tồn kho luôn bằng tổng các lô và tổng lịch sử kho (đối soát kho)
@@ -85,7 +86,7 @@ public static class SeedData
             Mon(caPhe, "Bạc xỉu", khaiTruong, Size("M", 32000, 1, bacXiu)),
             Mon(tra, "Trà đào cam sả", tra20, Size("M", 45000, 1, traDao)),
             Mon(traSuaDm, "Trà sữa", tra20, Size("M", 39000, 1, traSua), Size("L", 45000, 1.3, traSua)),
-            Mon(banh, "Tiramisu", null, Size("M", 45000, 1)));   // bánh nhập về: không công thức
+            Mon(banh, "Tiramisu", null, Size("M", 45000, 1, (banhTiramisu, 1))));   // bánh nhập sẵn: gắn 1 nguyên liệu kho, định lượng 1
 
         db.Toppings.AddRange(
             new Topping { TenTopping = "Trân châu đen", GiaThem = 5000, CongThucs = { new CongThucMon { NguyenLieu = tranChau, LuongSuDung = 30 } } },

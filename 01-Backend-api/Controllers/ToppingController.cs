@@ -25,11 +25,16 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     {
         var q = DayDu();
         if (!baoGomNgungBan) q = q.Where(t => !t.NgungBan);
-        return (await q.OrderBy(t => t.TenTopping).ToListAsync()).Select(t => t.ToDto()).ToList();
+        var tonDungDuoc = await db.TinhTonDungDuoc();
+        return (await q.OrderBy(t => t.TenTopping).ToListAsync()).Select(t => t.ToDto(tonDungDuoc)).ToList();
     }
 
     [HttpGet("{id:int}"), AllowAnonymous]
-    public async Task<ToppingDto> ChiTiet(int id) => (await Tim(id)).ToDto();
+    public async Task<ToppingDto> ChiTiet(int id) => await Dto(await Tim(id));
+
+    /// <summary>DTO một topping — tính tồn dùng được của các nguyên liệu trong công thức của nó.</summary>
+    private async Task<ToppingDto> Dto(Topping t) =>
+        t.ToDto(await db.TinhTonDungDuoc(t.CongThucs.Select(c => c.MaNguyenLieu).ToList()));
 
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(ToppingRequest req)
@@ -37,7 +42,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         var t = new Topping { TenTopping = req.TenTopping, GiaThem = req.GiaThem!.Value, ConHang = req.ConHang, NgungBan = req.NgungBan };
         db.Toppings.Add(t);
         await db.SaveChangesAsync();
-        return StatusCode(201, t.ToDto());
+        return StatusCode(201, await Dto(t));
     }
 
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
@@ -47,7 +52,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         if (!req.NgungBan && t.NgungBan) await menu.KiemTraMoBanLai(null, id);   // P8: mở bán lại
         (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
         await db.SaveChangesAsync();
-        return t.ToDto();
+        return await Dto(t);
     }
 
     /// <summary>Nhân viên báo topping tạm hết / có lại</summary>
@@ -57,7 +62,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         var t = await Tim(id);
         t.ConHang = req.ConHang!.Value;
         await db.SaveChangesAsync();
-        return t.ToDto();
+        return await Dto(t);
     }
 
     /// <summary>Xóa mềm: NgungBan = 1</summary>
@@ -74,9 +79,14 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     public async Task<List<CongThucDongDto>> CongThuc(int id) =>
         (await Tim(id)).CongThucs.OrderBy(c => c.MaCongThuc).Select(c => c.ToDto()).ToList();
 
+    /// <summary>
+    /// PUT /topping/{id}/cong-thuc — topping là hàng nhập sẵn (chủ quán 07/12/2026): gắn đúng 1 nguyên liệu kho với định lượng
+    /// cố định mỗi lần khách thêm. Topping chưa gắn kho thì không bán được (duNguyenLieu = false).
+    /// </summary>
     [HttpPut("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50)] List<CongThucDongRequest> req)
     {
+        if (req.Count != 1) throw ApiException.BadRequest("Topping gắn đúng 1 nguyên liệu trong kho (định lượng mỗi lần thêm)");
         var t = await Tim(id);
         await menu.KiemTraCongThuc([req]);
         menu.GhiCongThuc(t.CongThucs, req);

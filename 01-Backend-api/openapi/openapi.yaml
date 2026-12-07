@@ -206,7 +206,7 @@ paths:
     put:
       tags: [Danh mục & Kích thước]
       summary: Sửa danh mục
-      description: "Đổi `kieuMon` sang kiểu một giá (`CONG_THUC_CO_DINH`, `BAN_SAN`) → mọi món của danh mục chỉ còn giá Size M (các size khác bị tắt `dangApDung = false`, đơn cũ giữ nguyên); sang `BAN_SAN` → xóa công thức của các món đó (bán sẵn không trừ kho)."
+      description: "Đổi `kieuMon` sang kiểu một giá (`CONG_THUC_CO_DINH`, `BAN_SAN`) → mọi món của danh mục chỉ còn giá Size M (các size khác bị tắt `dangApDung = false`, đơn cũ giữ nguyên); sang `BAN_SAN` → xóa công thức của các món đó (chưa bán được tới khi gắn lại 1 nguyên liệu kho ở `PATCH /mon/{id}`)."
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMucRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
@@ -285,7 +285,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không công thức. Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.'
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, `congThuc` đúng 1 dòng (nguyên liệu kho của bánh, `luongSuDung` = 1). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.'
       requestBody:
         required: true
         content:
@@ -482,8 +482,8 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
     put:
       tags: [Topping]
-      summary: Thay toàn bộ định mức topping
-      description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
+      summary: Gắn topping với nguyên liệu kho
+      description: Topping là hàng nhập sẵn — gửi **đúng 1 dòng** (nguyên liệu kho + định lượng cố định mỗi lần khách thêm), khác → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
       requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDongRequest' } } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
@@ -554,7 +554,7 @@ paths:
         Hệ thống tự động:
         1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ. Chỉ món thuộc danh mục `THEO_SIZE` được chọn topping — món khác gửi `toppings` → **422 TOPPING_KHONG_AP_DUNG**.
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
-        3. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) → thiếu thì trả **422 HET_NGUYEN_LIEU**.
+        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (lô còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được).
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
@@ -1178,7 +1178,7 @@ components:
         Cách bán các món của danh mục (chủ quán chốt 03/12/2026):
         - `THEO_SIZE` (trà sữa): Size M bắt buộc + Size L tùy món, giá và công thức theo từng size, **được chọn topping**.
         - `CONG_THUC_CO_DINH` (cà phê, trà): một giá, một công thức cố định, không chọn size, không topping.
-        - `BAN_SAN` (bánh nhập về): chỉ có giá, không công thức (không trừ kho), không size, không topping.
+        - `BAN_SAN` (bánh nhập sẵn): một giá, gắn đúng 1 nguyên liệu kho định lượng 1 (1 món = 1 cái, trừ kho theo lô khi bắt đầu pha — chủ quán 07/12/2026), không size, không topping.
         Món một giá vẫn lưu đúng một dòng giá với `maKichThuoc` M (để đặt món bằng `maChiTietMon` như mọi món) — client không hiện size cho các món này.
     KichThuoc:
       type: object
@@ -1203,7 +1203,7 @@ components:
         hinhAnh: { type: string, nullable: true, description: 'URL đầy đủ, hoặc đường dẫn tương đối trên server (vd /images/mon/….jpg — ghép với gốc server, không có /api/v1)' }
         conHang: { type: boolean, description: Cờ thủ công TenMon.ConHang }
         ngungBan: { type: boolean }
-        coTheBan: { type: boolean, description: 'Tự tính: conHang && !ngungBan && có ít nhất 1 size đang áp dụng và đủ nguyên liệu' }
+        coTheBan: { type: boolean, description: 'Tự tính: conHang && !ngungBan && có ít nhất 1 size đang áp dụng và duNguyenLieu' }
         khuyenMai:
           nullable: true
           type: object
@@ -1226,8 +1226,8 @@ components:
         giaBan: { type: number, example: 32000 }
         giaSauGiam: { type: number, example: 28800 }
         dangApDung: { type: boolean }
-        duNguyenLieu: { type: boolean }
-        coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu. false = món cũ chưa có công thức, bán ra không trừ kho' }
+        duNguyenLieu: { type: boolean, description: 'Đủ hàng cho 1 phần: có công thức (gắn kho) và mọi nguyên liệu có tồn dùng được ≥ định mức. Tồn dùng được = lô còn hạn − phần giữ cho đơn chờ (đơn tạo hôm nay, chưa hủy, còn WAITING, chưa trừ kho). Chưa có công thức → false (chưa bán được — chủ quán 07/12/2026)' }
+        coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu (bánh: đã gắn nguyên liệu kho). false = chưa bán được' }
     GiaSizeRequest:
       type: object
       required: [maKichThuoc, giaBan]
@@ -1285,8 +1285,8 @@ components:
         giaThem: { type: number, example: 5000 }
         conHang: { type: boolean }
         ngungBan: { type: boolean }
-        duNguyenLieu: { type: boolean }
-        coCongThuc: { type: boolean, description: 'Topping đã có định lượng nguyên liệu (không bắt buộc)' }
+        duNguyenLieu: { type: boolean, description: 'Như GiaTheoSize.duNguyenLieu — topping chưa gắn kho → false (không chọn được)' }
+        coCongThuc: { type: boolean, description: 'Topping đã gắn nguyên liệu kho (bắt buộc để bán được — chủ quán 07/12/2026)' }
     ToppingRequest:
       type: object
       required: [tenTopping, giaThem]

@@ -176,7 +176,7 @@ Content-Type: application/json
   "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 35000, "congThuc": [{ "maNguyenLieu": 1, "luongSuDung": 20 }] } ]
 }
 
-### Món BAN_SAN (bánh nhập về): chỉ 1 giá, không công thức (gửi congThuc → 400)
+### Món BAN_SAN (bánh nhập sẵn): 1 giá + đúng 1 nguyên liệu kho, định lượng 1 (thiếu / nhiều dòng / định lượng khác 1 → 400)
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -184,6 +184,17 @@ Content-Type: application/json
 {
   "maDanhMuc": 3,
   "tenMon": "Bánh bông lan",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000, "congThuc": [ { "maNguyenLieu": 9, "luongSuDung": 1 } ] } ]
+}
+
+### Món BAN_SAN không gắn nguyên liệu kho → 400
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 3,
+  "tenMon": "Bánh chưa gắn kho",
   "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000 } ]
 }
 
@@ -283,7 +294,7 @@ Content-Type: application/json
   "giaThem": 7000
 }
 
-###
+### Gắn topping với nguyên liệu kho: đúng 1 dòng (định lượng mỗi lần thêm); 0 hoặc ≥ 2 dòng → 400
 PUT {{host}}/topping/4/cong-thuc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json

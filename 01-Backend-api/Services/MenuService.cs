@@ -18,7 +18,12 @@ public class MenuService(AppDbContext db)
     public async Task<Mon> TimMon(int id) =>
         await MonDayDu().FirstOrDefaultAsync(m => m.MaTenMon == id) ?? throw ApiException.NotFound("Món");
 
-    public async Task<MonDto> LayMonDto(int id) => (await TimMon(id)).ToDto(GioViet.Now);
+    public async Task<MonDto> LayMonDto(int id)
+    {
+        var mon = await TimMon(id);
+        var maNls = mon.ChiTietMons.SelectMany(c => c.CongThucs).Select(ct => ct.MaNguyenLieu).Distinct().ToList();
+        return mon.ToDto(GioViet.Now, await db.TinhTonDungDuoc(maNls));
+    }
 
     /// <summary>Truy vấn món kèm giá từng size và công thức đang có — dùng khi ghi (GhiKichThuoc).</summary>
     public Task<Mon?> TimMonDeGhi(int id) => db.Mons

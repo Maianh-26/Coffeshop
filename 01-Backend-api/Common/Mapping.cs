@@ -21,12 +21,16 @@ public static class Mapping
     public static decimal GiaSauGiam(decimal giaBan, KhuyenMai? km, DateTime now) =>
         km is not null && km.DangApDung(now) ? Math.Round(giaBan * (100 - km.PhanTramGiam) / 100, 0) : giaBan;
 
-    /// <summary>Định mức đủ cho 1 phần không (cần Include CongThucs.NguyenLieu).</summary>
-    public static bool DuNguyenLieu(IEnumerable<CongThucMon> congThuc) =>
-        congThuc.All(c => c.NguyenLieu is { } nl && nl.SoLuongTon >= c.LuongSuDung);
+    /// <summary>
+    /// Đủ hàng cho 1 phần không: phải gắn kho (có công thức — món pha chế, bánh, topping đều gắn; chưa gắn = không bán được,
+    /// chủ quán 07/12/2026) và mọi nguyên liệu có tồn dùng được ≥ định mức. <paramref name="tonDungDuoc"/> từ
+    /// <see cref="Services.TonDungDuoc.TinhTonDungDuoc"/> (lô còn hạn trừ phần giữ cho đơn chờ).
+    /// </summary>
+    public static bool DuNguyenLieu(ICollection<CongThucMon> congThuc, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
+        congThuc.Count > 0 && congThuc.All(c => tonDungDuoc.GetValueOrDefault(c.MaNguyenLieu) >= c.LuongSuDung);
 
-    /// <summary>Cần Include: DanhMuc, KhuyenMais, ChiTietMons.KichThuoc, ChiTietMons.CongThucs.NguyenLieu.</summary>
-    public static MonDto ToDto(this Mon m, DateTime now)
+    /// <summary>Cần Include: DanhMuc, KhuyenMais, ChiTietMons.KichThuoc, ChiTietMons.CongThucs.</summary>
+    public static MonDto ToDto(this Mon m, DateTime now, IReadOnlyDictionary<int, decimal> tonDungDuoc)
     {
         var khuyenMai = m.KhuyenMaiTai(now);
         var kieuMon = m.DanhMuc?.KieuMon ?? KieuMons.TheoSize;
@@ -36,7 +40,7 @@ public static class Mapping
             .OrderBy(c => c.GiaBan)
             .Select(c => new GiaTheoSizeDto(
                 c.MaChiTietMon, c.MaKichThuoc, c.KichThuoc?.TenKichThuoc ?? c.MaKichThuoc,
-                c.GiaBan, GiaSauGiam(c.GiaBan, khuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs), c.CongThucs.Count > 0))
+                c.GiaBan, GiaSauGiam(c.GiaBan, khuyenMai, now), c.DangApDung, DuNguyenLieu(c.CongThucs, tonDungDuoc), c.CongThucs.Count > 0))
             .ToList();
         var coTheBan = m.ConHang && !m.NgungBan && sizes.Any(s => s.DangApDung && s.DuNguyenLieu);
         var km = khuyenMai is { } k
@@ -46,9 +50,9 @@ public static class Mapping
             m.ConHang, m.NgungBan, coTheBan, km, sizes);
     }
 
-    /// <summary>Cần Include: CongThucs.NguyenLieu.</summary>
-    public static ToppingDto ToDto(this Topping t) =>
-        new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs), t.CongThucs.Count > 0);
+    /// <summary>Cần Include: CongThucs. <paramref name="tonDungDuoc"/> như <see cref="DuNguyenLieu"/>.</summary>
+    public static ToppingDto ToDto(this Topping t, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
+        new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs, tonDungDuoc), t.CongThucs.Count > 0);
 
     public static CongThucDongDto ToDto(this CongThucMon c) =>
         new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViTinh ?? "", c.LuongSuDung);

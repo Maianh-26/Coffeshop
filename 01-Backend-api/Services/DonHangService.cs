@@ -60,10 +60,11 @@ public class DonHangService(AppDbContext db)
     ///  - snapshot tên món + size, tên & giá topping.
     /// Sửa món (<paramref name="daCo"/> khác null, chủ quán D4): phần số lượng đơn đã có sẵn (cùng món - size, cùng bộ topping)
     /// KHÔNG kiểm lại còn bán / tồn kho — món cũ vừa tạm hết không chặn cả lần sửa; chỉ dòng mới hoặc phần tăng thêm mới kiểm.
-    /// Kho vẫn được kiểm đủ lúc bắt đầu pha (sp_BatDauPhaVaTruKho).
+    /// Kho vẫn được kiểm đủ lúc bắt đầu pha (sp_BatDauPhaVaTruKho). Tồn kho khi sửa: tồn dùng được KHÔNG tính phần đơn này đang
+    /// giữ (<paramref name="maDonSua"/>), so với lượng cần của TOÀN BỘ đơn mới, nhưng chỉ báo thiếu ở nguyên liệu có phần thêm mới.
     /// </summary>
     private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia,
-        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null)
+        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null)
     {
         var maCtms = req.ChiTiet.Select(c => c.MaChiTietMon!.Value).Distinct().ToList();
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
@@ -79,10 +80,15 @@ public class DonHangService(AppDbContext db)
         var toppings = await db.Toppings.Include(t => t.CongThucs)
             .Where(t => maToppings.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping);
 
-        var canDung = new Dictionary<int, decimal>(); // MaNguyenLieu → lượng cần
-        void Cong(IEnumerable<CongThucMon> ct, int soLuong)
+        var canDung = new Dictionary<int, decimal>();    // MaNguyenLieu → lượng cần của phần mới / tăng thêm
+        var canDungTong = new Dictionary<int, decimal>(); // MaNguyenLieu → lượng cần của cả đơn (sửa món)
+        void Cong(IEnumerable<CongThucMon> ct, int themMoi, int soLuong)
         {
-            foreach (var c in ct) canDung[c.MaNguyenLieu] = canDung.GetValueOrDefault(c.MaNguyenLieu) + c.LuongSuDung * soLuong;
+            foreach (var c in ct)
+            {
+                if (themMoi > 0) canDung[c.MaNguyenLieu] = canDung.GetValueOrDefault(c.MaNguyenLieu) + c.LuongSuDung * themMoi;
+                canDungTong[c.MaNguyenLieu] = canDungTong.GetValueOrDefault(c.MaNguyenLieu) + c.LuongSuDung * soLuong;
+            }
         }
 
         var chiTiets = new List<ChiTietDonHang>();
@@ -110,7 +116,8 @@ public class DonHangService(AppDbContext db)
             if (themMoi > 0)
             {
                 if (mon.NgungBan) throw ApiException.Unprocessable("MON_NGUNG_BAN", $"Món \"{mon.TenMon}\" đã ngừng kinh doanh");
-                if (!mon.ConHang) throw ApiException.Unprocessable("MON_HET_HANG", $"Món \"{mon.TenMon}\" tạm hết hàng");
+                // Chưa gắn kho (không công thức) → không bán được, giống thực đơn (Mapping.DuNguyenLieu)
+                if (!mon.ConHang || ctm.CongThucs.Count == 0) throw ApiException.Unprocessable("MON_HET_HANG", $"Món \"{mon.TenMon}\" tạm hết hàng");
                 if (!ctm.DangApDung) throw ApiException.Unprocessable("SIZE_KHONG_AP_DUNG", $"Size {ctm.MaKichThuoc} của \"{mon.TenMon}\" không còn bán");
                 // Chỉ món theo size (trà sữa) được thêm topping — cà phê, trà, bánh thì không (chủ quán 03/12/2026)
                 if (dsTopping.Count > 0 && !KieuMons.ChoTopping(kieuMon))
@@ -126,21 +133,25 @@ public class DonHangService(AppDbContext db)
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
-            Cong(ctm.CongThucs, themMoi);
+            Cong(ctm.CongThucs, themMoi, soLuong);
 
             foreach (var maTp in dsTopping)
             {
                 if (!toppings.TryGetValue(maTp, out var tp)) throw ApiException.NotFound($"Topping #{maTp}");
-                if (themMoi > 0 && (tp.NgungBan || !tp.ConHang))
+                if (themMoi > 0 && (tp.NgungBan || !tp.ConHang || tp.CongThucs.Count == 0))
                     throw ApiException.Unprocessable("TOPPING_HET_HANG", $"Topping \"{tp.TenTopping}\" hiện không phục vụ");
                 chiTiet.Toppings.Add(new ChiTietDonHangTopping { MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping, DonGiaTopping = tp.GiaThem });
-                Cong(tp.CongThucs, themMoi);
+                Cong(tp.CongThucs, themMoi, soLuong);
             }
             chiTiets.Add(chiTiet);
         }
 
-        // Kiểm tra tồn kho (thông minh: chặn đơn không thể pha chế ngay từ lúc đặt; kho chỉ bị trừ lúc bắt đầu pha)
-        var thieu = await TimThieu(canDung);
+        // Kiểm tra tồn kho: chặn đơn không thể pha chế ngay từ lúc đặt; kho chỉ bị trừ lúc bắt đầu pha nên tính trên tồn dùng được
+        // (lô còn hạn trừ phần đơn chờ hôm nay đang giữ). Sửa món: bỏ phần đơn này đang giữ, so với cả đơn mới, chỉ xét nguyên
+        // liệu có phần thêm mới (D4: phần đã có không chặn lần sửa)
+        var thieu = maDonSua is { } maDon
+            ? (await TimThieu(canDungTong, boQuaDon: maDon)).Where(t => canDung.ContainsKey(t.MaNguyenLieu)).Select(t => t.ChiTiet).ToList()
+            : (await TimThieu(canDung)).Select(t => t.ChiTiet).ToList();
         if (thieu.Count > 0) throw HetNguyenLieu(thieu);
         return chiTiets;
     }
@@ -153,22 +164,19 @@ public class DonHangService(AppDbContext db)
         ApiException.Unprocessable("HET_NGUYEN_LIEU", "Không đủ nguyên liệu để pha chế đơn này", thieu);
 
     /// <summary>
-    /// Các nguyên liệu còn ít hơn lượng cần (MaNguyenLieu → lượng cần). Chỉ tính lô còn hạn — đúng như sp_BatDauPhaVaTruKho
-    /// trừ (lô hết hạn vẫn nằm trong tồn cho tới khi xuất hủy nhưng không dùng để pha); conTon = lượng còn hạn.
+    /// Các nguyên liệu còn ít hơn lượng cần (MaNguyenLieu → lượng cần). Tính trên tồn dùng được (TonDungDuoc): lô còn hạn — đúng
+    /// như sp_BatDauPhaVaTruKho trừ — bớt phần đơn chờ hôm nay đang giữ (<paramref name="giuChoDonCho"/> = false khi lấy chi tiết
+    /// lỗi lúc bắt đầu pha, cho khớp thủ tục). conTon = lượng dùng được (không âm).
     /// </summary>
-    private async Task<List<object>> TimThieu(Dictionary<int, decimal> canDung)
+    private async Task<List<(int MaNguyenLieu, object ChiTiet)>> TimThieu(Dictionary<int, decimal> canDung, bool giuChoDonCho = true, int? boQuaDon = null)
     {
         var maNls = canDung.Keys.ToList();
-        var homNay = GioViet.Today;
         var nls = await db.NguyenLieus.AsNoTracking().Where(n => maNls.Contains(n.MaNguyenLieu)).ToDictionaryAsync(n => n.MaNguyenLieu);
-        var conHan = await db.LoNguyenLieus
-            .Where(l => maNls.Contains(l.MaNguyenLieu) && l.SoLuongCon > 0 && (l.HanSuDung == null || l.HanSuDung >= homNay))
-            .GroupBy(l => l.MaNguyenLieu)
-            .Select(g => new { g.Key, Tong = g.Sum(l => l.SoLuongCon) })
-            .ToDictionaryAsync(x => x.Key, x => x.Tong);
+        var dungDuoc = await db.TinhTonDungDuoc(maNls, giuChoDonCho, boQuaDon);
+        decimal Con(int ma) => Math.Max(0, dungDuoc.GetValueOrDefault(ma));
         return canDung
-            .Where(kv => conHan.GetValueOrDefault(kv.Key) < kv.Value)
-            .Select(kv => (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = conHan.GetValueOrDefault(kv.Key), donViTinh = nls[kv.Key].DonViTinh })
+            .Where(kv => Con(kv.Key) < kv.Value)
+            .Select(kv => (kv.Key, (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = Con(kv.Key), donViTinh = nls[kv.Key].DonViTinh }))
             .ToList();
     }
 
@@ -214,7 +222,7 @@ public class DonHangService(AppDbContext db)
             .ToDictionary(g => g.Key, g => g.Sum(c => c.SoLuong));
 
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
-        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo);
+        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo, id);
         var tongTien = TinhTongTien(chiTiets);
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();
@@ -417,7 +425,7 @@ public class DonHangService(AppDbContext db)
         }
         catch (SqlException ex) when (ex.Number == DbErrors.ThieuNguyenLieu)
         {
-            throw HetNguyenLieu(await TimThieu(await CanDungTheoDon(id)));
+            throw HetNguyenLieu((await TimThieu(await CanDungTheoDon(id), giuChoDonCho: false)).Select(t => t.ChiTiet).ToList());
         }
         catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
         {

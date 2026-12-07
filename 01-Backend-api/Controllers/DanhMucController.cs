@@ -48,7 +48,8 @@ public class DanhMucController(AppDbContext db) : ControllerBase
 
     /// <summary>
     /// Đổi kiểu món của danh mục: đưa các món của danh mục về đúng kiểu mới (cùng lần lưu).
-    /// Sang kiểu một giá → tắt các size khác M (không xóa vì đơn cũ tham chiếu); sang bán sẵn → xóa công thức (không trừ kho).
+    /// Sang kiểu một giá → tắt các size khác M (không xóa vì đơn cũ tham chiếu); sang bán sẵn → xóa công thức không hợp bánh
+    /// (khác đúng 1 dòng định lượng 1) — món đó chưa bán được tới khi gắn nguyên liệu kho ở PATCH /mon (chủ quán 07/12/2026).
     /// Sang THEO_SIZE → giữ nguyên (món đang có Size M, thêm Size L ở form món nếu cần).
     /// </summary>
     private async Task DoiKieuMon(DanhMuc d, string kieuMoi)
@@ -66,7 +67,8 @@ public class DanhMucController(AppDbContext db) : ControllerBase
             .Where(c => c.Mon!.MaDanhMuc == d.MaDanhMuc).ToListAsync();
         foreach (var c in ctms.Where(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh)) c.DangApDung = false;
         if (kieuMoi == KieuMons.BanSan)
-            foreach (var c in ctms) db.CongThucMons.RemoveRange(c.CongThucs);
+            foreach (var c in ctms.Where(c => !(c.CongThucs.Count == 1 && c.CongThucs[0].LuongSuDung == 1)))
+                db.CongThucMons.RemoveRange(c.CongThucs);
     }
 
     [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]

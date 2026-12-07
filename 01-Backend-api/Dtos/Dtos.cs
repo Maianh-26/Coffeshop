@@ -153,7 +153,7 @@ public class MonQuery : PageQuery
 }
 
 /// <summary>Giá + công thức của một size. Theo kiểu món của danh mục: THEO_SIZE / CONG_THUC_CO_DINH bắt buộc công thức (≥ 1 dòng),
-/// BAN_SAN không có công thức — kiểm ở MonController.KiemTraKichThuoc.</summary>
+/// BAN_SAN đúng 1 dòng (nguyên liệu kho của bánh, định lượng 1) — kiểm ở MonController.KiemTraKichThuoc.</summary>
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
