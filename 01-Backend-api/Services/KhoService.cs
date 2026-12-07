@@ -66,7 +66,7 @@ public class KhoService(AppDbContext db)
                 : h.SapHet ? TinhTrangHans.SapHetHan
                 : null;
             return new NguyenLieuDto(n.MaNguyenLieu, n.TenNguyenLieu, n.DonViTinh, n.SoLuongTon,
-                n.MucCanhBaoToiThieu, n.DangSuDung, sap, tbNgay, conLai, h?.GanNhat, h?.HetHan ?? 0, tinhTrangHan);
+                n.MucCanhBaoToiThieu, n.DangSuDung, sap, tbNgay, conLai, h?.GanNhat, h?.HetHan ?? 0, tinhTrangHan, n.LoaiHang);
         });
         if (sapHet is { } s) list = list.Where(n => n.SapHet == s);
         return list.ToList();

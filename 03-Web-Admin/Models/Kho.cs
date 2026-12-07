@@ -17,6 +17,9 @@ public class NguyenLieu
     /// <summary>false = đã ngừng sử dụng (xóa mềm).</summary>
     public bool DangSuDung { get; set; } = true;
 
+    /// <summary><see cref="LoaiHangKho"/>: PHA_CHE | BAN_SAN.</summary>
+    public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
+
     // Ba trường dự báo dưới đây backend vẫn trả về (giữ để khớp DTO) nhưng giao diện KHÔNG dùng nữa:
     // dự báo theo trung bình 7 ngày không đáng tin khi quán đông bất thường, và quy tắc "còn ≤ 2 ngày" bị ẩn.
     // Tình trạng hiển thị dùng một quy tắc rõ ràng: TinhTrangKho.Of (tồn so với mức cảnh báo).
@@ -41,6 +44,32 @@ public class NguyenLieu
 
     /// <summary>Tình trạng hiển thị, xem <see cref="TinhTrangKho"/>.</summary>
     public string TinhTrang => TinhTrangKho.Of(this);
+}
+
+/// <summary>
+/// Loại hàng trong kho (07/12/2026): nguyên liệu pha chế (gam, ml…) chỉ dùng trong công thức đồ uống và định lượng topping;
+/// hàng bán sẵn (bánh — đếm theo cái) chỉ gắn cho món bán sẵn. Backend chặn lẫn loại (422 NGUYEN_LIEU_SAI_LOAI).
+/// </summary>
+public static class LoaiHangKho
+{
+    public const string PhaChe = "PHA_CHE";
+    public const string BanSan = "BAN_SAN";
+
+    public static readonly string[] All = [PhaChe, BanSan];
+
+    public static string Label(string? loai) => loai switch
+    {
+        PhaChe => "Nguyên liệu pha chế",
+        BanSan => "Hàng bán sẵn",
+        _ => loai ?? ""
+    };
+
+    /// <summary>Loại hàng mà công thức của món thuộc kiểu món <paramref name="kieuMon"/> phải dùng.</summary>
+    public static string ChoKieuMon(string? kieuMon) => kieuMon == KieuMons.BanSan ? BanSan : PhaChe;
+
+    /// <summary>"phần" không cho biết bao nhiêu gam / ml — nguyên liệu pha chế phải tính theo đơn vị đo được (cùng luật backend).</summary>
+    public static bool DonViMoHo(string? donViTinh) =>
+        string.Equals(donViTinh?.Trim(), "phần", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -173,6 +202,7 @@ public class NguyenLieuRequest
 {
     public string TenNguyenLieu { get; set; } = "";
     public string DonViTinh { get; set; } = "";
+    public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
     public decimal SoLuongTon { get; set; }
 
     /// <summary>Hạn của tồn ban đầu (thành lô đầu tiên) — bắt buộc khi SoLuongTon &gt; 0.</summary>
@@ -187,6 +217,9 @@ public class NguyenLieuCapNhatRequest
 {
     public string? TenNguyenLieu { get; set; }
     public string? DonViTinh { get; set; }
+
+    /// <summary>Backend 409 nếu nguyên liệu đang nằm trong công thức món / định lượng topping.</summary>
+    public string? LoaiHang { get; set; }
     public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
 }
@@ -267,7 +300,12 @@ public class NguyenLieuForm : IKiemTraTruong
 
     [Required(ErrorMessage = "Nhập đơn vị tính.")]
     [StringLength(20, ErrorMessage = "Đơn vị không được vượt quá 20 ký tự.")]
+    [KiemTraTruong]
     public string DonViTinh { get; set; } = "";
+
+    /// <summary>LoaiHangKho — form Thêm phải tự chọn ("" = chưa chọn).</summary>
+    [Required(ErrorMessage = "Chọn loại hàng.")]
+    public string LoaiHang { get; set; } = "";
 
     /// <summary>Chỉ dùng khi thêm mới (tồn kho ban đầu).</summary>
     [Range(0, 9_999_999_999, ErrorMessage = "Tồn kho ban đầu không được âm.")]
@@ -285,8 +323,20 @@ public class NguyenLieuForm : IKiemTraTruong
     /// <summary>Đang thêm mới (form sửa không có ô tồn ban đầu / hạn).</summary>
     public bool IsNew { get; set; }
 
-    public string? Loi(string truong) =>
-        truong == nameof(HanSuDung) && IsNew && SoLuongTon > 0 ? HanSuDungKho.Loi(HanSuDung) : null;
+    /// <summary>Form Sửa: loại hàng + đơn vị lúc mở form — luật "phần" chỉ kiểm khi hai ô này đổi (cùng luật backend).</summary>
+    public string? LoaiHangCu { get; set; }
+    public string? DonViTinhCu { get; set; }
+
+    public string? Loi(string truong) => truong switch
+    {
+        nameof(HanSuDung) when IsNew && SoLuongTon > 0 => HanSuDungKho.Loi(HanSuDung),
+        // Tồn ban đầu = 0 thì không tạo lô nào — hạn sử dụng nhập ở lần Nhập kho đầu tiên
+        nameof(HanSuDung) when IsNew && HanSuDung is not null => "Tồn kho ban đầu bằng 0 thì để trống hạn sử dụng (nhập hạn khi nhập kho).",
+        nameof(DonViTinh) when LoaiHang == LoaiHangKho.PhaChe && LoaiHangKho.DonViMoHo(DonViTinh)
+                               && (IsNew || LoaiHang != LoaiHangCu || DonViTinh.Trim() != DonViTinhCu) =>
+            "Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\".",
+        _ => null,
+    };
 }
 
 /// <summary>Kiểm tra ô hạn sử dụng (nhập kho / tồn ban đầu) — cùng luật backend: bắt buộc, không trước hôm nay.</summary>

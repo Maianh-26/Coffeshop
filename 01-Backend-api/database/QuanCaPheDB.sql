@@ -193,6 +193,10 @@ CREATE TABLE NguyenLieu (
     SoLuongTon DECIMAL(12, 2) NOT NULL DEFAULT 0,
     MucCanhBaoToiThieu DECIMAL(12, 2) NOT NULL DEFAULT 10,
     DangSuDung BIT NOT NULL DEFAULT 1, --[cite: 6]
+    -- Loại hàng (07/12/2026): PHA_CHE = nguyên liệu pha chế (công thức đồ uống, định lượng topping — đo bằng gam, ml…);
+    -- BAN_SAN = hàng bán sẵn (bánh — gắn cho món bán sẵn, 1 món = 1 đơn vị). Công thức không lẫn hai loại.
+    LoaiHang VARCHAR(20) NOT NULL CONSTRAINT DF_NguyenLieu_LoaiHang DEFAULT ('PHA_CHE'),
+    CONSTRAINT CK_NguyenLieu_LoaiHang CHECK (LoaiHang IN ('PHA_CHE', 'BAN_SAN')),
     -- Tồn kho không bao giờ âm: trừ kho lúc bắt đầu pha / xuất hủy đều trừ có điều kiện, đây là chốt chặn cuối ở CSDL
     CONSTRAINT CK_NguyenLieu_SoLuongTon CHECK (SoLuongTon >= 0)
 );

@@ -46,8 +46,9 @@ Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng 
 |----------|-------|----------|----------|
 | `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa sẵn, nhãn "Size M *"), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
 | `CONG_THUC_CO_DINH` — "Pha chế một công thức" | Cà phê, trà | Một ô **Giá bán** + một bảng công thức | Không chọn size, không topping |
-| `BAN_SAN` — "Bán sẵn" | Bánh | Ô **Giá bán** + ô **Nguyên liệu kho \*** (1 món = 1 cái của nguyên liệu đó, gửi `congThuc` 1 dòng định lượng 1 — chủ quán 07/12/2026) | Không chọn size, không topping |
+| `BAN_SAN` — "Bán sẵn" | Bánh | Ô **Giá bán** + ô **Hàng bán sẵn trong kho \*** (chỉ liệt kê hàng kho loại "Hàng bán sẵn"; 1 món = 1 cái của hàng đó, gửi `congThuc` 1 dòng định lượng 1 — chủ quán 07/12/2026) | Không chọn size, không topping |
 
+- **Danh mục là bắt buộc** và quyết định cách bán: món nào cũng thuộc một danh mục (nhóm hiện trên tablet), kiểu món của danh mục quyết định form giá / công thức. Thêm một loại món mới (vd. kem trái cây) → chọn danh mục có kiểu phù hợp nếu đã có, hoặc tạo danh mục mới (vd. "Kem" — kiểu "Pha chế một công thức") một lần ở tab Danh mục, sau đó thêm bao nhiêu món kem cũng được. Ô Danh mục trong form món hiện "Tên — Kiểu món" (07/12/2026).
 - Món một giá vẫn lưu đúng **một dòng giá size M**; web không hiện chữ size cho các món này.
 - Form món: chưa chọn danh mục thì chưa hiện khối giá; đổi danh mục thì khối giá / công thức đổi theo ngay (`ProductKind`, `SinglePrice`).
 - Sửa kiểu món của danh mục đang có món → hộp hiện cảnh báo vàng `alert alert-warning` (`CategoryKindWarning`).
@@ -80,12 +81,14 @@ Từ 07/12/2026 (chủ quán): món / size / topping **chưa có công thức (c
 - Trạng thái chỉ chọn khi Sửa: Đang bán · Tạm hết · Ngừng bán ("Hết nguyên liệu" do hệ thống tính). Món mới luôn Đang bán.
 - Khuyến mãi không gắn ở đây (trang Khuyến mãi); Sửa món không đụng tới khuyến mãi đang gắn.
 
-## 4.4. Nút Công thức
+## 4.4. Nút Công thức (tab Món) / Định lượng (tab Topping)
 
 | Tab | Hộp thoại |
 |---|---|
 | **Món** | **Chỉ xem** công thức của mọi size đang bán của món đang chọn (`LoadRecipeView`). Không có ô chọn món khác, không lưu. Size chưa có công thức hiện cảnh báo "nhập ở nút Sửa". Phải chọn món trước (nút bị khóa khi chưa chọn) |
-| **Topping** | **Gắn nguyên liệu kho** (topping là hàng nhập sẵn, thêm theo định lượng cố định — chủ quán 07/12/2026): ô chọn topping + `RecipeEditor MaxRows=1` → `PUT topping/{id}/cong-thuc`. Bắt buộc đúng 1 dòng (nguyên liệu + định lượng mỗi lần thêm); chưa gắn thì topping chưa bán được |
+| **Topping** | Nút tên **Định lượng**, hộp "Định lượng topping": ô chọn topping + `RecipeEditor MaxRows=1 AmountHeader="Lượng cho 1 phần"` → `PUT topping/{id}/cong-thuc`. Bắt buộc đúng 1 dòng: **1 nguyên liệu pha chế + lượng dùng cho 1 phần khách thêm theo đơn vị đo của nguyên liệu** (vd. Trân châu đen 50 gam, Kem cheese 30 ml — 07/12/2026; nguyên liệu pha chế không được tính theo "phần"); chưa gắn thì topping chưa bán được |
+
+**Loại hàng trong kho (07/12/2026):** `RecipeEditor` (công thức đồ uống, định lượng topping) chỉ liệt kê nguyên liệu loại **Nguyên liệu pha chế**; ô của bánh chỉ liệt kê **Hàng bán sẵn**. Dòng cũ chọn sai loại hiện đỏ "Hàng bán sẵn — chọn nguyên liệu pha chế" và bị chặn khi lưu (`RecipeRules.Validate(..., loaiHang)`, backend 422 `NGUYEN_LIEU_SAI_LOAI`).
 
 ## 4.5. Nguyên liệu đã ngừng sử dụng (việc 2.4)
 

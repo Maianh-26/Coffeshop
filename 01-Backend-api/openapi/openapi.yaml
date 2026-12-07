@@ -206,7 +206,7 @@ paths:
     put:
       tags: [Danh mục & Kích thước]
       summary: Sửa danh mục
-      description: "Đổi `kieuMon` sang kiểu một giá (`CONG_THUC_CO_DINH`, `BAN_SAN`) → mọi món của danh mục chỉ còn giá Size M (các size khác bị tắt `dangApDung = false`, đơn cũ giữ nguyên); sang `BAN_SAN` → xóa công thức của các món đó (chưa bán được tới khi gắn lại 1 nguyên liệu kho ở `PATCH /mon/{id}`)."
+      description: "Đổi `kieuMon` sang kiểu một giá (`CONG_THUC_CO_DINH`, `BAN_SAN`) → mọi món của danh mục chỉ còn giá Size M (các size khác bị tắt `dangApDung = false`, đơn cũ giữ nguyên); sang `BAN_SAN` → xóa công thức của các món đó (chưa bán được tới khi gắn lại 1 hàng bán sẵn ở `PATCH /mon/{id}`). Đổi sang kiểu nào cũng xóa công thức có nguyên liệu khác loại hàng của kiểu mới (`BAN_SAN` dùng hàng `BAN_SAN`, kiểu pha chế dùng `PHA_CHE`) — món đó nhập lại công thức ở `PATCH /mon/{id}`."
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMucRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
@@ -870,7 +870,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NguyenLieuRequest' }
-            example: { tenNguyenLieu: 'Muối biển', donViTinh: gram, soLuongTon: 1000, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 100 }
+            example: { tenNguyenLieu: 'Muối biển', donViTinh: gram, loaiHang: PHA_CHE, soLuongTon: 1000, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 100 }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -886,7 +886,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping.
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**.
       requestBody:
         required: true
         content:
@@ -1079,7 +1079,7 @@ components:
     Unauthorized: { description: 'Chưa đăng nhập / token sai / hết hạn, hoặc tài khoản của token đã bị xóa, bị khóa, đổi vai trò hay đổi / đặt lại mật khẩu (phải đăng nhập lại)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Forbidden: { description: Không đủ quyền, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; NGUYEN_LIEU_SAI_LOAI — sai loại hàng (công thức đồ uống / định lượng topping chỉ dùng PHA_CHE, món bán sẵn chỉ gắn BAN_SAN); details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Conflict: { description: Xung đột trạng thái / trùng dữ liệu, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     KhuyenMaiConflict:
       description: |
@@ -1448,6 +1448,7 @@ components:
         hanSuDungGanNhat: { type: string, format: date-time, nullable: true, description: 'Hạn sớm nhất của các lô còn hàng chưa hết hạn' }
         soLuongHetHan: { type: number, example: 0, description: 'Còn lại của các lô đã hết hạn — vẫn tính trong soLuongTon nhưng không dùng để pha; cần xuất hủy' }
         tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: có lô hết hạn còn hàng; SAP_HET_HAN: có lô còn ≤ 3 ngày' }
+        loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'PHA_CHE: nguyên liệu pha chế (công thức đồ uống, định lượng topping); BAN_SAN: hàng bán sẵn (gắn cho món bán sẵn)' }
     LoNguyenLieu:
       type: object
       properties:
@@ -1461,10 +1462,11 @@ components:
         tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null] }
     NguyenLieuRequest:
       type: object
-      required: [tenNguyenLieu, donViTinh]
+      required: [tenNguyenLieu, donViTinh, loaiHang]
       properties:
         tenNguyenLieu: { type: string, maxLength: 100 }
-        donViTinh: { type: string, maxLength: 20 }
+        donViTinh: { type: string, maxLength: 20, description: 'PHA_CHE không dùng "phần" (400) — phải là đơn vị đo được (gam, ml, quả…)' }
+        loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN] }
         soLuongTon: { type: number, minimum: 0, default: 0 }
         hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0 (hạn của lô đầu tiên)' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10 }
@@ -1474,6 +1476,7 @@ components:
       properties:
         tenNguyenLieu: { type: string }
         donViTinh: { type: string }
+        loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
         mucCanhBaoToiThieu: { type: number, minimum: 0 }
         dangSuDung: { type: boolean }
     NhapKhoRequest:

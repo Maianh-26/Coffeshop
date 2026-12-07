@@ -146,6 +146,25 @@ public class NguyenLieu
     public decimal SoLuongTon { get; set; }
     public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
+    /// <summary>Loại hàng trong kho — một trong <see cref="LoaiHangKhos"/>.</summary>
+    public string LoaiHang { get; set; } = LoaiHangKhos.PhaChe;
+}
+
+/// <summary>
+/// Loại hàng trong kho (07/12/2026): nguyên liệu pha chế (đo bằng gam, ml…) chỉ dùng trong công thức đồ uống và định lượng
+/// topping; hàng bán sẵn (bánh — đếm theo cái) chỉ gắn cho món bán sẵn. Không lẫn hai loại trong cùng một công thức.
+/// </summary>
+public static class LoaiHangKhos
+{
+    public const string PhaChe = "PHA_CHE";
+    public const string BanSan = "BAN_SAN";
+    public static readonly string[] TatCa = [PhaChe, BanSan];
+
+    /// <summary>Loại hàng công thức của món thuộc kiểu món <paramref name="kieuMon"/> phải dùng.</summary>
+    public static string ChoKieuMon(string kieuMon) => kieuMon == KieuMons.BanSan ? BanSan : PhaChe;
+
+    /// <summary>"phần" không cho biết bao nhiêu gam / ml — nguyên liệu pha chế phải tính theo đơn vị đo được.</summary>
+    public static bool DonViMoHo(string donViTinh) => string.Equals(donViTinh.Trim(), "phần", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -256,7 +275,7 @@ public static class KieuMons
     public const string TheoSize = "THEO_SIZE";
     /// <summary>Cà phê, trà: một giá, một công thức cố định, không size, không topping.</summary>
     public const string CongThucCoDinh = "CONG_THUC_CO_DINH";
-    /// <summary>Bánh nhập về: chỉ có giá, không công thức (không trừ kho), không size, không topping.</summary>
+    /// <summary>Bánh nhập về: một giá, gắn đúng 1 hàng bán sẵn trong kho (định lượng 1), không size, không topping.</summary>
     public const string BanSan = "BAN_SAN";
     public static readonly string[] TatCa = [TheoSize, CongThucCoDinh, BanSan];
 

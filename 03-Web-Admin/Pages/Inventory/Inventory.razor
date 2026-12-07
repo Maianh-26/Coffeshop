@@ -122,6 +122,14 @@
                     @* Màn hình hẹp: xuống hàng sau nút Bộ lọc + Làm mới, 2 ô lọc chia đôi hàng dưới (như trang Đơn hàng) *@
                     <span class="filter-break" aria-hidden="true"></span>
 
+                    <select class="form-select filter-half" aria-label="Lọc loại hàng" @bind="kindFilter" @bind:after="ResetPage">
+                        <option value="">Tất cả loại hàng</option>
+                        @foreach (var loai in LoaiHangKho.All)
+                        {
+                            <option value="@loai">@LoaiHangKho.Label(loai)</option>
+                        }
+                    </select>
+
                     <select class="form-select filter-half" aria-label="Lọc trạng thái sử dụng" @bind="usageFilter" @bind:after="ApplyIngredientFilter">
                         <option value="@LocSuDung.TatCa">@LocSuDung.Label(LocSuDung.TatCa)</option>
                         @foreach (var u in LocSuDung.Options)
@@ -317,7 +325,13 @@
                        SortedChanged="v => sorted = v">
                 <Columns>
                     <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" Width="@W("72px")" />
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false" />
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
+                        @* Loại hàng ghi dưới tên (không thêm cột — bảng khổ máy tính bảng đã chật) *@
+                        <Template Context="item">
+                            @item.TenNguyenLieu
+                            <span class="d-block small text-muted">@LoaiHangKho.Label(item.LoaiHang)</span>
+                        </Template>
+                    </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Tồn kho">
                         <Template Context="item">
                             @Number(item.SoLuongTon) @item.DonViTinh
@@ -377,10 +391,25 @@
                     </div>
 
                     <div class="field">
+                        <label class="form-label" for="i-kind">Loại hàng *</label>
+                        <InputSelect class="form-select" id="i-kind" @bind-Value="ingredientModel.LoaiHang">
+                            @if (!editingIngredient)
+                            {
+                                <option value="">Chọn loại hàng</option>
+                            }
+                            @foreach (var loai in LoaiHangKho.All)
+                            {
+                                <option value="@loai">@LoaiHangKho.Label(loai)</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => ingredientModel.LoaiHang)" />
+                    </div>
+
+                    <div class="field">
                         <label class="form-label" for="i-unit">Đơn vị tính *</label>
                         <InputText class="form-control" id="i-unit"
                                    @bind-Value="ingredientModel.DonViTinh"
-                                   placeholder="gram, ml, cái, miếng…" />
+                                   placeholder="@(ingredientModel.LoaiHang == LoaiHangKho.BanSan ? "cái, hộp…" : "gam, ml, quả…")" />
                         <ValidationMessage For="@(() => ingredientModel.DonViTinh)" />
                     </div>
 
@@ -396,15 +425,13 @@
                             <ValidationMessage For="@(() => ingredientModel.SoLuongTon)" />
                         </div>
 
-                        @if (ingredientModel.SoLuongTon > 0)
-                        {
-                            <div class="field">
-                                <label class="form-label" for="i-expiry">Hạn sử dụng *</label>
-                                <InputDate class="form-control" id="i-expiry" @bind-Value="ingredientModel.HanSuDung"
-                                           min="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                                <ValidationMessage For="@(() => ingredientModel.HanSuDung)" />
-                            </div>
-                        }
+                        @* Hạn sử dụng là của lô tồn ban đầu: luôn hiện, bắt buộc khi tồn ban đầu > 0, để trống khi tồn = 0 *@
+                        <div class="field">
+                            <label class="form-label" for="i-expiry">Hạn sử dụng@(ingredientModel.SoLuongTon > 0 ? " *" : "")</label>
+                            <InputDate class="form-control" id="i-expiry" @bind-Value="ingredientModel.HanSuDung"
+                                       min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <ValidationMessage For="@(() => ingredientModel.HanSuDung)" />
+                        </div>
                     }
 
                     <div class="field">

@@ -29,11 +29,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     {
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
+        KiemTraLoaiHang(req.LoaiHang!, req.DonViTinh);
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
         {
             TenNguyenLieu = req.TenNguyenLieu, DonViTinh = req.DonViTinh, SoLuongTon = 0,
-            MucCanhBaoToiThieu = req.MucCanhBaoToiThieu, DangSuDung = true,
+            MucCanhBaoToiThieu = req.MucCanhBaoToiThieu, DangSuDung = true, LoaiHang = req.LoaiHang!,
         };
         db.NguyenLieus.Add(nl);
         await db.SaveChangesAsync();
@@ -57,12 +58,29 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
         if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
+        var loaiHang = req.LoaiHang ?? nl.LoaiHang;
+        var donViTinh = req.DonViTinh ?? nl.DonViTinh;
+        // Chỉ kiểm khi loại / đơn vị đổi: hàng cũ còn tính theo "phần" vẫn sửa tên, mức cảnh báo, trạng thái được
+        if (loaiHang != nl.LoaiHang || donViTinh != nl.DonViTinh) KiemTraLoaiHang(loaiHang, donViTinh);
+        // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
+        if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
+            throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
+        nl.LoaiHang = loaiHang;
         nl.TenNguyenLieu = req.TenNguyenLieu ?? nl.TenNguyenLieu;
         nl.DonViTinh = req.DonViTinh ?? nl.DonViTinh;
         nl.MucCanhBaoToiThieu = req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu;
         nl.DangSuDung = req.DangSuDung ?? nl.DangSuDung;
         await db.SaveChangesAsync();
         return await kho.Mot(id);
+    }
+
+    /// <summary>Loại hàng phải hợp lệ; nguyên liệu pha chế không tính theo "phần" (phải biết bao nhiêu gam / ml).</summary>
+    private static void KiemTraLoaiHang(string loaiHang, string donViTinh)
+    {
+        if (!LoaiHangKhos.TatCa.Contains(loaiHang))
+            throw ApiException.BadRequest("Loại hàng phải là PHA_CHE (nguyên liệu pha chế) hoặc BAN_SAN (hàng bán sẵn)");
+        if (loaiHang == LoaiHangKhos.PhaChe && LoaiHangKhos.DonViMoHo(donViTinh))
+            throw ApiException.BadRequest("Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\"");
     }
 
     /// <summary>Xóa mềm: DangSuDung = 0 (không được nếu còn trong công thức đang bán — P7)</summary>

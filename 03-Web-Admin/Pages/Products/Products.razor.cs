@@ -48,7 +48,7 @@ public partial class Products : IDisposable
     private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
     private bool focusImageInput;
 
-    // Bánh: ô "Nguyên liệu kho" — đánh dấu đỏ + đưa con trỏ vào khi lưu mà chưa chọn
+    // Bánh: ô "Hàng bán sẵn trong kho" — đánh dấu đỏ + đưa con trỏ vào khi lưu mà chưa chọn
     private ElementReference stockSelectRef;
     private bool stockMissing;
     private bool focusStockSelect;
@@ -272,7 +272,7 @@ public partial class Products : IDisposable
         "category" => editing ? "Sửa danh mục" : "Thêm danh mục",
         "topping" => editing ? "Sửa topping" : "Thêm topping",
         "delete" => ProductTab ? "Xóa món" : ToppingTab ? "Xóa topping" : "Xóa danh mục",
-        "recipe" => ToppingTab ? "Định lượng nguyên liệu topping" : $"Công thức món {SelectedProduct?.TenMon}",
+        "recipe" => ToppingTab ? "Định lượng topping" : $"Công thức món {SelectedProduct?.TenMon}",
         _ => ""
     };
 
@@ -318,8 +318,8 @@ public partial class Products : IDisposable
             if (n == 0) return null;
             return nameModel.KieuMon switch
             {
-                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
-                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức (trừ món chỉ có 1 nguyên liệu định lượng 1) — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
+                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — chưa bán được tới khi gắn hàng bán sẵn ở nút Sửa của từng món.",
+                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức (trừ món đã gắn đúng 1 hàng bán sẵn) — chưa bán được tới khi gắn hàng bán sẵn ở nút Sửa của từng món.",
                 KieuMons.CongThucCoDinh when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món.",
                 KieuMons.CongThucCoDinh => $"{n} món của danh mục sẽ chỉ còn một giá (giá Size M), Size L bị tắt. Đơn cũ giữ nguyên.",
                 _ when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món; thêm Size L nếu món có.",
@@ -805,14 +805,16 @@ public partial class Products : IDisposable
         }
 
         // Món pha chế bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn.
-        // Món bán sẵn (bánh): bắt buộc chọn 1 nguyên liệu kho (chủ quán 07/12/2026); các dòng công thức khác (vừa đổi danh mục) bỏ qua
+        // Món bán sẵn (bánh): bắt buộc chọn 1 hàng bán sẵn trong kho (chủ quán 07/12/2026); các dòng công thức khác (vừa đổi danh mục) bỏ qua
         if (motNguyenLieu)
         {
             var stock = prices[0].Recipe.FirstOrDefault();
             stockMissing = stock is not { MaNguyenLieu: > 0 };
-            if (stockMissing || RecipeRules.IsStopped(stock!, ingredients))
+            if (stockMissing || RecipeRules.IsStopped(stock!, ingredients) || RecipeRules.IsWrongKind(stock!, ingredients, LoaiHangKho.BanSan))
             {
-                error = stockMissing ? "Chọn nguyên liệu kho của món." : "Nguyên liệu kho đã ngừng sử dụng — chọn nguyên liệu khác.";
+                error = stockMissing ? "Chọn hàng bán sẵn trong kho của món."
+                    : RecipeRules.IsStopped(stock!, ingredients) ? "Hàng trong kho đã ngừng sử dụng — chọn hàng khác."
+                    : RecipeRules.WrongKindMessage(LoaiHangKho.BanSan) + ".";
                 focusStockSelect = true;
                 return;
             }
@@ -821,7 +823,7 @@ public partial class Products : IDisposable
         {
             foreach (var price in prices)
             {
-                if (RecipeRules.Validate(price.Recipe, ingredients, required: true) is { } recipeError)
+                if (RecipeRules.Validate(price.Recipe, ingredients, required: true, LoaiHangKho.PhaChe) is { } recipeError)
                 {
                     error = motGia ? $"Công thức: {recipeError}" : $"Công thức {price.TenKichThuoc}: {recipeError}";
                     return;
@@ -848,9 +850,9 @@ public partial class Products : IDisposable
             {
                 saved = editing ? await UpdateProduct(priceRequests, image) : await CreateProduct(priceRequests, image);
             }
-            catch (ApiException ex) when (ex.Code == "NGUYEN_LIEU_NGUNG_DUNG")
+            catch (ApiException ex) when (ex.Code is "NGUYEN_LIEU_NGUNG_DUNG" or "NGUYEN_LIEU_SAI_LOAI")
             {
-                // Nguyên liệu vừa bị ngừng dùng ở trang Kho → tải lại để đánh dấu đúng dòng cần thay
+                // Nguyên liệu vừa bị ngừng dùng / đổi loại ở trang Kho → tải lại để đánh dấu đúng dòng cần thay
                 await TryReloadIngredients();
                 throw;
             }
@@ -1122,15 +1124,15 @@ public partial class Products : IDisposable
         // Topping gắn đúng 1 nguyên liệu kho (backend cũng chặn); topping cũ có nhiều dòng phải xóa bớt
         if (recipe.Count == 0 || recipe.All(r => r.MaNguyenLieu == 0))
         {
-            error = "Chọn nguyên liệu kho của topping.";
+            error = "Chọn nguyên liệu pha chế của topping.";
             return;
         }
         if (recipe.Count > 1)
         {
-            error = "Topping chỉ gắn 1 nguyên liệu kho — xóa bớt dòng.";
+            error = "Topping chỉ gắn 1 nguyên liệu pha chế — xóa bớt dòng.";
             return;
         }
-        if (RecipeRules.Validate(recipe, ingredients, required: true) is { } recipeError)
+        if (RecipeRules.Validate(recipe, ingredients, required: true, LoaiHangKho.PhaChe) is { } recipeError)
         {
             error = recipeError;
             return;
@@ -1151,7 +1153,7 @@ public partial class Products : IDisposable
         {
             error = ex.Message;
             // Nguyên liệu vừa bị ngừng dùng ở trang Kho → tải lại để đánh dấu đúng dòng cần thay
-            if (ex.Code == "NGUYEN_LIEU_NGUNG_DUNG") await TryReloadIngredients();
+            if (ex.Code is "NGUYEN_LIEU_NGUNG_DUNG" or "NGUYEN_LIEU_SAI_LOAI") await TryReloadIngredients();
         }
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {

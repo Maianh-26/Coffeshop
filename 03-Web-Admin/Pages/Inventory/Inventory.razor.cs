@@ -46,6 +46,7 @@ public partial class Inventory : IDisposable
     private bool sorted;   // bảng nguyên liệu đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<NguyenLieu> ingredientView = new();
     private string stockFilter = "";
+    private string kindFilter = "";   // LoaiHangKho; "" = tất cả loại hàng
 
     // Bộ lọc tab Lịch sử kho (lọc ở máy chủ, có phân trang)
     private int historyIngredient;
@@ -121,7 +122,7 @@ public partial class Inventory : IDisposable
 
     private int ActiveFilterCount => transactionTab
         ? (appliedPreset != DatePresets.Default ? 1 : 0) + (historyIngredient > 0 ? 1 : 0) + (historyType != "" ? 1 : 0)
-        : (usageFilter != LocSuDung.TatCa ? 1 : 0) + (stockFilter != "" ? 1 : 0);
+        : (usageFilter != LocSuDung.TatCa ? 1 : 0) + (stockFilter != "" ? 1 : 0) + (kindFilter != "" ? 1 : 0);
 
     // Đang lọc / tìm khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
     private bool FiltersActive => ActiveFilterCount > 0 || (!transactionTab && (search.Trim() != "" || sorted));
@@ -137,8 +138,9 @@ public partial class Inventory : IDisposable
             // Tìm không phân biệt dấu (giống trang Món): "duong" ra "Đường", "sua" ra "Sữa đặc"
             string term = SearchText.Fold(search);
 
-            return ingredientView.Get((ingredients, term, usageFilter, stockFilter), () => ingredients.Where(i =>
-                (term == ""
+            return ingredientView.Get((ingredients, term, usageFilter, stockFilter, kindFilter), () => ingredients.Where(i =>
+                (kindFilter == "" || i.LoaiHang == kindFilter)
+                && (term == ""
                  || i.MaNguyenLieu.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
                  || SearchText.Contains(i.TenNguyenLieu, term))
                 && usageFilter switch
@@ -273,6 +275,7 @@ public partial class Inventory : IDisposable
     {
         search = "";
         usageFilter = LocSuDung.TatCa;
+        kindFilter = "";
         stockFilter = TinhTrangKho.CanNhapFilter;
         sorted = false;
         if (ingredientTable is not null) await ingredientTable.ResetAsync();
@@ -376,6 +379,7 @@ public partial class Inventory : IDisposable
         {
             search = "";
             usageFilter = LocSuDung.TatCa;
+            kindFilter = "";
             stockFilter = "";
             sorted = false;
             if (ingredientTable is not null) await ingredientTable.ResetAsync();
@@ -495,6 +499,9 @@ public partial class Inventory : IDisposable
             MaNguyenLieu = source.MaNguyenLieu,
             TenNguyenLieu = source.TenNguyenLieu,
             DonViTinh = source.DonViTinh,
+            LoaiHang = source.LoaiHang,
+            LoaiHangCu = source.LoaiHang,
+            DonViTinhCu = source.DonViTinh,
             SoLuongTon = SoGon.Gon(source.SoLuongTon),
             MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung
@@ -592,6 +599,7 @@ public partial class Inventory : IDisposable
             {
                 TenNguyenLieu = ingredientModel.TenNguyenLieu.Trim(),
                 DonViTinh = ingredientModel.DonViTinh.Trim(),
+                LoaiHang = ingredientModel.LoaiHang,
                 MucCanhBaoToiThieu = ingredientModel.MucCanhBaoToiThieu,
                 DangSuDung = ingredientModel.DangSuDung
             }, pageCts.Token);
@@ -604,6 +612,7 @@ public partial class Inventory : IDisposable
         {
             TenNguyenLieu = ingredientModel.TenNguyenLieu.Trim(),
             DonViTinh = ingredientModel.DonViTinh.Trim(),
+            LoaiHang = ingredientModel.LoaiHang,
             SoLuongTon = ingredientModel.SoLuongTon,
             HanSuDung = ingredientModel.SoLuongTon > 0 ? ingredientModel.HanSuDung?.Date : null,
             MucCanhBaoToiThieu = ingredientModel.MucCanhBaoToiThieu,

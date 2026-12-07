@@ -119,6 +119,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("NguyenLieu").HasKey(x => x.MaNguyenLieu);
             e.Property(x => x.SoLuongTon).HasColumnType("decimal(12,2)");
             e.Property(x => x.MucCanhBaoToiThieu).HasColumnType("decimal(12,2)");
+            e.Property(x => x.LoaiHang).HasMaxLength(20).IsUnicode(false);
         });
 
         b.Entity<CongThucMon>(e =>
