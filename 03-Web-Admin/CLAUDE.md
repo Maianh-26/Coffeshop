@@ -22,6 +22,11 @@ Core flow: tablet creates order (`POST api/v1/don-hang`, no token) → backend s
 
 The API contract (routes, DTO shapes, auth) is agreed with the backend team: keep `Models/` and `api/...` routes in sync with what they expose. **Since 28/11/2026 (owner's decision) we may change backend code in `01-Backend-api/`** when a fix needs it, following `docs/ke-hoach-cai-tien-chuc-nang.md` mục 1.4 (backend's own `CLAUDE.md` order: `openapi.yaml` → DTOs → service/controller → `.http`; DB changes = a patch script + regenerate `database/CoffeeShopDB_Final.sql`; backend commits separate from web commits; list backend changes in the PR).
 
+**Luật CSDL bắt buộc (chủ dự án chốt 07/12/2026):**
+- Mọi cập nhật CSDL từ nay phải theo `01-Backend-api/database/CoffeeShopDB_Final.sql`. Đây là file CSDL gốc duy nhất của dự án.
+- **Không tạo thêm file SQL gốc nào khác** có phần tạo bảng / tạo lại toàn bộ cấu trúc, kiểu như một file cấu hình CSDL thứ hai. Lý do: để tránh cấu hình sai, hoặc các file lệch nhau như `QuanCaPheDB.sql` trước đây.
+- **Mọi việc sửa hoặc thêm vào SQL phải hỏi người dùng trước khi làm.** Điều này gồm bảng, cột, ràng buộc, index, view, thủ tục, dữ liệu mẫu, bản vá `<NoiDung>_<yyyyMMdd>.sql`, và việc xuất lại `CoffeeShopDB_Final.sql`. Khi hỏi, nêu rõ sẽ đổi gì, vì sao, và ảnh hưởng gì. Chỉ làm sau khi được đồng ý.
+
 Relevant installed skills: `dotnet-blazor:*` (components, forms, data fetching, auth), `dotnet:csharp-expert`, `dotnet-test:*`, `ui-ux-pro-max` and `frontend-design` (UI/UX).
 
 ## Commands
