@@ -229,7 +229,9 @@ public record NguyenLieuDto(
     /// Tổng còn lại của các lô đã hết hạn (vẫn nằm trong SoLuongTon, không dùng để pha — cần xuất hủy)
     decimal SoLuongHetHan,
     /// HET_HAN (có lô hết hạn còn hàng) | SAP_HET_HAN (có lô còn ≤ 3 ngày) | null
-    string? TinhTrangHan);
+    string? TinhTrangHan,
+    /// PHA_CHE (nguyên liệu pha chế — công thức đồ uống, định lượng topping) | BAN_SAN (hàng bán sẵn — gắn cho món bán sẵn)
+    string LoaiHang);
 
 /// Lô hàng còn hàng của một nguyên liệu (GET nguyen-lieu/{id}/lo), theo thứ tự trừ kho
 public record LoNguyenLieuDto(
@@ -240,6 +242,8 @@ public class NguyenLieuRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenNguyenLieu { get; set; } = "";
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
+    /// PHA_CHE | BAN_SAN
+    [Required] public string? LoaiHang { get; set; }
     [Range(0, 9_999_999_999)] public decimal SoLuongTon { get; set; }
     /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0 (thành lô đầu tiên)
     public DateTime? HanSuDung { get; set; }
@@ -251,6 +255,8 @@ public class NguyenLieuCapNhatRequest
 {
     [StringLength(100, MinimumLength = 1)] public string? TenNguyenLieu { get; set; }
     [StringLength(20, MinimumLength = 1)] public string? DonViTinh { get; set; }
+    /// PHA_CHE | BAN_SAN — chỉ đổi được khi nguyên liệu chưa nằm trong công thức món / topping nào
+    public string? LoaiHang { get; set; }
     [Range(0, 9_999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
 }

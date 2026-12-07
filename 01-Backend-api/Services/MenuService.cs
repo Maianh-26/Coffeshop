@@ -57,9 +57,11 @@ public class MenuService(AppDbContext db)
     /// <summary>
     /// Kiểm tra các công thức gửi lên (một hoặc nhiều — ví dụ mỗi size một công thức):
     /// không trùng nguyên liệu trong một công thức, nguyên liệu phải tồn tại và còn đang sử dụng
-    /// (nguyên liệu ngừng dùng → 422 NGUYEN_LIEU_NGUNG_DUNG, details = các nguyên liệu bị từ chối).
+    /// (nguyên liệu ngừng dùng → 422 NGUYEN_LIEU_NGUNG_DUNG, details = các nguyên liệu bị từ chối),
+    /// và đúng loại hàng <paramref name="loaiHang"/> (LoaiHangKhos: đồ uống / topping dùng nguyên liệu pha chế, món bán sẵn
+    /// gắn hàng bán sẵn — sai loại → 422 NGUYEN_LIEU_SAI_LOAI).
     /// </summary>
-    public async Task KiemTraCongThuc(IEnumerable<List<CongThucDongRequest>> congThucs)
+    public async Task KiemTraCongThuc(IEnumerable<List<CongThucDongRequest>> congThucs, string loaiHang)
     {
         var danhSach = congThucs.ToList();
         if (danhSach.Any(ct => ct.Select(r => r.MaNguyenLieu).Distinct().Count() != ct.Count))
@@ -67,7 +69,7 @@ public class MenuService(AppDbContext db)
 
         var ids = danhSach.SelectMany(ct => ct.Select(r => r.MaNguyenLieu!.Value)).Distinct().ToList();
         var nguyenLieus = await db.NguyenLieus.Where(n => ids.Contains(n.MaNguyenLieu))
-            .Select(n => new { n.MaNguyenLieu, n.TenNguyenLieu, n.DangSuDung }).ToListAsync();
+            .Select(n => new { n.MaNguyenLieu, n.TenNguyenLieu, n.DangSuDung, n.LoaiHang }).ToListAsync();
 
         var thieu = ids.Except(nguyenLieus.Select(n => n.MaNguyenLieu)).ToList();
         if (thieu.Count > 0) throw ApiException.NotFound($"Nguyên liệu #{string.Join(", #", thieu)}");
@@ -77,6 +79,15 @@ public class MenuService(AppDbContext db)
             throw ApiException.Unprocessable("NGUYEN_LIEU_NGUNG_DUNG",
                 $"Nguyên liệu đã ngừng sử dụng: {string.Join(", ", ngung.Select(n => n.TenNguyenLieu))}. Thay bằng nguyên liệu đang dùng.",
                 ngung);
+
+        var saiLoai = nguyenLieus.Where(n => n.LoaiHang != loaiHang).Select(n => new { n.MaNguyenLieu, n.TenNguyenLieu }).ToList();
+        if (saiLoai.Count > 0)
+            throw ApiException.Unprocessable("NGUYEN_LIEU_SAI_LOAI",
+                (loaiHang == LoaiHangKhos.BanSan
+                    ? "Món bán sẵn phải gắn hàng bán sẵn trong kho, không gắn nguyên liệu pha chế: "
+                    : "Hàng bán sẵn không dùng làm nguyên liệu pha chế: ")
+                + string.Join(", ", saiLoai.Select(n => n.TenNguyenLieu)) + ".",
+                saiLoai);
     }
 
     /// <summary>

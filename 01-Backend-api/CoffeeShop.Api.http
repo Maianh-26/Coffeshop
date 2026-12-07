@@ -568,10 +568,18 @@ Content-Type: application/json
 {
   "tenNguyenLieu": "Muối biển",
   "donViTinh": "gram",
+  "loaiHang": "PHA_CHE",
   "soLuongTon": 1000,
   "hanSuDung": "2027-06-30",
   "mucCanhBaoToiThieu": 100
 }
+
+### Tạo nguyên liệu pha chế tính theo "phần" → 400 (phải là đơn vị đo được: gam, ml…)
+POST {{host}}/nguyen-lieu
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "tenNguyenLieu": "Thạch thử", "donViTinh": "phần", "loaiHang": "PHA_CHE" }
 
 ### Nhập hàng
 POST {{host}}/nguyen-lieu/1/nhap-kho

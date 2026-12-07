@@ -80,15 +80,15 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         (await Tim(id)).CongThucs.OrderBy(c => c.MaCongThuc).Select(c => c.ToDto()).ToList();
 
     /// <summary>
-    /// PUT /topping/{id}/cong-thuc — topping là hàng nhập sẵn (chủ quán 07/12/2026): gắn đúng 1 nguyên liệu kho với định lượng
-    /// cố định mỗi lần khách thêm. Topping chưa gắn kho thì không bán được (duNguyenLieu = false).
+    /// PUT /topping/{id}/cong-thuc — định lượng topping (chủ quán 07/12/2026): gắn đúng 1 nguyên liệu pha chế trong kho với
+    /// lượng dùng cho 1 phần khách thêm, theo đơn vị đo được của nguyên liệu đó (gam, ml…). Chưa gắn thì không bán được.
     /// </summary>
     [HttpPut("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50)] List<CongThucDongRequest> req)
     {
-        if (req.Count != 1) throw ApiException.BadRequest("Topping gắn đúng 1 nguyên liệu trong kho (định lượng mỗi lần thêm)");
+        if (req.Count != 1) throw ApiException.BadRequest("Topping gắn đúng 1 nguyên liệu pha chế trong kho (lượng dùng cho 1 phần)");
         var t = await Tim(id);
-        await menu.KiemTraCongThuc([req]);
+        await menu.KiemTraCongThuc([req], LoaiHangKhos.PhaChe);
         menu.GhiCongThuc(t.CongThucs, req);
         await db.SaveChangesAsync();
         return await CongThuc(id);

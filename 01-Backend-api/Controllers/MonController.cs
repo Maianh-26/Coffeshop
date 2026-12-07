@@ -91,10 +91,10 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         }
         else if (kichThuoc.Any(k => k.CongThuc is not { Count: > 0 }))
             throw ApiException.BadRequest("Món pha chế phải có công thức (ít nhất 1 nguyên liệu)");
-        await menu.KiemTraCongThuc(kichThuoc.Select(k => k.CongThuc!));
+        await menu.KiemTraCongThuc(kichThuoc.Select(k => k.CongThuc!), LoaiHangKhos.ChoKieuMon(kieuMon));
     }
 
-    private const string BanSanPhaiGanKho = "Món bán sẵn (bánh) phải gắn đúng 1 nguyên liệu trong kho, định lượng 1";
+    private const string BanSanPhaiGanKho = "Món bán sẵn (bánh) phải gắn đúng 1 hàng bán sẵn trong kho, định lượng 1";
 
     /// <summary>Món bán sẵn: công thức đúng 1 dòng, định lượng 1 (1 món = 1 đơn vị của nguyên liệu kho đó).</summary>
     private static bool GanKhoBanSan(IReadOnlyCollection<CongThucDongRequest>? congThuc) =>
@@ -103,8 +103,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     private static bool GanKhoBanSan(ICollection<CongThucMon> congThuc) =>
         congThuc.Count == 1 && congThuc.First().LuongSuDung == 1;
 
-    /// <summary>Đổi danh mục mà không gửi giá mới: giá / công thức đang có phải hợp kiểu món của danh mục mới.</summary>
-    private static void KiemTraMonHienCo(Mon m, string kieuMon)
+    /// <summary>Đổi danh mục mà không gửi giá mới: giá / công thức đang có phải hợp kiểu món của danh mục mới
+    /// (kể cả loại hàng: bánh → đồ uống thì công thức đang là hàng bán sẵn, phải gửi công thức mới).</summary>
+    private async Task KiemTraMonHienCo(Mon m, string kieuMon)
     {
         var dangBan = m.ChiTietMons.Where(c => c.DangApDung).ToList();
         if (KieuMons.MotGia(kieuMon) && dangBan.Any(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh))
@@ -113,6 +114,12 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
             throw ApiException.BadRequest("Danh mục mới là món bán sẵn — gửi kèm giá mới của món và nguyên liệu kho (định lượng 1)");
         if (kieuMon != KieuMons.BanSan && dangBan.Any(c => c.CongThucs.Count == 0))
             throw ApiException.BadRequest("Danh mục mới là món pha chế — gửi kèm công thức của món");
+        var maNls = dangBan.SelectMany(c => c.CongThucs).Select(ct => ct.MaNguyenLieu).Distinct().ToList();
+        var loaiHang = LoaiHangKhos.ChoKieuMon(kieuMon);
+        if (await db.NguyenLieus.AnyAsync(n => maNls.Contains(n.MaNguyenLieu) && n.LoaiHang != loaiHang))
+            throw ApiException.BadRequest(kieuMon == KieuMons.BanSan
+                ? "Danh mục mới là món bán sẵn — gửi kèm giá mới của món và hàng bán sẵn trong kho"
+                : "Danh mục mới là món pha chế — gửi kèm công thức của món (nguyên liệu pha chế)");
     }
 
     /// <summary>POST /mon — tạo món kèm giá (và công thức) theo kiểu món của danh mục, một lần lưu</summary>
@@ -135,7 +142,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
         var kieuMon = await KieuMonCua(req.MaDanhMuc ?? m.MaDanhMuc);
         if (req.KichThuoc is not null) await KiemTraKichThuoc(kieuMon, req.KichThuoc);
-        else if (req.MaDanhMuc is { } dm && dm != m.MaDanhMuc) KiemTraMonHienCo(m, kieuMon);
+        else if (req.MaDanhMuc is { } dm && dm != m.MaDanhMuc) await KiemTraMonHienCo(m, kieuMon);
         // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
         // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
         if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
@@ -225,8 +232,9 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         var ct = await db.ChiTietMons.Include(c => c.CongThucs).Include(c => c.Mon!.DanhMuc)
                      .FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)
                  ?? throw ApiException.NotFound("Chi tiết món");
-        if (ct.Mon?.DanhMuc?.KieuMon == KieuMons.BanSan && !GanKhoBanSan(req)) throw ApiException.BadRequest(BanSanPhaiGanKho);
-        await menu.KiemTraCongThuc([req]);
+        var kieuMon = ct.Mon?.DanhMuc?.KieuMon ?? KieuMons.TheoSize;
+        if (kieuMon == KieuMons.BanSan && !GanKhoBanSan(req)) throw ApiException.BadRequest(BanSanPhaiGanKho);
+        await menu.KiemTraCongThuc([req], LoaiHangKhos.ChoKieuMon(kieuMon));
         menu.GhiCongThuc(ct.CongThucs, req);
         await db.SaveChangesAsync();
         return await CongThuc(maChiTietMon);

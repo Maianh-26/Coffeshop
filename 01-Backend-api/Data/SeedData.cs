@@ -39,6 +39,7 @@ public static class SeedData
         var tranChau = NL("Trân châu", "gram", 2000, 300);
         var kem = NL("Kem cheese", "ml", 1500, 200);
         var banhTiramisu = NL("Bánh Tiramisu", "cái", 20, 5);   // bánh nhập sẵn: 1 món = 1 cái trong kho
+        banhTiramisu.LoaiHang = LoaiHangKhos.BanSan;
         NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, banhTiramisu];
         db.NguyenLieus.AddRange(nguyenLieus);
         // Tồn ban đầu = một lô (hạn 30 ngày) kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,

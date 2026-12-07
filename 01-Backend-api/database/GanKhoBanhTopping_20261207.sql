@@ -12,6 +12,7 @@
 --    lịch sử "Nhập hàng"). Đặt @TonBanDauTopping = 0 nếu muốn tự nhập kho sau (topping sẽ hết trên tablet tới khi nhập).
 --    Chủ quán sửa định lượng / đổi nguyên liệu ở trang Món → tab Topping → Công thức.
 -- Chạy lại nhiều lần không hỏng (chỉ xử lý món / topping chưa gắn kho). SAO LƯU CSDL TRƯỚC KHI CHẠY.
+-- SAU script này chạy tiếp PhanLoaiKho_20261207.sql (phân loại hàng bán sẵn, đổi topping từ "phần" sang gam / ml).
 -- ============================================================================
 SET QUOTED_IDENTIFIER ON;
 SET ANSI_NULLS ON;

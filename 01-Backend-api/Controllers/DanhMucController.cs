@@ -49,26 +49,42 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     /// <summary>
     /// Đổi kiểu món của danh mục: đưa các món của danh mục về đúng kiểu mới (cùng lần lưu).
     /// Sang kiểu một giá → tắt các size khác M (không xóa vì đơn cũ tham chiếu); sang bán sẵn → xóa công thức không hợp bánh
-    /// (khác đúng 1 dòng định lượng 1) — món đó chưa bán được tới khi gắn nguyên liệu kho ở PATCH /mon (chủ quán 07/12/2026).
-    /// Sang THEO_SIZE → giữ nguyên (món đang có Size M, thêm Size L ở form món nếu cần).
+    /// (khác đúng 1 dòng định lượng 1) — món đó chưa bán được tới khi gắn hàng kho ở PATCH /mon (chủ quán 07/12/2026).
+    /// Mọi kiểu: công thức khác loại hàng của kiểu mới bị xóa (<see cref="XoaCongThucSaiLoai"/>).
+    /// Sang THEO_SIZE → giữ giá (món đang có Size M, thêm Size L ở form món nếu cần).
     /// </summary>
     private async Task DoiKieuMon(DanhMuc d, string kieuMoi)
     {
         d.KieuMon = kieuMoi;
-        if (!KieuMons.MotGia(kieuMoi)) return;
-        // Món một giá bán bằng dòng Size M: món đang bán mà chưa có Size M đang bán thì đổi xong sẽ không bán được → chặn
-        var thieuM = await db.Mons
-            .Where(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan
-                        && !m.ChiTietMons.Any(c => c.MaKichThuoc == KieuMons.KichThuocMacDinh && c.DangApDung))
-            .Select(m => m.TenMon).ToListAsync();
-        if (thieuM.Count > 0)
-            throw ApiException.BadRequest($"Món {string.Join(", ", thieuM)} chưa có giá Size M — thêm giá Size M cho món trước khi đổi kiểu danh mục");
-        var ctms = await db.ChiTietMons.Include(c => c.CongThucs)
+        if (KieuMons.MotGia(kieuMoi))
+        {
+            // Món một giá bán bằng dòng Size M: món đang bán mà chưa có Size M đang bán thì đổi xong sẽ không bán được → chặn
+            var thieuM = await db.Mons
+                .Where(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan
+                            && !m.ChiTietMons.Any(c => c.MaKichThuoc == KieuMons.KichThuocMacDinh && c.DangApDung))
+                .Select(m => m.TenMon).ToListAsync();
+            if (thieuM.Count > 0)
+                throw ApiException.BadRequest($"Món {string.Join(", ", thieuM)} chưa có giá Size M — thêm giá Size M cho món trước khi đổi kiểu danh mục");
+        }
+        var ctms = await db.ChiTietMons.Include(c => c.CongThucs).ThenInclude(ct => ct.NguyenLieu)
             .Where(c => c.Mon!.MaDanhMuc == d.MaDanhMuc).ToListAsync();
-        foreach (var c in ctms.Where(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh)) c.DangApDung = false;
+        if (KieuMons.MotGia(kieuMoi))
+            foreach (var c in ctms.Where(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh)) c.DangApDung = false;
         if (kieuMoi == KieuMons.BanSan)
             foreach (var c in ctms.Where(c => !(c.CongThucs.Count == 1 && c.CongThucs[0].LuongSuDung == 1)))
                 db.CongThucMons.RemoveRange(c.CongThucs);
+        XoaCongThucSaiLoai(ctms, kieuMoi);
+    }
+
+    /// <summary>
+    /// Công thức có nguyên liệu khác loại hàng của kiểu món mới (bánh → đồ uống: đang gắn hàng bán sẵn; đồ uống → bánh:
+    /// đang dùng nguyên liệu pha chế) thì xóa — món đó chưa bán được tới khi nhập lại ở form Sửa món.
+    /// </summary>
+    private void XoaCongThucSaiLoai(List<ChiTietMon> ctms, string kieuMoi)
+    {
+        var loaiHang = LoaiHangKhos.ChoKieuMon(kieuMoi);
+        foreach (var c in ctms.Where(c => c.CongThucs.Any(ct => ct.NguyenLieu!.LoaiHang != loaiHang)))
+            db.CongThucMons.RemoveRange(c.CongThucs);
     }
 
     [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
