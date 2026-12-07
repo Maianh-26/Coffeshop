@@ -22,17 +22,25 @@ public class KieuMonsTests
     public void All_HasThreeKinds() =>
         Assert.Equal([KieuMons.TheoSize, KieuMons.CongThucCoDinh, KieuMons.BanSan], KieuMons.All);
 
+    [Theory]
+    [InlineData(KieuMons.TheoSize, false)]
+    [InlineData(KieuMons.CongThucCoDinh, false)]
+    [InlineData(KieuMons.BanSan, true)]
+    public void GanMotNguyenLieu_OnlyBanSan(string kind, bool expected) =>
+        Assert.Equal(expected, KieuMons.GanMotNguyenLieu(kind));
+
     [Fact]
-    public void SizesWithoutRecipe_BanSan_NeverWarns()
+    public void SizesWithoutRecipe_BanSanChuaGanKho_StillWarns()
     {
+        // Chủ quán 07/12/2026: bánh chưa gắn nguyên liệu kho thì chưa bán được → vẫn nhắc như món pha chế
         var banh = new Mon
         {
             KieuMon = KieuMons.BanSan,
             KichThuoc = [new() { MaKichThuoc = "M", DangApDung = true, CoCongThuc = false }]
         };
-        Assert.Empty(TrangThaiMon.SizesWithoutRecipe(banh));
-
-        banh.KieuMon = KieuMons.CongThucCoDinh;   // cà phê chưa có công thức thì vẫn nhắc
         Assert.Single(TrangThaiMon.SizesWithoutRecipe(banh));
+
+        banh.KichThuoc[0].CoCongThuc = true;
+        Assert.Empty(TrangThaiMon.SizesWithoutRecipe(banh));
     }
 }

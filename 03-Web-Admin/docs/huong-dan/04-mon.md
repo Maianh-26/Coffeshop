@@ -46,7 +46,7 @@ Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng 
 |----------|-------|----------|----------|
 | `THEO_SIZE` — "Pha chế theo size" | Trà sữa | Mỗi size một khối: tick bán + giá + công thức. **Size M bắt buộc** (ô tick khóa sẵn, nhãn "Size M *"), Size L tùy món | Chọn Kích cỡ (chọn sẵn Size M) + topping |
 | `CONG_THUC_CO_DINH` — "Pha chế một công thức" | Cà phê, trà | Một ô **Giá bán** + một bảng công thức | Không chọn size, không topping |
-| `BAN_SAN` — "Bán sẵn" | Bánh | Chỉ ô **Giá bán**, không công thức (bán ra không trừ kho) | Không chọn size, không topping |
+| `BAN_SAN` — "Bán sẵn" | Bánh | Ô **Giá bán** + ô **Nguyên liệu kho \*** (1 món = 1 cái của nguyên liệu đó, gửi `congThuc` 1 dòng định lượng 1 — chủ quán 07/12/2026) | Không chọn size, không topping |
 
 - Món một giá vẫn lưu đúng **một dòng giá size M**; web không hiện chữ size cho các món này.
 - Form món: chưa chọn danh mục thì chưa hiện khối giá; đổi danh mục thì khối giá / công thức đổi theo ngay (`ProductKind`, `SinglePrice`).
@@ -61,7 +61,7 @@ Mỗi **danh mục** có một **Kiểu món** (`DanhMuc.KieuMon`, lớp hằng 
 | Nhãn vàng **"Chưa có công thức"** (món) | `TrangThaiMon.SizesWithoutRecipe` — size đang bán có `coCongThuc = false` (món cũ chưa nhập). Di chuột để xem size nào |
 | Nhãn vàng **"Chưa có định lượng"** (topping) | `TrangThaiMon.MissingRecipe` — topping đang dùng có `coCongThuc = false` |
 
-Món / size chưa có công thức vẫn bán được nhưng **không trừ kho** — vì vậy phải hiện nhãn để chủ quán bổ sung.
+Từ 07/12/2026 (chủ quán): món / size / topping **chưa có công thức (chưa gắn kho) thì chưa bán được** — tablet hiện hết, đặt món bị từ chối; nhãn để chủ quán bổ sung. "Hết nguyên liệu" tính trên **tồn dùng được** = lô còn hạn − phần các đơn chờ pha hôm nay đang giữ (`Services/TonDungDuoc.cs` ở backend).
 
 ## 4.3. Thêm / Sửa món — giá **và công thức** từng size (quyết định Q1, P4)
 
@@ -85,7 +85,7 @@ Món / size chưa có công thức vẫn bán được nhưng **không trừ kho
 | Tab | Hộp thoại |
 |---|---|
 | **Món** | **Chỉ xem** công thức của mọi size đang bán của món đang chọn (`LoadRecipeView`). Không có ô chọn món khác, không lưu. Size chưa có công thức hiện cảnh báo "nhập ở nút Sửa". Phải chọn món trước (nút bị khóa khi chưa chọn) |
-| **Topping** | **Thêm / sửa định lượng** (topping là nguyên liệu mua sẵn — P1): ô chọn topping + `RecipeEditor` → `PUT topping/{id}/cong-thuc`. Không bắt buộc có dòng nào; chưa có thì cảnh báo "không trừ kho" |
+| **Topping** | **Gắn nguyên liệu kho** (topping là hàng nhập sẵn, thêm theo định lượng cố định — chủ quán 07/12/2026): ô chọn topping + `RecipeEditor MaxRows=1` → `PUT topping/{id}/cong-thuc`. Bắt buộc đúng 1 dòng (nguyên liệu + định lượng mỗi lần thêm); chưa gắn thì topping chưa bán được |
 
 ## 4.5. Nguyên liệu đã ngừng sử dụng (việc 2.4)
 

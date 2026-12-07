@@ -47,6 +47,11 @@ public partial class Products : IDisposable
     private bool imageBroken;    // ảnh xem trước không mở được (file vừa tải hoặc link cũ của món)
     private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
     private bool focusImageInput;
+
+    // Bánh: ô "Nguyên liệu kho" — đánh dấu đỏ + đưa con trỏ vào khi lưu mà chưa chọn
+    private ElementReference stockSelectRef;
+    private bool stockMissing;
+    private bool focusStockSelect;
     private InputFile? imageFileInput;
     private bool saving;
     private bool editing;
@@ -280,6 +285,25 @@ public partial class Products : IDisposable
     /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
     private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
 
+    /// <summary>Dòng nguyên liệu kho của bánh (dòng công thức đầu của size M) — chưa có thì mở sẵn một dòng.</summary>
+    private static RecipeRow StockRow(SizePrice single)
+    {
+        if (single.Recipe.Count == 0) single.Recipe.Add(new());
+        return single.Recipe[0];
+    }
+
+    /// <summary>
+    /// Đổi danh mục trong form món: sang kiểu bán sẵn (bánh) từ kiểu pha chế thì bỏ công thức đang có — không để bánh tự gắn
+    /// nhầm nguyên liệu đầu tiên của công thức cũ (vd. hạt cà phê); người dùng phải tự chọn nguyên liệu kho.
+    /// </summary>
+    private void ProductCategoryChanged()
+    {
+        if (!KieuMons.GanMotNguyenLieu(ProductKind) || SinglePrice is not { } single) return;
+        bool wasBanh = editing && products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon) is { } old
+                       && KieuMons.GanMotNguyenLieu(old.KieuMon);
+        if (!wasBanh) single.Recipe = [new()];
+    }
+
     /// <summary>
     /// Báo trước khi đổi kiểu món của danh mục đang có món: máy chủ tắt Size L (sang kiểu một giá)
     /// hoặc xóa công thức (sang bán sẵn) của các món đó.
@@ -294,8 +318,8 @@ public partial class Products : IDisposable
             if (n == 0) return null;
             return nameModel.KieuMon switch
             {
-                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — bán ra không trừ kho.",
-                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức — bán ra không trừ kho.",
+                KieuMons.BanSan when c.KieuMon == KieuMons.TheoSize => $"{n} món của danh mục sẽ chỉ còn một giá (bỏ Size L) và bị xóa công thức — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
+                KieuMons.BanSan => $"{n} món của danh mục sẽ bị xóa công thức (trừ món chỉ có 1 nguyên liệu định lượng 1) — chưa bán được tới khi gắn nguyên liệu kho ở nút Sửa của từng món.",
                 KieuMons.CongThucCoDinh when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món.",
                 KieuMons.CongThucCoDinh => $"{n} món của danh mục sẽ chỉ còn một giá (giá Size M), Size L bị tắt. Đơn cũ giữ nguyên.",
                 _ when c.KieuMon == KieuMons.BanSan => $"{n} món của danh mục chưa có công thức — nhập công thức ở nút Sửa của từng món; thêm Size L nếu món có.",
@@ -476,6 +500,7 @@ public partial class Products : IDisposable
                         Recipe = s.MaKichThuoc == KichThuoc.MacDinh ? [new()] : []
                     }).ToList()
                 };
+                stockMissing = false;
                 dialog = "product";
                 await LoadProductForm(null);
                 break;
@@ -509,6 +534,7 @@ public partial class Products : IDisposable
                     };
                 }).ToList()
             };
+            stockMissing = false;
             dialog = "product";
             await LoadProductForm(p);
         }
@@ -682,6 +708,12 @@ public partial class Products : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (focusStockSelect)
+        {
+            focusStockSelect = false;
+            await stockSelectRef.FocusSafelyAsync();
+        }
+
         if (focusRecipeTarget)
         {
             focusRecipeTarget = false;
@@ -744,6 +776,7 @@ public partial class Products : IDisposable
         }
         bool motGia = KieuMons.MotGia(kind);
         bool coCongThuc = KieuMons.CoCongThuc(kind);
+        bool motNguyenLieu = KieuMons.GanMotNguyenLieu(kind);
 
         // Món một giá (cà phê, trà, bánh): chỉ một giá, máy chủ lưu ở size M; món theo size: các size đang tick
         var prices = productModel.Prices.Where(p => motGia ? p.BatBuoc : p.Ban).ToList();
@@ -772,8 +805,19 @@ public partial class Products : IDisposable
         }
 
         // Món pha chế bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn.
-        // Món bán sẵn (bánh) không có công thức: bỏ qua phần công thức đang nhập dở nếu vừa đổi danh mục
-        if (coCongThuc)
+        // Món bán sẵn (bánh): bắt buộc chọn 1 nguyên liệu kho (chủ quán 07/12/2026); các dòng công thức khác (vừa đổi danh mục) bỏ qua
+        if (motNguyenLieu)
+        {
+            var stock = prices[0].Recipe.FirstOrDefault();
+            stockMissing = stock is not { MaNguyenLieu: > 0 };
+            if (stockMissing || RecipeRules.IsStopped(stock!, ingredients))
+            {
+                error = stockMissing ? "Chọn nguyên liệu kho của món." : "Nguyên liệu kho đã ngừng sử dụng — chọn nguyên liệu khác.";
+                focusStockSelect = true;
+                return;
+            }
+        }
+        else if (coCongThuc)
         {
             foreach (var price in prices)
             {
@@ -789,7 +833,9 @@ public partial class Products : IDisposable
             .Select(p => new GiaSizeRequest
             {
                 MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true,
-                CongThuc = coCongThuc ? RecipeRules.ToRequest(p.Recipe) : []
+                CongThuc = motNguyenLieu
+                    ? [new CongThucDongRequest { MaNguyenLieu = p.Recipe[0].MaNguyenLieu, LuongSuDung = KieuMons.DinhLuongBanSan }]
+                    : RecipeRules.ToRequest(p.Recipe)
             })
             .ToList();
         string? image = string.IsNullOrWhiteSpace(productModel.HinhAnh) ? null : productModel.HinhAnh.Trim();
@@ -1031,6 +1077,8 @@ public partial class Products : IDisposable
         try
         {
             var rows = RecipeRules.FromLines(await ToppingApi.GetRecipeAsync(owner, pageCts.Token));
+            // Topping gắn đúng 1 nguyên liệu kho: chưa gắn thì mở sẵn một dòng để chọn
+            if (rows.Count == 0) rows.Add(new());
             if (Current()) recipe = rows;
         }
         catch (ApiException ex) when (Current())
@@ -1053,7 +1101,14 @@ public partial class Products : IDisposable
         }
     }
 
-    /// <summary>Lưu định lượng topping (không bắt buộc có dòng nào — topping là nguyên liệu mua sẵn).</summary>
+    /// <summary>Sửa dòng định lượng topping: bỏ câu lỗi của lần lưu trước (đã sửa theo nó), vẽ lại.</summary>
+    private void ToppingRecipeChanged()
+    {
+        if (!recipeLoading) error = null;
+        StateHasChanged();
+    }
+
+    /// <summary>Lưu định lượng topping: đúng 1 nguyên liệu kho + định lượng mỗi lần thêm (chủ quán 07/12/2026 — backend cũng chặn).</summary>
     private async Task SaveRecipe()
     {
         if (saving) return;
@@ -1064,7 +1119,18 @@ public partial class Products : IDisposable
             return;
         }
 
-        if (RecipeRules.Validate(recipe, ingredients, required: false) is { } recipeError)
+        // Topping gắn đúng 1 nguyên liệu kho (backend cũng chặn); topping cũ có nhiều dòng phải xóa bớt
+        if (recipe.Count == 0 || recipe.All(r => r.MaNguyenLieu == 0))
+        {
+            error = "Chọn nguyên liệu kho của topping.";
+            return;
+        }
+        if (recipe.Count > 1)
+        {
+            error = "Topping chỉ gắn 1 nguyên liệu kho — xóa bớt dòng.";
+            return;
+        }
+        if (RecipeRules.Validate(recipe, ingredients, required: true) is { } recipeError)
         {
             error = recipeError;
             return;

@@ -63,10 +63,13 @@
     </table>
 </div>
 
-<button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
-    <i class="bi bi-plus-lg" aria-hidden="true"></i>
-    Thêm nguyên liệu
-</button>
+@if (Rows.Count < MaxRows)
+{
+    <button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+        Thêm nguyên liệu
+    </button>
+}
 
 @code {
     /// <summary>Các dòng đang nhập — component thêm / xóa dòng trực tiếp trên danh sách này.</summary>
@@ -83,6 +86,10 @@
 
     [Parameter]
     public bool Disabled { get; set; }
+
+    /// <summary>Số dòng tối đa (topping gắn đúng 1 nguyên liệu kho) — đủ thì ẩn nút Thêm nguyên liệu.</summary>
+    [Parameter]
+    public int MaxRows { get; set; } = int.MaxValue;
 
     /// <summary>
     /// Báo trang cha vẽ lại sau khi thêm / xóa / sửa dòng (thông báo phụ thuộc số dòng, và hộp thoại cần biết form

@@ -34,7 +34,7 @@ public static class KieuMons
     public const string TheoSize = "THEO_SIZE";
     /// <summary>Cà phê, trà: một giá, một công thức cố định, không size, không topping.</summary>
     public const string CongThucCoDinh = "CONG_THUC_CO_DINH";
-    /// <summary>Bánh nhập về: chỉ có giá, không công thức (không trừ kho), không size, không topping.</summary>
+    /// <summary>Bánh nhập sẵn: một giá, gắn 1 nguyên liệu kho định lượng 1 (1 món = 1 cái — chủ quán 07/12/2026), không size, không topping.</summary>
     public const string BanSan = "BAN_SAN";
 
     public static readonly string[] All = [TheoSize, CongThucCoDinh, BanSan];
@@ -53,8 +53,13 @@ public static class KieuMons
     /// <summary>Chỉ món theo size (trà sữa) được thêm topping — backend trả 422 TOPPING_KHONG_AP_DUNG.</summary>
     public static bool ChoTopping(string? kieuMon) => kieuMon == TheoSize;
 
-    /// <summary>Món pha chế có công thức (bán sẵn thì không).</summary>
+    /// <summary>Món pha chế có công thức nhiều nguyên liệu (bán sẵn thì chỉ gắn 1 nguyên liệu kho — <see cref="GanMotNguyenLieu"/>).</summary>
     public static bool CoCongThuc(string? kieuMon) => kieuMon != BanSan;
+
+    /// <summary>Món bán sẵn: gắn đúng 1 nguyên liệu kho, định lượng <see cref="DinhLuongBanSan"/> — backend chặn nếu khác.</summary>
+    public static bool GanMotNguyenLieu(string? kieuMon) => kieuMon == BanSan;
+
+    public const decimal DinhLuongBanSan = 1;
 }
 
 /// <summary>Kích thước ly (Size M / Size L). Mã là khóa chính dạng chuỗi.</summary>
@@ -222,9 +227,9 @@ public static class TrangThaiMon
     public const string ChuaCoCongThuc = "Chưa có công thức";
     public const string ChuaCoDinhLuong = "Chưa có định lượng";
 
-    /// <summary>Các size đang bán chưa có công thức (món ngừng bán / món bán sẵn không công thức thì không nhắc).</summary>
+    /// <summary>Các size đang bán chưa có công thức / chưa gắn kho (chưa bán được — chủ quán 07/12/2026); món ngừng bán thì không nhắc.</summary>
     public static List<GiaTheoSize> SizesWithoutRecipe(Mon m) =>
-        m.NgungBan || !KieuMons.CoCongThuc(m.KieuMon) ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
+        m.NgungBan ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
 
     /// <summary>Topping đang dùng nhưng chưa có định lượng.</summary>
     public static bool MissingRecipe(Topping t) => !t.NgungBan && !t.CoCongThuc;
