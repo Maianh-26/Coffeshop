@@ -41,59 +41,24 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     {
         var d = await Tim(id);
         d.TenDanhMuc = req.TenDanhMuc;
-        if (d.KieuMon != req.KieuMon) await DoiKieuMon(d, req.KieuMon!);
+        // Kiểu món quyết định giá / công thức / kho của mọi món trong danh mục → chỉ đổi khi danh mục chưa có món (quy trình 08/12/2026)
+        if (d.KieuMon != req.KieuMon && await db.Mons.CountAsync(m => m.MaDanhMuc == id) is > 0 and var n)
+            throw ApiException.Conflict($"Danh mục đang có {n} món — chuyển các món sang danh mục khác hoặc xóa món trước khi đổi kiểu món");
+        d.KieuMon = req.KieuMon!;
         await db.SaveChangesAsync();
         return await Dto(d);
     }
 
-    /// <summary>
-    /// Đổi kiểu món của danh mục: đưa các món của danh mục về đúng kiểu mới (cùng lần lưu).
-    /// Sang kiểu một giá → tắt các size khác M (không xóa vì đơn cũ tham chiếu); sang bán sẵn → xóa công thức không hợp bánh
-    /// (khác đúng 1 dòng định lượng 1) — món đó chưa bán được tới khi gắn hàng kho ở PATCH /mon (chủ quán 07/12/2026).
-    /// Mọi kiểu: công thức khác loại hàng của kiểu mới bị xóa (<see cref="XoaCongThucSaiLoai"/>).
-    /// Sang THEO_SIZE → giữ giá (món đang có Size M, thêm Size L ở form món nếu cần).
-    /// </summary>
-    private async Task DoiKieuMon(DanhMuc d, string kieuMoi)
-    {
-        d.KieuMon = kieuMoi;
-        if (KieuMons.MotGia(kieuMoi))
-        {
-            // Món một giá bán bằng dòng Size M: món đang bán mà chưa có Size M đang bán thì đổi xong sẽ không bán được → chặn
-            var thieuM = await db.Mons
-                .Where(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan
-                            && !m.ChiTietMons.Any(c => c.MaKichThuoc == KieuMons.KichThuocMacDinh && c.DangApDung))
-                .Select(m => m.TenMon).ToListAsync();
-            if (thieuM.Count > 0)
-                throw ApiException.BadRequest($"Món {string.Join(", ", thieuM)} chưa có giá Size M — thêm giá Size M cho món trước khi đổi kiểu danh mục");
-        }
-        var ctms = await db.ChiTietMons.Include(c => c.CongThucs).ThenInclude(ct => ct.NguyenLieu)
-            .Where(c => c.Mon!.MaDanhMuc == d.MaDanhMuc).ToListAsync();
-        if (KieuMons.MotGia(kieuMoi))
-            foreach (var c in ctms.Where(c => c.MaKichThuoc != KieuMons.KichThuocMacDinh)) c.DangApDung = false;
-        if (kieuMoi == KieuMons.BanSan)
-            foreach (var c in ctms.Where(c => !(c.CongThucs.Count == 1 && c.CongThucs[0].LuongSuDung == 1)))
-                db.CongThucMons.RemoveRange(c.CongThucs);
-        XoaCongThucSaiLoai(ctms, kieuMoi);
-    }
-
-    /// <summary>
-    /// Công thức có nguyên liệu khác loại hàng của kiểu món mới (bánh → đồ uống: đang gắn hàng bán sẵn; đồ uống → bánh:
-    /// đang dùng nguyên liệu pha chế) thì xóa — món đó chưa bán được tới khi nhập lại ở form Sửa món.
-    /// </summary>
-    private void XoaCongThucSaiLoai(List<ChiTietMon> ctms, string kieuMoi)
-    {
-        var loaiHang = LoaiHangKhos.ChoKieuMon(kieuMoi);
-        foreach (var c in ctms.Where(c => c.CongThucs.Any(ct => ct.NguyenLieu!.LoaiHang != loaiHang)))
-            db.CongThucMons.RemoveRange(c.CongThucs);
-    }
-
+    /// <summary>DELETE /danh-muc/{id} — chặn khi còn món; xóa hẳn hoặc DaXoa = 1 (quy trình 08/12/2026)</summary>
     [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Xoa(int id)
     {
         var d = await Tim(id);
         var n = await db.Mons.CountAsync(m => m.MaDanhMuc == id);
-        if (n > 0) throw ApiException.Conflict($"Danh mục còn {n} món (kể cả món ngừng bán), hãy chuyển món sang danh mục khác trước");
-        db.DanhMucs.Remove(d);
+        if (n > 0) throw ApiException.Conflict($"Danh mục còn {n} món — chuyển món sang danh mục khác hoặc xóa món trước");
+        // Còn món đã xóa (giữ cho đơn cũ) trỏ tới → chỉ đánh dấu đã xóa; không còn gì → xóa hẳn
+        if (await db.Mons.IgnoreQueryFilters().AnyAsync(m => m.MaDanhMuc == id)) d.DaXoa = true;
+        else db.DanhMucs.Remove(d);
         await db.SaveChangesAsync();
         return NoContent();
     }

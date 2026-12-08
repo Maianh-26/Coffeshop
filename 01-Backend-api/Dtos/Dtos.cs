@@ -206,6 +206,8 @@ public class ToppingRequest
     [Required, Range(0, 1_000_000_000)] public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
+    /// <summary>Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu pha chế + lượng cho 1 phần, như PUT topping/{id}/cong-thuc</summary>
+    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 // ================================================================== CÔNG THỨC
@@ -267,6 +269,12 @@ public class NhapKhoRequest
     [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
     [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
+}
+
+/// Sửa hạn sử dụng của một lô (nhập sai hạn)
+public class LoCapNhatRequest
+{
+    [Required] public DateTime? HanSuDung { get; set; }
 }
 
 /// Xuất hủy từ một lô, bắt buộc ghi lý do

@@ -199,7 +199,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
             .Select(g => new DongMon(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.DoanhThu), g.Sum(x => x.TienTopping)))
             .OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
         var ma = top.Select(x => x.MaTenMon).ToList();
-        var ten = await db.Mons.Where(m => ma.Contains(m.MaTenMon)).ToDictionaryAsync(m => m.MaTenMon, m => m.TenMon);
+        var ten = await db.Mons.IgnoreQueryFilters().Where(m => ma.Contains(m.MaTenMon)).ToDictionaryAsync(m => m.MaTenMon, m => m.TenMon);
         return top.Select(x => new MonBanChayDto(x.MaTenMon, ten[x.MaTenMon], x.SoLuong, x.DoanhThu, x.TienTopping, x.DoanhThu + x.TienTopping))
             .ToList();
     }
@@ -216,7 +216,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
             .Select(g => new DongTopping(g.Key, g.Sum(x => x.SoLuong), g.Sum(x => x.DoanhThu)))
             .OrderByDescending(x => x.SoLuong).ThenByDescending(x => x.DoanhThu).Take(soLuong).ToList();
         var ma = top.Select(x => x.MaTopping).ToList();
-        var ten = await db.Toppings.Where(t => ma.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping, t => t.TenTopping);
+        var ten = await db.Toppings.IgnoreQueryFilters().Where(t => ma.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping, t => t.TenTopping);
         return top.Select(x => new ToppingBanChayDto(x.MaTopping, ten[x.MaTopping], x.SoLuong, x.DoanhThu)).ToList();
     }
 

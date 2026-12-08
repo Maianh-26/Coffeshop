@@ -40,6 +40,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     public async Task<IActionResult> Tao(ToppingRequest req)
     {
         var t = new Topping { TenTopping = req.TenTopping, GiaThem = req.GiaThem!.Value, ConHang = req.ConHang, NgungBan = req.NgungBan };
+        if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         db.Toppings.Add(t);
         await db.SaveChangesAsync();
         return StatusCode(201, await Dto(t));
@@ -51,6 +52,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         var t = await Tim(id);
         if (!req.NgungBan && t.NgungBan) await menu.KiemTraMoBanLai(null, id);   // P8: mở bán lại
         (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
+        if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         await db.SaveChangesAsync();
         return await Dto(t);
     }
@@ -65,12 +67,19 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
         return await Dto(t);
     }
 
-    /// <summary>Xóa mềm: NgungBan = 1</summary>
+    /// <summary>
+    /// DELETE /topping/{id} — topping biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong đơn chưa xong;
+    /// chưa từng bán → xóa hẳn, đã bán → DaXoa = 1 (đơn cũ, báo cáo giữ nguyên). Bỏ định lượng.
+    /// </summary>
     [HttpDelete("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Xoa(int id)
     {
         var t = await Tim(id);
-        t.NgungBan = true;
+        await XoaDuLieu.ChanNeuCoDonChuaXong(
+            db.DonChuaXong().Where(d => d.ChiTiets.Any(c => c.Toppings.Any(x => x.MaTopping == id))), "Topping");
+        db.CongThucMons.RemoveRange(t.CongThucs);
+        if (await db.ChiTietDonHangToppings.AnyAsync(x => x.MaTopping == id)) t.DaXoa = true;
+        else db.Toppings.Remove(t);
         await db.SaveChangesAsync();
         return NoContent();
     }
@@ -86,11 +95,17 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     [HttpPut("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50)] List<CongThucDongRequest> req)
     {
-        if (req.Count != 1) throw ApiException.BadRequest("Topping gắn đúng 1 nguyên liệu pha chế trong kho (lượng dùng cho 1 phần)");
         var t = await Tim(id);
-        await menu.KiemTraCongThuc([req], LoaiHangKhos.PhaChe);
-        menu.GhiCongThuc(t.CongThucs, req);
+        await GhiDinhLuong(t, req);
         await db.SaveChangesAsync();
         return await CongThuc(id);
+    }
+
+    /// <summary>Định lượng topping: đúng 1 nguyên liệu pha chế + lượng cho 1 phần (chủ quán 07/12/2026). Chưa SaveChanges.</summary>
+    private async Task GhiDinhLuong(Topping t, List<CongThucDongRequest> req)
+    {
+        if (req.Count != 1) throw ApiException.BadRequest("Topping gắn đúng 1 nguyên liệu pha chế trong kho (lượng dùng cho 1 phần)");
+        await menu.KiemTraCongThuc([req], LoaiHangKhos.PhaChe);
+        menu.GhiCongThuc(t.CongThucs, req);
     }
 }

@@ -22,6 +22,8 @@ public class DanhMuc
     public string TenDanhMuc { get; set; } = "";
     /// <summary>Cách bán các món của danh mục — một trong <see cref="KieuMons"/> (chủ quán chốt 03/12/2026).</summary>
     public string KieuMon { get; set; } = KieuMons.TheoSize;
+    /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
+    public bool DaXoa { get; set; }
     public List<Mon> Mons { get; set; } = new();
 }
 
@@ -49,6 +51,8 @@ public class Mon
     public string? HinhAnh { get; set; }
     public bool ConHang { get; set; } = true;            // Tạm hết hàng trong ngày → false
     public bool NgungBan { get; set; }                   // Ngừng kinh doanh vĩnh viễn → true
+    /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
+    public bool DaXoa { get; set; }
 
     public DanhMuc? DanhMuc { get; set; }
     /// <summary>Mọi khuyến mãi có chọn món này (bảng nối KhuyenMai_Mon), mỗi ngày tối đa 1 khuyến mãi.</summary>
@@ -90,6 +94,8 @@ public class Topping
     public decimal GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
+    /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
+    public bool DaXoa { get; set; }
     public List<CongThucMon> CongThucs { get; set; } = new();
 }
 
@@ -148,6 +154,8 @@ public class NguyenLieu
     public bool DangSuDung { get; set; } = true;
     /// <summary>Loại hàng trong kho — một trong <see cref="LoaiHangKhos"/>.</summary>
     public string LoaiHang { get; set; } = LoaiHangKhos.PhaChe;
+    /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
+    public bool DaXoa { get; set; }
 }
 
 /// <summary>
