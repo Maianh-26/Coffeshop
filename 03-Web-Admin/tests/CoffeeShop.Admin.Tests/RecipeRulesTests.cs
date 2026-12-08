@@ -80,14 +80,6 @@ public class RecipeRulesTests
     }
 
     [Fact]
-    public void Validate_BanSanItem_RejectsBrewingIngredient()
-    {
-        Assert.Null(RecipeRules.Validate([Row(4, 1)], Ingredients, required: true, LoaiHangKho.BanSan));
-        Assert.Equal("Món bán sẵn phải gắn hàng bán sẵn, không gắn nguyên liệu pha chế: Cà phê hạt.",
-            RecipeRules.Validate([Row(1, 1)], Ingredients, required: true, LoaiHangKho.BanSan));
-    }
-
-    [Fact]
     public void IsWrongKind_ComparesWithExpectedKind()
     {
         Assert.True(RecipeRules.IsWrongKind(Row(4, 1), Ingredients, LoaiHangKho.PhaChe));
@@ -118,37 +110,5 @@ public class RecipeRulesTests
         var row = Assert.Single(rows);
         Assert.Equal(2, row.MaNguyenLieu);
         Assert.Equal(12m, row.LuongSuDung);
-    }
-
-    [Fact]
-    public void SizesWithoutRecipe_OnlyActiveSizesMissingRecipe()
-    {
-        var mon = new Mon
-        {
-            KichThuoc =
-            [
-                new() { MaKichThuoc = "M", DangApDung = true, CoCongThuc = true },
-                new() { MaKichThuoc = "L", DangApDung = true, CoCongThuc = false },
-            ]
-        };
-
-        Assert.Equal(["L"], TrangThaiMon.SizesWithoutRecipe(mon).Select(s => s.MaKichThuoc));
-
-        mon.KichThuoc[1].DangApDung = false;  // size đã tắt: không nhắc
-        Assert.Empty(TrangThaiMon.SizesWithoutRecipe(mon));
-
-        mon.KichThuoc[1].DangApDung = true;
-
-        mon.NgungBan = true;  // món ngừng bán: không nhắc nữa
-        Assert.Empty(TrangThaiMon.SizesWithoutRecipe(mon));
-    }
-
-    [Theory]
-    [InlineData(false, false, true)]
-    [InlineData(false, true, false)]
-    [InlineData(true, false, false)]   // topping ngừng bán: không nhắc
-    public void MissingRecipe_ForToppingInUseWithoutRecipe(bool ngungBan, bool coCongThuc, bool expected)
-    {
-        Assert.Equal(expected, TrangThaiMon.MissingRecipe(new Topping { NgungBan = ngungBan, CoCongThuc = coCongThuc }));
     }
 }

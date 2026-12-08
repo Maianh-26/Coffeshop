@@ -25,13 +25,10 @@ public class ToppingService
     public Task<Topping> UpdateAsync(int id, ToppingRequest request, CancellationToken ct = default) =>
         _api.PutAsync<Topping>($"api/v1/topping/{id}", request, ct);
 
-    /// <summary>Xóa mềm: topping chuyển sang "Ngừng bán".</summary>
+    /// <summary>Xóa topping: biến khỏi mọi danh sách (đơn cũ giữ tên); đang có trong đơn chưa xong → 409.</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/topping/{id}", ct);
 
     public Task<List<CongThucDong>> GetRecipeAsync(int id, CancellationToken ct = default) =>
         _api.GetAsync<List<CongThucDong>>($"api/v1/topping/{id}/cong-thuc", ct);
-
-    public Task<List<CongThucDong>> SaveRecipeAsync(int id, List<CongThucDongRequest> lines, CancellationToken ct = default) =>
-        _api.PutAsync<List<CongThucDong>>($"api/v1/topping/{id}/cong-thuc", lines, ct);
 }

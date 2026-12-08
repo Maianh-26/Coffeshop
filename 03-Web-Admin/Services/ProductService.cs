@@ -46,7 +46,7 @@ public class ProductService
     /// <summary>Đường dẫn hiển thị của ảnh món (đường dẫn tương đối của backend → ghép gốc máy chủ API).</summary>
     public string? ImageUrl(string? hinhAnh) => AnhMon.Url(hinhAnh, _api.BaseAddress);
 
-    /// <summary>Xóa mềm: món chuyển sang "Ngừng bán".</summary>
+    /// <summary>Xóa món: biến khỏi mọi danh sách (đơn cũ giữ tên, bánh xóa luôn hàng kho của nó); đang có trong đơn chưa xong → 409.</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/mon/{id}", ct);
 

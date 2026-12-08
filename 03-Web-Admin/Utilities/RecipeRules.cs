@@ -47,9 +47,7 @@ public static class RecipeRules
         ingredients.Any(i => i.MaNguyenLieu == row.MaNguyenLieu && i.LoaiHang != loaiHang);
 
     /// <summary>Câu báo khi chọn sai loại hàng (cùng nghĩa với lỗi 422 NGUYEN_LIEU_SAI_LOAI của backend).</summary>
-    public static string WrongKindMessage(string? loaiHang) => loaiHang == LoaiHangKho.BanSan
-        ? "Món bán sẵn phải gắn hàng bán sẵn, không gắn nguyên liệu pha chế"
-        : "Hàng bán sẵn không dùng làm nguyên liệu pha chế";
+    public static string WrongKindMessage(string? loaiHang) => "Hàng bán sẵn không dùng làm nguyên liệu pha chế";
 
     /// <summary>Dòng đang chọn nguyên liệu đã ngừng sử dụng (đánh dấu ngay cạnh dòng).</summary>
     public static bool IsStopped(RecipeRow row, IReadOnlyCollection<NguyenLieu> ingredients) =>
