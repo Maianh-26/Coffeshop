@@ -982,6 +982,11 @@ textarea.form-control {
     gap: 16px;
 }
 
+    /* Ô Giá (chỉ đọc) trông như mọi ô nhập khác của form, không nền xám */
+    .order-modal-builder .form-control[readonly] {
+        background-color: var(--surface);
+    }
+
 
 /* ==========================================================
    TRẠNG THÁI TƯƠNG TÁC, CHỮ SỐ, KHẢ NĂNG TRUY CẬP
