@@ -27,6 +27,10 @@ The API contract (routes, DTO shapes, auth) is agreed with the backend team: kee
 - **Không tạo thêm file SQL gốc nào khác** có phần tạo bảng / tạo lại toàn bộ cấu trúc, kiểu như một file cấu hình CSDL thứ hai. Lý do: để tránh cấu hình sai, hoặc các file lệch nhau như `QuanCaPheDB.sql` trước đây.
 - **Mọi việc sửa hoặc thêm vào SQL phải hỏi người dùng trước khi làm.** Điều này gồm bảng, cột, ràng buộc, index, view, thủ tục, dữ liệu mẫu, bản vá `<NoiDung>_<yyyyMMdd>.sql`, và việc xuất lại `CoffeeShopDB_Final.sql`. Khi hỏi, nêu rõ sẽ đổi gì, vì sao, và ảnh hưởng gì. Chỉ làm sau khi được đồng ý.
 
+**Luật giao diện bắt buộc (chủ dự án chốt 08/12/2026):**
+- **Mỗi lần chỉnh sửa tuyệt đối không được thêm chữ giải thích / ghi chú** vào các mục chức năng quản lý hay bất kỳ phần nào đang hiển thị trên web admin: không `form-text` hướng dẫn, không đoạn "sẽ chuyển sang…", không tooltip dài giải thích, không ô ghi chú. Chỉ được có: nhãn ô, tiêu đề cột, câu lỗi, trạng thái đang tải, kết quả thao tác, câu xác nhận một dòng ("Xóa món X?"). Gặp chữ giải thích còn sót thì xóa.
+- **Quy trình nghiệp vụ chuẩn** của mọi trang quản lý ở `docs/quy-trinh-nghiep-vu-chuan.md` (Thêm / Sửa / Xóa, trạng thái, món bán sẵn, kho theo lô, hạn sử dụng). Sửa gì cũng làm đúng tài liệu đó; muốn đổi quy trình thì sửa tài liệu và hỏi chủ quán trước, không vá riêng từng chỗ.
+
 Relevant installed skills: `dotnet-blazor:*` (components, forms, data fetching, auth), `dotnet:csharp-expert`, `dotnet-test:*`, `ui-ux-pro-max` and `frontend-design` (UI/UX).
 
 ## Commands
