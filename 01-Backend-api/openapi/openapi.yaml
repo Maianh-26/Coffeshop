@@ -286,7 +286,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**.'
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
       requestBody:
         required: true
         content:
@@ -303,6 +303,7 @@ paths:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   /mon/{id}:
@@ -317,7 +318,7 @@ paths:
     patch:
       tags: [Món]
       summary: Sửa món / ngừng bán / còn hàng / giá + công thức từng size
-      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (theo `kieuMon` của danh mục — danh mục mới nếu đổi `maDanhMuc`; size không gửi bị tắt). Đổi `maDanhMuc` mà không gửi `kichThuoc`: giá / công thức đang có phải hợp kiểu món của danh mục mới, không thì **400**. Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**."
+      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (theo `kieuMon` của danh mục — danh mục mới nếu đổi `maDanhMuc`; size không gửi bị tắt). Đổi `maDanhMuc` mà không gửi `kichThuoc`: giá / công thức đang có phải hợp kiểu món của danh mục mới, không thì **400**. Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. Đổi `tenMon` trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn đổi tên mà kho đã có hàng khác cùng tên → **409**."
       requestBody:
         required: true
         content:
@@ -328,6 +329,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Món]
@@ -870,6 +872,7 @@ paths:
     post:
       tags: [Kho]
       summary: Thêm nguyên liệu — tồn ban đầu > 0 thành lô đầu tiên (bắt buộc hanSuDung), ghi LichSuKho NhapHang
+      description: Tên trùng hàng kho khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
@@ -879,6 +882,7 @@ paths:
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /nguyen-lieu/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -891,7 +895,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**.
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
       requestBody:
         required: true
         content:

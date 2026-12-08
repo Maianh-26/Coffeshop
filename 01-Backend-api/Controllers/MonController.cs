@@ -107,20 +107,30 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     {
         var maNl = m.ChiTietMons.SelectMany(c => c.CongThucs).Select(ct => (int?)ct.MaNguyenLieu).FirstOrDefault();
         var hang = maNl is { } id ? await db.NguyenLieus.FirstOrDefaultAsync(n => n.MaNguyenLieu == id && n.LoaiHang == LoaiHangKhos.BanSan) : null;
+        // Đặt tên hàng = tên món khi tạo hàng mới, hoặc đổi tên hàng chỉ thuộc món này → tên đó không được trùng hàng kho khác
+        var doiTen = hang is not null && hang.TenNguyenLieu != m.TenMon
+                     && !await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == hang.MaNguyenLieu
+                                                             && (c.MaTopping != null || db.ChiTietMons.Any(ctm => ctm.MaChiTietMon == c.MaChiTietMon && ctm.MaTenMon != m.MaTenMon)));
+        var maHang = hang?.MaNguyenLieu;
+        if ((hang is null || doiTen)
+            && await db.NguyenLieus.AnyAsync(n => n.TenNguyenLieu == m.TenMon && n.MaNguyenLieu != maHang))
+            throw ApiException.Conflict($"Kho đã có hàng tên \"{m.TenMon}\"");
         if (hang is null)
         {
             hang = new NguyenLieu { TenNguyenLieu = m.TenMon, DonViTinh = "cái", LoaiHang = LoaiHangKhos.BanSan };
             db.NguyenLieus.Add(hang);
             await db.SaveChangesAsync();
         }
-        else if (hang.TenNguyenLieu != m.TenMon
-                 && !await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == hang.MaNguyenLieu
-                                                         && (c.MaTopping != null || db.ChiTietMons.Any(ctm => ctm.MaChiTietMon == c.MaChiTietMon && ctm.MaTenMon != m.MaTenMon))))
-        {
-            hang.TenNguyenLieu = m.TenMon;
-        }
+        else if (doiTen) hang.TenNguyenLieu = m.TenMon;
         if (!hang.DangSuDung) hang.DangSuDung = true;
         foreach (var k in kichThuoc) k.CongThuc = [new CongThucDongRequest { MaNguyenLieu = hang.MaNguyenLieu, LuongSuDung = 1 }];
+    }
+
+    /// <summary>Tên món không trùng món khác chưa xóa (so không phân biệt hoa thường theo collation CSDL)</summary>
+    private async Task KiemTraTrungTen(string ten, int? boQua)
+    {
+        if (await db.Mons.AnyAsync(x => x.TenMon == ten.Trim() && x.MaTenMon != boQua))
+            throw ApiException.Conflict($"Đã có món tên \"{ten}\"");
     }
 
     /// <summary>POST /mon — tạo món kèm giá (và công thức) theo kiểu món của danh mục, một lần lưu</summary>
@@ -129,6 +139,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     {
         var kieuMon = await KieuMonCua(req.MaDanhMuc!.Value);
         await KiemTraKichThuoc(kieuMon, req.KichThuoc);
+        await KiemTraTrungTen(req.TenMon, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         var mon = new Mon { MaDanhMuc = req.MaDanhMuc!.Value, TenMon = req.TenMon, HinhAnh = req.HinhAnh };
         if (kieuMon == KieuMons.BanSan) await GanHangKhoBanSan(mon, req.KichThuoc);
@@ -157,6 +168,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
         // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
         if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
+        if (req.TenMon is not null && req.TenMon != m.TenMon) await KiemTraTrungTen(req.TenMon, id);
         m.MaDanhMuc = req.MaDanhMuc ?? m.MaDanhMuc;
         m.TenMon = req.TenMon ?? m.TenMon;
         m.HinhAnh = req.HinhAnh ?? m.HinhAnh;

@@ -30,6 +30,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
         KiemTraLoaiHang(req.LoaiHang!, req.DonViTinh);
+        await KiemTraTrungTen(req.TenNguyenLieu, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
         {
@@ -46,6 +47,13 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
                 .ExecuteUpdateAsync(u => u.SetProperty(n => n.DangSuDung, false));
         await tx.CommitAsync();
         return StatusCode(201, await kho.Mot(nl.MaNguyenLieu));
+    }
+
+    /// <summary>Tên hàng kho không trùng hàng khác chưa xóa (so không phân biệt hoa thường theo collation CSDL)</summary>
+    private async Task KiemTraTrungTen(string ten, int? boQua)
+    {
+        if (await db.NguyenLieus.AnyAsync(n => n.TenNguyenLieu == ten.Trim() && n.MaNguyenLieu != boQua))
+            throw ApiException.Conflict($"Kho đã có hàng tên \"{ten}\"");
     }
 
     /// <summary>GET /nguyen-lieu/{id}/lo — lô còn hàng, theo thứ tự trừ kho (FEFO)</summary>
@@ -65,6 +73,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
+        if (req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu) await KiemTraTrungTen(req.TenNguyenLieu, id);
         nl.LoaiHang = loaiHang;
         nl.TenNguyenLieu = req.TenNguyenLieu ?? nl.TenNguyenLieu;
         nl.DonViTinh = req.DonViTinh ?? nl.DonViTinh;
