@@ -43,12 +43,7 @@
                     <button type="button" class="btn btn-outline-secondary"
                             disabled="@(selectedOrder is not { CoTheSua: true })"
                             aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
-                            title="@(selectedOrder switch
-                                   {
-                                       null => "Chọn một đơn để sửa",
-                                       { CoTheSua: false } => "Chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị",
-                                       _ => "Sửa món trong đơn đang chọn"
-                                   })"
+                            title="@(selectedOrder is null ? "Chọn một đơn để sửa" : null)"
                             @onclick="OpenEditOrder">
 
                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
@@ -76,9 +71,7 @@
                 @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới: chỉ một dòng chữ trạng thái, không chấm màu *@
                 <div class="action-group live-group">
 
-                    <span role="status"
-                          class="small text-muted"
-                          title="@(liveConnected ? "Đơn mới và thay đổi của đơn hiện ngay khi có" : "Chưa nối được kênh trực tiếp: trang tự tải lại mỗi 3 giây trong lúc chờ")">
+                    <span role="status" class="small text-muted">
                         @(liveConnected ? "Nhận đơn trực tiếp" : liveEverConnected ? "Đang nối lại…" : "Đang kết nối…")
                     </span>
 
@@ -86,7 +79,7 @@
                             class="btn btn-outline-secondary @(soundMuted ? "active" : "")"
                             aria-pressed="@(soundMuted ? "true" : "false")"
                             aria-label="Tắt tiếng âm báo đơn mới"
-                            title="@(soundMuted ? "Âm báo đơn mới đang tắt — bấm để bật" : "Âm báo đơn mới đang bật — bấm để tắt")"
+                            title="@(soundMuted ? "Bật âm báo" : "Tắt âm báo")"
                             @onclick="ToggleSound">
                         <i class="bi @(soundMuted ? "bi-volume-mute" : "bi-volume-up")" aria-hidden="true"></i>
                     </button>

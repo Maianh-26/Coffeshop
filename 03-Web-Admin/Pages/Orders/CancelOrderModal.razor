@@ -14,14 +14,6 @@
     {
         <p>Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
     }
-    @if (Order.PhucVu == TrangThaiPhucVus.Waiting)
-    {
-        <p class="text-muted small">Đơn đang chờ phục vụ: kho không bị trừ (nếu trước đó đã trừ, hệ thống tự trả lại kho).</p>
-    }
-    else
-    {
-        <p>Đơn <strong>đang chuẩn bị</strong>: nguyên liệu đã trừ lúc bắt đầu chuẩn bị <strong>không được cộng lại kho</strong>.</p>
-    }
 
     <div class="field">
         <label class="form-label" for="cancel-reason">Lý do hủy *</label>

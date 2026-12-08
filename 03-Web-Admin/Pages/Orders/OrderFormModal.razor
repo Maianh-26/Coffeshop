@@ -48,29 +48,26 @@
                     </select>
                 </div>
 
-                @if (BuilderOneSize)
-                {
-                    @* Cà phê, trà, bánh: một giá cố định, không chọn size (chủ quán 03/12/2026) *@
-                    <div class="field">
-                        <label class="form-label" for="builder-price">Giá</label>
-                        <input class="form-control-plaintext" id="builder-price" readonly
-                               value="@(BuilderSize is { } one ? OrderFormat.Money(one.GiaSauGiam) + (one.GiaSauGiam < one.GiaBan ? $" (gốc {OrderFormat.Money(one.GiaBan)})" : "") : "")" />
-                    </div>
-                }
-                else
+                @* Cà phê, trà, bánh: một giá cố định, không chọn size (chủ quán 03/12/2026); trà sữa chọn Kích cỡ *@
+                @if (!BuilderOneSize)
                 {
                     <div class="field">
                         <label class="form-label" for="builder-size">Kích cỡ</label>
                         <select class="form-select" id="builder-size" @bind="builderSizeId">
                             @foreach (var s in BuilderSizes)
                             {
-                                <option value="@s.MaChiTietMon">
-                                    @s.TenKichThuoc — @OrderFormat.Money(s.GiaSauGiam)@(s.GiaSauGiam < s.GiaBan ? $" (gốc {OrderFormat.Money(s.GiaBan)})" : "")
-                                </option>
+                                <option value="@s.MaChiTietMon">@s.TenKichThuoc</option>
                             }
                         </select>
                     </div>
                 }
+
+                @* Ô dữ liệu chỉ đọc: giá của lựa chọn đang chọn (quy trình 08/12/2026 mục 6) *@
+                <div class="field">
+                    <label class="form-label" for="builder-price">Giá</label>
+                    <input class="form-control" id="builder-price" readonly
+                           value="@(BuilderSize is { } one ? OrderFormat.Money(one.GiaSauGiam) + (one.GiaSauGiam < one.GiaBan ? $" (gốc {OrderFormat.Money(one.GiaBan)})" : "") : "")" />
+                </div>
 
                 <div class="field">
                     <label class="form-label" for="builder-quantity">Số lượng</label>
@@ -96,16 +93,18 @@
             {
                 <fieldset class="field">
                     <legend class="form-label">Topping thêm</legend>
-                    <div class="d-flex flex-wrap gap-3">
+                    @* Danh sách dọc: ô tick · tên · giá thêm bên phải *@
+                    <div class="list-group">
                         @foreach (var top in availableToppings)
                         {
                             string id = $"topping-{top.MaTopping}";
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="@id"
+                            <label class="list-group-item d-flex align-items-center gap-2" for="@id">
+                                <input class="form-check-input m-0" type="checkbox" id="@id"
                                        checked="@selectedToppingIds.Contains(top.MaTopping)"
                                        @onchange="e => ToggleTopping(top.MaTopping, e)" />
-                                <label class="form-check-label" for="@id">@top.TenTopping (+@OrderFormat.Money(top.GiaThem))</label>
-                            </div>
+                                <span class="flex-grow-1">@top.TenTopping</span>
+                                <span class="text-nowrap">+@OrderFormat.Money(top.GiaThem)</span>
+                            </label>
                         }
                     </div>
                 </fieldset>
@@ -210,12 +209,6 @@
                     </tfoot>
                 </table>
             </div>
-
-            @if (EditOrder is not null)
-            {
-                @* Backend tính lại giá theo khuyến mãi tại GIỜ TẠO ĐƠN; dòng mới thêm ở đây hiện giá khuyến mãi lúc này *@
-                <p class="form-text">Tổng chính thức do hệ thống tính lại khi lưu (khuyến mãi tính theo giờ tạo đơn).</p>
-            }
         </section>
 
     </div>
