@@ -39,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<DanhMuc>(e =>
         {
             e.ToTable("DanhMuc").HasKey(x => x.MaDanhMuc);
+            e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
             e.Property(x => x.KieuMon).HasMaxLength(20).IsUnicode(false);
         });
 
@@ -54,6 +55,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Mon>(e =>
         {
             e.ToTable("TenMon").HasKey(x => x.MaTenMon);
+            e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
             e.HasOne(x => x.DanhMuc).WithMany(d => d.Mons).HasForeignKey(x => x.MaDanhMuc);
             // Bảng nối KhuyenMai_Mon (không có entity riêng): xóa khuyến mãi thì CSDL tự xóa dòng nối (ON DELETE CASCADE)
             e.HasMany(x => x.KhuyenMais).WithMany(k => k.Mons).UsingEntity<Dictionary<string, object>>("KhuyenMai_Mon",
@@ -81,6 +83,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<Topping>(e =>
         {
             e.ToTable("Topping").HasKey(x => x.MaTopping);
+            e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
             e.Property(x => x.GiaThem).HasColumnType("decimal(18,0)");
             e.HasMany(x => x.CongThucs).WithOne().HasForeignKey(c => c.MaTopping);
         });
@@ -117,6 +120,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<NguyenLieu>(e =>
         {
             e.ToTable("NguyenLieu").HasKey(x => x.MaNguyenLieu);
+            e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
             e.Property(x => x.SoLuongTon).HasColumnType("decimal(12,2)");
             e.Property(x => x.MucCanhBaoToiThieu).HasColumnType("decimal(12,2)");
             e.Property(x => x.LoaiHang).HasMaxLength(20).IsUnicode(false);

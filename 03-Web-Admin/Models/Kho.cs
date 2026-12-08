@@ -14,7 +14,7 @@ public class NguyenLieu
     public decimal SoLuongTon { get; set; }
     public decimal MucCanhBaoToiThieu { get; set; }
 
-    /// <summary>false = đã ngừng sử dụng (xóa mềm).</summary>
+    /// <summary>false = ngừng sử dụng (vẫn hiện trong bảng, Sửa để dùng lại).</summary>
     public bool DangSuDung { get; set; } = true;
 
     /// <summary><see cref="LoaiHangKho"/>: PHA_CHE | BAN_SAN.</summary>
@@ -115,6 +115,9 @@ public static class TinhTrangHan
 
     public static string Color(string? tinhTrang) => tinhTrang == HetHan ? "red" : "yellow";
 
+    /// <summary>Lựa chọn của bộ lọc hạn sử dụng (sau "Tất cả hạn sử dụng").</summary>
+    public static readonly string[] FilterOptions = [SapHetHan, HetHan];
+
     /// <summary>Hạn hiển thị: dd/MM/yyyy; lô không hạn (tồn đầu kỳ) → "—".</summary>
     public static string Ngay(DateTime? han) => han?.ToString("dd/MM/yyyy") ?? "—";
 }
@@ -131,15 +134,11 @@ public static class TinhTrangKho
     public const string HetHang = "HET_HANG";
     public const string NgungSuDung = "NGUNG_SU_DUNG";
 
-    /// <summary>Giá trị bộ lọc gộp: sắp hết + hết hàng (nút "Xem" trên cảnh báo cần nhập thêm).</summary>
-    public const string CanNhapFilter = "CAN_NHAP";
-
-    /// <summary>Các lựa chọn của bộ lọc tình trạng (nguyên liệu đang sử dụng).</summary>
-    public static readonly string[] FilterOptions = [DuDung, CanNhapFilter, SapHet, HetHang];
+    /// <summary>Các lựa chọn của bộ lọc tình trạng tồn (nguyên liệu đang sử dụng) — quy trình 08/12/2026 bỏ "Cần nhập thêm".</summary>
+    public static readonly string[] FilterOptions = [DuDung, SapHet, HetHang];
 
     /// <summary>Nguyên liệu có khớp lựa chọn của bộ lọc tình trạng không ("" = tất cả).</summary>
-    public static bool Matches(NguyenLieu n, string filter) =>
-        filter == "" || (filter == CanNhapFilter ? CanNhap(n) : Of(n) == filter);
+    public static bool Matches(NguyenLieu n, string filter) => filter == "" || Of(n) == filter;
 
     public static string Of(NguyenLieu n) =>
         !n.DangSuDung ? NgungSuDung
@@ -147,22 +146,12 @@ public static class TinhTrangKho
         : n.SoLuongTon <= n.MucCanhBaoToiThieu ? SapHet
         : DuDung;
 
-    /// <summary>
-    /// Tồn âm: từ 30/11/2026 kho trừ có điều kiện lúc bắt đầu pha và CSDL có CHECK (SoLuongTon >= 0) nên không còn phát sinh;
-    /// chỉ còn ở dữ liệu cũ trước khi chạy script vá (TruKhoLucPha_20261130.sql). Vẫn hiển thị là "Hết hàng", kèm nhắc kiểm kê lại.
-    /// </summary>
-    public static bool Am(NguyenLieu n) => n.SoLuongTon < 0;
-
-    /// <summary>Cần nhập thêm: sắp hết hoặc đã hết (chỉ tính nguyên liệu đang sử dụng).</summary>
-    public static bool CanNhap(NguyenLieu n) => Of(n) is SapHet or HetHang;
-
     public static string Label(string tinhTrang) => tinhTrang switch
     {
         DuDung => "Đủ dùng",
         SapHet => "Sắp hết",
         HetHang => "Hết hàng",
         NgungSuDung => "Ngừng sử dụng",
-        CanNhapFilter => "Cần nhập thêm",   // = Sắp hết + Hết hàng
         _ => tinhTrang
     };
 
@@ -197,15 +186,14 @@ public static class LocSuDung
     };
 }
 
-/// <summary>POST api/v1/nguyen-lieu</summary>
+/// <summary>POST api/v1/nguyen-lieu — web luôn tạo nguyên liệu pha chế, tồn 0 (hàng vào kho bằng phiếu Nhập hàng).</summary>
 public class NguyenLieuRequest
 {
     public string TenNguyenLieu { get; set; } = "";
     public string DonViTinh { get; set; } = "";
     public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
+    /// <summary>Web luôn gửi 0 / null (khớp DTO backend).</summary>
     public decimal SoLuongTon { get; set; }
-
-    /// <summary>Hạn của tồn ban đầu (thành lô đầu tiên) — bắt buộc khi SoLuongTon &gt; 0.</summary>
     public DateTime? HanSuDung { get; set; }
 
     public decimal MucCanhBaoToiThieu { get; set; } = 10;
@@ -303,48 +291,63 @@ public class NguyenLieuForm : IKiemTraTruong
     [KiemTraTruong]
     public string DonViTinh { get; set; } = "";
 
-    /// <summary>LoaiHangKho — form Thêm phải tự chọn ("" = chưa chọn).</summary>
-    [Required(ErrorMessage = "Chọn loại hàng.")]
-    public string LoaiHang { get; set; } = "";
-
-    /// <summary>Chỉ dùng khi thêm mới (tồn kho ban đầu).</summary>
-    [Range(0, 9_999_999_999, ErrorMessage = "Tồn kho ban đầu không được âm.")]
-    public decimal SoLuongTon { get; set; }
-
-    /// <summary>Chỉ dùng khi thêm mới: hạn của tồn ban đầu, bắt buộc khi tồn ban đầu &gt; 0.</summary>
-    [KiemTraTruong]
-    public DateTime? HanSuDung { get; set; }
+    /// <summary>LoaiHangKho: Thêm luôn là nguyên liệu pha chế (hàng bán sẵn tự tạo theo món bánh); Sửa giữ nguyên loại.</summary>
+    public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
 
     [Range(0, 9_999_999_999, ErrorMessage = "Mức cảnh báo không được âm.")]
     public decimal MucCanhBaoToiThieu { get; set; } = 10;
 
     public bool DangSuDung { get; set; } = true;
 
-    /// <summary>Đang thêm mới (form sửa không có ô tồn ban đầu / hạn).</summary>
+    /// <summary>Đang thêm mới (hàng vào kho chỉ bằng phiếu Nhập hàng — form không có ô tồn / hạn).</summary>
     public bool IsNew { get; set; }
 
-    /// <summary>Form Sửa: loại hàng + đơn vị lúc mở form — luật "phần" chỉ kiểm khi hai ô này đổi (cùng luật backend).</summary>
-    public string? LoaiHangCu { get; set; }
+    /// <summary>Form Sửa: đơn vị lúc mở form — luật "phần" chỉ kiểm khi ô này đổi (cùng luật backend).</summary>
     public string? DonViTinhCu { get; set; }
+
+    /// <summary>Form Sửa: các lô còn hàng, sửa được "Hết hạn ngày".</summary>
+    public List<LoSua> Lots { get; set; } = [];
 
     public string? Loi(string truong) => truong switch
     {
-        nameof(HanSuDung) when IsNew && SoLuongTon > 0 => HanSuDungKho.Loi(HanSuDung),
-        // Tồn ban đầu = 0 thì không tạo lô nào — hạn sử dụng nhập ở lần Nhập kho đầu tiên
-        nameof(HanSuDung) when IsNew && HanSuDung is not null => "Tồn kho ban đầu bằng 0 thì để trống hạn sử dụng (nhập hạn khi nhập kho).",
         nameof(DonViTinh) when LoaiHang == LoaiHangKho.PhaChe && LoaiHangKho.DonViMoHo(DonViTinh)
-                               && (IsNew || LoaiHang != LoaiHangCu || DonViTinh.Trim() != DonViTinhCu) =>
+                               && (IsNew || DonViTinh.Trim() != DonViTinhCu) =>
             "Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\".",
         _ => null,
     };
 }
 
-/// <summary>Kiểm tra ô hạn sử dụng (nhập kho / tồn ban đầu) — cùng luật backend: bắt buộc, không trước hôm nay.</summary>
+/// <summary>Một lô trong form Sửa nguyên liệu: chỉ "Hết hạn ngày" sửa được (gửi PATCH nguyen-lieu/{id}/lo/{maLo} khi đổi).</summary>
+public class LoSua
+{
+    public int MaLo { get; set; }
+    public DateTime NgayNhap { get; set; }
+    public DateTime? HanCu { get; set; }
+    public DateTime? HanSuDung { get; set; }
+    public decimal SoLuongCon { get; set; }
+    public string? TinhTrangHan { get; set; }
+
+    public bool DaDoi => HanSuDung?.Date != HanCu?.Date && HanSuDung is not null;
+
+    /// <summary>Lỗi của ô hạn (null = hợp lệ): không bỏ trống lô đã có hạn, không trước ngày nhập (cùng luật backend).</summary>
+    public string? Loi =>
+        HanSuDung is null ? (HanCu is null ? null : $"Nhập hết hạn ngày của lô nhập {NgayNhap:dd/MM/yyyy}.")
+        : HanSuDung.Value.Date < NgayNhap.Date ? $"Hết hạn ngày của lô nhập {NgayNhap:dd/MM/yyyy} không được trước ngày nhập."
+        : null;
+}
+
+/// <summary>PATCH api/v1/nguyen-lieu/{id}/lo/{maLo}: sửa hạn sử dụng của một lô.</summary>
+public class LoCapNhatRequest
+{
+    public DateTime? HanSuDung { get; set; }
+}
+
+/// <summary>Kiểm tra ô hạn sử dụng (phiếu nhập kho) — cùng luật backend: bắt buộc, không trước hôm nay.</summary>
 public static class HanSuDungKho
 {
     public static string? Loi(DateTime? han) =>
-        han is null ? "Nhập hạn sử dụng."
-        : han.Value.Date < DateTime.Today ? "Hạn sử dụng không được trước hôm nay."
+        han is null ? "Nhập hết hạn ngày."
+        : han.Value.Date < DateTime.Today ? "Hết hạn ngày không được trước hôm nay."
         : null;
 }
 

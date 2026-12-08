@@ -119,14 +119,10 @@
         }
 
         @* Thứ tự thao tác (Q3, Q5): thu tiền và bắt đầu chuẩn bị làm trước sau đều được; phải thu xong mới xác nhận đã phục vụ.
-           Đơn đã phục vụ luôn đã thu, nên không có trường hợp "thu tiền sau khi phục vụ". *@
+           Lý do nút Đã phục vụ đang khóa: một dòng ngắn (luật 08/12/2026 — không câu giải thích) *@
         @if (ChuaThu)
         {
-            <p id="serve-needs-pay" class="form-text mb-0">
-                @(Order.PhucVu == TrangThaiPhucVus.Waiting
-                    ? "Thu tiền trước hay sau khi bắt đầu chuẩn bị đều được; phải thu tiền xong mới xác nhận đã phục vụ."
-                    : "Thu tiền trước khi xác nhận đã phục vụ.")
-            </p>
+            <p id="serve-needs-pay" class="text-muted small mb-0">Chưa thu tiền</p>
         }
     }
 

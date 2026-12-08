@@ -104,8 +104,7 @@
     <select class="form-select" aria-label="Lọc thanh toán"
             @bind="Filters.PaymentFilter"
             @bind:after="() => OnFilterChanged.InvokeAsync()"
-            disabled="@(Filters.StatusFilter == TrangThaiPhucVus.CancelledFilter)"
-            title="@(Filters.StatusFilter == TrangThaiPhucVus.CancelledFilter ? "Đơn đã hủy không lọc theo thanh toán" : null)">
+            disabled="@(Filters.StatusFilter == TrangThaiPhucVus.CancelledFilter)">
         <option value="">Tất cả thanh toán</option>
         <option value="@TrangThaiDon.Pending">@TrangThaiDon.Label(TrangThaiDon.Pending)</option>
         <option value="@TrangThaiDon.Paid">@TrangThaiDon.Label(TrangThaiDon.Paid)</option>

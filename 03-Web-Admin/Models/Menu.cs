@@ -34,7 +34,7 @@ public static class KieuMons
     public const string TheoSize = "THEO_SIZE";
     /// <summary>Cà phê, trà: một giá, một công thức cố định, không size, không topping.</summary>
     public const string CongThucCoDinh = "CONG_THUC_CO_DINH";
-    /// <summary>Bánh nhập sẵn: một giá, gắn 1 nguyên liệu kho định lượng 1 (1 món = 1 cái — chủ quán 07/12/2026), không size, không topping.</summary>
+    /// <summary>Bánh nhập sẵn: một giá, không công thức (máy chủ tự tạo hàng kho cùng tên — quy trình 08/12/2026), không size, không topping.</summary>
     public const string BanSan = "BAN_SAN";
 
     public static readonly string[] All = [TheoSize, CongThucCoDinh, BanSan];
@@ -53,13 +53,8 @@ public static class KieuMons
     /// <summary>Chỉ món theo size (trà sữa) được thêm topping — backend trả 422 TOPPING_KHONG_AP_DUNG.</summary>
     public static bool ChoTopping(string? kieuMon) => kieuMon == TheoSize;
 
-    /// <summary>Món pha chế có công thức nhiều nguyên liệu (bán sẵn thì chỉ gắn 1 nguyên liệu kho — <see cref="GanMotNguyenLieu"/>).</summary>
+    /// <summary>Món pha chế có công thức. Món bán sẵn (bánh) không có công thức: máy chủ tự tạo hàng kho cùng tên và gắn vào món.</summary>
     public static bool CoCongThuc(string? kieuMon) => kieuMon != BanSan;
-
-    /// <summary>Món bán sẵn: gắn đúng 1 nguyên liệu kho, định lượng <see cref="DinhLuongBanSan"/> — backend chặn nếu khác.</summary>
-    public static bool GanMotNguyenLieu(string? kieuMon) => kieuMon == BanSan;
-
-    public const decimal DinhLuongBanSan = 1;
 }
 
 /// <summary>Kích thước ly (Size M / Size L). Mã là khóa chính dạng chuỗi.</summary>
@@ -94,7 +89,7 @@ public class Mon
     /// <summary>Nhân viên báo tạm hết trong ngày = false.</summary>
     public bool ConHang { get; set; } = true;
 
-    /// <summary>Xóa mềm / ngừng kinh doanh.</summary>
+    /// <summary>Ngừng kinh doanh (vẫn hiện trong bảng, Sửa để bán lại).</summary>
     public bool NgungBan { get; set; }
 
     /// <summary>Backend tự tính: đang bán + còn hàng + có ít nhất 1 size đủ nguyên liệu.</summary>
@@ -188,6 +183,9 @@ public class ToppingRequest
     public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
+
+    /// <summary>Định lượng: đúng 1 dòng (nguyên liệu pha chế + lượng cho 1 phần); null = giữ nguyên.</summary>
+    public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 /// <summary>Một dòng định mức nguyên liệu (của món-size hoặc topping).</summary>
@@ -214,48 +212,32 @@ public class RecipeRow
 }
 
 /// <summary>
-/// Trạng thái hiển thị của món / topping (tính từ các cờ của backend).
+/// Trạng thái hiển thị của món / topping (tính từ các cờ của backend). "Tạm hết" gồm cả báo tay lẫn kho không đủ để làm
+/// (quy trình 08/12/2026 — bỏ nhãn "Hết nguyên liệu").
 /// </summary>
 public static class TrangThaiMon
 {
     public const string DangBan = "Đang bán";
     public const string TamHet = "Tạm hết";
-    public const string HetNguyenLieu = "Hết nguyên liệu";
     public const string NgungBan = "Ngừng bán";
 
-    /// <summary>Nhãn phụ (cạnh trạng thái): món còn size đang bán chưa có công thức / topping chưa có định lượng.</summary>
-    public const string ChuaCoCongThuc = "Chưa có công thức";
-    public const string ChuaCoDinhLuong = "Chưa có định lượng";
-
-    /// <summary>Các size đang bán chưa có công thức / chưa gắn kho (chưa bán được — chủ quán 07/12/2026); món ngừng bán thì không nhắc.</summary>
-    public static List<GiaTheoSize> SizesWithoutRecipe(Mon m) =>
-        m.NgungBan ? [] : m.KichThuoc.Where(s => s.DangApDung && !s.CoCongThuc).ToList();
-
-    /// <summary>Topping đang dùng nhưng chưa có định lượng.</summary>
-    public static bool MissingRecipe(Topping t) => !t.NgungBan && !t.CoCongThuc;
-
-    /// <summary>Lựa chọn của ô lọc trạng thái (sau "Tất cả trạng thái").</summary>
-    public static readonly string[] Options = [DangBan, TamHet, HetNguyenLieu, NgungBan];
-
-    /// <summary>Trạng thái chọn được trong form Sửa ("Hết nguyên liệu" do hệ thống tự tính theo kho).</summary>
-    public static readonly string[] Editable = [DangBan, TamHet, NgungBan];
+    /// <summary>Lựa chọn của ô lọc trạng thái (sau "Tất cả trạng thái") và của ô Trạng thái trong form Sửa.</summary>
+    public static readonly string[] Options = [DangBan, TamHet, NgungBan];
 
     public static string Of(Mon m) =>
         m.NgungBan ? NgungBan
-        : !m.ConHang ? TamHet
-        : !m.CoTheBan ? HetNguyenLieu
+        : !m.ConHang || !m.CoTheBan ? TamHet
         : DangBan;
 
     public static string Of(Topping t) =>
         t.NgungBan ? NgungBan
-        : !t.ConHang ? TamHet
-        : !t.DuNguyenLieu ? HetNguyenLieu
+        : !t.ConHang || !t.DuNguyenLieu ? TamHet
         : DangBan;
 
     public static string Color(string status) => status switch
     {
         DangBan => "green",
-        TamHet or HetNguyenLieu => "yellow",
+        TamHet => "yellow",
         _ => "red"
     };
 }

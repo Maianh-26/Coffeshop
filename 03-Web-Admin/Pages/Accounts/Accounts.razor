@@ -96,7 +96,7 @@
                         {
                             @* Tài khoản bị khóa từ trước (web không còn nút khóa): vẫn hiện để mở khóa hoặc xóa,
                                nếu ẩn thì tên đăng nhập bị chiếm mà không ai tìm thấy để xử lý *@
-                            <StatusBadge Text="Bị khóa" Tone="gray" Title="Không đăng nhập được. Sửa → Trạng thái để mở khóa, hoặc Xóa." />
+                            <StatusBadge Text="Bị khóa" Tone="gray" />
                         }
                     </Template>
                 </RadzenDataGridColumn>
@@ -165,7 +165,6 @@
                                        @bind-Value="model.MatKhau"
                                        @bind-Value:after="() => RecheckConfirm(formContext)"
                                        placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
-                                       title="@(editingSelf ? "Đổi mật khẩu của chính mình: lưu xong phải đăng nhập lại" : null)"
                                        autocomplete="new-password" />
                             @* Hiện / ẩn cả hai ô mật khẩu để chủ quán đọc lại trước khi lưu (T1) *@
                             @* Nút bật / tắt: nhãn cố định + aria-pressed (trình đọc màn hình: "Hiện mật khẩu, đã nhấn") *@

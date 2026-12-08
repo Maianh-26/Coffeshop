@@ -277,7 +277,7 @@ Content-Type: application/json
   { "maNguyenLieu": 4, "luongSuDung": 120 }
 ]
 
-### Ngừng kinh doanh món (xóa mềm)
+### Xóa món (chưa bán → xóa hẳn; đã bán → DaXoa; còn trong đơn chưa xong → 409)
 DELETE {{host}}/mon/7
 Authorization: Bearer {{tokenQL}}
 
@@ -594,6 +594,17 @@ Content-Type: application/json
 
 ### Lô còn hàng của nguyên liệu (thứ tự trừ kho: không hạn → hạn sớm nhất)
 GET {{host}}/nguyen-lieu/1/lo
+Authorization: Bearer {{tokenQL}}
+
+### Sửa hạn sử dụng của một lô (nhập sai hạn)
+PATCH {{host}}/nguyen-lieu/1/lo/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "hanSuDung": "2026-12-30" }
+
+### Xóa nguyên liệu (còn trong công thức → 409)
+DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
 ### Xuất hủy

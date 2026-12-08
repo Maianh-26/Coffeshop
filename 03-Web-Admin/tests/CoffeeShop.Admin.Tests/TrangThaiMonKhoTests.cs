@@ -8,7 +8,7 @@ public class TrangThaiMonKhoTests
     [Theory]
     [InlineData(true, true, true, TrangThaiMon.NgungBan)]        // ngừng bán thắng mọi trạng thái khác
     [InlineData(false, false, true, TrangThaiMon.TamHet)]
-    [InlineData(false, true, false, TrangThaiMon.HetNguyenLieu)]
+    [InlineData(false, true, false, TrangThaiMon.TamHet)]      // kho không đủ cũng là Tạm hết (quy trình 08/12/2026)
     [InlineData(false, true, true, TrangThaiMon.DangBan)]
     public void Mon_ThuTuUuTienTrangThai(bool ngungBan, bool conHang, bool coTheBan, string expected)
     {
@@ -20,7 +20,7 @@ public class TrangThaiMonKhoTests
     [Theory]
     [InlineData(true, true, true, TrangThaiMon.NgungBan)]
     [InlineData(false, false, true, TrangThaiMon.TamHet)]
-    [InlineData(false, true, false, TrangThaiMon.HetNguyenLieu)]
+    [InlineData(false, true, false, TrangThaiMon.TamHet)]      // kho không đủ cũng là Tạm hết (quy trình 08/12/2026)
     [InlineData(false, true, true, TrangThaiMon.DangBan)]
     public void Topping_DungDuNguyenLieu(bool ngungBan, bool conHang, bool duNguyenLieu, string expected)
     {
@@ -40,22 +40,6 @@ public class TrangThaiMonKhoTests
         var nl = new NguyenLieu { DangSuDung = dangSuDung, SoLuongTon = ton, MucCanhBaoToiThieu = mucCanhBao };
 
         Assert.Equal(expected, TinhTrangKho.Of(nl));
-    }
-
-    [Fact]
-    public void Kho_CanNhap_GomSapHetVaHetHang_KhongGomNgungSuDung()
-    {
-        Assert.True(TinhTrangKho.CanNhap(new NguyenLieu { DangSuDung = true, SoLuongTon = 5, MucCanhBaoToiThieu = 10 }));
-        Assert.True(TinhTrangKho.CanNhap(new NguyenLieu { DangSuDung = true, SoLuongTon = 0, MucCanhBaoToiThieu = 10 }));
-        Assert.False(TinhTrangKho.CanNhap(new NguyenLieu { DangSuDung = false, SoLuongTon = 0, MucCanhBaoToiThieu = 10 }));
-    }
-
-    [Theory]
-    [InlineData(-0.5, true)]
-    [InlineData(0, false)]
-    public void Kho_Am_KhiTonNhoHon0(decimal ton, bool expected)
-    {
-        Assert.Equal(expected, TinhTrangKho.Am(new NguyenLieu { DangSuDung = true, SoLuongTon = ton }));
     }
 
     [Theory]

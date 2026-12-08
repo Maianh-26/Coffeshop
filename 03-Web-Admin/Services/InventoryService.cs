@@ -24,16 +24,17 @@ public class InventoryService
     public Task<NguyenLieu> UpdateAsync(int id, NguyenLieuCapNhatRequest request, CancellationToken ct = default) =>
         _api.PatchAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}", request, ct);
 
-    /// <summary>
-    /// Nút Xóa của trang Kho. Backend xóa mềm: nguyên liệu chuyển sang "Ngừng sử dụng" (vẫn hiện trong bảng,
-    /// giữ lịch sử kho và công thức món). Dùng lại: Sửa → Trạng thái "Đang sử dụng".
-    /// </summary>
+    /// <summary>Xóa nguyên liệu: biến khỏi mọi danh sách (lịch sử kho giữ tên); còn trong công thức / là hàng của món bánh → 409.</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
 
     /// <summary>Lô còn hàng của nguyên liệu, theo thứ tự trừ kho (lô không hạn trước, rồi hạn sớm nhất).</summary>
     public Task<List<LoNguyenLieu>> GetLotsAsync(int id, CancellationToken ct = default) =>
         _api.GetAsync<List<LoNguyenLieu>>($"api/v1/nguyen-lieu/{id}/lo", ct);
+
+    /// <summary>Sửa hạn sử dụng của một lô (nhập sai hạn); hạn trước ngày nhập → 400.</summary>
+    public Task<LoNguyenLieu> UpdateLotAsync(int id, int maLo, LoCapNhatRequest request, CancellationToken ct = default) =>
+        _api.PatchAsync<LoNguyenLieu>($"api/v1/nguyen-lieu/{id}/lo/{maLo}", request, ct);
 
     /// <summary>Nhập hàng: tạo một lô mới có hạn sử dụng; ghi lịch sử kho.</summary>
     public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>

@@ -30,6 +30,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
         KiemTraLoaiHang(req.LoaiHang!, req.DonViTinh);
+        await KiemTraTrungTen(req.TenNguyenLieu, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
         {
@@ -46,6 +47,13 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
                 .ExecuteUpdateAsync(u => u.SetProperty(n => n.DangSuDung, false));
         await tx.CommitAsync();
         return StatusCode(201, await kho.Mot(nl.MaNguyenLieu));
+    }
+
+    /// <summary>Tên hàng kho không trùng hàng khác chưa xóa (so không phân biệt hoa thường theo collation CSDL)</summary>
+    private async Task KiemTraTrungTen(string ten, int? boQua)
+    {
+        if (await db.NguyenLieus.AnyAsync(n => n.TenNguyenLieu == ten.Trim() && n.MaNguyenLieu != boQua))
+            throw ApiException.Conflict($"Kho đã có hàng tên \"{ten}\"");
     }
 
     /// <summary>GET /nguyen-lieu/{id}/lo — lô còn hàng, theo thứ tự trừ kho (FEFO)</summary>
@@ -65,6 +73,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
+        if (req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu) await KiemTraTrungTen(req.TenNguyenLieu, id);
         nl.LoaiHang = loaiHang;
         nl.TenNguyenLieu = req.TenNguyenLieu ?? nl.TenNguyenLieu;
         nl.DonViTinh = req.DonViTinh ?? nl.DonViTinh;
@@ -83,15 +92,47 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.BadRequest("Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\"");
     }
 
-    /// <summary>Xóa mềm: DangSuDung = 0 (không được nếu còn trong công thức đang bán — P7)</summary>
+    /// <summary>
+    /// DELETE /nguyen-lieu/{id} — hàng biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong công thức của món /
+    /// topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo); chưa có lô / lịch sử kho → xóa hẳn,
+    /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên).
+    /// </summary>
     [HttpDelete("nguyen-lieu/{id:int}")]
     public async Task<IActionResult> Xoa(int id)
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
-        if (nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
-        nl.DangSuDung = false;
+        var mons = await (from ct in db.CongThucMons
+                          join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
+                          join m in db.Mons on c.MaTenMon equals m.MaTenMon
+                          where ct.MaNguyenLieu == id
+                          select m.TenMon).Distinct().ToListAsync();
+        var toppings = await (from ct in db.CongThucMons
+                              join t in db.Toppings on ct.MaTopping equals t.MaTopping
+                              where ct.MaNguyenLieu == id
+                              select "topping " + t.TenTopping).Distinct().ToListAsync();
+        var dangDung = mons.Order().Concat(toppings.Order()).ToList();
+        if (dangDung.Count > 0)
+            throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
+                ? $"Hàng của món {string.Join(", ", mons)} — xóa món đó thì hàng xóa theo"
+                : $"Đang dùng trong công thức: {string.Join(", ", dangDung)}. Bỏ nguyên liệu khỏi các công thức đó trước khi xóa.");
+        await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
         return NoContent();
+    }
+
+    /// <summary>PATCH /nguyen-lieu/{id}/lo/{maLo} — sửa hạn sử dụng của một lô (nhập sai hạn). Hạn không trước ngày nhập.</summary>
+    [HttpPatch("nguyen-lieu/{id:int}/lo/{maLo:int}")]
+    public async Task<LoNguyenLieuDto> SuaLo(int id, int maLo, LoCapNhatRequest req)
+    {
+        var lo = await db.LoNguyenLieus.FirstOrDefaultAsync(l => l.MaLo == maLo && l.MaNguyenLieu == id
+                                                                 && db.NguyenLieus.Any(n => n.MaNguyenLieu == id))
+                 ?? throw ApiException.NotFound("Lô");
+        var han = GioViet.TuClient(req.HanSuDung!.Value).Date;
+        if (han < lo.NgayNhap.Date) throw ApiException.BadRequest("Hạn sử dụng không được trước ngày nhập");
+        lo.HanSuDung = han;
+        await db.SaveChangesAsync();
+        return new LoNguyenLieuDto(lo.MaLo, lo.MaNguyenLieu, lo.NgayNhap, lo.HanSuDung, lo.SoLuongNhap, lo.SoLuongCon,
+            lo.GhiChu, TinhTrangHans.Cua(lo.HanSuDung, GioViet.Today));
     }
 
     /// <summary>POST /nguyen-lieu/{id}/nhap-kho — tạo lô mới (bắt buộc hạn sử dụng), cộng tồn + ghi LichSuKho 'NhapHang'</summary>
@@ -108,7 +149,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     [HttpGet("lich-su-kho")]
     public async Task<Paged<LichSuKhoDto>> LichSu([FromQuery] LichSuKhoQuery q)
     {
-        var query = db.LichSuKhos.AsNoTracking().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).Include(l => l.Lo).AsQueryable();
+        var query = db.LichSuKhos.AsNoTracking().IgnoreQueryFilters().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).Include(l => l.Lo).AsQueryable();
         if (q.MaNguyenLieu is { } nl) query = query.Where(l => l.MaNguyenLieu == nl);
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);
