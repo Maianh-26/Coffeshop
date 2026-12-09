@@ -298,7 +298,7 @@
                     <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Tồn kho">
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.HanSuDungGanNhat)" Title="Hạn gần nhất" Width="@W("120px")">
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.HanSuDungGanNhat)" Title="Ngày hết hạn" Width="@W("120px")">
                         <Template Context="item"><span class="text-nowrap">@TinhTrangHan.Ngay(item.HanSuDungGanNhat)</span></Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">

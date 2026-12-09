@@ -96,7 +96,7 @@ Tên trong file Excel đôi khi viết gọn. Dùng đúng dữ liệu dưới �
 | TOP-03, TOP-04, UI-02 | Topping **Hạt chia** |
 | TOP-05 | Chỉ xóa **topping vừa tạo ở TOP-01**. Không xóa Hạt chia (UI-02 cần), không dùng Trân châu đen / Trân châu trắng (3Q) — đang nằm trong đơn #4 chưa xong |
 | KHO-02 | Tự tạo "Đào ngâm" (gam) ở KHO-01; Hết hạn ngày = **hôm nay** (file ghi 09/12) |
-| KHO-04 | Hết hạn ngày của lô thứ hai = **hôm nay + 21 ngày** (file ghi 30/12); "Hạn gần nhất" phải là hạn lô 1 |
+| KHO-04 | Hết hạn ngày của lô thứ hai = **hôm nay + 21 ngày** (file ghi 30/12); "Ngày hết hạn" phải là hạn lô 1 |
 | KHO-07 | **Bột Matcha Nhật Bản**: có lô 500 g hết hạn sau **2 ngày** → "Sắp hết hạn" |
 | KHO-08 | **Đào ngâm đóng hộp**: có lô 1.000 gram **hết hạn hôm qua**, còn nguyên → "Có hàng hết hạn". Thử "pha đơn không trừ lô này": tạo đơn **Trà đào cam sả** → Bắt đầu chuẩn bị → tab Lịch sử kho: dòng trừ Đào ngâm đóng hộp **không** thuộc lô hết hạn; rồi Xuất hủy lô hết hạn |
 | KHO-10 | Lọc "Sắp hết hạn" → có **Bột Matcha Nhật Bản** (và "Đào ngâm" tự tạo ở KHO-02 nếu hạn hôm nay). Lọc "Có hàng hết hạn" → có **Vải ngâm đóng hộp** (lô hết hạn 2 ngày trước; lô Đào ngâm đóng hộp đã bị xuất hủy ở KHO-08) |
