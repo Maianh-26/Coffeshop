@@ -7,7 +7,7 @@
 
 Chạy trong PowerShell, từ thư mục `03-Web-Admin/tests/du-lieu-mau`:
 
-1. Tạo lại CSDL kiểm thử từ script gốc của backend (xóa sạch dữ liệu kiểm thử cũ):
+1. Tạo lại CSDL kiểm thử (xóa sạch dữ liệu kiểm thử cũ). Script sinh `QuanCaPheDB_KiemThu.sql` = `CoffeeShopDB_Final.sql` + `du-lieu-tien-dieu-kien.sql` rồi chạy file đó (xem `docs/kiem-thu/yeu-cau-kiem-thu-08-12.md`):
 
    ```powershell
    .\tao-db-kiem-thu.ps1
