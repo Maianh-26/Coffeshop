@@ -637,10 +637,9 @@ Mỗi nút trình bày theo cùng khuôn: **Vị trí · Thiết kế/màu · Kh
 - Câu hỏi: "Xác nhận đã thu **59.000 đ** tiền mặt cho đơn **#123**?" (chuyển khoản: "Đã kiểm tra tài khoản nhận được…").
 - **Nút "Đóng"** → không ghi gì, con trỏ về nút thu tiền. **Nút "Đã thu tiền mặt" / "Đã nhận chuyển khoản"** (`btn-success`) → `Pay()` (dòng 60–88):
   - `POST api/v1/don-hang/{id}/thanh-toan` body `{ "phuongThucThanhToan": "CASH", "tienKhachDua": null }`.
-- **Backend** `ThanhToan` → **stored procedure `sp_ThanhToan`** (`CoffeeShopDB_Final.sql`), trong một transaction:
+- **Backend** `ThanhToan` → **stored procedure `sp_ThanhToan`** (`CoffeeShopDB_Final.sql`):
   1. `UPDATE DonHang SET TrangThaiThanhToan='PAID', PhuongThucThanhToan=@pt, ThoiGianThanhToan=@Now, MaNguoiThu=@nv WHERE MaDonHang=@id AND TrangThaiThanhToan='PENDING'` — 0 dòng (đã thu/đã hủy) → lỗi → **409**. Hai máy bấm cùng lúc chỉ một máy thành công.
-  2. Cộng dồn số liệu bán hàng trong ngày vào bảng tổng hợp **`BC_MonNgay`**, **`BC_ToppingNgay`** (để báo cáo nhanh).
-  3. **Không trừ kho** (kho đã trừ lúc bắt đầu chuẩn bị).
+  2. **Không trừ kho** (kho đã trừ lúc bắt đầu chuẩn bị).
 - **Kết quả:** `OnPaid` (Orders.razor.cs dòng 847–862): khối thu tiền biến mất, nhãn "Đã thu" (xanh lá), báo "Đơn #… đã thanh toán 59.000 đ (Tiền mặt)."; chi tiết hiện thêm "Thu tiền lúc …". SignalR gửi `OrderPaymentConfirmed` tới các máy khác và **tablet** đang chờ đơn đó.
 
 ### 5.19. Nút "In hóa đơn"
@@ -861,7 +860,7 @@ Cả hai: web chặn 1–50 để báo ngay; backend kiểm lại (DTO + CHECK `
 | Sửa đơn | `UpdateAsync` | `PUT api/v1/don-hang/{id}` | `SuaMon` | UPDATE `DonHang`, DELETE + INSERT chi tiết |
 | Lưu / đổi / bỏ số nhận món | `SetPickupNumberAsync` | `PUT api/v1/don-hang/{id}/so-nhan-mon` | `GanSoNhanMon` | UPDATE `DonHang.SoNhanMon` |
 | Bắt đầu chuẩn bị / Đã phục vụ | `SetServingStatusAsync` | `PUT api/v1/don-hang/{id}/trang-thai-phuc-vu` | `DoiTrangThaiPhucVu` → `sp_BatDauPhaVaTruKho` | UPDATE `DonHang`, `NguyenLieu`; INSERT `LichSuKho` |
-| Xác nhận thu tiền | `PayAsync` | `POST api/v1/don-hang/{id}/thanh-toan` | `ThanhToan` → `sp_ThanhToan` | UPDATE `DonHang`; cộng `BC_MonNgay`, `BC_ToppingNgay` |
+| Xác nhận thu tiền | `PayAsync` | `POST api/v1/don-hang/{id}/thanh-toan` | `ThanhToan` → `sp_ThanhToan` | UPDATE `DonHang` |
 | Hủy đơn (Quản lý) | `CancelAsync` | `POST api/v1/don-hang/{id}/huy` | `Huy` | UPDATE `DonHang`; có thể hoàn kho |
 | Thực đơn trong hộp tạo đơn | `ProductService.GetSellableAsync`, `ToppingService.GetAllAsync` | `GET api/v1/mon?coTheBan=true`, `GET api/v1/topping` | | SELECT `Mon`, `ChiTietMon`, `Topping` |
 | Nhận chuông | `OrderRealtime` | WebSocket `hubs/don-hang` | `DonHangNotifier` | — |
