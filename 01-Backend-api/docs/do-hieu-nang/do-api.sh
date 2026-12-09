@@ -46,7 +46,6 @@ READS=(
   "Báo cáo doanh thu 30 ngày|bao-cao/doanh-thu?$THANG"
   "Báo cáo doanh thu 1 năm|bao-cao/doanh-thu?$NAM"
   "Món bán chạy 1 năm (top 50, như Excel)|bao-cao/mon-ban-chay?soLuong=50&$NAM"
-  "Topping bán chạy 1 năm (top 50)|bao-cao/topping-ban-chay?soLuong=50&$NAM"
   "Giờ cao điểm 1 năm|bao-cao/gio-cao-diem?$NAM"
 )
 

@@ -8,7 +8,7 @@ using CoffeeShop.Admin.Services;
 namespace CoffeeShop.Admin.Tests;
 
 /// <summary>
-/// Nội dung file Excel của nút "Xuất Excel" (trang Tổng quan): đủ 4 trang, các dòng tổng khớp dữ liệu vào,
+/// Nội dung file Excel của nút "Xuất Excel" (trang Tổng quan): đủ 3 trang, các dòng tổng khớp dữ liệu vào,
 /// trang Tổng hợp trừ tiền hoàn theo luật chủ quán Q7 / P16 (doanh thu thuần = tiền đã thu − tiền hoàn).
 /// </summary>
 public class ReportExporterTests
@@ -50,7 +50,7 @@ public class ReportExporterTests
     private static int RowOf(Dictionary<string, O> cells, string label) =>
         int.Parse(cells.Single(kv => kv.Value.Text == label && kv.Key[0] is 'A' or 'B').Key[1..], CultureInfo.InvariantCulture);
 
-    private static BaoCaoXuat Data(DonViMoc unit = DonViMoc.Ngay, List<ToppingBanChay>? toppings = null) => new(
+    private static BaoCaoXuat Data(DonViMoc unit = DonViMoc.Ngay) => new(
         new DateTime(2026, 12, 1, 0, 0, 0),
         new DateTime(2026, 12, 2, 23, 59, 59),
         new DateTime(2026, 12, 3, 8, 0, 0),
@@ -74,19 +74,18 @@ public class ReportExporterTests
         [
             new MonBanChay { MaTenMon = 1, TenMon = "Trà sữa", SoLuong = 4, DoanhThu = 156_000, DoanhThuTopping = 20_000, TongDoanhThu = 176_000 },
             new MonBanChay { MaTenMon = 2, TenMon = "Bạc xỉu", SoLuong = 3, DoanhThu = 102_600, DoanhThuTopping = 0, TongDoanhThu = 102_600 },
-        ],
-        toppings ?? [new ToppingBanChay { MaTopping = 1, TenTopping = "Trân châu đen", SoLuong = 4, DoanhThu = 20_000 }]);
+        ]);
 
     [Theory]
     [InlineData(DonViMoc.Gio, "Doanh thu theo giờ")]
     [InlineData(DonViMoc.Ngay, "Doanh thu theo ngày")]
     [InlineData(DonViMoc.Thang, "Doanh thu theo tháng")]
-    public void Build_Co4TrangDungThuTu(DonViMoc unit, string timelineName)
+    public void Build_Co3TrangDungThuTu(DonViMoc unit, string timelineName)
     {
         string workbook = ReadEntry(ReportExporter.Build(Data(unit), Shop), "xl/workbook.xml");
 
         var names = Regex.Matches(workbook, """<sheet name="([^"]+)" """).Select(m => WebUtility.HtmlDecode(m.Groups[1].Value)).ToList();
-        Assert.Equal(["Tổng hợp", timelineName, "Món bán chạy", "Topping bán chạy"], names);
+        Assert.Equal(["Tổng hợp", timelineName, "Món bán chạy"], names);
     }
 
     [Fact]
@@ -133,14 +132,5 @@ public class ReportExporterTests
         Assert.Equal(20_000, cells[$"E{total}"].Number);
         Assert.Equal(278_600, cells[$"F{total}"].Number);
         Assert.Equal(Math.Round(176_000m / 630_800m, 4), cells[$"G{first}"].Number);
-    }
-
-    [Fact]
-    public void ToppingBanChay_KhongCoTopping_GhiMotDongThongBao()
-    {
-        var cells = ReadSheet(ReportExporter.Build(Data(toppings: []), Shop), 4);
-
-        Assert.Contains(cells.Values, o => o.Text == "Không có topping nào được bán trong kỳ báo cáo");
-        Assert.DoesNotContain(cells.Values, o => o.Text?.StartsWith("Tổng", StringComparison.Ordinal) == true);
     }
 }

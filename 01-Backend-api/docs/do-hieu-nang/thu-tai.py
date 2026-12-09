@@ -73,7 +73,6 @@ def main():
     nam = f"tuNgay={hom_nay - timedelta(days=364)}T00:00:00&denNgay={hom_nay}T23:59:59.997"
     doc_ops = [("Dashboard: doanh thu 1 năm", f"bao-cao/doanh-thu?{nam}"),
                ("Dashboard: món bán chạy 1 năm", f"bao-cao/mon-ban-chay?soLuong=5&{nam}"),
-               ("Dashboard: topping 1 năm", f"bao-cao/topping-ban-chay?{nam}"),
                ("Dashboard: giờ cao điểm 1 năm", f"bao-cao/gio-cao-diem?{nam}"),
                ("Lịch sử kho 1 năm", f"lich-su-kho?page=1&limit=10&{nam}")]
 

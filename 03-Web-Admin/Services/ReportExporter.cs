@@ -8,7 +8,7 @@ namespace CoffeeShop.Admin.Services;
 
 /// <summary>
 /// Xuất báo cáo doanh thu của trang Tổng quan ra file Excel (.xlsx) — dạng file dữ liệu báo cáo, không có chữ giải thích:
-/// Tổng hợp · Doanh thu theo giờ / ngày / tháng · Món bán chạy · Topping bán chạy.
+/// Tổng hợp · Doanh thu theo giờ / ngày / tháng · Món bán chạy.
 /// Mỗi trang tính: tên quán, tiêu đề, kỳ báo cáo chính xác, ngày lập, rồi bảng số liệu (số thật, ngày thật,
 /// dòng Tổng bằng công thức) để chủ quán lọc / sắp xếp / tính tiếp trong Excel.
 /// Tỷ trọng chỉ có ở Tổng hợp (tiền mặt / chuyển khoản) và Món bán chạy (chủ quán chọn 23/11/2026).
@@ -59,7 +59,6 @@ public class ReportExporter
         SummarySheet(book.AddSheet("Tổng hợp"), data, shop);
         TimelineSheet(book.AddSheet($"Doanh thu theo {UnitName(data.DonVi)}"), data, shop);
         DishesSheet(book.AddSheet("Món bán chạy"), data, shop);
-        ToppingsSheet(book.AddSheet("Topping bán chạy"), data, shop);
 
         return book.ToBytes();
     }
@@ -287,45 +286,5 @@ public class ReportExporter
             XlsxCell.Sum($"E{first}:E{last}", data.Mon.Sum(m => m.DoanhThuTopping), XlsxStyle.TotalMoney),
             XlsxCell.Sum($"F{first}:F{last}", dishesTotal, XlsxStyle.TotalMoney),
             XlsxCell.Sum($"G{first}:G{last}", data.Mon.Sum(m => Share(m.TongDoanhThu, collected)), XlsxStyle.TotalPercent));
-    }
-
-    // -------------------------------------------------------------------------
-    // Trang 4 — Topping bán chạy
-    // -------------------------------------------------------------------------
-
-    private static void ToppingsSheet(XlsxSheet sheet, BaoCaoXuat data, ThongTinQuan shop)
-    {
-        // Không có cột tỷ trọng: tiền topping đã nằm trong "Tổng doanh thu" của món → cộng tỷ trọng 2 trang sẽ bị trùng
-        sheet.Widths(7, 30, 11, 18);
-        Heading(sheet, "TOPPING BÁN CHẠY", data, shop, 4);
-
-        sheet.Row(Header("Hạng", "Tên topping", "Số ly", "Doanh thu"));
-        sheet.FreezeRows(sheet.RowCount);
-
-        if (data.Topping.Count == 0)
-        {
-            sheet.Row(XlsxCell.Empty(XlsxStyle.Text), XlsxCell.Str("Không có topping nào được bán trong kỳ báo cáo"));
-            return;
-        }
-
-        int first = sheet.RowCount + 1;
-
-        for (int i = 0; i < data.Topping.Count; i++)
-        {
-            var t = data.Topping[i];
-            sheet.Row(
-                XlsxCell.Num(i + 1),
-                XlsxCell.Str(t.TenTopping),
-                XlsxCell.Num(t.SoLuong),
-                XlsxCell.Num(t.DoanhThu, XlsxStyle.Money));
-        }
-
-        int last = sheet.RowCount;
-
-        sheet.Row(
-            XlsxCell.Empty(XlsxStyle.TotalText),
-            XlsxCell.Str($"Tổng {data.Topping.Count} topping", XlsxStyle.TotalText),
-            XlsxCell.Sum($"C{first}:C{last}", data.Topping.Sum(t => t.SoLuong), XlsxStyle.TotalInteger),
-            XlsxCell.Sum($"D{first}:D{last}", data.Topping.Sum(t => t.DoanhThu), XlsxStyle.TotalMoney));
     }
 }

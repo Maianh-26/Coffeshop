@@ -145,6 +145,22 @@
     /// </summary>
     public async ValueTask DisposeAsync() => await CallJs("appHelpers.restoreFocus");
 
+    private async Task<bool> PopupClosed()
+    {
+        try
+        {
+            return await JS.InvokeAsync<bool>("appHelpers.closeOpenPopup");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+        catch (JSDisconnectedException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Gọi hàm focus trong app.js; lỗi JS không quan trọng (hộp vừa bị gỡ, app.js cũ) — chỉ mất bước đưa focus.</summary>
     private async Task CallJs(string fn, params object?[] args)
     {
@@ -197,6 +213,8 @@
     /// </summary>
     private async Task CloseOnEscape()
     {
+        // Lịch của ô chọn ngày đang mở → Escape chỉ đóng lịch
+        if (await PopupClosed()) return;
         if (HasChanges is false) await CallJs("appHelpers.commitActiveInput");
         await RequestClose();
     }

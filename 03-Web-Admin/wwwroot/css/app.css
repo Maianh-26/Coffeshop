@@ -415,6 +415,43 @@ a {
         background-color: var(--surface-muted);
     }
 
+/* Ô chọn ngày (Components/DateInput = RadzenDatePicker): cùng cỡ, viền, góc, chữ với .form-control.
+   Chỉ đặt biến --rz-input-* trên lớp riêng .date-input, không ghi đè lớp .rz-* */
+.date-input {
+    --rz-input-height: auto;   /* cao theo chữ + đệm + viền như .form-control */
+    --rz-input-line-height: 1.5;
+    --rz-datepicker-line-height: 1.5;
+    --rz-input-padding-block: .375rem;
+    --rz-input-padding-inline: .75rem;
+    --rz-input-font-size: var(--fs-md);
+    --rz-input-value-color: var(--ink);
+    --rz-input-border: 1px solid var(--input-border);
+    --rz-input-hover-border: 1px solid var(--input-border);
+    --rz-input-focus-border: 1px solid var(--input-focus);
+    --rz-input-border-block-end: var(--rz-input-border);
+    --rz-input-hover-border-block-end: var(--rz-input-hover-border);
+    --rz-input-focus-border-block-end: var(--rz-input-focus-border);
+    --rz-input-border-radius: .25rem;
+    --rz-input-hover-shadow: none;
+    --rz-input-focus-shadow: none;
+    --rz-input-focus-outline: none;
+    width: 100%;
+}
+
+    .date-input.date-input-sm {
+        --rz-input-padding-block: .25rem;
+        --rz-input-padding-inline: .5rem;
+        --rz-input-font-size: .875rem;
+        --rz-input-border-radius: .2rem;
+    }
+
+    .date-input.is-invalid,
+    .date-input.invalid {
+        --rz-input-border: 1px solid var(--danger);
+        --rz-input-hover-border: 1px solid var(--danger);
+        --rz-input-focus-border: 1px solid var(--danger);
+    }
+
 .form-check-input {
     border-color: var(--input-border);
 }

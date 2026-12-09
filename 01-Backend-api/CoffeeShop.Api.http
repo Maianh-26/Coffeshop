@@ -645,12 +645,8 @@ Authorization: Bearer {{tokenQL}}
 GET {{host}}/bao-cao/mon-ban-chay?soLuong=5
 Authorization: Bearer {{tokenQL}}
 
-### Topping bán chạy (đơn PAID theo giờ thu tiền): soLuong = số ly có gọi topping
-GET {{host}}/bao-cao/topping-ban-chay?tuNgay=2026-11-01T00:00:00&denNgay=2026-11-30T23:59:59&soLuong=5
-Authorization: Bearer {{tokenQL}}
-
 ### soLuong ngoài 1–50 → 400
-GET {{host}}/bao-cao/topping-ban-chay?soLuong=0
+GET {{host}}/bao-cao/mon-ban-chay?soLuong=0
 Authorization: Bearer {{tokenQL}}
 
 ###

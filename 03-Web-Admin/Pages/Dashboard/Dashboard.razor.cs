@@ -10,7 +10,6 @@ namespace CoffeeShop.Admin.Pages.Dashboard;
 /// <summary>
 /// Tổng quan cho chủ quán: doanh thu thuần (api/v1/bao-cao/doanh-thu), món bán chạy (mon-ban-chay),
 /// doanh thu theo giờ (gio-cao-diem — khi xem hôm nay, 24 giờ qua hoặc một ngày).
-/// Topping bán chạy (topping-ban-chay) không hiện trên trang, chỉ có trong file Excel.
 /// Bộ lọc thời gian: Utilities/DatePresets.Options, mặc định "Hôm nay" (dùng chung với Đơn hàng, Lịch sử kho).
 /// </summary>
 public partial class Dashboard : IDisposable
@@ -348,9 +347,8 @@ public partial class Dashboard : IDisposable
             var revenueTask = Reports.GetRevenueAsync(filter, token);
             var hoursTask = hourly ? Reports.GetPeakHoursAsync(filter, token) : Task.FromResult(new List<GioCaoDiem>());
             var dishesTask = Reports.GetBestSellersAsync(filter, ExportTop, token);
-            var toppingsTask = Reports.GetBestToppingsAsync(filter, ExportTop, token);
 
-            await Task.WhenAll(revenueTask, hoursTask, dishesTask, toppingsTask);
+            await Task.WhenAll(revenueTask, hoursTask, dishesTask);
 
             var revenue = await revenueTask;
             var (rowScale, rows) = hourly
@@ -369,8 +367,7 @@ public partial class Dashboard : IDisposable
                 revenue,
                 rowScale,
                 rows,
-                await dishesTask,
-                await toppingsTask));
+                await dishesTask));
         }
         catch (ApiException ex) when (!token.IsCancellationRequested)
         {

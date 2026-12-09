@@ -116,7 +116,7 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 
 | Nơi | Hiện gì |
 |---|---|
-| Bảng kho, cột **Hạn gần nhất** | Ngày hết hạn sớm nhất của các lô còn hàng |
+| Bảng kho, cột **Ngày hết hạn** | Ngày hết hạn sớm nhất của các lô còn hàng |
 | Bảng kho, cột **Tình trạng** | Nhãn **Sắp hết hạn** (≤ 3 ngày) / **Có hàng hết hạn** |
 | Ô cảnh báo đầu trang Kho | Liệt kê nguyên liệu **sắp hết / hết hàng** và nguyên liệu **có lô sắp hết hạn / đã hết hạn** (kèm ngày) |
 | Bộ lọc **Hạn sử dụng** | Tất cả · Sắp hết hạn · Có hàng hết hạn |
@@ -137,7 +137,7 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 |---|---|
 | Mã · Tên (loại hàng dưới tên) | |
 | Tồn kho | tổng còn lại của các lô |
-| Hạn gần nhất | hạn sớm nhất của các lô còn hàng |
+| Ngày hết hạn | hạn sớm nhất của các lô còn hàng |
 | Mức cảnh báo | |
 | Tình trạng | Đủ dùng / Sắp hết / Hết hàng (+ Sắp hết hạn / Có hàng hết hạn) |
 

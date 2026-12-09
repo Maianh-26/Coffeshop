@@ -160,6 +160,16 @@ window.appHelpers = {
     },
 
     /**
+     * Escape trong hộp thoại khi đang mở lịch của ô chọn ngày (Radzen): chỉ đóng lịch, hộp thoại giữ nguyên.
+     * @returns {boolean} true nếu vừa đóng một lịch đang mở
+     */
+    closeOpenPopup: function () {
+        if (!window.Radzen || !Radzen.popups || Radzen.popups.length === 0) return false;
+        Radzen.closeAllPopups();
+        return true;
+    },
+
+    /**
      * Nhấn Escape khi đang gõ dở trong một ô: ô chưa phát sự kiện "change" nên Blazor chưa nhận giá trị vừa gõ.
      * Phát "change" cho ô đang focus (giữ nguyên focus) để form cập nhật trước khi hộp thoại quyết định có hỏi lại không.
      */

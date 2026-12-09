@@ -1,6 +1,6 @@
 ﻿-- =====================================================================================================================
 -- CSDL KIỂM THỬ QuanCaPheDB_KiemThu — FILE SINH TỰ ĐỘNG, KHÔNG SỬA TAY
--- Nguồn: 01-Backend-api/database/CoffeeShopDB_Final.sql (commit 3f90b0c 2026-12-08) + tests/du-lieu-mau/du-lieu-tien-dieu-kien.sql
+-- Nguồn: 01-Backend-api/database/CoffeeShopDB_Final.sql (commit 12f58d5 2026-12-09) + tests/du-lieu-mau/du-lieu-tien-dieu-kien.sql
 -- Sinh lại: 03-Web-Admin/tests/du-lieu-mau/tao-db-kiem-thu.ps1 -TenDb QuanCaPheDB_KiemThu -ChiSinhFile
 -- Chạy: sqlcmd -S . -E -C -I -b -f 65001 -i QuanCaPheDB_KiemThu.sql   (hoặc mở trong SSMS → Execute)
 -- File XÓA và TẠO LẠI CSDL QuanCaPheDB_KiemThu; không đụng CSDL QuanCaPheDB thật.
@@ -175,41 +175,6 @@ CREATE TABLE [dbo].[Topping](
 PRIMARY KEY CLUSTERED 
 (
 	[MaTopping] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-/****** Object:  Table [dbo].[BC_ToppingNgay]    Script Date: 12/8/2026 11:25:43 AM ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE TABLE [dbo].[BC_ToppingNgay](
-	[Ngay] [date] NOT NULL,
-	[MaTopping] [int] NOT NULL,
-	[SoLuong] [int] NOT NULL,
-	[DoanhThu] [decimal](18, 0) NOT NULL,
- CONSTRAINT [PK_BC_ToppingNgay] PRIMARY KEY CLUSTERED 
-(
-	[Ngay] ASC,
-	[MaTopping] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-/****** Object:  Table [dbo].[BC_MonNgay]    Script Date: 12/8/2026 11:25:43 AM ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE TABLE [dbo].[BC_MonNgay](
-	[Ngay] [date] NOT NULL,
-	[MaTenMon] [int] NOT NULL,
-	[SoLuong] [int] NOT NULL,
-	[DoanhThu] [decimal](18, 0) NOT NULL,
-	[TienTopping] [decimal](18, 0) NOT NULL,
- CONSTRAINT [PK_BC_MonNgay] PRIMARY KEY CLUSTERED 
-(
-	[Ngay] ASC,
-	[MaTenMon] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
@@ -461,10 +426,6 @@ GO
 INSERT [dbo].[Topping] ([MaTopping], [TenTopping], [GiaThem], [ConHang], [NgungBan], [DaXoa]) VALUES (12, N'Hạt chia', CAST(5000 AS Decimal(18, 0)), 1, 0, 0)
 GO
 SET IDENTITY_INSERT [dbo].[Topping] OFF
-GO
-INSERT [dbo].[BC_MonNgay] ([Ngay], [MaTenMon], [SoLuong], [DoanhThu], [TienTopping]) VALUES (CAST(N'2026-12-03' AS Date), 7, 1, CAST(32000 AS Decimal(18, 0)), CAST(0 AS Decimal(18, 0)))
-GO
-INSERT [dbo].[BC_MonNgay] ([Ngay], [MaTenMon], [SoLuong], [DoanhThu], [TienTopping]) VALUES (CAST(N'2026-12-03' AS Date), 38, 1, CAST(25000 AS Decimal(18, 0)), CAST(0 AS Decimal(18, 0)))
 GO
 SET IDENTITY_INSERT [dbo].[DanhMuc] ON
 GO
@@ -1933,7 +1894,7 @@ GO
 SET QUOTED_IDENTIFIER ON
 GO
 
--- ---------------------------------------------------------------------------- Thu tiền + cộng dồn bảng tổng hợp
+-- ---------------------------------------------------------------------------- Thu tiền
 CREATE   PROCEDURE [dbo].[sp_ThanhToan]
     @MaDonHang INT,
     @MaNguoiThu INT = NULL,                -- Người bấm thu tiền (API truyền người đang đăng nhập)
@@ -1944,9 +1905,6 @@ BEGIN
     SET XACT_ABORT ON;   -- lỗi / client hủy giữa chừng → tự rollback, không giữ khóa dòng
     -- Giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy chủ SQL
     DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
-    DECLARE @Ngay DATE = CAST(@Now AS DATE);
-
-    BEGIN TRANSACTION;
 
     -- Chuyển PAID CÓ ĐIỀU KIỆN (chỉ đơn còn PENDING) trong một câu: hai lần thu cùng lúc → lần sau chờ khóa dòng
     -- của lần trước rồi thấy đơn đã PAID → 0 dòng → báo lỗi, không ghi đè hình thức thanh toán.
@@ -1958,43 +1916,7 @@ BEGIN
     WHERE MaDonHang = @MaDonHang AND TrangThaiThanhToan = 'PENDING';
 
     IF @@ROWCOUNT = 0
-        THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409); XACT_ABORT rollback
-
-    -- Tổng của RIÊNG đơn này (tìm theo IX_ChiTietDonHang_MaDonHang). Khóa chính của biến bảng → cập nhật bảng tổng hợp
-    -- theo thứ tự mã tăng dần ở mọi lần thu → hai lần thu cùng lúc không khóa chéo nhau.
-    DECLARE @Mon TABLE (MaTenMon INT PRIMARY KEY, SoLuong INT, DoanhThu DECIMAL(18, 0), TienTopping DECIMAL(18, 0));
-    INSERT @Mon (MaTenMon, SoLuong, DoanhThu, TienTopping)
-    SELECT cm.MaTenMon, SUM(ct.SoLuong), SUM(ct.DonGiaBan * ct.SoLuong), SUM(ISNULL(tp.Tien, 0) * ct.SoLuong)
-    FROM ChiTietDonHang ct
-    JOIN ChiTietMon cm ON cm.MaChiTietMon = ct.MaChiTietMon
-    OUTER APPLY (SELECT SUM(t.DonGiaTopping) AS Tien FROM ChiTietDonHang_Topping t WHERE t.MaChiTietDon = ct.MaChiTietDon) tp
-    WHERE ct.MaDonHang = @MaDonHang
-    GROUP BY cm.MaTenMon;
-
-    DECLARE @Topping TABLE (MaTopping INT PRIMARY KEY, SoLuong INT, DoanhThu DECIMAL(18, 0));
-    INSERT @Topping (MaTopping, SoLuong, DoanhThu)
-    SELECT t.MaTopping, SUM(ct.SoLuong), SUM(t.DonGiaTopping * ct.SoLuong)
-    FROM ChiTietDonHang ct
-    JOIN ChiTietDonHang_Topping t ON t.MaChiTietDon = ct.MaChiTietDon
-    WHERE ct.MaDonHang = @MaDonHang
-    GROUP BY t.MaTopping;
-
-    -- Tạo dòng còn thiếu của hôm nay (UPDLOCK + HOLDLOCK: hai lần thu cùng món mới chỉ một lần tạo), rồi cộng dồn
-    INSERT BC_MonNgay (Ngay, MaTenMon, SoLuong, DoanhThu, TienTopping)
-    SELECT @Ngay, m.MaTenMon, 0, 0, 0 FROM @Mon m
-    WHERE NOT EXISTS (SELECT 1 FROM BC_MonNgay b WITH (UPDLOCK, HOLDLOCK) WHERE b.Ngay = @Ngay AND b.MaTenMon = m.MaTenMon);
-    UPDATE b
-    SET SoLuong = b.SoLuong + m.SoLuong, DoanhThu = b.DoanhThu + m.DoanhThu, TienTopping = b.TienTopping + m.TienTopping
-    FROM BC_MonNgay b JOIN @Mon m ON b.Ngay = @Ngay AND b.MaTenMon = m.MaTenMon;
-
-    INSERT BC_ToppingNgay (Ngay, MaTopping, SoLuong, DoanhThu)
-    SELECT @Ngay, t.MaTopping, 0, 0 FROM @Topping t
-    WHERE NOT EXISTS (SELECT 1 FROM BC_ToppingNgay b WITH (UPDLOCK, HOLDLOCK) WHERE b.Ngay = @Ngay AND b.MaTopping = t.MaTopping);
-    UPDATE b
-    SET SoLuong = b.SoLuong + t.SoLuong, DoanhThu = b.DoanhThu + t.DoanhThu
-    FROM BC_ToppingNgay b JOIN @Topping t ON b.Ngay = @Ngay AND b.MaTopping = t.MaTopping;
-
-    COMMIT TRANSACTION;
+        THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
 END;
 GO
 /****** Object:  StoredProcedure [dbo].[sp_BatDauPhaVaTruKho]    Script Date: 12/8/2026 11:25:43 AM ******/

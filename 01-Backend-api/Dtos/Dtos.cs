@@ -400,6 +400,4 @@ public record BaoCaoDoanhThuDto(
 
 /// <summary>DoanhThu = tiền món (không gồm topping); TongDoanhThu = DoanhThu + DoanhThuTopping.</summary>
 public record MonBanChayDto(int MaTenMon, string TenMon, int SoLuong, decimal DoanhThu, decimal DoanhThuTopping, decimal TongDoanhThu);
-/// <summary>SoLuong = tổng số ly có gọi topping; DoanhThu = Σ DonGiaTopping × số ly.</summary>
-public record ToppingBanChayDto(int MaTopping, string TenTopping, int SoLuong, decimal DoanhThu);
 public record GioCaoDiemDto(int Gio, int SoDon, decimal DoanhThu);

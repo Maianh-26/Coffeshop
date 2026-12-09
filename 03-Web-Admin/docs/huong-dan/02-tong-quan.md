@@ -6,8 +6,8 @@
 
 - **URL:** `/` · **Quyền:** chỉ chủ quán (`[Authorize(Roles = Roles.Admin)]`). Nhân viên mở `/` sẽ được chuyển sang `/orders`.
 - **Giao diện:** `Pages/Dashboard/Dashboard.razor` · **Logic:** `Pages/Dashboard/Dashboard.razor.cs` (partial class `Dashboard`).
-- **Gọi API:** `Services/DashboardService.cs` → `api/v1/bao-cao/doanh-thu`, `mon-ban-chay`, `gio-cao-diem`, `topping-ban-chay` (chỉ chủ quán, nhân viên bị 403).
-- **Xuất Excel:** `Services/ReportExporter.cs` (nội dung 4 trang tính) + `Utilities/XlsxWriter.cs` (dựng file `.xlsx`) + `appHelpers.downloadFile` trong `wwwroot/js/app.js` (tải file).
+- **Gọi API:** `Services/DashboardService.cs` → `api/v1/bao-cao/doanh-thu`, `mon-ban-chay`, `gio-cao-diem` (chỉ chủ quán, nhân viên bị 403).
+- **Xuất Excel:** `Services/ReportExporter.cs` (nội dung 3 trang tính) + `Utilities/XlsxWriter.cs` (dựng file `.xlsx`) + `appHelpers.downloadFile` trong `wwwroot/js/app.js` (tải file).
 
 ---
 
@@ -107,7 +107,7 @@ Bảng là `Components/DataTable` (bọc `RadzenDataGrid`) ở `Dashboard.razor:
 
 ## 2.6. Xuất Excel (.xlsx)
 
-Nút **Xuất Excel** tải ngay file báo cáo cho **đúng khoảng đang xem** (không có hộp thoại, không còn CSV / PDF). Tên file theo kỳ báo cáo: `BaoCaoDoanhThu_20261123.xlsx` (một ngày) hoặc `BaoCaoDoanhThu_20261117-20261123.xlsx`. Lúc bấm, trang tải lại toàn bộ số liệu của khoảng đó (cả top 50 món, top 50 topping) để mọi trang tính tính tới cùng một thời điểm.
+Nút **Xuất Excel** tải ngay file báo cáo cho **đúng khoảng đang xem** (không có hộp thoại, không còn CSV / PDF). Tên file theo kỳ báo cáo: `BaoCaoDoanhThu_20261123.xlsx` (một ngày) hoặc `BaoCaoDoanhThu_20261117-20261123.xlsx`. Lúc bấm, trang tải lại toàn bộ số liệu của khoảng đó (cả top 50 món) để mọi trang tính tính tới cùng một thời điểm.
 
 File là **báo cáo số liệu** — không có chữ giải thích cách tính (chủ quán yêu cầu 23/11/2026). Nội dung file do `ReportExporter.Build` quyết định hoàn toàn; muốn đổi cấu trúc thì sửa ở đó.
 
@@ -120,10 +120,9 @@ File là **báo cáo số liệu** — không có chữ giải thích cách tín
 | Doanh thu theo giờ | Ngày · Khung giờ (09:00 – 10:00) · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
 | Doanh thu theo tháng | Tháng · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
 | Món bán chạy | Hạng · Tên món · Số lượng · Doanh thu món · Doanh thu topping kèm · Tổng doanh thu · Tỷ trọng (so với tổng tiền đã thu cả kỳ) + dòng Tổng |
-| Topping bán chạy | Hạng · Tên topping · Số ly · Doanh thu + dòng Tổng; backend cũ chưa có báo cáo topping → "Máy chủ chưa hỗ trợ báo cáo topping" |
 
 - Số tiền là **số thật** (`#,##0 đ`), ngày / tháng là **ô ngày thật** (`dd/mm/yyyy`, `mm/yyyy`) → lọc, sắp xếp, vẽ biểu đồ trong Excel được.
-- **Tỷ trọng** (`0.0%`) chỉ có ở Tổng hợp (cơ cấu tiền mặt / chuyển khoản) và Món bán chạy (món đóng góp bao nhiêu % tiền đã thu). Không có ở trang theo giờ / ngày / tháng (cột doanh thu đã đủ so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối) và trang Topping (tiền topping đã nằm trong doanh thu món → cộng tỷ trọng 2 trang sẽ trùng) — chủ quán chọn 23/11/2026.
+- **Tỷ trọng** (`0.0%`) chỉ có ở Tổng hợp (cơ cấu tiền mặt / chuyển khoản) và Món bán chạy (món đóng góp bao nhiêu % tiền đã thu). Không có ở trang theo giờ / ngày / tháng (cột doanh thu đã đủ so sánh, 24 giờ / 30 ngày toàn "0,0%" gây rối) — chủ quán chọn 23/11/2026.
 - Dòng Tổng, cột Trung bình / đơn ở trang theo mốc và tỷ trọng ở Tổng hợp là **công thức** (`SUM`, `ROUND`, `IF`) → sửa số thì Excel tự tính lại.
 - Dòng tiêu đề cột được cố định khi cuộn.
 - `XlsxWriter` tự dựng file Office Open XML bằng `System.IO.Compression` (không thêm thư viện). Đã kiểm tra: `OpenXmlValidator` của Microsoft 0 lỗi, mở đúng trong WPS Spreadsheets và Microsoft Excel (chủ quán mở thử bản báo cáo số liệu 23/11/2026).
