@@ -854,8 +854,10 @@ public partial class Products : IDisposable
         {
             MaDanhMuc = productModel.MaDanhMuc,
             TenMon = productModel.TenMon.Trim(),
-            // Backend giữ ảnh cũ khi gửi null → gửi chuỗi rỗng để xóa ảnh
-            HinhAnh = image ?? (original.HinhAnh is null ? null : ""),
+            // Backend giữ ảnh cũ khi gửi null: ảnh không đổi → null (ảnh cũ dạng "images/x.jpg" không qua được luật
+            // đường dẫn của backend nếu gửi lại), bỏ ảnh → chuỗi rỗng, chọn ảnh mới → đường dẫn mới
+            HinhAnh = string.Equals(image, original.HinhAnh?.Trim(), StringComparison.Ordinal) ? null
+                : image ?? (string.IsNullOrWhiteSpace(original.HinhAnh) ? null : ""),
             NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
             // Đang bán ↔ Tạm hết đổi cờ "còn hàng"; chọn Ngừng bán thì giữ nguyên cờ này (null)
             ConHang = productModel.TrangThai switch

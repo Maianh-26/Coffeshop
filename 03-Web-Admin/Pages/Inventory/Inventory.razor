@@ -405,7 +405,6 @@
                                                 <th>Ngày nhập</th>
                                                 <th>Hết hạn ngày</th>
                                                 <th class="text-end">Còn lại</th>
-                                                <th><span class="visually-hidden">Tình trạng hạn</span></th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -426,14 +425,12 @@
                                                         {
                                                             <div class="invalid-feedback d-block" id="@($"{lotId}-error")">@lotError</div>
                                                         }
-                                                    </td>
-                                                    <td class="text-end text-nowrap">@Number(lo.SoLuongCon) @ingredientModel.DonViTinh</td>
-                                                    <td class="text-nowrap">
                                                         @if (TinhTrangHan.LabelLo(lo.TinhTrangHan) is { } han)
                                                         {
-                                                            <StatusBadge Text="@han" Tone="@TinhTrangHan.Color(lo.TinhTrangHan)" />
+                                                            <div class="mt-1"><StatusBadge Text="@han" Tone="@TinhTrangHan.Color(lo.TinhTrangHan)" /></div>
                                                         }
                                                     </td>
+                                                    <td class="text-end">@Number(lo.SoLuongCon) @ingredientModel.DonViTinh</td>
                                                 </tr>
                                             }
                                         </tbody>
