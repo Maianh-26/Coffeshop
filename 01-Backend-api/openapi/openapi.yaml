@@ -1047,25 +1047,6 @@ paths:
                     doanhThuTopping: { type: number, description: 'Σ donGiaTopping × soLuong của các dòng món này' }
                     tongDoanhThu: { type: number, description: 'doanhThu + doanhThuTopping' }
 
-  /bao-cao/topping-ban-chay:
-    get:
-      tags: [Báo cáo]
-      summary: Topping bán chạy — đơn đã thu (kể cả đơn sau đó hoàn tiền), lọc theo giờ thu tiền
-      description: '`soLuong` = tổng số ly có gọi topping; `doanhThu` = Σ donGiaTopping × số ly. Gom theo mã topping, `tenTopping` là tên hiện tại.'
-      parameters:
-        - $ref: '#/components/parameters/TuNgay'
-        - $ref: '#/components/parameters/DenNgay'
-        - { name: soLuong, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 10 } }
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: { type: array, items: { $ref: '#/components/schemas/ToppingBanChay' } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
   /bao-cao/gio-cao-diem:
     get:
       tags: [Báo cáo]
@@ -1541,13 +1522,6 @@ components:
         hanSuDungLo: { type: string, format: date-time, nullable: true }
 
     # ---------------------------------------------------------- Báo cáo
-    ToppingBanChay:
-      type: object
-      properties:
-        maTopping: { type: integer, example: 1 }
-        tenTopping: { type: string, example: Trân châu }
-        soLuong: { type: integer, example: 37, description: Tổng số ly có gọi topping }
-        doanhThu: { type: number, example: 185000 }
     BaoCaoDoanhThu:
       type: object
       properties:

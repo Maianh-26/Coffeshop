@@ -180,4 +180,3 @@ UPDATE STATISTICS ChiTietDonHang_Topping WITH FULLSCAN;
 UPDATE STATISTICS LichSuKho WITH FULLSCAN;
 CHECKPOINT;
 PRINT CONCAT('Hoàn tất: ', DATEDIFF(SECOND, @t0, SYSDATETIME()), 's');
-PRINT N'NHẮC: đơn đã thu được ghi thẳng vào bảng gốc → chạy lại database/TongHopBanChay_20261202.sql với dòng USE đổi thành QuanCaPheDB_Bench để dựng lại bảng tổng hợp món / topping (README mục Làm lại phép đo).';
