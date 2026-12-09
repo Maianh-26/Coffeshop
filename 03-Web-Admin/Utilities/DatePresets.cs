@@ -42,9 +42,6 @@ public static class DatePresets
         _ => null
     };
 
-    /// <summary>Giá trị cho thuộc tính min / max của ô &lt;input type="date"&gt;.</summary>
-    public static string IsoDate(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
     /// <summary>
     /// Kiểm tra khoảng ngày tự chọn. Chỉ chọn một đầu → lọc đúng ngày đó.
     /// Trả về lỗi (tiếng Việt) hoặc null kèm khoảng đã chuẩn hóa về 00:00.

@@ -1,0 +1,80 @@
+@using System.Linq.Expressions
+@implements IDisposable
+@* Ô chọn ngày dùng chung: luôn hiện ngày/tháng/năm (dd/MM/yyyy) trên mọi máy — ô date của trình duyệt
+   hiện theo ngôn ngữ trình duyệt (tiếng Anh Mỹ → tháng/ngày/năm). Dùng được trong EditForm (ValueExpression → ValidationMessage). *@
+
+<RadzenDatePicker TValue="DateTime?" @ref="picker"
+                  class="@CssClass"
+                  Value="Value" ValueChanged="OnValueChanged" ValueExpression="ValueExpression"
+                  DateFormat="dd/MM/yyyy" ParseInput="ParseNgay"
+                  Min="Min" Max="Max" Name="@Id"
+                  InputAttributes="InputAttrs" />
+
+@code {
+    private RadzenDatePicker<DateTime?>? picker;
+
+    // Ô gõ tay luôn đọc ngày trước tháng sau (5/12/2026 = 5 tháng 12), không theo ngôn ngữ trình duyệt
+    private static readonly string[] NgayFormats = ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy"];
+
+    private static DateTime? ParseNgay(string? text) =>
+        DateTime.TryParseExact(text?.Trim(), NgayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    private EditContext? subscribedContext;
+
+    /// <summary>Form chứa ô (nếu có): ô đang có lỗi kiểm tra → aria-invalid như InputDate</summary>
+    [CascadingParameter] private EditContext? EditContext { get; set; }
+
+    [Parameter] public DateTime? Value { get; set; }
+    [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
+    [Parameter] public Expression<Func<DateTime?>>? ValueExpression { get; set; }
+
+    /// <summary>id của ô nhập (cho label for)</summary>
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public DateTime? Min { get; set; }
+    [Parameter] public DateTime? Max { get; set; }
+    [Parameter] public bool Invalid { get; set; }
+    [Parameter] public string? DescribedBy { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
+    /// <summary>Ô nhỏ (trong bảng)</summary>
+    [Parameter] public bool Small { get; set; }
+
+    private bool HasFieldError => EditContext is not null && ValueExpression is not null
+                                  && EditContext.GetValidationMessages(FieldIdentifier.Create(ValueExpression)).Any();
+
+    private string CssClass => (Small ? "date-input date-input-sm" : "date-input") + (Invalid ? " is-invalid" : "");
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(EditContext, subscribedContext)) return;
+        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged -= OnValidationStateChanged;
+        subscribedContext = EditContext;
+        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged += OnValidationStateChanged;
+    }
+
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+
+    public void Dispose()
+    {
+        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged -= OnValidationStateChanged;
+    }
+
+    private Dictionary<string, object> InputAttrs
+    {
+        get
+        {
+            var attrs = new Dictionary<string, object>();
+            if (Id is not null) attrs["id"] = Id;
+            if (Invalid || HasFieldError) attrs["aria-invalid"] = "true";
+            if (DescribedBy is not null) attrs["aria-describedby"] = DescribedBy;
+            if (AriaLabel is not null) attrs["aria-label"] = AriaLabel;
+            return attrs;
+        }
+    }
+
+    private async Task OnValueChanged(DateTime? value)
+    {
+        Value = value?.Date;
+        await ValueChanged.InvokeAsync(Value);
+    }
+
+    public ValueTask FocusAsync() => picker?.FocusAsync() ?? ValueTask.CompletedTask;
+}

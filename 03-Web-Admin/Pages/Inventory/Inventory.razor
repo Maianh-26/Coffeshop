@@ -72,21 +72,19 @@
 
                             <label class="col-auto">
                                 <span class="form-label small d-block mb-1">Từ ngày</span>
-                                <input class="form-control" type="date"
-                                       @bind="customFrom"
-                                       max="@DatePresets.IsoDate(customTo ?? GioViet.Today)"
-                                       aria-invalid="@(dateError is not null ? "true" : null)"
-                                       aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
+                                <DateInput @bind-Value="customFrom"
+                                           Max="@(customTo ?? GioViet.Today)"
+                                           Invalid="@(dateError is not null)"
+                                           DescribedBy="@(dateError is not null ? "date-range-help" : null)" />
                             </label>
 
                             <label class="col-auto">
                                 <span class="form-label small d-block mb-1">Đến ngày</span>
-                                <input class="form-control" type="date"
-                                       @bind="customTo"
-                                       min="@(customFrom is { } cf ? DatePresets.IsoDate(cf) : null)"
-                                       max="@DatePresets.IsoDate(GioViet.Today)"
-                                       aria-invalid="@(dateError is not null ? "true" : null)"
-                                       aria-describedby="@(dateError is not null ? "date-range-help" : null)" />
+                                <DateInput @bind-Value="customTo"
+                                           Min="customFrom"
+                                           Max="GioViet.Today"
+                                           Invalid="@(dateError is not null)"
+                                           DescribedBy="@(dateError is not null ? "date-range-help" : null)" />
                             </label>
 
                             <div class="col-auto"><button type="submit" class="btn btn-outline-secondary" disabled="@loading">Áp dụng</button></div>
@@ -414,13 +412,13 @@
                                                 <tr @key="lo.MaLo">
                                                     <td class="text-nowrap">@lo.NgayNhap.ToString("dd/MM/yyyy")</td>
                                                     <td>
-                                                        <InputDate class="@(lotChecked && lo.Loi is not null ? "form-control form-control-sm is-invalid" : "form-control form-control-sm")"
-                                                                   id="@lotId"
+                                                        <DateInput Small="true"
+                                                                   Id="@lotId"
                                                                    @bind-Value="lo.HanSuDung"
-                                                                   min="@lo.NgayNhap.ToString("yyyy-MM-dd")"
-                                                                   aria-label="@($"Hết hạn ngày của lô nhập {lo.NgayNhap:dd/MM/yyyy}")"
-                                                                   aria-invalid="@(lotChecked && lo.Loi is not null ? "true" : null)"
-                                                                   aria-describedby="@(lotChecked && lo.Loi is not null ? $"{lotId}-error" : null)" />
+                                                                   Min="lo.NgayNhap.Date"
+                                                                   AriaLabel="@($"Hết hạn ngày của lô nhập {lo.NgayNhap:dd/MM/yyyy}")"
+                                                                   Invalid="@(lotChecked && lo.Loi is not null)"
+                                                                   DescribedBy="@(lotChecked && lo.Loi is not null ? $"{lotId}-error" : null)" />
                                                         @if (lotChecked && lo.Loi is { } lotError)
                                                         {
                                                             <div class="invalid-feedback d-block" id="@($"{lotId}-error")">@lotError</div>
@@ -542,8 +540,7 @@
                     {
                         <div class="field">
                             <label class="form-label" for="t-expiry">Hết hạn ngày *</label>
-                            <InputDate class="form-control" id="t-expiry" @bind-Value="transactionModel.HanSuDung"
-                                       min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <DateInput Id="t-expiry" @bind-Value="transactionModel.HanSuDung" Min="GioViet.Today" />
                             <ValidationMessage For="@(() => transactionModel.HanSuDung)" />
                         </div>
                     }

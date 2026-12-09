@@ -158,9 +158,9 @@
 
                     <div class="field">
                         <label class="form-label" for="pm-start">Ngày bắt đầu *</label>
-                        <InputDate id="pm-start"
-                                   class="@(dateError is null ? "form-control" : "form-control is-invalid")"
-                                   aria-describedby="@(dateError is null ? null : "pm-date-error")"
+                        <DateInput Id="pm-start"
+                                   Invalid="@(dateError is not null)"
+                                   DescribedBy="@(dateError is null ? null : "pm-date-error")"
                                    @bind-Value="model.NgayBatDau"
                                    @bind-Value:after="ClearDateError" />
                         <ValidationMessage For="@(() => model.NgayBatDau)" />
@@ -168,10 +168,10 @@
 
                     <div class="field">
                         <label class="form-label" for="pm-end">Ngày kết thúc *</label>
-                        <InputDate id="pm-end"
+                        <DateInput Id="pm-end"
                                    @ref="endDateInput"
-                                   class="@(dateError is null ? "form-control" : "form-control is-invalid")"
-                                   aria-describedby="@(dateError is null ? null : "pm-date-error")"
+                                   Invalid="@(dateError is not null)"
+                                   DescribedBy="@(dateError is null ? null : "pm-date-error")"
                                    @bind-Value="model.NgayKetThuc"
                                    @bind-Value:after="ClearDateError" />
                         <ValidationMessage For="@(() => model.NgayKetThuc)" />
@@ -331,7 +331,7 @@
     private string? error;
     private string? dateError;      // 409 trùng ngày với khuyến mãi khác → hiện ngay dưới ô ngày
     private bool focusDateError;    // vừa có dateError → đưa focus vào ô Ngày kết thúc sau khi vẽ lại
-    private InputDate<DateTime?>? endDateInput;
+    private DateInput? endDateInput;
     private string? loadError;
     private string? message;
 
@@ -376,13 +376,13 @@
     // Nút lưu bị khóa lúc gửi nên focus rơi ra ngoài: có lỗi trùng ngày thì đưa focus về ô Ngày kết thúc
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!focusDateError || endDateInput?.Element is not { } input) return;
+        if (!focusDateError || endDateInput is null) return;
 
         focusDateError = false;
 
         try
         {
-            await input.FocusAsync();
+            await endDateInput.FocusAsync();
         }
         catch (JSException)
         {
