@@ -20,7 +20,7 @@ Ký hiệu trạng thái: ✔ đã làm đúng · ⚠ đã có nhưng sai luật
 | # | Nguyên tắc | Ý nghĩa thực tế |
 |---|---|---|
 | N1 | **Lô là gốc.** Mỗi lần hàng vào kho là một lô (ngày nhập, ngày hết hạn, số nhập, số còn). Mọi con số khác đều tính từ lô. | `Tồn kho` = tổng "còn lại" của các lô. Không có chỗ nào gõ thẳng số tồn. |
-| N2 | **Mọi thay đổi số lượng = một dòng Lịch sử kho gắn lô.** Không có thay đổi "lặng lẽ". | Cộng tất cả dòng lịch sử của một nguyên liệu phải ra đúng tồn kho. |
+| N2 | **Mọi thay đổi số lượng = một dòng Lịch sử kho gắn lô.** Không có thay đổi "lặng lẽ". | Từ khi dùng phần mềm, lượng thay đổi của Trong kho trong một khoảng thời gian = tổng các dòng lịch sử trong khoảng đó. Hàng có sẵn trước khi dùng phần mềm không có dòng lịch sử và **không ghi bù** (chủ quán quyết 10/12/2026). |
 | N3 | **Mỗi loại giao dịch chỉ một nghĩa.** Không mượn loại này làm việc của loại khác. | Không dùng "Xuất hủy" để chữa nhập sai; không dùng "Nhập hàng" để bù số đếm thiếu. |
 | N4 | **Sai thì bù bằng giao dịch mới, không xóa / sửa số của dòng cũ.** | Lịch sử luôn kể đúng chuyện đã xảy ra. |
 | N5 | **Hàng hết hạn không dùng được.** Mọi kiểm tra "đủ / thiếu / sắp hết" chỉ tính **lô còn hạn** (hạn ≥ hôm nay). | Kho có 2 lít sữa nhưng 1,8 lít hết hạn → chỉ coi là còn 0,2 lít. |
@@ -173,7 +173,8 @@ Một bảng theo khoảng ngày (mặc định tháng này), mỗi dòng một 
 
 `Có sẵn · Nhập thêm · Pha cho đơn · Đem bỏ · Đếm lệch · Còn lại` (+ cột tiền nếu có giá nhập).
 
-- Có sẵn (mục 3.11a) = tổng lịch sử trước ngày bắt đầu; Còn lại = Có sẵn + các cột. Chỉ đúng khi N2 đúng → cần Đ1-5 trước.
+- Có sẵn (mục 3.11a) = Trong kho hiện tại − tổng lịch sử từ ngày bắt đầu đến nay; Còn lại = Có sẵn + các cột. Không cần ghi
+  bù lịch sử cho hàng có từ trước khi dùng phần mềm (ngày bắt đầu báo cáo không sớm hơn ngày quán bắt đầu dùng phần mềm).
 - Kiểm tra: Còn lại tính đến hôm nay phải bằng cột Trong kho.
 
 ### 3.12 Đơn vị tính và quy đổi (✘ — Đ1b)
@@ -219,13 +220,11 @@ Làm theo thứ tự bảng. Mỗi việc: gọi skill → sửa → build sạc
 | 2 | Đ1-2 | Cho **xuất hủy** nguyên liệu ngừng sử dụng (nhập hàng vẫn chặn) | N2, N5 | API `KhoService.XuatHuy` chỉ kiểm nguyên liệu tồn tại; web: phiếu Xuất hủy liệt kê cả nguyên liệu ngừng dùng còn hàng, phiếu Nhập thì không; đang chọn dòng ngừng dùng mà bấm "Nhập / xuất hủy" → mở sẵn loại Xuất hủy; đổi sang Nhập thì bỏ chọn nguyên liệu đó; `openapi.yaml`, `.http` | Ngừng dùng một nguyên liệu còn lô quá hạn → xuất hủy được, nhập hàng bị chặn |
 | 3 | Đ1-3 | **Chặn xóa** nguyên liệu còn hàng trong kho (Trong kho > 0) | N2 | API `KhoController.Xoa` 409 "Còn n … trong kho — xuất hủy hết trước khi xóa"; web `DeleteBlockedReason` khóa nút Xóa khi còn hàng. Cần Đ1-2 trước (nguyên liệu ngừng dùng phải hủy được thì mới xóa được) | Còn 1 lô → không xóa được; xuất hủy hết → xóa được, lịch sử còn đủ dòng |
 | 4 | Đ1-4 | **Khóa đổi đơn vị tính** khi nguyên liệu đã có lô hoặc lịch sử | N6 | API `KhoController.Sua` 409 (kiểm `LoNguyenLieu` / `LichSuKho`); web khóa ô Đơn vị tính trong form Sửa khi Trong kho > 0, còn lại (đã hết hàng nhưng có lịch sử) hiện câu lỗi 409 trong hộp Sửa | Đổi "gam" của nguyên liệu đã từng nhập → bị chặn; nguyên liệu mới tạo chưa nhập → đổi được |
-| 5 | Đ1-5 | **Ghi bù lịch sử** cho 38 nguyên liệu có tổng lịch sử ≠ Trong kho: mỗi nguyên liệu 1 dòng **Nhập hàng**, số lượng = Trong kho − tổng lịch sử, thời điểm = 1 giây trước dòng lịch sử đầu tiên của nguyên liệu đó (không có thì lấy ngày nhập lô cũ), gắn lô cũ chưa có hạn, ghi chú "Số lượng có trong kho khi bắt đầu dùng phần mềm" | N2 | Bản vá dữ liệu SQL (**cần chủ dự án đồng ý**): chạy DB kiểm thử → sao lưu `.bak` → DB thật → xuất lại `CoffeeShopDB_Final.sql` | Câu đối soát N2 (mục 6) ra 0 |
-| 6 | — | Kiểm tra cuối đợt: 3 câu đối soát ra 0; kịch bản đào ngâm (mục 6); `ui-ux-reviewer` trang Kho; PR `web-admin` → `main` ghi rõ phần API | — | — | Đủ 3 điều |
+| 5 | — | Kiểm tra cuối đợt: 2 câu đối soát ra 0; kịch bản đào ngâm (mục 6); `ui-ux-reviewer` trang Kho; PR `web-admin` → `main` ghi rõ phần API | — | — | Đủ 3 điều |
 
-Ghi chú Đ1-5 (kiểm trên DB thật 10/12/2026): 34 nguyên liệu lệch đúng bằng số của lô cũ; 4 nguyên liệu (mã 1–4) đã có
-dòng dùng / nhập **trước** ngày 06/12 nên số ghi bù lớn hơn số của lô cũ (ví dụ mã 1: đã dùng 15 gam trước 06/12, lô cũ
-9.985 gam → ghi bù 10.000 gam vào trước dòng dùng đầu tiên). Vì vậy số ghi bù phải tính theo "Trong kho − tổng lịch sử",
-không lấy số của lô cũ; 10 nguyên liệu có lô cũ nhưng đã khớp thì không ghi.
+**Đ1-5 (ghi bù lịch sử) đã bỏ** — chủ quán quyết 10/12/2026: không giải quyết việc nào đang cần (trang Kho, trừ kho,
+tablet đều tính theo lô), lại thêm vào Lịch sử kho những dòng "Nhập hàng" chủ quán chưa từng làm. Báo cáo tháng (Đ3-2) nếu làm
+sẽ tính "Có sẵn" không cần ghi bù (mục 3.11).
 
 Chờ chủ quán quyết (không chặn các việc trên):
 - Xóa **món bánh** khi bánh còn trong kho: chặn như Đ1-3 không? (đề xuất: chặn — hàng bánh xóa theo món, không chặn thì số bánh
@@ -246,7 +245,7 @@ Chờ chủ quán quyết (không chặn các việc trên):
 | Mã | Việc | Lý do |
 |---|---|---|
 | Đ3-1 | Ô Thành tiền khi nhập, lưu đơn giá ở lô (mục 3.10). Thay đề xuất D1 trong `hop-dong-api-bo-sung.md` (lưu ở lịch sử) | Biết giá vốn, lãi gộp, tiền hủy / hao hụt |
-| Đ3-2 | Báo cáo nhập – xuất – tồn theo kỳ (mục 3.11), cần Đ1-5 trước | Tổng kết tháng thay vì đọc từng dòng lịch sử |
+| Đ3-2 | Báo cáo nhập – xuất – tồn theo kỳ (mục 3.11) | Tổng kết tháng thay vì đọc từng dòng lịch sử |
 
 ### Đợt 1b — Quản lý kho theo kg / lít (mục 3.12, cần chủ quán duyệt; làm ngay sau Đợt 1)
 
@@ -261,7 +260,7 @@ Chờ chủ quán quyết (không chặn các việc trên):
 Không đổi: CSDL (kiểu cột), API (hợp đồng số lượng), `sp_BatDauPhaVaTruKho`, công thức món / topping, tablet, câu thiếu
 nguyên liệu ở trang Đơn hàng (vẫn gam / ml — cùng đơn vị với công thức).
 
-Thứ tự bắt buộc: Đợt 1 → Đợt 1b → Đợt 2; Đ1b-1 trước Đ1b-2; Đ3-2 cần Đ1-5.
+Thứ tự bắt buộc: Đợt 1 → Đợt 1b → Đợt 2; Đ1b-1 trước Đ1b-2.
 
 ---
 
@@ -305,17 +304,16 @@ nguyên tắc (chủ quán duyệt).
 
 **Bước 5 — Kiểm thử bắt buộc sau mọi thay đổi về kho:**
 
-1. Đối soát (chạy trên CSDL sau khi thử) — cả ba câu phải ra 0:
+1. Đối soát (chạy trên CSDL sau khi thử) — cả hai câu phải ra 0:
    ```sql
    -- N1: tồn = tổng lô
    SELECT COUNT(*) FROM NguyenLieu n
    WHERE n.SoLuongTon <> ISNULL((SELECT SUM(SoLuongCon) FROM LoNguyenLieu l WHERE l.MaNguyenLieu = n.MaNguyenLieu), 0);
-   -- N2: tồn = tổng lịch sử (sau Đ1-5)
-   SELECT COUNT(*) FROM NguyenLieu n
-   WHERE n.SoLuongTon <> ISNULL((SELECT SUM(SoLuongThayDoi) FROM LichSuKho h WHERE h.MaNguyenLieu = n.MaNguyenLieu), 0);
    -- N7: không âm
    SELECT COUNT(*) FROM LoNguyenLieu WHERE SoLuongCon < 0;
    ```
+   Thêm cho N2: ghi lại Trong kho của nguyên liệu dùng để thử trước khi thử; sau khi thử, Trong kho mới − cũ phải bằng tổng
+   các dòng lịch sử ghi trong lúc thử.
 2. Kịch bản tay (đào ngâm, như ví dụ ở quy trình chuẩn 5.3): nhập lô 1 (hạn gần) và lô 2 (hạn xa) → pha một đơn → lô 1 bị
    trừ trước → để lô 1 qua hạn → tình trạng không còn tính lô 1, món dùng đào chỉ bán theo lô 2 → xuất hủy lô 1 → hủy một đơn
    chưa pha (kho không đổi) → hủy một đơn đã pha (kho không đổi).
