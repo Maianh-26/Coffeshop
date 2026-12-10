@@ -1,44 +1,56 @@
 # Quy trình quản lý kho nguyên liệu (10/12/2026)
 
-Tài liệu này là **luật gốc của trang Kho** (web admin) và mọi chỗ khác làm thay đổi kho (tablet bắt đầu pha, hủy đơn).
-Nó chi tiết hóa mục 5 của `quy-trinh-nghiep-vu-chuan.md`; hai tài liệu không được mâu thuẫn — sửa một bên thì sửa cả bên kia.
+Tài liệu này là **luật gốc của trang Kho** (web admin) và của mọi chỗ khác làm thay đổi kho: tablet bắt đầu pha, hủy đơn, báo cáo.
+Nó chi tiết hóa mục 5 của `quy-trinh-nghiep-vu-chuan.md`. Hai tài liệu không được mâu thuẫn: sửa một bên thì sửa cả bên kia.
 
-**Cách dùng tài liệu:** muốn sửa hay cải tiến bất cứ gì liên quan kho → làm theo mục 6 (Quy tắc sửa đổi). Không sửa code trước khi
-tài liệu được sửa và chủ quán duyệt.
+**Cách dùng tài liệu:** muốn sửa hay cải tiến bất cứ gì liên quan tới kho thì làm theo mục 6 (Quy tắc sửa đổi). Không sửa code
+trước khi tài liệu được sửa và chủ quán duyệt.
 
-Quy mô áp dụng: **quán gia đình, một Quản lý** (chủ quán) làm mọi việc kho trên web; nhân viên chỉ bán trên tablet, kho tự trừ.
-Vì vậy quy trình cố ý **không có**: nhiều kho / chuyển kho, nhà cung cấp và công nợ, duyệt phiếu nhiều cấp, đặt hàng tự động.
-Tham khảo cách làm của các phần mềm bán hàng F&B cho quán nhỏ (KiotViet, Sapo FnB, CukCuk, Loyverse): chỉ lấy phần lõi
-**Nhập hàng – Bán tự trừ theo định lượng – Xuất hủy – Kiểm kê – Báo cáo nhập xuất tồn**.
+**Quy mô áp dụng: quán gia đình, một Quản lý.** Chủ quán làm mọi việc kho trên web; nhân viên chỉ bán trên tablet, kho tự trừ.
+Cách nhập hàng của quán là **hết hàng mới nhập**, nên mỗi nguyên liệu gần như chỉ có một đợt hàng trên kệ. Vào ngày
+10/12/2026, chỉ 1 trên 61 nguyên liệu còn hàng có từ 2 đợt trở lên.
 
-Ký hiệu trạng thái: ✔ đã làm đúng · ⚠ đã có nhưng sai luật, cần sửa · ✘ chưa có.
+**Bốn việc kho phải trả lời đúng:**
+1. Còn bao nhiêu, có đủ bán không?
+2. Hàng nào sắp hết hạn hoặc đã quá hạn?
+3. Cần mua thêm gì?
+4. Tiền nguyên liệu bao nhiêu, lãi bao nhiêu? (mục 3.8)
+
+Ký hiệu: ✔ đã làm đúng · ✘ chưa làm (có mã việc ở mục 4).
+
+**Quyết định của chủ quán ngày 10/12/2026:**
+
+| # | Quyết định | Mục |
+|---|---|---|
+| Q1 | **Bỏ chữ "lô" và bảng lô khỏi giao diện.** Mỗi nguyên liệu hiện Trong kho và một ngày hết hạn. Máy vẫn ghi hạn riêng cho từng lần nhập ở bên dưới. | 3.1, 3.5, 3.9 |
+| Q2 | **Kho tính theo kg / lít ở mọi nơi, kể cả CSDL.** Công thức món vẫn ghi gam / ml; khi trừ kho, máy chia cho hệ số. | 3.10 |
+| Q3 | **Phiếu nhập có ô Giá nhập** = tiền trả cho cả số hàng của phiếu, không bắt buộc. Báo cáo có tiền nguyên liệu và lãi gộp. | 3.2, 3.8 |
+| Q4 | **Không làm** kiểm kê / điều chỉnh hao hụt, hủy phiếu nhập, phiếu nhập nhiều dòng. | 5 |
 
 ---
 
-## 1. Nguyên tắc gốc (bất biến — không thay đổi nào được phá)
+## 1. Nguyên tắc gốc (không thay đổi nào được phá)
 
 | # | Nguyên tắc | Ý nghĩa thực tế |
 |---|---|---|
-| N1 | **Lô là gốc.** Mỗi lần hàng vào kho là một lô (ngày nhập, ngày hết hạn, số nhập, số còn). Mọi con số khác đều tính từ lô. | `Tồn kho` = tổng "còn lại" của các lô. Không có chỗ nào gõ thẳng số tồn. |
-| N2 | **Mọi thay đổi số lượng = một dòng Lịch sử kho gắn lô.** Không có thay đổi "lặng lẽ". | Từ khi dùng phần mềm, lượng thay đổi của Trong kho trong một khoảng thời gian = tổng các dòng lịch sử trong khoảng đó. Hàng có sẵn trước khi dùng phần mềm không có dòng lịch sử và **không ghi bù** (chủ quán quyết 10/12/2026). |
-| N3 | **Mỗi loại giao dịch chỉ một nghĩa.** Không mượn loại này làm việc của loại khác. | Không dùng "Xuất hủy" để chữa nhập sai; không dùng "Nhập hàng" để bù số đếm thiếu. |
-| N4 | **Sai thì bù bằng giao dịch mới, không xóa / sửa số của dòng cũ.** | Lịch sử luôn kể đúng chuyện đã xảy ra. |
-| N5 | **Hàng hết hạn không dùng được.** Mọi kiểm tra "đủ / thiếu / sắp hết" chỉ tính **lô còn hạn** (hạn ≥ hôm nay). | Kho có 2 lít sữa nhưng 1,8 lít hết hạn → chỉ coi là còn 0,2 lít. |
-| N6 | **Đơn vị tính cố định** khi nguyên liệu đã có lô hoặc lịch sử. | Không để số 5 "kg" bỗng thành 5 "gam". |
-| N7 | **Tồn không bao giờ âm.** Giao dịch nào làm âm một lô thì bị từ chối cả giao dịch. | Hai máy thao tác cùng lúc cũng không âm (cập nhật có điều kiện / khóa lô). |
+| N1 | **Lần nhập là gốc.** Mỗi lần nhập hàng tạo một bản ghi gồm ngày nhập, ngày hết hạn, số nhập, số còn và giá nhập. Trong CSDL gọi là lô (`LoNguyenLieu`). Giao diện không dùng chữ "lô". | Trong kho = tổng số còn của các lần nhập. Không có chỗ nào gõ thẳng số tồn. |
+| N2 | **Mọi thay đổi số lượng có một dòng Lịch sử kho**, gắn với lần nhập bị cộng / trừ. | Lịch sử luôn kể đủ chuyện đã xảy ra. Hàng có trước khi dùng phần mềm không ghi bù (chủ quán quyết 10/12/2026). |
+| N3 | **Sai thì bù bằng giao dịch mới**, không xóa hay sửa số của dòng lịch sử cũ. | |
+| N4 | **Hàng quá hạn không dùng được.** Mọi kiểm tra đủ / thiếu / sắp hết chỉ tính phần **chưa quá hạn**. | Có 2 lít sữa mà 1,8 lít quá hạn thì chỉ coi là còn 0,2 lít. |
+| N5 | **Đơn vị tính cố định** khi nguyên liệu đã có hàng nhập hoặc lịch sử. | 5 kg không bỗng thành 5 gam. |
+| N6 | **Tồn không bao giờ âm.** Giao dịch nào làm âm thì bị từ chối cả giao dịch. | Hai máy thao tác cùng lúc cũng không âm. |
+| N7 | **Một đơn vị cho một nguyên liệu ở mọi nơi trong kho:** CSDL, API, web, báo cáo cùng kg / lít / cái / quả. Chỉ công thức món ghi đơn vị nhỏ (gam / ml). | Không có chỗ nào đổi số khi hiện ra (mục 3.10). |
 
 ### 1.1 Các loại giao dịch kho (danh sách đóng)
 
 | Loại | Dấu | Ai tạo | Khi nào | Trạng thái |
 |---|---|---|---|---|
-| `NhapHang` — Nhập hàng | + | Quản lý | Hàng mua về | ✔ |
-| `TieuHaoTheoDon` — Dùng cho đơn | − | Hệ thống | Bấm **Bắt đầu pha** | ✔ |
-| `HoanKhoHuyDon` — Hoàn kho do hủy đơn | + | Hệ thống | Hủy đơn đã bị trừ kho mà chưa pha (dữ liệu luật cũ) | ✔ |
-| `XuatHuy` — Xuất hủy | − | Quản lý | Hàng hỏng, đổ vỡ, hết hạn bị bỏ đi | ✔ |
-| `DieuChinhKiemKe` — Điều chỉnh kiểm kê | ± | Quản lý | Đếm thực tế lệch số máy | ✘ (mục 3.7) |
-| `HuyPhieuNhap` — Hủy phiếu nhập | − | Quản lý | Nhập nhầm, lô chưa dùng tới | ✘ (mục 3.8) |
+| `NhapHang`: Nhập hàng | + | Quản lý | Hàng mua về | ✔ |
+| `TieuHaoTheoDon`: Dùng cho đơn | − | Hệ thống | Bấm **Bắt đầu pha** | ✔ |
+| `HoanKhoHuyDon`: Hoàn kho do hủy đơn | + | Hệ thống | Hủy đơn bị trừ kho theo luật cũ mà chưa pha | ✔ |
+| `XuatHuy`: Xuất hủy | − | Quản lý | Hàng quá hạn, hỏng, đổ vỡ, nhập dư bị bỏ đi | ✔ |
 
-Thêm loại mới = sửa bảng này trước (mục 6).
+Thêm loại mới thì sửa bảng này trước (mục 6).
 
 ---
 
@@ -46,221 +58,227 @@ Thêm loại mới = sửa bảng này trước (mục 6).
 
 | Lúc | Việc của Quản lý | Hệ thống tự làm |
 |---|---|---|
-| **Đầu ngày** (2 phút) | Mở trang Kho, đọc ô cảnh báo: có hàng **hết hạn** → bỏ hàng đi + lập **Xuất hủy**; hàng **sắp hết / hết hàng** → ghi vào danh sách đi mua | Tính trạng thái tồn, hạn |
-| **Trong ngày** | Không làm gì với kho | Bắt đầu pha → trừ kho theo định lượng, lô hết hạn sớm trước (FEFO). Thiếu → chặn pha, món hiện **Tạm hết** trên tablet |
-| **Hàng về** | Lập **phiếu Nhập hàng** ngay khi nhận hàng (số lượng, ngày hết hạn in trên bao bì) | Tạo lô, cộng tồn |
-| **Cuối tuần** (10–15 phút) | **Kiểm kê** các nguyên liệu chính: đếm / cân thực tế, nhập số | Ghi phần chênh thành `DieuChinhKiemKe` |
-| **Cuối tháng** | Xem **báo cáo nhập – xuất – tồn** (và tiền, nếu dùng giá nhập) | Tổng hợp từ lịch sử kho |
+| **Đầu ngày** (2 phút) | Mở trang Kho, đọc ô cảnh báo. Có hàng **quá hạn** thì bỏ hàng đi và lập **Xuất hủy**. Hàng **sắp hết / hết hàng** thì ghi vào danh sách đi mua. | Tính tình trạng tồn và hạn |
+| **Trong ngày** | Không làm gì với kho | Bắt đầu pha thì trừ kho theo công thức, hàng hạn gần dùng trước. Thiếu thì chặn pha, món hiện **Tạm hết** trên tablet. |
+| **Hàng về** | Lập **phiếu Nhập hàng** ngay khi nhận: số lượng theo kg / lít, giá nhập, ngày hết hạn in trên bao bì | Tạo lần nhập, cộng Trong kho |
+| **Cuối tháng** | Xem tiền nguyên liệu và lãi gộp | Tính từ lịch sử kho và giá nhập |
 
 ---
 
 ## 3. Chi tiết từng bước
 
-Mỗi bước: mục đích → ô nhập → hệ thống làm gì → ràng buộc → hiện trạng.
+Mỗi bước gồm: ô nhập → hệ thống làm gì → ràng buộc → hiện trạng.
 
 ### 3.1 Khai báo nguyên liệu (Thêm / Sửa)
-- **Thêm:** Tên · Đơn vị tính · Mức cảnh báo. Không có ô tồn ban đầu — hàng vào kho chỉ bằng phiếu Nhập (mục 3.2). ✔
-- **Hàng bán sẵn (bánh):** tự tạo khi thêm món bánh, xóa theo món. ✔
-- **Sửa:** các ô trên + Trạng thái + bảng lô (sửa được **Hết hạn ngày** của lô khi nhập sai hạn). ✔
-- **Đơn vị tính:** chọn trong danh sách cố định (mục 3.12), không gõ tự do; khóa khi nguyên liệu đã có lô hoặc lịch sử
-  (N6). ⚠ *Hiện là ô gõ tự do và vẫn đổi được → Đ1-4, Đ1b.*
-- **Quản lý theo kg / lít:** trang Kho hiện và nhận số theo **kg, lít**; công thức món vẫn ghi **gam, ml**. Cách quy đổi ở
-  mục 3.12. ✘ *Hiện người nhập phải tự đổi kg → gam → Đ1b.*
+
+- **Thêm:** Tên · Đơn vị tính · Mức cảnh báo. Không có ô tồn ban đầu, vì hàng vào kho chỉ bằng phiếu Nhập. ✔
+- **Đơn vị tính:** chọn trong danh sách cố định **kg · lít · cái · quả** (mục 3.10), không gõ tự do. ✘ (Đ3-3)
+  Đơn vị bị khóa khi đã có hàng nhập hoặc lịch sử (N5). ✔
+- **Mức cảnh báo** nhập theo đơn vị kho, ví dụ 0,5 kg. ✘ (Đ3-4)
+- **Hàng bán sẵn (bánh):** tự tạo khi thêm món bánh, đơn vị "cái", xóa theo món. ✔
+- **Sửa:** các ô trên, Trạng thái, và bảng **Hàng trong kho**.
+  - Mỗi dòng là một lần nhập còn hàng: **Ngày nhập · Còn lại · Hết hạn ngày · Giá nhập**.
+  - Sửa được **Hết hạn ngày** và **Giá nhập** khi nhập sai. Ngày nhập và Còn lại không sửa được.
+  - Thường chỉ có một dòng. Bảng không dùng chữ "lô", không hiện mã lô.
+  - Hiện trạng: bảng đang gọi là "lô" và chưa có Giá nhập. ✘ (Đ2-2, Đ4-3)
 
 ### 3.2 Nhập hàng
-- **Ô:** Nguyên liệu · Số lượng · Hết hạn ngày (không trước hôm nay) · Ghi chú (ghi nơi mua nếu muốn). ✔
-- **Hệ thống:** tạo 1 lô (ngày nhập = lúc lập phiếu) + 1 dòng `NhapHang` gắn lô + cộng tồn, trong một transaction. ✔
-- Chỉ nhập cho nguyên liệu **đang sử dụng**. ✔
-- ✘ *Phiếu nhiều dòng (Đ2-3)* — một lần đi chợ về 5–10 món, hiện phải mở form 5–10 lần.
-- ✘ *Ô Thành tiền (tùy chọn, Đ3-1)* — xem mục 3.10.
+
+- **Ô:** Nguyên liệu · Số lượng (theo kg / lít / cái / quả, tối đa 3 chữ số lẻ) · **Giá nhập** · Hết hạn ngày · Ghi chú.
+- **Hết hạn ngày** bắt buộc và không được trước hôm nay. ✔
+- **Giá nhập** = số tiền trả cho **cả số hàng của phiếu**, ví dụ 10 kg đường hết 300.000 đ.
+  - Không bắt buộc. Để trống thì vẫn nhập kho bình thường.
+  - Không được âm.
+  - Máy tự hiểu giá 1 đơn vị (ví dụ 30.000 đ/kg); người nhập không phải tự chia.
+  - Hiện trạng: chưa có ô này. ✘ (Đ4)
+- **Hệ thống:** trong một transaction, tạo một lần nhập (ngày nhập = lúc lập phiếu), ghi một dòng `NhapHang` và cộng Trong
+  kho. ✔
+- Chỉ nhập được cho nguyên liệu **đang sử dụng**. ✔
 
 ### 3.3 Dùng cho đơn (tự động)
-- Bấm **Bắt đầu pha** → `sp_BatDauPhaVaTruKho`: tính lượng cần theo công thức món-size + định lượng topping × số lượng;
-  chỉ lấy **lô còn hạn**, thứ tự: lô không hạn → hạn sớm nhất → nhập trước; thiếu dù một nguyên liệu → không trừ gì, báo
-  thiếu từng nguyên liệu. Mỗi lô bị trừ một dòng `TieuHaoTheoDon`. ✔
-- **Giữ hàng cho đơn chờ hôm nay:** tablet chỉ cho đặt phần **dùng được** chưa bị đơn chờ khác giữ (`TonDungDuoc`). Phần giữ này
-  **không** trừ kho và **không** hiện trên trang Kho (chỉ ảnh hưởng món Tạm hết). ✔
+
+- Bấm **Bắt đầu pha** thì `sp_BatDauPhaVaTruKho` chạy:
+  - tính lượng cần theo công thức món, size và định lượng topping, nhân số lượng;
+  - **đổi sang đơn vị kho** (mục 3.10);
+  - chỉ lấy hàng **chưa quá hạn**, theo thứ tự hạn gần trước rồi nhập trước;
+  - thiếu dù chỉ một nguyên liệu thì không trừ gì và báo thiếu từng nguyên liệu;
+  - mỗi lần nhập bị trừ ghi một dòng `TieuHaoTheoDon`.
+
+  Phần lấy theo hạn và báo thiếu đã đúng ✔. Bước đổi đơn vị chưa có ✘ (Đ3-2).
+- **Giữ hàng cho đơn chờ hôm nay:** tablet chỉ cho đặt phần **dùng được** chưa bị đơn chờ khác giữ (`TonDungDuoc`).
+  - Phần giữ này không trừ kho và không hiện trên trang Kho.
+  - Lượng giữ cũng phải đổi sang đơn vị kho. ✘ (Đ3-2)
+- **Giới hạn đã biết:** máy chỉ trừ theo công thức. Nó không biết nhân viên cân dư vài gam, làm rơi vãi hay pha hỏng phải làm
+  lại. Không theo dõi phần hao hụt này (Q4).
+  - Đổ bỏ cả một lượng lớn thì Quản lý lập Xuất hủy.
+  - Số trên máy có thể lệch dần so với kệ. Chủ quán biết khi thấy hàng hết sớm hơn máy báo.
 
 ### 3.4 Hủy đơn
-- Đơn **chưa pha**: chưa trừ gì → không làm gì với kho. ✔
-- Đơn **đã bắt đầu pha**: nguyên liệu coi như đã dùng, không cộng lại, không ghi thêm dòng hủy. ✔
-- Đơn cũ bị trừ lúc thu tiền (luật cũ) mà chưa pha → hoàn đúng lô (`HoanKhoHuyDon`). ✔
+
+- Đơn **chưa pha**: chưa trừ gì, nên không làm gì với kho. ✔
+- Đơn **đã bắt đầu pha**: nguyên liệu coi như đã dùng, không cộng lại. ✔
+- Đơn cũ bị trừ lúc thu tiền (luật cũ) mà chưa pha: hoàn đúng lần nhập bị trừ (`HoanKhoHuyDon`). ✔
 
 ### 3.5 Xuất hủy
-- **Ô:** Nguyên liệu · Lô · Số lượng · Lý do (bắt buộc). Trừ đúng lô đã chọn, không cho âm. ✔
-- Hàng hết hạn **không tự xuất hủy**: phần mềm không biết hàng đã thực sự bỏ đi chưa; Quản lý bỏ hàng rồi lập phiếu. Hàng
-  quá hạn chưa hủy vẫn nằm trong cột **Trong kho** (đúng với thực tế trên kệ) nhưng không được tính là **dùng được** (N5).
-- Cho phép xuất hủy cả nguyên liệu **ngừng sử dụng** (chỉ chặn nhập). ⚠ *Hiện bị chặn → hàng hết hạn của nguyên liệu đã
-  ngừng không hủy được → sửa ở Đ1-2.*
+
+- **Ô:** Nguyên liệu · Số lượng · Lý do (bắt buộc). **Không chọn lô.** ✘ (Đ2-1; hiện đang phải chọn lô)
+- **Hệ thống trừ theo thứ tự:**
+  1. phần **quá hạn** trước;
+  2. sau đó tới phần chưa quá hạn, hạn gần trước.
+
+  Hàng bị bỏ đi thường là hàng quá hạn hoặc hàng đang dùng dở, đúng thứ tự này. Mỗi lần nhập bị trừ ghi một dòng `XuatHuy`.
+- Số lượng không được lớn hơn Trong kho.
+- Hàng quá hạn **không tự xuất hủy**, vì phần mềm không biết hàng đã thực sự bỏ đi hay chưa. Hàng quá hạn chưa hủy vẫn nằm
+  trong **Trong kho** nhưng không tính là **dùng được** (N4).
+- Xuất hủy được cả nguyên liệu **ngừng sử dụng**. ✔
+- **Nhập dư số lượng** thì Xuất hủy phần dư với lý do "Nhập sai". **Nhập sai hạn hoặc sai giá** thì sửa trong form Sửa.
 
 ### 3.6 Theo dõi và cảnh báo
 
 | Con số | Cách tính | Hiện trạng |
 |---|---|---|
-| **Trong kho** (cột bảng, hiện đang ghi "Tồn kho") | Tổng còn lại của mọi lô (kể cả lô quá hạn chưa hủy) — khớp với hàng đang có trên kệ | ✔ (đổi tên cột ở Đ1-1) |
-| **Dùng được** | Trong kho − Quá hạn (API đã trả sẵn số quá hạn `soLuongHetHan`) | Chưa dùng ở trang Kho |
-| **Tình trạng tồn** | Theo **Dùng được**: = 0 → Hết hàng; ≤ mức cảnh báo → Sắp hết; còn lại → Đủ dùng | ⚠ *Đang tính theo Trong kho (gồm hàng quá hạn) → sửa ở Đ1-1* |
-| **Tình trạng hạn** | Có lô hết hạn còn hàng → Có hàng hết hạn; có lô còn ≤ 3 ngày → Sắp hết hạn | ✔ |
-| **Ngày hết hạn** (cột) | Hạn sớm nhất của các lô còn hạn còn hàng | ✔ |
-| Ô cảnh báo đầu trang | Liệt kê theo hai tình trạng trên | ✔ (theo Đ1-1 thì danh sách Sắp hết đổi theo) |
+| **Trong kho** | Tổng còn lại của mọi lần nhập, kể cả phần quá hạn chưa hủy | ✔ |
+| **Dùng được** | Trong kho − Quá hạn | ✔ |
+| **Tình trạng tồn** | Theo Dùng được: bằng 0 → Hết hàng; ≤ mức cảnh báo → Sắp hết; còn lại → Đủ dùng | ✔ |
+| **Tình trạng hạn** | Có phần quá hạn còn hàng → Có hàng quá hạn; có phần còn ≤ 3 ngày → Sắp hết hạn | ✔ |
+| **Ngày hết hạn** (cột) | Hạn gần nhất của phần chưa quá hạn còn hàng | ✔ |
+| Ô cảnh báo đầu trang | Liệt kê theo hai tình trạng trên | ✔ |
 
-- "Sắp hết" chỉ có **một luật: so với mức cảnh báo** (đã chốt ở quy trình chuẩn 1.2) — chủ quán tự đặt, dễ hiểu.
-  Dự báo "còn N ngày" mà API đang tính (`SoNgayConLai`, `TieuHaoTrungBinhNgay`, `SapHet`) **không dùng** cho trạng thái;
-  giữ ở API nhưng web không hiện, để không có hai luật "sắp hết" khác nhau.
+"Sắp hết" chỉ có **một luật: so với mức cảnh báo**. Dự báo "còn N ngày" mà API đang tính không dùng cho trạng thái.
 
-### 3.7 Kiểm kê (✘ — Đ2-1)
-Mục đích: biết số máy có khớp thực tế không; phần lệch chính là **hao hụt** (pha dư, rơi vãi, định lượng chưa đúng) — chỉ số
-duy nhất cho biết công thức trên máy có đúng thực tế không.
+### 3.7 Ngừng sử dụng / Xóa nguyên liệu
 
-- **Phiếu kiểm kê:** danh sách nguyên liệu đang sử dụng, mỗi dòng: Tên · Số trên máy (dùng được) · ô **Số đếm thực tế**.
-  Dòng để trống = không kiểm lần này. Một nút Lưu.
-- **Điều kiện:** nguyên liệu còn lô hết hạn chưa hủy → phải Xuất hủy trước (để số đếm chỉ là hàng còn hạn, không lẫn).
-- **Hệ thống, cho mỗi dòng có số đếm:** chênh = đếm − máy.
-  - Chênh < 0 (thiếu): trừ theo FEFO trên các lô còn hạn, mỗi lô một dòng `DieuChinhKiemKe` (âm).
-  - Chênh > 0 (thừa): cộng vào lô còn hạn có **hạn xa nhất**, một dòng `DieuChinhKiemKe` (dương). Không còn lô nào → báo
-    "Lập phiếu Nhập hàng" (hàng thừa không rõ hạn thì không đoán hạn).
-  - Chênh = 0: không ghi gì.
-- Ghi chú tự động "Kiểm kê ngày dd/MM". Không có duyệt phiếu, không có phiếu nháp (một người làm).
-- **Lý do cần:** hiện số lệch chỉ chữa được bằng Nhập hàng (tạo lô giả, hạn giả) hoặc Xuất hủy (làm sai số hao hủy) — phá N3.
+- **Ngừng sử dụng:** bị chặn khi nguyên liệu còn trong công thức món / topping đang bán. ✔
+  Sau khi ngừng: không nhập được, vẫn xuất hủy được, vẫn hiện trong bảng. ✔
+- **Xóa:** bị chặn khi còn trong công thức hoặc còn hàng trong kho. Phải xuất hủy hết trước. ✔
 
-### 3.8 Sửa phiếu nhập sai (✘ — Đ2-2)
-- **Sai hạn** → sửa Hết hạn ngày của lô trong form Sửa. ✔
-- **Sai số lượng / nhầm nguyên liệu** → **Hủy phiếu nhập** (nút ở dòng lô trong form Sửa): chỉ được khi lô **chưa bị dùng**
-  (còn lại = số nhập). Ghi một dòng `HuyPhieuNhap` trừ hết lô, rồi lập phiếu Nhập đúng. Lô đã bị dùng một phần → không hủy
-  được, chữa bằng Kiểm kê.
-- **Lý do cần:** hiện nhập 1.000 thay vì 100 thì phải Xuất hủy 900 → báo cáo ghi "hủy 900" không có thật (phá N3).
+### 3.8 Giá nhập, tiền nguyên liệu và lãi gộp (✘ Đ4)
 
-### 3.9 Ngừng sử dụng / Xóa nguyên liệu
-- **Ngừng sử dụng:** chặn khi còn trong công thức món / topping đang bán. ✔ Sau khi ngừng: không nhập được, vẫn xuất hủy được
-  (Đ1-2), vẫn hiện trong bảng.
-- **Xóa:** chặn khi còn trong công thức. ✔ Thêm điều kiện: **chặn khi tồn > 0** — "Còn n gam trong kho, xuất hủy hết trước
-  khi xóa". ⚠ *Hiện xóa được khi còn hàng → số hàng biến mất không có dòng lịch sử (phá N2) → Đ1-3.*
+Mục đích: biết **lãi thật** của quán. Doanh thu đã có sẵn (lấy từ đơn đã thu tiền). Giá nhập là **chi phí**, không phải
+doanh thu, và không làm thay đổi cách quản lý số lượng hay hạn.
 
-### 3.10 Giá nhập và tiền (tùy chọn — Đ3)
-Chỉ làm khi chủ quán muốn biết **lãi thật** (doanh thu thuần hiện không phải lợi nhuận vì không có giá vốn).
+- **Lưu:** giá nhập lưu ở lần nhập (`LoNguyenLieu.GiaNhap`).
+  Giá 1 đơn vị = Giá nhập ÷ Số nhập, ví dụ 300.000 ÷ 10 kg = 30.000 đ/kg.
+- **Tiền của một dòng lịch sử** = |số lượng| × giá 1 đơn vị của lần nhập mà dòng đó trừ.
+  - Lịch sử kho đã ghi lần nhập bị trừ (`LichSuKho.MaLo`), nên **không cần thêm cột tiền** vào lịch sử.
+  - Sửa giá thì báo cáo tự tính lại theo giá mới.
+  - Ví dụ: ly trà dùng 20 g đường = 0,020 kg; 0,020 × 30.000 = 600 đ.
+- **Lần nhập không có giá** (hàng cũ, hoặc nhập để trống) thì báo cáo ghi "chưa đủ giá". Không tính thành 0 đồng, không đoán.
+- **Báo cáo theo khoảng ngày** (trang Tổng quan, file Excel):
 
-- Phiếu Nhập thêm ô **Thành tiền** (không bắt buộc) = số tiền ghi trên hóa đơn mua. Hệ thống tự chia ra **đơn giá theo đơn
-  vị tính** và lưu **ở lô** (`LoNguyenLieu.DonGiaNhap`).
-- Giá vốn tự có theo lô: dòng lịch sử nào trừ lô nào thì tiền = số lượng × đơn giá của lô đó (không cần bình quân).
-- Lô không có giá (lô cũ, lô nhập để trống) → báo cáo ghi "chưa đủ giá", không đoán.
-- Giải được: giá vốn từng món (định lượng × đơn giá lô gần nhất), lãi gộp theo tháng, tiền mất do hủy, tiền mất do hao hụt
-  kiểm kê, giá trị hàng đang tồn, so giá giữa các lần mua.
-- Không làm: nhà cung cấp, công nợ, thuế.
+| Dòng | Cách tính |
+|---|---|
+| Doanh thu thuần | Đã có |
+| Tiền nguyên liệu đã dùng cho đơn | Tiền các dòng `TieuHaoTheoDon` − tiền các dòng `HoanKhoHuyDon` trong khoảng |
+| Tiền hàng xuất hủy | Tiền các dòng `XuatHuy` trong khoảng |
+| **Lãi gộp** | Doanh thu thuần − hai dòng trên |
+| Tiền đã chi nhập hàng | Tổng Giá nhập của các phiếu nhập trong khoảng (để biết tiền đã chi, không dùng để tính lãi) |
 
-### 3.11a Cách gọi các con số tồn (dùng thống nhất trên giao diện và tài liệu)
+  Lãi trừ theo **phần đã dùng**, không trừ theo tiền đã chi. Hàng nhập cuối tháng mà dùng ở tháng sau thì không làm tháng
+  này lỗ oan.
+- **Tiền nguyên liệu mỗi ly của từng món** = định lượng công thức (đổi sang đơn vị kho) × giá 1 đơn vị của **lần nhập gần
+  nhất có giá**. Đây là con số để so giá bán, ghi rõ là ước tính theo giá nhập gần nhất. Lãi gộp tháng thì tính chính xác
+  theo lịch sử như bảng trên.
+- **Không làm:** nhà cung cấp, công nợ, thuế, giá vốn bình quân.
 
-Dùng chữ thường ngày của người bán hàng, không dùng chữ kế toán ("tồn đầu kỳ", "tồn còn hạn"…).
+### 3.9 Cách gọi các con số (thống nhất trên giao diện và tài liệu)
+
+Dùng chữ thường ngày của người bán hàng. Không dùng "lô", "tồn đầu kỳ", "tồn còn hạn".
 
 | Gọi là | Nghĩa | Ví dụ (sữa tươi) | Dùng ở đâu |
 |---|---|---|---|
-| **Trong kho** | Tất cả hàng đang nằm trên kệ, kể cả hàng quá hạn chưa bỏ | 2 l | Cột của bảng Kho; dùng khi đếm hàng |
-| **Dùng được** | Phần trong kho **chưa quá hạn** — chỉ phần này được pha, được bán | 0,2 l | Quyết định Đủ dùng / Sắp hết / Hết hàng, món Tạm hết trên tablet |
-| **Quá hạn** | Phần trong kho đã quá ngày hết hạn, chờ đem bỏ (Xuất hủy) | 1,8 l | Nhãn "Có hàng quá hạn", ô cảnh báo đầu trang |
-| **Có sẵn** / **Còn lại** | Lượng trong kho lúc **bắt đầu** / **kết thúc** khoảng ngày đang xem báo cáo | Có sẵn 01/12: 5 l · Còn lại 31/12: 2 l | Chỉ ở báo cáo tháng (mục 3.11) |
+| **Trong kho** | Mọi hàng đang nằm trên kệ, kể cả hàng quá hạn chưa bỏ | 2 lít | Cột bảng Kho |
+| **Dùng được** | Phần trong kho **chưa quá hạn**; chỉ phần này được pha, được bán | 0,2 lít | Tình trạng Đủ dùng / Sắp hết / Hết hàng, món Tạm hết |
+| **Quá hạn** | Phần đã qua ngày hết hạn, chờ đem bỏ | 1,8 lít | Nhãn "Có hàng quá hạn", ô cảnh báo |
+| **Hàng trong kho** (bảng trong form Sửa) | Các lần nhập còn hàng | 1 dòng: nhập 05/12 · còn 2 lít · hết hạn 08/12 | Form Sửa |
 
-- Luôn đúng: **Trong kho = Dùng được + Quá hạn.** Quá hạn > 0 thì chủ quán đem bỏ rồi lập Xuất hủy → hai số Trong kho và Dùng
-  được bằng nhau.
-- Bảng Kho chỉ có cột **Trong kho**; khi có hàng quá hạn, cột Tình trạng hiện thêm nhãn "Có hàng quá hạn" và ô cảnh báo ghi
-  "Sữa tươi: 1,8 l quá hạn". Không thêm cột "Dùng được" (bảng khổ tablet đã chật).
-- **48 lô cũ chưa có hạn** (hàng quán đã có lúc chuyển sang quản lý theo lô ngày 06/12/2026): không đặt tên hay chữ riêng
-  cho chúng. Chủ quán xem hàng thật và điền **Hết hạn ngày** cho từng lô trong form Sửa (đã làm được) — từ đó chúng là lô
-  bình thường. Lô nào đã dùng hết thì tự biến khỏi danh sách.
-- Bỏ chữ "Tồn đầu kỳ" ở mọi chỗ trên giao diện (ô chọn lô của phiếu Xuất hủy đang ghi "Tồn đầu kỳ" cho lô chưa có hạn → ghi
-  "Chưa có hạn").
+- Luôn đúng: **Trong kho = Dùng được + Quá hạn.**
+- **48 lần nhập cũ chưa có hạn** (hàng có sẵn khi chuyển sang quản lý hạn ngày 06/12/2026): chủ quán xem hàng thật rồi điền
+  **Hết hạn ngày** trong form Sửa. Không đặt tên hay chữ riêng cho chúng.
 
-### 3.11 Báo cáo nhập – xuất – tồn (✘ — Đ3-2)
-Một bảng theo khoảng ngày (mặc định tháng này), mỗi dòng một nguyên liệu:
+### 3.10 Đơn vị tính và quy đổi (✘ Đ3)
 
-`Có sẵn · Nhập thêm · Pha cho đơn · Đem bỏ · Đếm lệch · Còn lại` (+ cột tiền nếu có giá nhập).
+**Nguyên tắc: kho lưu và hiện cùng một đơn vị (kg / lít / cái / quả) ở mọi nơi (N7). Chỉ công thức món ghi đơn vị nhỏ, và
+việc đổi xảy ra đúng một lần, lúc tính lượng cần trừ.**
 
-- Có sẵn (mục 3.11a) = Trong kho hiện tại − tổng lịch sử từ ngày bắt đầu đến nay; Còn lại = Có sẵn + các cột. Không cần ghi
-  bù lịch sử cho hàng có từ trước khi dùng phần mềm (ngày bắt đầu báo cáo không sớm hơn ngày quán bắt đầu dùng phần mềm).
-- Kiểm tra: Còn lại tính đến hôm nay phải bằng cột Trong kho.
+| Nhóm | Đơn vị kho (CSDL, API, trang Kho, lịch sử, báo cáo) | Đơn vị công thức (pha chế cân / đong) | Hệ số |
+|---|---|---|---|
+| Cân | **kg** | gam | 1000 |
+| Đong | **lít** | ml | 1000 |
+| Đếm | **cái**, **quả** | cái, quả | 1 |
 
-### 3.12 Đơn vị tính và quy đổi (✘ — Đ1b)
-
-**Nguyên tắc: lưu theo đơn vị nhỏ, hiện và nhập theo đơn vị lớn.** Cách các phần mềm bán hàng F&B thường làm (đơn vị cơ bản +
-đơn vị quy đổi).
-
-| Đơn vị gốc (lưu trong CSDL, ghi trong công thức) | Đơn vị trên trang Kho (nhập, xuất hủy, bảng, cảnh báo, lịch sử) | Hệ số |
-|---|---|---|
-| gam | **kg** | 1 kg = 1.000 gam |
-| ml | **l** (lít) | 1 l = 1.000 ml |
-| quả, cái (bánh) | quả, cái | 1 (không quy đổi) |
-
-- **CSDL, API, thủ tục trừ kho, tablet giữ nguyên đơn vị gốc.** Quy đổi chỉ xảy ra ở **một chỗ** trên web (lớp `DonViKho`):
-  hiện ra = số gốc ÷ hệ số; gửi đi = số nhập × hệ số.
-- Ô nhập trên trang Kho nhận tối đa **3 chữ số thập phân** (0,025 kg = 25 gam) → số gốc luôn là số nguyên gam / ml, không
-  bao giờ làm tròn.
-- **Công thức món / định lượng topping vẫn ghi gam, ml** — đúng cách pha chế đong đo, và số nhỏ dễ đọc (25 gam thay vì 0,025 kg).
-
-**Vì sao không lưu thẳng kg / lít:** cột số lượng trong CSDL chỉ giữ 2 chữ số thập phân. 25 gam = 0,025 kg sẽ thành 0,03 kg —
-mỗi ly trừ dư 20%; 1 gam = 0,001 kg thành 0. Muốn lưu kg phải đổi kiểu 6 cột, sửa thủ tục trừ kho, đổi mọi công thức sang số lẻ.
-Lưu gam / ml và chỉ đổi khi hiện thì **không sai một gam nào** và không đụng tới trừ kho.
-
-**Ví dụ trừ kho:** nhập cà phê 2 kg → lưu 2.000 gam. Bạc xỉu dùng 25 gam/ly, đơn 3 ly → trừ 75 gam → còn 1.925 gam → trang Kho
-hiện **1,925 kg**; lịch sử ghi **−0,075 kg** đơn #123. Sữa đặc nhập 5 l → 5.000 ml; mỗi ly 30 ml, 2 ly → trừ 60 ml → hiện
-**4,94 l**.
-
-**Hiển thị số:** tối đa 3 chữ số lẻ, bỏ số 0 thừa (1,925 kg · 4,94 l · 2 kg). Câu báo lỗi từ API còn ghi gam / ml (ví dụ "Lô #5
-chỉ còn 300 gam") → web tự kiểm số lượng xuất hủy với lô trước khi gửi để người dùng thấy câu theo kg / l.
+- Hệ số suy ra từ đơn vị kho. Nó nằm ở **một chỗ duy nhất trong CSDL**: cột tính toán `NguyenLieu.HeSoCongThuc` (kg, lít →
+  1000; còn lại → 1). Thủ tục trừ kho, `TonDungDuoc` và báo cáo đều đọc cột này, không tự viết số 1000.
+- **Lượng trừ kho = Lượng công thức × Số ly ÷ Hệ số.**
+  Ví dụ: 3 ly bạc xỉu, mỗi ly 25 g cà phê → 25 × 3 ÷ 1000 = **0,075 kg**. Kho 2,000 kg còn **1,925 kg**; lịch sử ghi
+  −0,075 kg cho đơn đó.
+- **Không sai số:**
+  - Cột số lượng của kho lưu **3 chữ số thập phân**, nên 1 g = 0,001 kg được ghi chính xác.
+  - Công thức hiện toàn số nguyên gam / ml (1–200, kiểm ngày 10/12/2026), nên chia 1000 luôn ra đúng 3 chữ số lẻ, không làm
+    tròn.
+  - Kiểu `DECIMAL` cộng trừ chính xác tuyệt đối, trừ bao nhiêu đơn vẫn khớp đến từng gam.
+  - Công thức chỉ được nhập số nguyên gam / ml (đã đúng ở dữ liệu hiện có; API kiểm khi lưu).
+- **Công thức món và định lượng topping** vẫn ghi và hiện gam / ml. Ô đơn vị trong công thức hiện đơn vị công thức suy ra từ
+  đơn vị kho (kg → gam, lít → ml).
+- **Câu thiếu nguyên liệu** (422 `HET_NGUYEN_LIEU`, trang Đơn hàng) báo theo đơn vị kho, ví dụ "Cà phê: cần 0,075 kg, còn
+  0,05 kg".
+- **Hiển thị số:** tối đa 3 chữ số lẻ, bỏ số 0 thừa (1,925 kg · 4,94 lít · 2 kg).
 
 ---
 
 ## 4. Danh sách việc cần làm (theo đợt)
 
-### Đợt 1 — Sửa cho đúng nguyên tắc (sửa, không thêm chức năng)
+Thứ tự bắt buộc: Đợt 2 → Đợt 3 → Đợt 4.
+Mỗi việc làm theo trình tự: gọi skill → sửa → build sạch 2 phía và `dotnet test` → agent review → kịch bản thử (mục 6) →
+commit riêng.
+**Mọi bản vá SQL phải hỏi chủ quán trước** (nêu đổi gì, vì sao, ảnh hưởng gì), sao lưu `.bak` trước khi chạy lên CSDL thật,
+rồi xuất lại `CoffeeShopDB_Final.sql`.
 
-Làm theo thứ tự bảng. Mỗi việc: gọi skill → sửa → build sạch 2 phía + `dotnet test` → agent review → kịch bản thử → commit riêng.
+### Đợt 1: Sửa cho đúng nguyên tắc (xong 10/12/2026)
 
-| Thứ tự | Mã | Việc | Nguyên tắc | Chỗ sửa | Xong khi |
-|---|---|---|---|---|---|
-| 0 | Đ1-0 | Cập nhật `quy-trinh-nghiep-vu-chuan.md` cho khớp tài liệu này: mục 1.1 thêm "nguyên liệu còn hàng trong kho → chặn xóa"; mục 1.2 "Sắp hết = **dùng được** ≤ mức cảnh báo"; mục 5.3–5.5 đổi chữ (Trong kho, Quá hạn); dẫn sang tài liệu này | — | 2 file tài liệu | Hai tài liệu không còn chỗ nói khác nhau |
-| 1 | Đ1-1 | Tình trạng Đủ dùng / Sắp hết / Hết hàng, bộ lọc tình trạng và ô cảnh báo tính theo **Dùng được** (= Trong kho − Quá hạn); đổi chữ: cột "Tồn kho" → "Trong kho", "Có hàng hết hạn" → "Có hàng quá hạn", lô "Hết hạn" → "Quá hạn", lô chưa có hạn "Tồn đầu kỳ" → "Chưa có hạn" | N5 | Chỉ web: `Models/Kho.cs` (`DungDuoc` = `SoLuongTon − SoLuongHetHan`, `TinhTrangKho.Of`, `TinhTrangHan` nhãn), `Inventory.razor(.cs)`; sửa unit test `TinhTrangKho` / `TinhTrangHan` | Kho có 2 l sữa, 1,8 l quá hạn, mức cảnh báo 0,5 l → "Sắp hết" + "Có hàng quá hạn"; toàn bộ quá hạn → "Hết hàng" |
-| 2 | Đ1-2 | Cho **xuất hủy** nguyên liệu ngừng sử dụng (nhập hàng vẫn chặn) | N2, N5 | API `KhoService.XuatHuy` chỉ kiểm nguyên liệu tồn tại; web: phiếu Xuất hủy liệt kê cả nguyên liệu ngừng dùng còn hàng, phiếu Nhập thì không; đang chọn dòng ngừng dùng mà bấm "Nhập / xuất hủy" → mở sẵn loại Xuất hủy; đổi sang Nhập thì bỏ chọn nguyên liệu đó; `openapi.yaml`, `.http` | Ngừng dùng một nguyên liệu còn lô quá hạn → xuất hủy được, nhập hàng bị chặn |
-| 3 | Đ1-3 | **Chặn xóa** nguyên liệu còn hàng trong kho (Trong kho > 0) | N2 | API `KhoController.Xoa` 409 "Còn n … trong kho — xuất hủy hết trước khi xóa"; web `DeleteBlockedReason` khóa nút Xóa khi còn hàng. Cần Đ1-2 trước (nguyên liệu ngừng dùng phải hủy được thì mới xóa được) | Còn 1 lô → không xóa được; xuất hủy hết → xóa được, lịch sử còn đủ dòng |
-| 4 | Đ1-4 | **Khóa đổi đơn vị tính** khi nguyên liệu đã có lô hoặc lịch sử | N6 | API `KhoController.Sua` 409 (kiểm `LoNguyenLieu` / `LichSuKho`); web khóa ô Đơn vị tính trong form Sửa khi Trong kho > 0, còn lại (đã hết hàng nhưng có lịch sử) hiện câu lỗi 409 trong hộp Sửa | Đổi "gam" của nguyên liệu đã từng nhập → bị chặn; nguyên liệu mới tạo chưa nhập → đổi được |
-| 5 | — | Kiểm tra cuối đợt: 2 câu đối soát ra 0; kịch bản đào ngâm (mục 6); `ui-ux-reviewer` trang Kho; PR `web-admin` → `main` ghi rõ phần API | — | — | Đủ 3 điều |
+| Mã | Việc |
+|---|---|
+| Đ1-0 | Đồng bộ `quy-trinh-nghiep-vu-chuan.md` với tài liệu này |
+| Đ1-1 | Tình trạng tồn tính theo **Dùng được**; đổi chữ: Trong kho, Có hàng quá hạn, Chưa có hạn |
+| Đ1-2 | Xuất hủy được nguyên liệu ngừng sử dụng (nhập vẫn chặn) |
+| Đ1-3 | Chặn xóa nguyên liệu còn hàng trong kho |
+| Đ1-4 | Khóa đổi đơn vị tính khi đã có hàng nhập hoặc lịch sử |
 
-**Đ1-5 (ghi bù lịch sử) đã bỏ** — chủ quán quyết 10/12/2026: không giải quyết việc nào đang cần (trang Kho, trừ kho,
-tablet đều tính theo lô), lại thêm vào Lịch sử kho những dòng "Nhập hàng" chủ quán chưa từng làm. Báo cáo tháng (Đ3-2) nếu làm
-sẽ tính "Có sẵn" không cần ghi bù (mục 3.11).
+Đ1-5 (ghi bù lịch sử) đã bỏ theo quyết định của chủ quán ngày 10/12/2026.
 
-Chờ chủ quán quyết (không chặn các việc trên):
-- Xóa **món bánh** khi bánh còn trong kho: chặn như Đ1-3 không? (đề xuất: chặn — hàng bánh xóa theo món, không chặn thì số bánh
-  còn lại cũng biến mất không có lịch sử).
-- Cờ `sapHet` và bộ lọc `?sapHet=` của API vẫn tính theo luật cũ (Trong kho + dự báo); web không dùng → ghi Sổ việc phát
-  sinh, không sửa đợt này.
+### Đợt 2: Bỏ chữ "lô" khỏi giao diện (Q1, không đổi CSDL)
 
-### Đợt 2 — Chức năng mới nhỏ (cần chủ quán duyệt vì là thêm mới)
-
-| Mã | Việc | Lý do |
-|---|---|---|
-| Đ2-1 | Kiểm kê (mục 3.7) + loại `DieuChinhKiemKe` | Cách duy nhất biết hao hụt; thôi mượn Nhập / Xuất hủy để chữa số |
-| Đ2-2 | Hủy phiếu nhập khi lô chưa dùng (mục 3.8) + loại `HuyPhieuNhap` | Chữa nhập sai mà không làm sai số hủy |
-| Đ2-3 | Phiếu nhập nhiều dòng (cùng ô như phiếu một dòng, thêm / bớt dòng; lưu tất cả hoặc không dòng nào) | Đi chợ về nhiều món phải mở form nhiều lần |
-
-### Đợt 3 — Tùy chọn (chỉ khi chủ quán muốn theo dõi tiền)
-
-| Mã | Việc | Lý do |
-|---|---|---|
-| Đ3-1 | Ô Thành tiền khi nhập, lưu đơn giá ở lô (mục 3.10). Thay đề xuất D1 trong `hop-dong-api-bo-sung.md` (lưu ở lịch sử) | Biết giá vốn, lãi gộp, tiền hủy / hao hụt |
-| Đ3-2 | Báo cáo nhập – xuất – tồn theo kỳ (mục 3.11) | Tổng kết tháng thay vì đọc từng dòng lịch sử |
-
-### Đợt 1b — Quản lý kho theo kg / lít (mục 3.12, cần chủ quán duyệt; làm ngay sau Đợt 1)
-
-| Mã | Việc | Chỗ sửa | Lý do |
+| Mã | Việc | Chỗ sửa | Xong khi |
 |---|---|---|---|
-| Đ1b-1 | Chuẩn hóa đơn vị gốc: `gram` → `gam` (7 nguyên liệu), kiểm các đơn vị lạ | Bản vá dữ liệu SQL (**cần đồng ý**) | Cùng là gam nhưng ghi hai kiểu thì quy đổi và lọc sai |
-| Đ1b-2 | Đơn vị tính chọn từ danh sách cố định (gam · ml · quả · cái); API từ chối đơn vị ngoài danh sách | API `KhoController` (`KiemTraLoaiHang`), web form Thêm / Sửa | Hết gõ tự do, quy đổi luôn biết hệ số |
-| Đ1b-3 | Lớp quy đổi `DonViKho` (đơn vị hiện, hệ số, đổi qua lại, định dạng 3 số lẻ) + unit test | `Models/` web, `tests/` | Một chỗ quy đổi duy nhất |
-| Đ1b-4 | Trang Kho dùng kg / l ở mọi chỗ: bảng (Tồn kho, Mức cảnh báo), ô cảnh báo, form Sửa (mức cảnh báo, bảng lô), phiếu Nhập / Xuất hủy (ô số lượng, câu kết quả), Lịch sử kho | `Pages/Inventory/*` | Chủ quán nhập đúng số trên cân / hóa đơn mua |
-| Đ1b-5 | Kiểm số lượng xuất hủy với lô trên web trước khi gửi | `Inventory.razor.cs` | Câu lỗi theo kg / l, không lẫn gam |
+| Đ2-1 | Xuất hủy **không chọn lô**: trừ phần quá hạn trước rồi tới hạn gần trước (mục 3.5) | API: `XuatHuyRequest` bỏ `maLo`, `KhoService.XuatHuy` trừ nhiều lần nhập trong một transaction, mỗi lần nhập một dòng `XuatHuy`; `openapi.yaml`, `.http`. Web: phiếu Xuất hủy bỏ ô Lô | Có 0,3 kg quá hạn và 1 kg còn hạn, xuất hủy 0,5 kg → phần quá hạn hết, phần còn hạn còn 0,8 kg, lịch sử có 2 dòng |
+| Đ2-2 | Form Sửa: bảng **Hàng trong kho** (Ngày nhập · Còn lại · Hết hạn ngày), không chữ "lô", không mã lô | `Pages/Inventory/*`, `Models/Kho.cs` | Không còn chữ "lô" trên trang Kho |
+| Đ2-3 | Lịch sử kho và câu báo không hiện mã lô / chữ "lô"; câu lỗi API không nói "lô #n" | `Pages/Inventory/*`, câu lỗi trong `KhoService` | Như trên, cả câu lỗi |
 
-Không đổi: CSDL (kiểu cột), API (hợp đồng số lượng), `sp_BatDauPhaVaTruKho`, công thức món / topping, tablet, câu thiếu
-nguyên liệu ở trang Đơn hàng (vẫn gam / ml — cùng đơn vị với công thức).
+### Đợt 3: Kho theo kg / lít (Q2, có đổi CSDL)
 
-Thứ tự bắt buộc: Đợt 1 → Đợt 1b → Đợt 2; Đ1b-1 trước Đ1b-2.
+| Mã | Việc | Chỗ sửa | Xong khi |
+|---|---|---|---|
+| Đ3-1 | **Bản vá CSDL** `KhoKgLit_<ngày>.sql` (**hỏi trước**). Đổi các cột số lượng kho (`NguyenLieu.SoLuongTon`, `MucCanhBaoToiThieu`, `LoNguyenLieu.SoLuongNhap`, `SoLuongCon`, `LichSuKho.SoLuongThayDoi`) từ 2 lên **3 chữ số thập phân**. Đổi dữ liệu: nguyên liệu gam / gram → kg, ml → lít, các số lượng kho chia 1000. Thêm cột tính `NguyenLieu.HeSoCongThuc`. `CongThucMon` giữ nguyên. | `01-Backend-api/database/` | Hai câu đối soát (mục 6) ra 0; tổng Trong kho trước và sau đúng bằng ÷ 1000 |
+| Đ3-2 | Trừ kho và giữ hàng dùng hệ số: `sp_BatDauPhaVaTruKho` chia lượng công thức cho `HeSoCongThuc`; `TonDungDuoc` cũng vậy; câu thiếu nguyên liệu theo đơn vị kho | Thủ tục trong bản vá Đ3-1, `Services/TonDungDuoc.cs` | Kịch bản bạc xỉu (mục 3.10) trừ đúng 0,075 kg; tablet hiện Tạm hết đúng lúc |
+| Đ3-3 | Đơn vị tính chọn từ danh sách **kg · lít · cái · quả**; API từ chối đơn vị khác; số lượng nhập / xuất hủy tối đa 3 chữ số lẻ; công thức chỉ nhận số nguyên gam / ml | API `KhoController`, DTO, `openapi.yaml`; web form Thêm / Sửa | Gõ đơn vị lạ hoặc 0,0005 kg → bị từ chối |
+| Đ3-4 | Web hiện đúng đơn vị: trang Kho định dạng 3 chữ số lẻ; ô đơn vị trong công thức món / topping hiện gam / ml | `Pages/Inventory/*`, `Components/RecipeEditor.razor` | Trang Kho toàn kg / lít, công thức toàn gam / ml |
+
+Tablet không phải sửa: nó chỉ hỏi món còn bán được không.
+
+### Đợt 4: Giá nhập và lãi gộp (Q3, có đổi CSDL)
+
+| Mã | Việc | Chỗ sửa | Xong khi |
+|---|---|---|---|
+| Đ4-1 | **Bản vá CSDL** `GiaNhap_<ngày>.sql` (**hỏi trước**): thêm cột `LoNguyenLieu.GiaNhap DECIMAL(14,0) NULL`, ràng buộc ≥ 0 | `01-Backend-api/database/` | Lần nhập cũ có giá NULL, không lỗi |
+| Đ4-2 | API: phiếu nhập nhận `giaNhap` (không bắt buộc); sửa giá của một lần nhập (cùng chỗ sửa hạn); trả giá nhập trong danh sách lần nhập | `NhapKhoRequest`, `KhoService`, `KhoController`, `openapi.yaml`, `.http` | Nhập 10 kg đường 300.000 đ → lưu đúng; sửa giá được |
+| Đ4-3 | Web: ô **Giá nhập** trên phiếu nhập và cột Giá nhập (sửa được) trong bảng Hàng trong kho | `Pages/Inventory/*`, `Models/Kho.cs` | Như trên, trên giao diện |
+| Đ4-4 | Báo cáo: tiền nguyên liệu đã dùng, tiền hàng xuất hủy, lãi gộp, tiền đã chi nhập hàng; tiền nguyên liệu mỗi ly theo món; ghi "chưa đủ giá" khi thiếu giá | API báo cáo, trang Tổng quan, `ReportExporter` | Kịch bản: nhập đường có giá, pha 1 ly 20 g → tiền nguyên liệu 600 đ |
+
+### Chờ chủ quán quyết (không chặn các việc trên)
+
+- Xóa **món bánh** khi bánh còn trong kho: có chặn như nguyên liệu không? Đề xuất: chặn, vì nếu không thì số bánh còn lại
+  biến mất mà không có lịch sử.
+- Cờ `sapHet` của API vẫn tính theo luật cũ; web không dùng. Ghi vào Sổ việc phát sinh, chưa sửa.
 
 ---
 
@@ -268,53 +286,66 @@ Thứ tự bắt buộc: Đợt 1 → Đợt 1b → Đợt 2; Đ1b-1 trước Đ
 
 | Không làm | Lý do |
 |---|---|
+| Kiểm kê, điều chỉnh hao hụt | Chủ quán bỏ ngày 10/12/2026. Máy chỉ trừ theo công thức (mục 3.3) |
+| Hủy phiếu nhập | Nhập dư thì Xuất hủy phần dư; sai hạn / giá thì sửa trong form Sửa (mục 3.5) |
+| Phiếu nhập nhiều dòng | Mỗi lần chỉ nhập vài món; mở form vài lần không đáng làm thêm |
+| Chọn lô khi xuất hủy, hiện lô trên giao diện | Quán hết hàng mới nhập, gần như không có hai đợt hàng cùng lúc (Q1) |
+| Báo cáo nhập – xuất – tồn theo kỳ | Chưa có yêu cầu. Lịch sử kho có bộ lọc ngày và loại |
 | Nhiều kho, chuyển kho | Quán một điểm bán |
-| Nhà cung cấp, công nợ | Một người mua, trả tiền ngay; ghi nơi mua ở Ghi chú là đủ |
+| Nhà cung cấp, công nợ, thuế | Một người mua, trả tiền ngay; ghi nơi mua ở Ghi chú |
 | Duyệt phiếu, phiếu nháp | Một Quản lý vừa lập vừa duyệt |
-| Quy cách đóng gói riêng từng nguyên liệu (1 hộp = 950 ml, 1 bao = 25 kg…) | Chỉ quy đổi cố định gam ↔ kg, ml ↔ l (mục 3.12); hộp / bao thì ghi số kg / l trên bao bì |
-| Tự xuất hủy hàng hết hạn | Phần mềm không biết hàng đã thực sự bỏ đi; tự hủy làm số máy lệch với kệ |
-| Tự đặt hàng / gợi ý số lượng mua | Ô cảnh báo + mức cảnh báo đủ để lập danh sách đi chợ |
-| Hạn sau khi mở nắp | Quản lý bằng mắt tại quầy; phần mềm theo hạn in trên bao bì |
-| Ly, nắp, ống hút | **Không cần chức năng mới**: nếu chủ quán muốn theo dõi thì thêm như nguyên liệu pha chế (đơn vị "cái") và đưa vào công thức từng size. Chủ quán quyết có dùng hay không |
+| Quy cách đóng gói (1 hộp = 950 ml, 1 bao = 25 kg…) | Nhập số kg / lít ghi trên bao bì |
+| Tự xuất hủy hàng quá hạn | Phần mềm không biết hàng đã thực sự bỏ đi |
+| Tự đặt hàng, gợi ý số lượng mua | Ô cảnh báo và mức cảnh báo đủ để lập danh sách đi chợ |
+| Hạn sau khi mở nắp | Quản lý bằng mắt tại quầy |
 
 ---
 
 ## 6. Quy tắc sửa đổi (để không "sửa chỗ này lỗi chỗ kia")
 
-**Bước 1 — Xác định bước:** việc cần sửa thuộc mục nào ở phần 3. Không thuộc mục nào → là quy trình mới → sửa tài liệu trước.
+**Bước 1. Xác định bước:** việc cần sửa thuộc mục nào ở phần 3. Không thuộc mục nào nghĩa là quy trình mới, phải sửa tài liệu
+trước.
 
-**Bước 2 — Đối chiếu nguyên tắc N1–N7:** thay đổi có làm số lượng đổi mà không có dòng lịch sử không (N2)? Có dùng một loại
-giao dịch cho nghĩa khác không (N3)? Có tính hàng hết hạn là dùng được không (N5)? Phá một nguyên tắc → không làm, hoặc sửa
-nguyên tắc (chủ quán duyệt).
+**Bước 2. Đối chiếu nguyên tắc N1–N7.** Ví dụ:
+- Số lượng có đổi mà không có dòng lịch sử không (N2)?
+- Có tính hàng quá hạn là dùng được không (N4)?
+- Có chỗ nào đổi đơn vị khi hiện ra không (N7)?
 
-**Bước 3 — Kiểm tác động.** Mọi thay đổi về kho phải xem đủ các chỗ sau:
+Phá một nguyên tắc thì không làm, hoặc sửa nguyên tắc sau khi chủ quán duyệt.
+
+**Bước 3. Kiểm tác động.** Mọi thay đổi về kho phải xem đủ các chỗ sau:
 
 | Chỗ | File chính |
 |---|---|
 | Trang Kho (bảng, cảnh báo, form, phiếu, lịch sử) | `03-Web-Admin/Pages/Inventory/*`, `Models/Kho.cs` |
 | API kho | `01-Backend-api/Controllers/KhoController.cs`, `Services/KhoService.cs` |
 | Trừ kho khi bắt đầu pha | `sp_BatDauPhaVaTruKho` (trong `CoffeeShopDB_Final.sql`) |
-| Món Tạm hết / đặt món trên tablet | `Services/TonDungDuoc.cs`, `Services/MenuService.cs` |
+| Món Tạm hết, đặt món trên tablet | `Services/TonDungDuoc.cs`, `Services/MenuService.cs` |
 | Hủy đơn, hoàn kho | `Services/DonHangService.cs` (`Huy`, `HoanKho`) |
 | Xóa dữ liệu | `Services/XoaDuLieu.cs` |
-| Công thức món / định lượng topping | `MonController`, `ToppingController`, `Components/RecipeEditor.razor` |
+| Công thức món, định lượng topping | `MonController`, `ToppingController`, `Components/RecipeEditor.razor` |
+| Báo cáo tiền, lãi | `BaoCaoController`, trang Tổng quan, `ReportExporter` |
 | Hợp đồng API | `openapi.yaml`, `.http` |
 
-**Bước 4 — Sửa tài liệu → chủ quán duyệt → sửa code** (đổi CSDL thì hỏi riêng, sao lưu `.bak`).
+**Bước 4. Sửa tài liệu → chủ quán duyệt → sửa code.** Đổi CSDL thì hỏi riêng và sao lưu `.bak`.
 
-**Bước 5 — Kiểm thử bắt buộc sau mọi thay đổi về kho:**
+**Bước 5. Kiểm thử bắt buộc sau mọi thay đổi về kho:**
 
-1. Đối soát (chạy trên CSDL sau khi thử) — cả hai câu phải ra 0:
+1. **Đối soát** trên CSDL sau khi thử. Cả hai câu phải ra 0:
    ```sql
-   -- N1: tồn = tổng lô
+   -- N1: Trong kho = tổng các lần nhập
    SELECT COUNT(*) FROM NguyenLieu n
    WHERE n.SoLuongTon <> ISNULL((SELECT SUM(SoLuongCon) FROM LoNguyenLieu l WHERE l.MaNguyenLieu = n.MaNguyenLieu), 0);
-   -- N7: không âm
+   -- N6: không âm
    SELECT COUNT(*) FROM LoNguyenLieu WHERE SoLuongCon < 0;
    ```
-   Thêm cho N2: ghi lại Trong kho của nguyên liệu dùng để thử trước khi thử; sau khi thử, Trong kho mới − cũ phải bằng tổng
-   các dòng lịch sử ghi trong lúc thử.
-2. Kịch bản tay (đào ngâm, như ví dụ ở quy trình chuẩn 5.3): nhập lô 1 (hạn gần) và lô 2 (hạn xa) → pha một đơn → lô 1 bị
-   trừ trước → để lô 1 qua hạn → tình trạng không còn tính lô 1, món dùng đào chỉ bán theo lô 2 → xuất hủy lô 1 → hủy một đơn
-   chưa pha (kho không đổi) → hủy một đơn đã pha (kho không đổi).
-3. Bảng ở mục 3.6 hiện đúng sau mỗi bước của kịch bản; tablet hiện Tạm hết đúng lúc.
+   Kiểm thêm N2: Trong kho mới − Trong kho cũ của nguyên liệu dùng để thử phải bằng tổng các dòng lịch sử ghi trong lúc thử.
+2. **Kịch bản tay (đào ngâm):**
+   1. Nhập 2 lần (hạn gần, hạn xa).
+   2. Pha một đơn: phần hạn gần bị trừ trước.
+   3. Để phần hạn gần qua hạn: tình trạng không còn tính phần đó.
+   4. Xuất hủy: phần quá hạn bị trừ trước.
+   5. Hủy một đơn chưa pha, rồi một đơn đã pha: kho không đổi.
+   6. Từ Đợt 3: số trừ đúng theo hệ số.
+   7. Từ Đợt 4: tiền nguyên liệu đúng theo giá nhập.
+3. **Giao diện:** bảng ở mục 3.6 hiện đúng sau mỗi bước của kịch bản; tablet hiện Tạm hết đúng lúc.

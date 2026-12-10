@@ -95,6 +95,10 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 
 Chi tiết luật kho (nguyên tắc, cách gọi các con số, quy tắc sửa đổi): `quy-trinh-kho-nguyen-lieu.md`.
 
+**Chủ quán quyết 10/12/2026** (chi tiết và thứ tự làm ở tài liệu kho, mục 4): bỏ chữ "lô" khỏi giao diện, xuất hủy không chọn lô (Đợt 2);
+kho tính theo kg / lít ở mọi nơi kể cả CSDL, công thức vẫn gam / ml (Đợt 3); phiếu nhập có ô Giá nhập, báo cáo có lãi gộp (Đợt 4).
+Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong thì sửa mục tương ứng theo tài liệu kho.
+
 ### 5.1 Hai loại hàng
 
 | Loại | Tạo ở đâu | Dùng cho |
