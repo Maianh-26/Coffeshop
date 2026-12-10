@@ -116,7 +116,7 @@ public partial class Inventory : IDisposable
                 (TinhTrangKho.Label(TinhTrangKho.HetHang),
                     active.Where(i => i.TinhTrang == TinhTrangKho.HetHang).Select(i => i.TenNguyenLieu).ToList()),
                 (TinhTrangKho.Label(TinhTrangKho.SapHet),
-                    active.Where(i => i.TinhTrang == TinhTrangKho.SapHet).Select(i => $"{i.TenNguyenLieu} còn {Number(i.SoLuongTon)} {i.DonViTinh}").ToList()),
+                    active.Where(i => i.TinhTrang == TinhTrangKho.SapHet).Select(i => $"{i.TenNguyenLieu} còn {Number(i.DungDuoc)} {i.DonViTinh}").ToList()),
                 (TinhTrangHan.LabelNguyenLieu(TinhTrangHan.HetHan)!,
                     active.Where(i => i.TinhTrangHan == TinhTrangHan.HetHan).Select(i => $"{i.TenNguyenLieu} ({Number(i.SoLuongHetHan)} {i.DonViTinh})").ToList()),
                 (TinhTrangHan.LabelNguyenLieu(TinhTrangHan.SapHetHan)!,
@@ -463,10 +463,10 @@ public partial class Inventory : IDisposable
         }
     }
 
-    /// <summary>Chữ của một lô trong ô chọn lô: "Lô #12 · HSD 08/12/2026 · còn 500 gram (Hết hạn)".</summary>
+    /// <summary>Chữ của một lô trong ô chọn lô: "Lô #12 · HSD 08/12/2026 · còn 500 gam (Quá hạn)".</summary>
     private string LotText(LoNguyenLieu lo)
     {
-        string han = lo.HanSuDung is null ? "Tồn đầu kỳ" : $"HSD {TinhTrangHan.Ngay(lo.HanSuDung)}";
+        string han = lo.HanSuDung is null ? "Chưa có hạn" : $"HSD {TinhTrangHan.Ngay(lo.HanSuDung)}";
         string tinhTrang = TinhTrangHan.LabelLo(lo.TinhTrangHan) is { } nhan ? $" ({nhan})" : "";
         return $"Lô #{lo.MaLo} · {han} · còn {Number(lo.SoLuongCon)} {UnitOf(lo.MaNguyenLieu)}{tinhTrang}";
     }
@@ -675,7 +675,7 @@ public partial class Inventory : IDisposable
             }, pageCts.Token);
 
         string verb = transactionModel.XuatHuy ? "xuất hủy" : "nhập";
-        return $"Đã {verb} {Number(transactionModel.SoLuong ?? 0)} {saved.DonViTinh} {saved.TenNguyenLieu}. Tồn kho: {Number(saved.SoLuongTon)} {saved.DonViTinh}.";
+        return $"Đã {verb} {Number(transactionModel.SoLuong ?? 0)} {saved.DonViTinh} {saved.TenNguyenLieu}. Trong kho: {Number(saved.SoLuongTon)} {saved.DonViTinh}.";
     }
 
     public void Dispose()

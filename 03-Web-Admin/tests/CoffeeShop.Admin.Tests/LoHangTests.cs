@@ -82,7 +82,7 @@ public class LoHangTests
         Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = donVi, LoaiHang = loai }).Count == 0);
 
     [Theory]
-    [InlineData(TinhTrangHan.HetHan, "Có hàng hết hạn", "Hết hạn", "red")]
+    [InlineData(TinhTrangHan.HetHan, "Có hàng quá hạn", "Quá hạn", "red")]
     [InlineData(TinhTrangHan.SapHetHan, "Sắp hết hạn", "Sắp hết hạn", "yellow")]
     public void NhanHan(string tinhTrang, string nhanNguyenLieu, string nhanLo, string mau)
     {

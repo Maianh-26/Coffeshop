@@ -42,6 +42,20 @@ public class TrangThaiMonKhoTests
         Assert.Equal(expected, TinhTrangKho.Of(nl));
     }
 
+    // Quy trình kho N5: tình trạng tính theo phần dùng được (Trong kho − Quá hạn), không tính hàng quá hạn chưa hủy
+    [Theory]
+    [InlineData(2000, 1800, 500, TinhTrangKho.SapHet)]   // 2 l sữa, 1,8 l quá hạn → còn dùng 0,2 l ≤ 0,5 l
+    [InlineData(2000, 2000, 500, TinhTrangKho.HetHang)]  // toàn bộ quá hạn → hết hàng dù kệ còn 2 l
+    [InlineData(2000, 0, 500, TinhTrangKho.DuDung)]      // không có hàng quá hạn → như cũ
+    [InlineData(2000, 1500, 500, TinhTrangKho.SapHet)]   // dùng được đúng bằng mức cảnh báo
+    public void Kho_TinhTrangTheoPhanDungDuoc(decimal trongKho, decimal quaHan, decimal mucCanhBao, string expected)
+    {
+        var nl = new NguyenLieu { DangSuDung = true, SoLuongTon = trongKho, SoLuongHetHan = quaHan, MucCanhBaoToiThieu = mucCanhBao };
+
+        Assert.Equal(trongKho - quaHan, nl.DungDuoc);
+        Assert.Equal(expected, TinhTrangKho.Of(nl));
+    }
+
     [Theory]
     [InlineData(LoaiGiaoDichKho.NhapHang, "Nhập hàng", "green")]
     [InlineData(LoaiGiaoDichKho.XuatHuy, "Xuất hủy", "red")]

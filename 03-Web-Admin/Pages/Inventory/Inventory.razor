@@ -222,7 +222,7 @@
         </p>
     }
 
-    @* Cảnh báo đầu trang: nguyên liệu hết hàng / sắp hết và nguyên liệu có hàng hết hạn / sắp hết hạn (quy trình 08/12/2026 mục 5.3a).
+    @* Cảnh báo đầu trang: nguyên liệu hết hàng / sắp hết (theo phần dùng được) và nguyên liệu có hàng quá hạn / sắp hết hạn (quy trình 08/12/2026 mục 5.3a).
        Ẩn khi đang xem nguyên liệu ngừng sử dụng. *@
     @if (!transactionTab && usageFilter != LocSuDung.NgungSuDung && Warnings.Count > 0)
     {
@@ -295,7 +295,7 @@
                             <span class="d-block small text-muted">@LoaiHangKho.Label(item.LoaiHang)</span>
                         </Template>
                     </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Tồn kho">
+                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
                     </RadzenDataGridColumn>
                     <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.HanSuDungGanNhat)" Title="Ngày hết hạn" Width="@W("120px")">

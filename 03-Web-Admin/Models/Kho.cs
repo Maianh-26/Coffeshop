@@ -22,7 +22,7 @@ public class NguyenLieu
 
     // Ba trường dự báo dưới đây backend vẫn trả về (giữ để khớp DTO) nhưng giao diện KHÔNG dùng nữa:
     // dự báo theo trung bình 7 ngày không đáng tin khi quán đông bất thường, và quy tắc "còn ≤ 2 ngày" bị ẩn.
-    // Tình trạng hiển thị dùng một quy tắc rõ ràng: TinhTrangKho.Of (tồn so với mức cảnh báo).
+    // Tình trạng hiển thị dùng một quy tắc rõ ràng: TinhTrangKho.Of (phần dùng được so với mức cảnh báo).
 
     /// <summary>[Không dùng trên giao diện] Backend: tồn ≤ mức cảnh báo hoặc dự báo còn ≤ 2 ngày.</summary>
     public bool SapHet { get; set; }
@@ -36,8 +36,14 @@ public class NguyenLieu
     /// <summary>Hạn sớm nhất của các lô còn hàng chưa hết hạn (null: không có lô nào có hạn).</summary>
     public DateTime? HanSuDungGanNhat { get; set; }
 
-    /// <summary>Còn lại của các lô đã hết hạn — vẫn nằm trong tồn kho nhưng không dùng để pha, cần xuất hủy.</summary>
+    /// <summary>Quá hạn: còn lại của các lô đã quá hạn — vẫn nằm trong kho nhưng không dùng để pha, cần xuất hủy.</summary>
     public decimal SoLuongHetHan { get; set; }
+
+    /// <summary>
+    /// Dùng được = Trong kho (<see cref="SoLuongTon"/>, tổng mọi lô) − Quá hạn: phần được pha / bán (quy trình kho N5).
+    /// Lô chưa có hạn tính là dùng được, giống thủ tục trừ kho khi pha.
+    /// </summary>
+    public decimal DungDuoc => SoLuongTon - SoLuongHetHan;
 
     /// <summary><see cref="TinhTrangHan"/>: HET_HAN | SAP_HET_HAN | null.</summary>
     public string? TinhTrangHan { get; set; }
@@ -74,7 +80,7 @@ public static class LoaiHangKho
 
 /// <summary>
 /// Lô hàng (GET api/v1/nguyen-lieu/{id}/lo, chủ quán chốt 06/12/2026): mỗi lần nhập kho = một lô có hạn sử dụng.
-/// Backend trả lô còn hàng theo thứ tự trừ kho khi pha (lô không hạn trước, rồi hạn sớm nhất). HanSuDung null: "Tồn đầu kỳ".
+/// Backend trả lô còn hàng theo thứ tự trừ kho khi pha (lô chưa có hạn trước, rồi hạn sớm nhất). HanSuDung null: lô cũ chưa có hạn.
 /// </summary>
 public class LoNguyenLieu
 {
@@ -90,7 +96,7 @@ public class LoNguyenLieu
 
 /// <summary>
 /// Tình trạng hạn (backend tính, ngưỡng "sắp hết hạn" = còn ≤ 3 ngày — chủ quán chốt 06/12/2026).
-/// Lô hết hạn vẫn nằm trong tồn kho nhưng không được trừ khi pha — cần xuất hủy.
+/// Lô quá hạn vẫn nằm trong kho nhưng không được trừ khi pha — cần xuất hủy.
 /// </summary>
 public static class TinhTrangHan
 {
@@ -100,7 +106,7 @@ public static class TinhTrangHan
     /// <summary>Nhãn ở bảng nguyên liệu (cả nguyên liệu) — null khi còn hạn.</summary>
     public static string? LabelNguyenLieu(string? tinhTrang) => tinhTrang switch
     {
-        HetHan => "Có hàng hết hạn",
+        HetHan => "Có hàng quá hạn",
         SapHetHan => "Sắp hết hạn",
         _ => null
     };
@@ -108,7 +114,7 @@ public static class TinhTrangHan
     /// <summary>Nhãn của một lô — null khi còn hạn.</summary>
     public static string? LabelLo(string? tinhTrang) => tinhTrang switch
     {
-        HetHan => "Hết hạn",
+        HetHan => "Quá hạn",
         SapHetHan => "Sắp hết hạn",
         _ => null
     };
@@ -118,14 +124,15 @@ public static class TinhTrangHan
     /// <summary>Lựa chọn của bộ lọc hạn sử dụng (sau "Tất cả hạn sử dụng").</summary>
     public static readonly string[] FilterOptions = [SapHetHan, HetHan];
 
-    /// <summary>Hạn hiển thị: dd/MM/yyyy; lô không hạn (tồn đầu kỳ) → "—".</summary>
+    /// <summary>Hạn hiển thị: dd/MM/yyyy; lô chưa có hạn → "—".</summary>
     public static string Ngay(DateTime? han) => han?.ToString("dd/MM/yyyy") ?? "—";
 }
 
 /// <summary>
 /// Tình trạng tồn kho hiển thị — MỘT nơi duy nhất cho quy tắc và chuỗi.
 /// Quy tắc (giống các phần mềm bán hàng phổ biến: ngưỡng cố định do chủ quán đặt):
-/// ngừng sử dụng → "Ngừng sử dụng"; tồn ≤ 0 → "Hết hàng"; tồn ≤ mức cảnh báo → "Sắp hết"; còn lại → "Đủ dùng".
+/// tính theo phần DÙNG ĐƯỢC (không tính hàng quá hạn — quy trình kho N5): ngừng sử dụng → "Ngừng sử dụng";
+/// dùng được ≤ 0 → "Hết hàng"; ≤ mức cảnh báo → "Sắp hết"; còn lại → "Đủ dùng".
 /// </summary>
 public static class TinhTrangKho
 {
@@ -142,8 +149,8 @@ public static class TinhTrangKho
 
     public static string Of(NguyenLieu n) =>
         !n.DangSuDung ? NgungSuDung
-        : n.SoLuongTon <= 0 ? HetHang
-        : n.SoLuongTon <= n.MucCanhBaoToiThieu ? SapHet
+        : n.DungDuoc <= 0 ? HetHang
+        : n.DungDuoc <= n.MucCanhBaoToiThieu ? SapHet
         : DuDung;
 
     public static string Label(string tinhTrang) => tinhTrang switch
