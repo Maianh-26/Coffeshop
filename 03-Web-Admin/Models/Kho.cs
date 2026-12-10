@@ -36,15 +36,18 @@ public class NguyenLieu
     /// <summary>[Không dùng trên giao diện] Dự báo số ngày còn dùng được.</summary>
     public decimal? SoNgayConLai { get; set; }
 
-    /// <summary>Hạn sớm nhất của các lô còn hàng chưa hết hạn (null: không có lô nào có hạn).</summary>
-    public DateTime? HanSuDungGanNhat { get; set; }
+    /// <summary>Ngày hết hạn của hàng đang có (null: hết hàng hoặc chưa có hạn) — không quản lý theo lô (10/12/2026).</summary>
+    public DateTime? HanSuDung { get; set; }
 
-    /// <summary>Quá hạn: còn lại của các lô đã quá hạn — vẫn nằm trong kho nhưng không dùng để pha, cần xuất hủy.</summary>
+    /// <summary>Quá hạn: = Trong kho khi đã qua ngày hết hạn (vẫn nằm trong kho nhưng không dùng để pha, cần xuất hủy), không thì 0.</summary>
     public decimal SoLuongHetHan { get; set; }
 
+    /// <summary>Giá 1 đơn vị kho (bình quân khi nhập thêm); null: chưa đủ giá.</summary>
+    public decimal? DonGiaNhap { get; set; }
+
     /// <summary>
-    /// Dùng được = Trong kho (<see cref="SoLuongTon"/>, tổng mọi lô) − Quá hạn: phần được pha / bán (quy trình kho N5).
-    /// Lô chưa có hạn tính là dùng được, giống thủ tục trừ kho khi pha.
+    /// Dùng được = Trong kho (<see cref="SoLuongTon"/>) − Quá hạn: phần được pha / bán (quy trình kho N4).
+    /// Hàng chưa có hạn tính là dùng được, giống thủ tục trừ kho khi pha.
     /// </summary>
     public decimal DungDuoc => SoLuongTon - SoLuongHetHan;
 
@@ -92,24 +95,8 @@ public static class DonViKho
 }
 
 /// <summary>
-/// Lô hàng (GET api/v1/nguyen-lieu/{id}/lo, chủ quán chốt 06/12/2026): mỗi lần nhập kho = một lô có hạn sử dụng.
-/// Backend trả lô còn hàng theo thứ tự trừ kho khi pha (lô chưa có hạn trước, rồi hạn sớm nhất). HanSuDung null: lô cũ chưa có hạn.
-/// </summary>
-public class LoNguyenLieu
-{
-    public int MaLo { get; set; }
-    public int MaNguyenLieu { get; set; }
-    public DateTime NgayNhap { get; set; }
-    public DateTime? HanSuDung { get; set; }
-    public decimal SoLuongNhap { get; set; }
-    public decimal SoLuongCon { get; set; }
-    public string? GhiChu { get; set; }
-    public string? TinhTrangHan { get; set; }
-}
-
-/// <summary>
 /// Tình trạng hạn (backend tính, ngưỡng "sắp hết hạn" = còn ≤ 3 ngày — chủ quán chốt 06/12/2026).
-/// Lô quá hạn vẫn nằm trong kho nhưng không được trừ khi pha — cần xuất hủy.
+/// Hàng quá hạn vẫn nằm trong kho nhưng không được trừ khi pha — cần xuất hủy.
 /// </summary>
 public static class TinhTrangHan
 {
@@ -124,20 +111,12 @@ public static class TinhTrangHan
         _ => null
     };
 
-    /// <summary>Nhãn của một lô — null khi còn hạn.</summary>
-    public static string? LabelLo(string? tinhTrang) => tinhTrang switch
-    {
-        HetHan => "Quá hạn",
-        SapHetHan => "Sắp hết hạn",
-        _ => null
-    };
-
     public static string Color(string? tinhTrang) => tinhTrang == HetHan ? "red" : "yellow";
 
     /// <summary>Lựa chọn của bộ lọc hạn sử dụng (sau "Tất cả hạn sử dụng").</summary>
     public static readonly string[] FilterOptions = [SapHetHan, HetHan];
 
-    /// <summary>Hạn hiển thị: dd/MM/yyyy; lô chưa có hạn → "—".</summary>
+    /// <summary>Hạn hiển thị: dd/MM/yyyy; chưa có hạn → "—".</summary>
     public static string Ngay(DateTime? han) => han?.ToString("dd/MM/yyyy") ?? "—";
 }
 
@@ -230,17 +209,24 @@ public class NguyenLieuCapNhatRequest
     public string? LoaiHang { get; set; }
     public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
+
+    /// <summary>Sửa ngày hết hạn của hàng đang có (nhập sai hạn); null = giữ nguyên.</summary>
+    public DateTime? HanSuDung { get; set; }
 }
 
-/// <summary>POST api/v1/nguyen-lieu/{id}/nhap-kho — tạo một lô mới, hạn sử dụng bắt buộc (không trước hôm nay).</summary>
+/// <summary>
+/// POST api/v1/nguyen-lieu/{id}/nhap-kho — hạn sử dụng bắt buộc (không trước hôm nay); giá nhập = tiền cả phiếu, không bắt buộc.
+/// Còn hàng thì backend giữ ngày hết hạn sớm hơn và tính giá 1 đơn vị bình quân.
+/// </summary>
 public class NhapKhoRequest
 {
     public decimal? SoLuong { get; set; }
+    public decimal? GiaNhap { get; set; }
     public DateTime? HanSuDung { get; set; }
     public string? GhiChu { get; set; }
 }
 
-/// <summary>POST api/v1/nguyen-lieu/{id}/xuat-huy — không chọn lô (trừ phần quá hạn trước, rồi hạn gần trước), bắt buộc lý do (ghiChu).</summary>
+/// <summary>POST api/v1/nguyen-lieu/{id}/xuat-huy — bắt buộc lý do (ghiChu).</summary>
 public class XuatHuyRequest
 {
     public decimal? SoLuong { get; set; }
@@ -264,9 +250,8 @@ public class LichSuKho
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
 
-    /// <summary>Lô bị cộng / trừ và hạn của lô (null: dòng ghi trước khi quản lý theo lô).</summary>
-    public int? MaLo { get; set; }
-    public DateTime? HanSuDungLo { get; set; }
+    /// <summary>Tiền của dòng (≥ 0): nhập = giá nhập cả phiếu; còn lại = số lượng × giá 1 đơn vị. null: chưa có giá.</summary>
+    public decimal? ThanhTien { get; set; }
 }
 
 public static class LoaiGiaoDichKho
@@ -327,40 +312,26 @@ public class NguyenLieuForm : IKiemTraTruong
     /// </summary>
     public bool KhoaDonVi { get; set; }
 
-    /// <summary>Form Sửa: các lô còn hàng, sửa được "Hết hạn ngày".</summary>
-    public List<LoSua> Lots { get; set; } = [];
+    /// <summary>Form Sửa: còn hàng trong kho → hiện ô "Hết hạn ngày".</summary>
+    public bool CoHang { get; set; }
+
+    /// <summary>Ngày hết hạn đang lưu (form Sửa) — chỉ gửi khi đổi.</summary>
+    public DateTime? HanCu { get; set; }
+
+    /// <summary>Form Sửa: ngày hết hạn của hàng đang có (nhập sai hạn thì sửa ở đây).</summary>
+    [KiemTraTruong]
+    public DateTime? HanSuDung { get; set; }
+
+    /// <summary>Hạn gửi đi: chỉ khi còn hàng và đã đổi; null = giữ nguyên.</summary>
+    public DateTime? HanSuDungDaDoi => CoHang && HanSuDung is { } han && han.Date != HanCu?.Date ? han.Date : null;
 
     public string? Loi(string truong) => truong switch
     {
+        nameof(HanSuDung) when CoHang && HanCu is not null && HanSuDung is null => "Nhập hết hạn ngày.",
         nameof(DonViTinh) when DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(DonViTinh) => "Chọn đơn vị tính.",
         nameof(MucCanhBaoToiThieu) when DonViKho.QuaBaSoLe(MucCanhBaoToiThieu) => DonViKho.LoiBaSoLe,
         _ => null,
     };
-}
-
-/// <summary>Một lô trong form Sửa nguyên liệu: chỉ "Hết hạn ngày" sửa được (gửi PATCH nguyen-lieu/{id}/lo/{maLo} khi đổi).</summary>
-public class LoSua
-{
-    public int MaLo { get; set; }
-    public DateTime NgayNhap { get; set; }
-    public DateTime? HanCu { get; set; }
-    public DateTime? HanSuDung { get; set; }
-    public decimal SoLuongCon { get; set; }
-    public string? TinhTrangHan { get; set; }
-
-    public bool DaDoi => HanSuDung?.Date != HanCu?.Date && HanSuDung is not null;
-
-    /// <summary>Lỗi của ô hạn (null = hợp lệ): không bỏ trống lô đã có hạn, không trước ngày nhập (cùng luật backend).</summary>
-    public string? Loi =>
-        HanSuDung is null ? (HanCu is null ? null : $"Nhập hết hạn ngày của hàng nhập {NgayNhap:dd/MM/yyyy}.")
-        : HanSuDung.Value.Date < NgayNhap.Date ? $"Hết hạn ngày của hàng nhập {NgayNhap:dd/MM/yyyy} không được trước ngày nhập."
-        : null;
-}
-
-/// <summary>PATCH api/v1/nguyen-lieu/{id}/lo/{maLo}: sửa hạn sử dụng của một lô.</summary>
-public class LoCapNhatRequest
-{
-    public DateTime? HanSuDung { get; set; }
 }
 
 /// <summary>Kiểm tra ô hạn sử dụng (phiếu nhập kho) — cùng luật backend: bắt buộc, không trước hôm nay.</summary>
@@ -393,7 +364,7 @@ public sealed class KiemTraTruongAttribute : ValidationAttribute
             : ValidationResult.Success;
 }
 
-/// <summary>Form tạo phiếu nhập kho (một lô mới, có hạn) / xuất hủy (không chọn lô, có lý do).</summary>
+/// <summary>Form tạo phiếu nhập kho (có hạn, giá nhập tùy chọn) / xuất hủy (có lý do).</summary>
 public class GiaoDichKhoForm : IKiemTraTruong
 {
     /// <summary>LoaiGiaoDichKho.NhapHang hoặc XuatHuy.</summary>
@@ -407,9 +378,14 @@ public class GiaoDichKhoForm : IKiemTraTruong
     [KiemTraTruong]
     public decimal? SoLuong { get; set; }
 
-    /// <summary>Nhập kho: hạn sử dụng của lô mới.</summary>
+    /// <summary>Nhập kho: ngày hết hạn của hàng nhập.</summary>
     [KiemTraTruong]
     public DateTime? HanSuDung { get; set; }
+
+    /// <summary>Nhập kho: tiền trả cho cả số hàng của phiếu (đồng), không bắt buộc.</summary>
+    [Range(0, 9_999_999_999, ErrorMessage = "Giá nhập từ 0 đến 9.999.999.999 đ.")]
+    [KiemTraTruong]
+    public decimal? GiaNhap { get; set; }
 
     /// <summary>Nhập kho: ghi chú tùy chọn. Xuất hủy: lý do, bắt buộc.</summary>
     [StringLength(255, ErrorMessage = "Ghi chú không được vượt quá 255 ký tự.")]
@@ -421,6 +397,7 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when !XuatHuy => HanSuDungKho.Loi(HanSuDung),
+        nameof(GiaNhap) when !XuatHuy && GiaNhap is { } gia && gia != decimal.Truncate(gia) => "Giá nhập là số tiền nguyên (đồng).",
         nameof(SoLuong) when DonViKho.QuaBaSoLe(SoLuong) => DonViKho.LoiBaSoLe,
         nameof(GhiChu) when XuatHuy && string.IsNullOrWhiteSpace(GhiChu) => "Nhập lý do xuất hủy.",
         _ => null,

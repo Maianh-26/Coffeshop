@@ -155,8 +155,18 @@ public class ReportExporter
 
         sheet.BlankRow();
 
-        // 2. Đơn hàng
-        sheet.Row(XlsxCell.Str("2. ĐƠN HÀNG", XlsxStyle.Section));
+        // 2. Lãi gộp = doanh thu thuần (mục 1) − tiền kho (quy trình kho 3.8): trừ theo phần nguyên liệu đã dùng / đã hủy; thiếu giá → "Chưa đủ giá", không tính 0
+        sheet.Row(XlsxCell.Str("2. LÃI GỘP", XlsxStyle.Section));
+        sheet.Row(Header("Khoản mục", "Số tiền"));
+        sheet.Row(XlsxCell.Str("Trừ: tiền nguyên liệu đã dùng"), TienKho(r.TienNguyenLieu));
+        sheet.Row(XlsxCell.Str("Trừ: tiền hàng xuất hủy"), TienKho(r.TienXuatHuy));
+        sheet.Row(XlsxCell.Str("Lãi gộp", XlsxStyle.TotalText), TienKho(r.LaiGop, XlsxStyle.TotalMoney, XlsxStyle.TotalText));
+        sheet.Row(XlsxCell.Str("Tiền nhập hàng"), TienKho(r.TienNhapHang));
+
+        sheet.BlankRow();
+
+        // 3. Đơn hàng
+        sheet.Row(XlsxCell.Str("3. ĐƠN HÀNG", XlsxStyle.Section));
         sheet.Row(Header("Chỉ tiêu", "Số đơn"));
         sheet.Row(XlsxCell.Str("Đơn đã thanh toán"), XlsxCell.Num(r.SoDonDaThanhToan));
         // Mốc đếm khác nhau (P18): chờ thanh toán / đã hủy theo giờ tạo đơn, hoàn tiền theo giờ hoàn
@@ -164,6 +174,9 @@ public class ReportExporter
         sheet.Row(XlsxCell.Str("Đơn đã hủy (tạo trong kỳ)"), XlsxCell.Num(r.SoDonHuy));
         sheet.Row(XlsxCell.Str("Đơn hoàn tiền trong kỳ"), XlsxCell.Num(r.SoDonHoanTien));
     }
+
+    private static XlsxCell TienKho(decimal? tien, XlsxStyle money = XlsxStyle.Money, XlsxStyle text = XlsxStyle.Text) =>
+        tien is { } t ? XlsxCell.Num(t, money) : XlsxCell.Str(BaoCaoDoanhThu.ChuaDuGia, text);
 
     // -------------------------------------------------------------------------
     // Trang 2 — Doanh thu theo giờ / ngày / tháng

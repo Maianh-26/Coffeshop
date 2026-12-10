@@ -28,19 +28,11 @@ public class InventoryService
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         _api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
 
-    /// <summary>Lô còn hàng của nguyên liệu, theo thứ tự trừ kho (lô không hạn trước, rồi hạn sớm nhất).</summary>
-    public Task<List<LoNguyenLieu>> GetLotsAsync(int id, CancellationToken ct = default) =>
-        _api.GetAsync<List<LoNguyenLieu>>($"api/v1/nguyen-lieu/{id}/lo", ct);
-
-    /// <summary>Sửa hạn sử dụng của một lô (nhập sai hạn); hạn trước ngày nhập → 400.</summary>
-    public Task<LoNguyenLieu> UpdateLotAsync(int id, int maLo, LoCapNhatRequest request, CancellationToken ct = default) =>
-        _api.PatchAsync<LoNguyenLieu>($"api/v1/nguyen-lieu/{id}/lo/{maLo}", request, ct);
-
-    /// <summary>Nhập hàng: tạo một lô mới có hạn sử dụng; ghi lịch sử kho.</summary>
+    /// <summary>Nhập hàng (có hạn, giá nhập tùy chọn); ghi lịch sử kho.</summary>
     public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>
         _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
 
-    /// <summary>Xuất hủy (không chọn lô, bắt buộc lý do); ghi lịch sử kho.</summary>
+    /// <summary>Xuất hủy (bắt buộc lý do); ghi lịch sử kho.</summary>
     public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
         _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
 

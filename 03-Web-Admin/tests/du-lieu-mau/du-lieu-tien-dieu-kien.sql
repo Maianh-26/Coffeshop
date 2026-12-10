@@ -4,9 +4,10 @@
 --   1. Danh mục trống "Sinh tố"                               → DM-04
 --   2. Hai nguyên liệu không nằm trong công thức: "Bột Vani"   → KHO-14 (xóa), "Bột Quế" → KHO-15 (ngừng sử dụng)
 --   3. Siro Hạt dẻ nướng tồn 0 (xuất hủy hết)                  → MON-09, MON-10 (Trà sữa Hạt dẻ nướng thiếu nguyên liệu)
---   4. Lô Bột Matcha Nhật Bản hết hạn sau 2 ngày               → KHO-07, KHO-10
---   5. Lô Đào ngâm đóng hộp đã hết hạn hôm qua, còn hàng       → KHO-08
---      Lô Vải ngâm đóng hộp đã hết hạn 2 ngày trước, còn hàng   → KHO-10 (vẫn còn sau khi KHO-08 xuất hủy lô Đào ngâm)
+--   4. Bột Matcha Nhật Bản hết hạn sau 2 ngày                  → KHO-07, KHO-10
+--   5. Đào ngâm đóng hộp đã hết hạn hôm qua, còn hàng          → KHO-08
+--      Vải ngâm đóng hộp đã hết hạn 2 ngày trước, còn hàng      → KHO-10 (vẫn còn sau khi KHO-08 xuất hủy Đào ngâm)
+-- Kho không lô (BoLoGiaNhap_20261210): hạn ghi trên nguyên liệu, quá hạn thì cả số trong kho là hàng quá hạn.
 --   6. Đơn hôm nay đã thu, đã phục vụ: 2 Cà phê sữa đá         → MON-13 (món đã bán, không còn trong đơn chưa xong)
 --   7. Đơn hôm nay chưa thu, chờ phục vụ: Trà sữa truyền thống
 --      size M + Trân châu đen + Trân châu trắng (3Q)            → DON-05, MON-14
@@ -42,76 +43,60 @@ GO
 DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
 DECLARE @HomNay DATE = CAST(@Now AS DATE);
 DECLARE @QuanLy INT = (SELECT MaNguoiDung FROM NguoiDung WHERE TenDangNhap = 'quanly');
-DECLARE @MaNL INT, @MaLo INT, @SoLuong DECIMAL(12, 3);
+DECLARE @MaNL INT, @SoLuong DECIMAL(12, 3);
 
 BEGIN TRANSACTION;
 
 -- 1. Danh mục trống (không có món) → xóa được
 INSERT INTO DanhMuc (TenDanhMuc, KieuMon, DaXoa) VALUES (N'Sinh tố', 'CONG_THUC_CO_DINH', 0);
 
--- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái một lô 0,5 kg còn hạn
+-- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái 0,5 kg còn hạn
 DECLARE @MoiNL TABLE (Ten NVARCHAR(100) PRIMARY KEY);
 INSERT INTO @MoiNL (Ten) VALUES (N'Bột Vani'), (N'Bột Quế');
 DECLARE @Ten NVARCHAR(100) = (SELECT MIN(Ten) FROM @MoiNL);
 WHILE @Ten IS NOT NULL
 BEGIN
-    INSERT INTO NguyenLieu (TenNguyenLieu, DonViTinh, SoLuongTon, MucCanhBaoToiThieu, DangSuDung, LoaiHang, DaXoa)
-    VALUES (@Ten, N'kg', 0.5, 0.1, 1, 'PHA_CHE', 0);
+    INSERT INTO NguyenLieu (TenNguyenLieu, DonViTinh, SoLuongTon, MucCanhBaoToiThieu, DangSuDung, LoaiHang, DaXoa, HanSuDung)
+    VALUES (@Ten, N'kg', 0.5, 0.1, 1, 'PHA_CHE', 0, DATEADD(DAY, 60, @HomNay));
     SET @MaNL = SCOPE_IDENTITY();
-    INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-    VALUES (@MaNL, @Now, DATEADD(DAY, 60, @HomNay), 0.5, 0.5, NULL);
-    SET @MaLo = SCOPE_IDENTITY();
-    INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 0.5, @Now, NULL, @MaLo);
+    INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 0.5, @Now, NULL);
     SET @Ten = (SELECT MIN(Ten) FROM @MoiNL WHERE Ten > @Ten);
 END
 
--- 3. Siro Hạt dẻ nướng: xuất hủy hết từng lô → tồn 0, Trà sữa Hạt dẻ nướng thiếu nguyên liệu
+-- 3. Siro Hạt dẻ nướng: xuất hủy hết → tồn 0, Trà sữa Hạt dẻ nướng thiếu nguyên liệu
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Siro Hạt dẻ nướng');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Siro Hạt dẻ nướng" trong dữ liệu gốc.', 1;
-INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-SELECT MaNguyenLieu, NULL, @QuanLy, N'XuatHuy', -SoLuongCon, @Now, N'Đổ vỡ', MaLo
-FROM LoNguyenLieu WHERE MaNguyenLieu = @MaNL AND SoLuongCon > 0;
-UPDATE LoNguyenLieu SET SoLuongCon = 0 WHERE MaNguyenLieu = @MaNL;
+INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+SELECT MaNguyenLieu, NULL, @QuanLy, N'XuatHuy', -SoLuongTon, @Now, N'Đổ vỡ'
+FROM NguyenLieu WHERE MaNguyenLieu = @MaNL AND SoLuongTon > 0;
 UPDATE NguyenLieu SET SoLuongTon = 0 WHERE MaNguyenLieu = @MaNL;
 
--- 4. Bột Matcha Nhật Bản: thêm lô 0,5 kg hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
+-- 4. Bột Matcha Nhật Bản: hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Bột Matcha Nhật Bản');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Bột Matcha Nhật Bản" trong dữ liệu gốc.', 1;
-SET @SoLuong = 0.5;
-INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-VALUES (@MaNL, DATEADD(DAY, -5, @Now), DATEADD(DAY, 2, @HomNay), @SoLuong, @SoLuong, NULL);
-SET @MaLo = SCOPE_IDENTITY();
-UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @MaNL;
-INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -5, @Now), NULL, @MaLo);
+UPDATE NguyenLieu SET HanSuDung = DATEADD(DAY, 2, @HomNay) WHERE MaNguyenLieu = @MaNL;
 
--- 5. Đào ngâm đóng hộp: thêm lô 1 kg đã hết hạn hôm qua, còn nguyên → "Có hàng hết hạn", xuất hủy được
+-- 5. Đào ngâm đóng hộp: nhập 1 kg cách đây 10 ngày, hết hạn hôm qua → cả số trong kho quá hạn ("Có hàng quá hạn"), xuất hủy được
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Đào ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Đào ngâm đóng hộp" trong dữ liệu gốc.', 1;
 SET @SoLuong = 1;
-INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-VALUES (@MaNL, DATEADD(DAY, -10, @Now), DATEADD(DAY, -1, @HomNay), @SoLuong, @SoLuong, NULL);
-SET @MaLo = SCOPE_IDENTITY();
-UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @MaNL;
-INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -10, @Now), NULL, @MaLo);
+UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong, HanSuDung = DATEADD(DAY, -1, @HomNay) WHERE MaNguyenLieu = @MaNL;
+INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -10, @Now), NULL);
 
--- Vải ngâm đóng hộp: thêm lô 0,5 kg đã hết hạn 2 ngày trước, còn nguyên → lọc "Có hàng hết hạn" vẫn có dữ liệu sau KHO-08
+-- Vải ngâm đóng hộp: nhập 0,5 kg cách đây 12 ngày, hết hạn 2 ngày trước → lọc "Có hàng quá hạn" vẫn có dữ liệu sau KHO-08
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Vải ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Vải ngâm đóng hộp" trong dữ liệu gốc.', 1;
 SET @SoLuong = 0.5;
-INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-VALUES (@MaNL, DATEADD(DAY, -12, @Now), DATEADD(DAY, -2, @HomNay), @SoLuong, @SoLuong, NULL);
-SET @MaLo = SCOPE_IDENTITY();
-UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @MaNL;
-INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -12, @Now), NULL, @MaLo);
+UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong, HanSuDung = DATEADD(DAY, -2, @HomNay) WHERE MaNguyenLieu = @MaNL;
+INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu)
+VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -12, @Now), NULL);
 
 COMMIT TRANSACTION;
 GO
 
--- 6. Đơn hôm nay: 2 Cà phê sữa đá → bắt đầu pha (trừ kho theo lô) → thu tiền mặt (cộng bảng tổng hợp) → đã phục vụ
+-- 6. Đơn hôm nay: 2 Cà phê sữa đá → bắt đầu pha (trừ kho) → thu tiền mặt (cộng bảng tổng hợp) → đã phục vụ
 DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
 DECLARE @QuanLy INT = (SELECT MaNguoiDung FROM NguoiDung WHERE TenDangNhap = 'quanly');
 DECLARE @MaCtm INT, @Gia DECIMAL(18, 0), @MaDon INT;

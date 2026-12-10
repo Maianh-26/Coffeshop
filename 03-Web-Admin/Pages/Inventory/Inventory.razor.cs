@@ -11,10 +11,10 @@ namespace CoffeeShop.Admin.Pages.Inventory;
 /// <summary>
 /// Kho nguyên liệu: danh sách nguyên liệu (thêm / sửa / ngừng sử dụng, lọc, sắp xếp), phiếu nhập kho / xuất hủy
 /// và tab lịch sử kho (lọc theo nguyên liệu, loại giao dịch, mốc thời gian).
-/// Quản lý theo lô (quy trình 08/12/2026, docs/quy-trinh-nghiep-vu-chuan.md mục 5): nhập kho = một lô có "Hết hạn ngày";
-/// xuất hủy không chọn lô (API trừ phần quá hạn trước, rồi hạn gần trước) + lý do; form Sửa hiện bảng "Hàng trong kho"
-/// (các lô còn hàng) và sửa được hạn từng dòng. Giao diện không dùng chữ "lô" (quy trình kho Q1, 10/12/2026).
-/// API: api/v1/nguyen-lieu, nguyen-lieu/{id}/lo | lo/{maLo} | nhap-kho | xuat-huy, lich-su-kho.
+/// Không quản lý theo lô (chủ quán 10/12/2026, docs/quy-trinh-kho-nguyen-lieu.md Q5): mỗi nguyên liệu một số Trong kho,
+/// một ngày hết hạn, một giá 1 đơn vị. Nhập kho có "Hết hạn ngày" + "Giá nhập" (tùy chọn); xuất hủy có lý do;
+/// form Sửa có ô "Hết hạn ngày" khi còn hàng.
+/// API: api/v1/nguyen-lieu, nguyen-lieu/{id}/nhap-kho | xuat-huy, lich-su-kho.
 /// </summary>
 public partial class Inventory : IDisposable
 {
@@ -90,13 +90,6 @@ public partial class Inventory : IDisposable
     private NguyenLieuForm ingredientModel = new();
     private GiaoDichKhoForm transactionModel = new();
 
-    // Lô còn hàng của nguyên liệu đang sửa: bảng "Hàng trong kho" trong form Sửa
-    private List<LoNguyenLieu> lots = [];
-    private int lotsOf;            // nguyên liệu của danh sách lô đang có (0 = chưa tải)
-    private bool lotsLoading;
-    private string? lotsError;
-    private bool lotChecked;       // đã bấm Lưu: hiện lỗi ô hạn của từng lô
-
     private static string Number(decimal value) => value.ToString("#,##0.###", Vi);
 
     private string UnitOf(int maNguyenLieu) =>
@@ -121,7 +114,7 @@ public partial class Inventory : IDisposable
                 (TinhTrangHan.LabelNguyenLieu(TinhTrangHan.HetHan)!,
                     active.Where(i => i.TinhTrangHan == TinhTrangHan.HetHan).Select(i => $"{i.TenNguyenLieu} ({Number(i.SoLuongHetHan)} {i.DonViTinh})").ToList()),
                 (TinhTrangHan.LabelNguyenLieu(TinhTrangHan.SapHetHan)!,
-                    active.Where(i => i.TinhTrangHan == TinhTrangHan.SapHetHan).Select(i => $"{i.TenNguyenLieu} hạn {TinhTrangHan.Ngay(i.HanSuDungGanNhat)}").ToList()),
+                    active.Where(i => i.TinhTrangHan == TinhTrangHan.SapHetHan).Select(i => $"{i.TenNguyenLieu} hạn {TinhTrangHan.Ngay(i.HanSuDung)}").ToList()),
             };
             return rows.Where(r => r.Item2.Count > 0).ToList();
         }
@@ -401,11 +394,6 @@ public partial class Inventory : IDisposable
         message = null;
         editingIngredient = false;
         ingredientModel = new NguyenLieuForm { IsNew = true };
-        lotChecked = false;
-        lots = [];
-        lotsOf = 0;
-        lotsError = null;
-        lotsLoading = false;
         dialog = "ingredient";
         TakeSnapshot();
     }
@@ -447,45 +435,15 @@ public partial class Inventory : IDisposable
             transactionModel.MaNguyenLieu = 0;
     }
 
-    /// <summary>Tải lô còn hàng cho form Sửa; đóng hộp / mở nguyên liệu khác khi đang tải thì chỉ nhận kết quả của lần sau cùng.</summary>
-    private async Task LoadLots(int maNguyenLieu)
-    {
-        lots = [];
-        lotsOf = maNguyenLieu;
-        lotsError = null;
-        lotsLoading = true;
-
-        try
-        {
-            var result = await InventoryApi.GetLotsAsync(maNguyenLieu, pageCts.Token);
-            if (lotsOf == maNguyenLieu) lots = result;
-        }
-        catch (ApiException ex) when (lotsOf == maNguyenLieu)
-        {
-            lotsError = ex.Message;
-        }
-        catch (ApiException)
-        {
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (lotsOf == maNguyenLieu) lotsLoading = false;
-        }
-    }
-
-    /// <summary>Sửa nguyên liệu: thông tin + trạng thái + bảng "Hàng trong kho" (sửa được "Hết hạn ngày" của từng dòng).</summary>
-    private async Task Edit()
+    /// <summary>Sửa nguyên liệu: thông tin + trạng thái + "Hết hạn ngày" của hàng đang có (khi còn hàng).</summary>
+    private void Edit()
     {
         if (Selected is not { } source) return;
 
         error = null;
         message = null;
         editingIngredient = true;
-        lotChecked = false;
-        var form = new NguyenLieuForm
+        ingredientModel = new NguyenLieuForm
         {
             MaNguyenLieu = source.MaNguyenLieu,
             TenNguyenLieu = source.TenNguyenLieu,
@@ -493,23 +451,13 @@ public partial class Inventory : IDisposable
             LoaiHang = source.LoaiHang,
             KhoaDonVi = source.SoLuongTon > 0,
             MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
-            DangSuDung = source.DangSuDung
+            DangSuDung = source.DangSuDung,
+            CoHang = source.SoLuongTon > 0,
+            HanCu = source.HanSuDung,
+            HanSuDung = source.HanSuDung
         };
-        ingredientModel = form;
         dialog = "ingredient";
         TakeSnapshot();
-
-        await LoadLots(source.MaNguyenLieu);
-
-        // Hộp đã đóng / mở cho nguyên liệu khác trong lúc chờ → bỏ kết quả
-        if (!ReferenceEquals(form, ingredientModel) || dialog != "ingredient" || lotsOf != source.MaNguyenLieu) return;
-        bool untouched = !FormChanged;   // đã gõ trong lúc chờ → giữ ảnh chụp cũ để Esc / × còn hỏi
-        form.Lots = lots.Select(lo => new LoSua
-        {
-            MaLo = lo.MaLo, NgayNhap = lo.NgayNhap, HanCu = lo.HanSuDung, HanSuDung = lo.HanSuDung,
-            SoLuongCon = lo.SoLuongCon, TinhTrangHan = lo.TinhTrangHan
-        }).ToList();
-        if (untouched) TakeSnapshot();
     }
 
     /// <summary>
@@ -606,17 +554,6 @@ public partial class Inventory : IDisposable
 
     private async Task SaveIngredient()
     {
-        if (editingIngredient)
-        {
-            lotChecked = true;
-            // Lỗi hiện ngay dưới ô hạn của lô (không lặp lại trong khung lỗi chung)
-            if (ingredientModel.Lots.Any(l => l.Loi is not null))
-            {
-                error = null;
-                return;
-            }
-        }
-
         await Save(async () =>
         {
             if (editingIngredient)
@@ -626,26 +563,9 @@ public partial class Inventory : IDisposable
                     TenNguyenLieu = ingredientModel.TenNguyenLieu.Trim(),
                     DonViTinh = ingredientModel.DonViTinh.Trim(),
                     MucCanhBaoToiThieu = ingredientModel.MucCanhBaoToiThieu,
-                    DangSuDung = ingredientModel.DangSuDung
+                    DangSuDung = ingredientModel.DangSuDung,
+                    HanSuDung = ingredientModel.HanSuDungDaDoi
                 }, pageCts.Token);
-
-                // Lô đổi hạn: lưu từng lô; lưu xong lô nào thì ghi nhận hạn mới (lưu lại sau lỗi không gửi lại lô đó).
-                // Lỗi ở bước lô: thông tin nguyên liệu đã lưu → tải lại bảng rồi mới báo lỗi trong hộp
-                try
-                {
-                    foreach (var lo in ingredientModel.Lots.Where(l => l.DaDoi))
-                    {
-                        var updated = await InventoryApi.UpdateLotAsync(ingredientModel.MaNguyenLieu, lo.MaLo,
-                            new LoCapNhatRequest { HanSuDung = lo.HanSuDung!.Value.Date }, pageCts.Token);
-                        lo.HanCu = updated.HanSuDung;
-                        lo.TinhTrangHan = updated.TinhTrangHan;
-                    }
-                }
-                catch (ApiException)
-                {
-                    await Load();
-                    throw;
-                }
 
                 // Cùng một câu cho mọi trang (Món, Topping, Kho…): đổi trạng thái là một phần của "Sửa"
                 return $"Đã cập nhật nguyên liệu {saved.TenNguyenLieu}.";
@@ -694,6 +614,7 @@ public partial class Inventory : IDisposable
             : await InventoryApi.ImportAsync(transactionModel.MaNguyenLieu, new NhapKhoRequest
             {
                 SoLuong = transactionModel.SoLuong,
+                GiaNhap = transactionModel.GiaNhap,
                 HanSuDung = transactionModel.HanSuDung?.Date,
                 GhiChu = string.IsNullOrWhiteSpace(transactionModel.GhiChu) ? null : transactionModel.GhiChu.Trim()
             }, pageCts.Token);

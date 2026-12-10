@@ -7,7 +7,7 @@ Mọi lần sửa sau này phải làm theo tài liệu này. Muốn đổi quy 
 Cách làm được tham khảo từ các phần mềm bán hàng F&B phổ biến (KiotViet, Sapo, iPOS, Loyverse):
 - Hàng có hai loại: **hàng chế biến** (đồ uống pha theo định lượng nguyên liệu) và **hàng bán thẳng** (bánh, nước đóng chai: chính món đó có tồn kho, không có công thức).
 - **Ngừng kinh doanh** và **Xóa** là hai việc khác nhau: ngừng thì còn trong danh sách và bán lại được; xóa thì biến khỏi danh sách, nhưng hóa đơn và báo cáo cũ vẫn giữ nguyên.
-- Kho thực phẩm quản lý theo **lô**: mỗi lần nhập là một lô có ngày nhập và hạn sử dụng; bán thì trừ lô hết hạn sớm nhất trước (FEFO).
+- Kho thực phẩm **không quản lý theo lô** (quán hết hàng mới nhập, chủ quán quyết 10/12/2026): mỗi nguyên liệu có một số Trong kho, một ngày hết hạn và một giá 1 đơn vị; quá hạn thì không bán được.
 
 ---
 
@@ -72,7 +72,7 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 | Pha chế một giá | Tên · Danh mục · Ảnh · Giá · Công thức |
 | **Bán sẵn (bánh)** | Tên · Danh mục · Ảnh · Giá. **Không có ô chọn hàng trong kho.** |
 
-**Bánh = hàng bán thẳng:** thêm món bánh thì hệ thống tự tạo một hàng bán sẵn trong Kho **cùng tên** (đơn vị "cái"), gắn vào món. Đổi tên món → tên hàng kho đổi theo. Xóa món → hàng kho xóa theo. Số bánh nhập ở trang Kho bằng phiếu **Nhập hàng** (có lô + hạn). Hết bánh trong kho → món tự **Tạm hết**.
+**Bánh = hàng bán thẳng:** thêm món bánh thì hệ thống tự tạo một hàng bán sẵn trong Kho **cùng tên** (đơn vị "cái"), gắn vào món. Đổi tên món → tên hàng kho đổi theo. Xóa món → hàng kho xóa theo. Số bánh nhập ở trang Kho bằng phiếu **Nhập hàng** (có hạn). Hết bánh trong kho → món tự **Tạm hết**.
 
 - Đổi danh mục của món chỉ trong cùng kiểu món (bánh ↔ đồ uống không đổi được: khác cách quản lý kho).
 - Công thức nhập và sửa **chỉ trong form Thêm / Sửa** (một nơi nhập). Nút **Công thức** giữ lại để **xem** (nhân viên quên thì tra), chỉ đọc. Món bánh không có công thức → nút Công thức tắt khi chọn món bánh.
@@ -95,9 +95,8 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 
 Chi tiết luật kho (nguyên tắc, cách gọi các con số, quy tắc sửa đổi): `quy-trinh-kho-nguyen-lieu.md`.
 
-**Chủ quán quyết 10/12/2026** (chi tiết và thứ tự làm ở tài liệu kho, mục 4): bỏ chữ "lô" khỏi giao diện, xuất hủy không chọn lô (Đợt 2);
-kho tính theo kg / lít ở mọi nơi kể cả CSDL, công thức vẫn gam / ml (Đợt 3); phiếu nhập có ô Giá nhập, báo cáo có lãi gộp (Đợt 4).
-Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong thì sửa mục tương ứng theo tài liệu kho.
+**Chủ quán quyết 10/12/2026** (chi tiết ở tài liệu kho; Đợt 2–4 đã làm xong): không còn "lô" ở giao diện lẫn CSDL; kho tính
+theo kg / lít / cái / quả ở mọi nơi, công thức vẫn gam / ml; phiếu nhập có ô Giá nhập, báo cáo có lãi gộp.
 
 ### 5.1 Hai loại hàng
 
@@ -108,47 +107,46 @@ Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong th�
 
 ### 5.2 Thêm / Sửa nguyên liệu
 
-- Thêm: **Tên · Đơn vị tính · Mức cảnh báo**. Đơn vị tính chọn trong **kg · lít · cái · quả**; số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg). Không có ô tồn ban đầu / hạn sử dụng: hàng vào kho **chỉ** bằng phiếu Nhập hàng (một nơi nhập hạn duy nhất).
-- Sửa: các ô trên + **Trạng thái** + bảng **Hàng trong kho** (Ngày nhập · Còn lại · Hết hạn ngày); sửa được **Hết hạn ngày** của từng dòng (nhập sai hạn thì sửa ở đây). Ngày nhập không sửa (là ngày lập phiếu). **Đơn vị tính** không đổi được khi nguyên liệu đã có lô hoặc lịch sử kho.
+- Thêm: **Tên · Đơn vị tính · Mức cảnh báo**. Đơn vị tính chọn trong **kg · lít · cái · quả**; số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg). Không có ô tồn ban đầu / hạn sử dụng: hàng vào kho **chỉ** bằng phiếu Nhập hàng.
+- Sửa: các ô trên + **Trạng thái** + ô **Hết hạn ngày** (khi còn hàng; nhập sai hạn thì sửa ở đây). **Đơn vị tính** không đổi được khi nguyên liệu đã có hàng hoặc lịch sử kho.
 
-### 5.3 Lô hàng và hạn sử dụng
+### 5.3 Hạn sử dụng
 
-- **Hạn sử dụng chỉ là một ngày: ngày hết hạn** (như in trên bao bì). Người nhập chỉ điền "Hết hạn ngày". Hàng dùng được **đến hết ngày đó**; từ ngày hôm sau là hàng hết hạn. Không cần "dùng từ ngày nào": hàng dùng được ngay từ lúc nhập.
-- **Mỗi lần nhập hàng = một lô**. Lô tự ghi **Ngày nhập** = ngày lập phiếu (không phải nhập tay) để biết hàng nào cũ, hàng nào mới.
-- Ví dụ đào ngâm: lô 1 còn 1 kg, hạn 09/12; hôm nay nhập lô 2 5 kg, hạn 30/12. Bảng kho hiện tổng 6 kg; form Sửa hiện 2 dòng lô riêng. Khi pha, hệ thống trừ lô 1 (gần hết hạn) trước rồi mới trừ lô 2. Lô 1 qua 09/12 mà còn hàng → nhãn "Có hàng quá hạn", không bị trừ khi pha, chủ quán **Xuất hủy** lô đó.
+- **Hạn sử dụng chỉ là một ngày: ngày hết hạn** (như in trên bao bì). Hàng dùng được **đến hết ngày đó**; từ hôm sau cả số Trong kho là hàng quá hạn: không pha, không bán, chủ quán **Xuất hủy**.
+- Nhập thêm khi còn hàng: ngày hết hạn giữ **ngày sớm hơn** giữa hàng cũ và hàng mới. Còn hàng quá hạn thì phải xuất hủy trước khi nhập.
+- Ví dụ đào ngâm: còn 1 kg hạn 30/12; nhập thêm 5 kg hạn 25/12 → Trong kho 6 kg, hết hạn 25/12.
 - Sắp hết hạn: còn ≤ 3 ngày.
 
-### 5.3a Theo dõi hạn (quản lý / báo)
+### 5.3a Theo dõi hạn
 
 | Nơi | Hiện gì |
 |---|---|
-| Bảng kho, cột **Ngày hết hạn** | Ngày hết hạn sớm nhất của các lô còn hàng |
+| Bảng kho, cột **Ngày hết hạn** | Ngày hết hạn của hàng đang có |
 | Bảng kho, cột **Tình trạng** | Nhãn **Sắp hết hạn** (≤ 3 ngày) / **Có hàng quá hạn** |
-| Ô cảnh báo đầu trang Kho | Liệt kê nguyên liệu **sắp hết / hết hàng** và nguyên liệu **có lô sắp hết hạn / đã quá hạn** (kèm ngày) |
+| Ô cảnh báo đầu trang Kho | Nguyên liệu **sắp hết / hết hàng** và nguyên liệu **sắp hết hạn / đã quá hạn** (kèm ngày) |
 | Bộ lọc **Hạn sử dụng** | Tất cả · Sắp hết hạn · Có hàng quá hạn |
-| Form **Sửa** | Bảng Hàng trong kho: Ngày nhập · Còn lại · Hết hạn ngày |
-| Lịch sử kho | Mỗi dòng ghi hạn của phần hàng bị cộng / trừ |
-| Xử lý hàng quá hạn | Phiếu **Xuất hủy** (không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước), lý do bắt buộc (được cả khi nguyên liệu đã ngừng sử dụng) |
+| Xử lý hàng quá hạn | Phiếu **Xuất hủy**, lý do bắt buộc (được cả khi nguyên liệu đã ngừng sử dụng) |
 
 ### 5.4 Phiếu Nhập / Xuất hủy
 
 | Phiếu | Ô |
 |---|---|
-| Nhập hàng | Nguyên liệu · Số lượng · **Hết hạn ngày** (không trước hôm nay) · Ghi chú |
+| Nhập hàng | Nguyên liệu · Số lượng · **Giá nhập** (tiền cả phiếu, không bắt buộc) · **Hết hạn ngày** (không trước hôm nay) · Ghi chú |
 | Xuất hủy | Nguyên liệu · Số lượng · Lý do (bắt buộc) |
+
+Giá 1 đơn vị tính bình quân khi nhập thêm lúc còn hàng; mỗi dòng lịch sử kho lưu số tiền của nó để báo cáo tính tiền nguyên liệu và lãi gộp (tài liệu kho mục 3.8).
 
 ### 5.5 Bảng kho
 
 | Cột | Nội dung |
 |---|---|
 | Mã · Tên (loại hàng dưới tên) | |
-| Trong kho | tổng còn lại của các lô (kể cả lô quá hạn chưa hủy) |
-| Ngày hết hạn | hạn sớm nhất của các lô còn hàng |
+| Trong kho | kể cả hàng quá hạn chưa hủy |
+| Ngày hết hạn | ngày hết hạn của hàng đang có |
 | Mức cảnh báo | |
 | Tình trạng | Đủ dùng / Sắp hết / Hết hàng theo phần dùng được (+ Sắp hết hạn / Có hàng quá hạn) |
 
 - Bộ lọc tình trạng: Đủ dùng · Sắp hết · Hết hàng.
-- Bỏ nút **Lô hàng** riêng (lô xem và sửa trong form Sửa).
 
 **Chủ quán duyệt 08/12/2026** (giữ nút Công thức / Định lượng để xem; hạn sử dụng = ngày hết hạn).
 
@@ -169,7 +167,7 @@ Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong th�
 **Backend (`01-Backend-api`):**
 - `DELETE mon | topping | danh-muc | nguyen-lieu`: xóa hẳn nếu chưa dùng, không thì `DaXoa = 1`; chặn theo bảng 1.1. Mọi danh sách (kể cả tablet) bỏ bản ghi `DaXoa`.
 - Món bán sẵn: `POST mon` không cần `congThuc` — tự tạo `NguyenLieu` loại `BAN_SAN` cùng tên, gắn công thức 1 dòng định lượng 1; `PATCH mon` đổi tên thì đổi tên hàng kho; xóa món thì xóa hàng kho. Chặn đổi danh mục khác kiểu; chặn đổi kiểu danh mục đang có món.
-- Thêm `PATCH nguyen-lieu/{id}/lo/{maLo}` (sửa hạn sử dụng của lô).
+- ~~Thêm `PATCH nguyen-lieu/{id}/lo/{maLo}`~~ — bỏ 10/12/2026 (Đ4-2): hạn sửa qua `PATCH nguyen-lieu/{id}` (`hanSuDung`).
 - `openapi.yaml` + `.http` cập nhật theo. Tablet: không phải sửa (chỉ thấy ít món hơn).
 
 **Web admin:** làm theo mục 1–6; bỏ mọi chữ giải thích còn sót.

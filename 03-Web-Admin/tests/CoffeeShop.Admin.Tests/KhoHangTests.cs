@@ -4,8 +4,8 @@ using Xunit;
 
 namespace CoffeeShop.Admin.Tests;
 
-/// <summary>Quản lý kho theo lô (chủ quán chốt 06/12/2026): kiểm tra phiếu nhập / xuất hủy và nhãn hạn sử dụng.</summary>
-public class LoHangTests
+/// <summary>Kho không lô (chủ quán 10/12/2026): kiểm tra phiếu nhập / xuất hủy, ô hạn của form Sửa và nhãn hạn sử dụng.</summary>
+public class KhoHangTests
 {
     private static List<ValidationResult> Validate(object model)
     {
@@ -48,7 +48,7 @@ public class LoHangTests
     }
 
     [Fact]
-    public void XuatHuy_KhongCanHanVaLo()
+    public void XuatHuy_KhongCanHanVaGia()
     {
         var phieu = Phieu(LoaiGiaoDichKho.XuatHuy);
         phieu.GhiChu = "Sữa hỏng";
@@ -56,20 +56,44 @@ public class LoHangTests
     }
 
     [Theory]
-    [InlineData(null, null, true)]     // lô tồn đầu kỳ chưa có hạn: để trống được
-    [InlineData(5, null, false)]       // lô đã có hạn: không bỏ trống
-    [InlineData(5, -1, false)]         // trước ngày nhập
-    [InlineData(5, 0, true)]
-    public void SuaLo_HanSuDung(int? hanCu, int? hanMoi, bool hopLe)
+    [InlineData(null, true)]
+    [InlineData("0", true)]
+    [InlineData("300000", true)]
+    [InlineData("-1", false)]
+    [InlineData("1500.5", false)]
+    public void NhapKho_GiaNhap(string? gia, bool hopLe)
     {
-        var ngayNhap = new DateTime(2026, 12, 1);
-        var lo = new LoSua
+        var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
+        phieu.HanSuDung = DateTime.Today;
+        phieu.GiaNhap = gia is null ? null : decimal.Parse(gia, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(hopLe, Validate(phieu).Count == 0);
+    }
+
+    [Theory]
+    [InlineData(true, null, null, true)]    // hàng cũ chưa có hạn: để trống được
+    [InlineData(true, 5, null, false)]      // đã có hạn: không bỏ trống
+    [InlineData(true, 5, -3, true)]         // sửa về ngày đã qua được (hàng thật đã quá hạn)
+    [InlineData(false, 5, null, true)]      // hết hàng: không có ô hạn
+    public void SuaNguyenLieu_HanSuDung(bool coHang, int? hanCu, int? hanMoi, bool hopLe)
+    {
+        var form = new NguyenLieuForm
         {
-            NgayNhap = ngayNhap,
-            HanCu = hanCu is { } c ? ngayNhap.AddDays(c) : null,
-            HanSuDung = hanMoi is { } m ? ngayNhap.AddDays(m) : null,
+            TenNguyenLieu = "Sữa", DonViTinh = "lít", CoHang = coHang,
+            HanCu = hanCu is { } c ? DateTime.Today.AddDays(c) : null,
+            HanSuDung = hanMoi is { } m ? DateTime.Today.AddDays(m) : null,
         };
-        Assert.Equal(hopLe, lo.Loi is null);
+        Assert.Equal(hopLe, Validate(form).Count == 0);
+    }
+
+    [Fact]
+    public void SuaNguyenLieu_ChiGuiHanKhiDoi()
+    {
+        var form = new NguyenLieuForm { CoHang = true, HanCu = new DateTime(2026, 12, 20), HanSuDung = new DateTime(2026, 12, 20) };
+        Assert.Null(form.HanSuDungDaDoi);
+        form.HanSuDung = new DateTime(2026, 12, 18);
+        Assert.Equal(new DateTime(2026, 12, 18), form.HanSuDungDaDoi);
+        form.CoHang = false;
+        Assert.Null(form.HanSuDungDaDoi);
     }
 
     [Theory]
@@ -97,12 +121,11 @@ public class LoHangTests
     }
 
     [Theory]
-    [InlineData(TinhTrangHan.HetHan, "Có hàng quá hạn", "Quá hạn", "red")]
-    [InlineData(TinhTrangHan.SapHetHan, "Sắp hết hạn", "Sắp hết hạn", "yellow")]
-    public void NhanHan(string tinhTrang, string nhanNguyenLieu, string nhanLo, string mau)
+    [InlineData(TinhTrangHan.HetHan, "Có hàng quá hạn", "red")]
+    [InlineData(TinhTrangHan.SapHetHan, "Sắp hết hạn", "yellow")]
+    public void NhanHan(string tinhTrang, string nhanNguyenLieu, string mau)
     {
         Assert.Equal(nhanNguyenLieu, TinhTrangHan.LabelNguyenLieu(tinhTrang));
-        Assert.Equal(nhanLo, TinhTrangHan.LabelLo(tinhTrang));
         Assert.Equal(mau, TinhTrangHan.Color(tinhTrang));
     }
 
@@ -110,7 +133,6 @@ public class LoHangTests
     public void ConHan_KhongCoNhan()
     {
         Assert.Null(TinhTrangHan.LabelNguyenLieu(null));
-        Assert.Null(TinhTrangHan.LabelLo(null));
         Assert.Equal("—", TinhTrangHan.Ngay(null));
         Assert.Equal("08/12/2026", TinhTrangHan.Ngay(new DateTime(2026, 12, 8)));
     }

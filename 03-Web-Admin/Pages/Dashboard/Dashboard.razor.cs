@@ -75,6 +75,9 @@ public partial class Dashboard : IDisposable
     // Khoảng trắng không ngắt: số tiền không bị tách khỏi "đ" khi xuống dòng
     private static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
 
+    /// <summary>Tiền kho (null = có dòng chưa có giá) → "Chưa đủ giá".</summary>
+    private static string MoneyOrMissing(decimal? value) => value is { } v ? Money(v) : BaoCaoDoanhThu.ChuaDuGia;
+
     protected override Task OnInitializedAsync() => LoadAsync();
 
     // =========================================================================

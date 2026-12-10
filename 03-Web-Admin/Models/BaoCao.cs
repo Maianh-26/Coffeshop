@@ -31,6 +31,23 @@ public class BaoCaoDoanhThu
     public Dictionary<string, decimal> TheoPhuongThuc { get; set; } = [];
 
     public List<DoanhThuNgay> TheoNgay { get; set; } = [];
+
+    // Tiền kho trong khoảng (quy trình kho 3.8, 10/12/2026) — null: có dòng lịch sử kho chưa có giá ("Chưa đủ giá").
+
+    /// <summary>Tiền nguyên liệu đã dùng = tiêu hao theo đơn − hoàn kho.</summary>
+    public decimal? TienNguyenLieu { get; set; }
+
+    /// <summary>Tiền hàng xuất hủy.</summary>
+    public decimal? TienXuatHuy { get; set; }
+
+    /// <summary>Lãi gộp = <see cref="DoanhThu"/> − <see cref="TienNguyenLieu"/> − <see cref="TienXuatHuy"/>.</summary>
+    public decimal? LaiGop { get; set; }
+
+    /// <summary>Tiền đã chi nhập hàng (tổng giá nhập các phiếu nhập) — không dùng để tính lãi.</summary>
+    public decimal? TienNhapHang { get; set; }
+
+    /// <summary>Chữ thay cho số tiền kho khi thiếu giá.</summary>
+    public const string ChuaDuGia = "Chưa đủ giá";
 }
 
 public class DoanhThuNgay
