@@ -72,7 +72,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         // Chỉ kiểm khi loại / đơn vị đổi: hàng cũ còn tính theo "phần" vẫn sửa tên, mức cảnh báo, trạng thái được
         if (loaiHang != nl.LoaiHang || donViTinh != nl.DonViTinh) KiemTraLoaiHang(loaiHang, donViTinh);
         // Đơn vị cố định khi đã có lô / lịch sử kho (quy trình kho N6, Đ1-4): đổi "kg" thành "gam" làm sai nghĩa mọi số cũ
-        if (donViTinh != nl.DonViTinh
+        if (!string.Equals(donViTinh.Trim(), nl.DonViTinh.Trim(), StringComparison.OrdinalIgnoreCase)
             && (await db.LoNguyenLieus.AnyAsync(l => l.MaNguyenLieu == id) || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có lô / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)

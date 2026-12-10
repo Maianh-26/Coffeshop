@@ -921,7 +921,7 @@ paths:
       tags: [Kho]
       summary: Lô còn hàng của nguyên liệu (quản lý theo lô — 06/12/2026)
       description: |
-        Chỉ lô `soLuongCon > 0`, theo đúng thứ tự trừ kho khi pha (FEFO): lô không hạn (`hanSuDung` null — "Tồn đầu kỳ") trước,
+        Chỉ lô `soLuongCon > 0`, theo đúng thứ tự trừ kho khi pha (FEFO): lô chưa có hạn (`hanSuDung` null) trước,
         rồi hạn sớm nhất, rồi lô nhập trước. Lô hết hạn vẫn liệt kê (để xuất hủy) nhưng không được trừ khi pha.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       responses:
@@ -979,7 +979,6 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
         '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn số còn của lô', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /lich-su-kho:
@@ -1465,7 +1464,7 @@ components:
         maLo: { type: integer }
         maNguyenLieu: { type: integer }
         ngayNhap: { type: string, format: date-time }
-        hanSuDung: { type: string, format: date-time, nullable: true, description: 'null: lô "Tồn đầu kỳ" / hoàn kho cũ — trừ trước tiên' }
+        hanSuDung: { type: string, format: date-time, nullable: true, description: 'null: lô chưa có hạn (hàng có từ trước khi quản lý theo lô / hoàn kho cũ) — trừ trước tiên' }
         soLuongNhap: { type: number }
         soLuongCon: { type: number }
         ghiChu: { type: string, nullable: true }
