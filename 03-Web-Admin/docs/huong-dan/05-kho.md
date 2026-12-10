@@ -30,7 +30,6 @@
 | Ô lọc | `form-select filter-half`; khoảng ngày = 2 ô `type="date"` + nút **Áp dụng** `btn btn-outline-secondary` | `ApplyIngredientFilter`, `ApplyHistoryFilter`, `OnDatePresetChanged`, `ApplyCustomRange` |
 | **Thêm nguyên liệu** · **Sửa** · **Xóa** | `CrudActions` (`btn-primary` + `bi-plus-lg` · `btn-outline-secondary` + `bi-pencil-square` · `btn-outline-danger` + `bi-trash`). Nguyên liệu đã ngừng: Xóa khóa, dòng chữ "Không xóa được: Đã ngừng sử dụng — chọn Sửa để dùng lại" | `Add`, `Edit`, `AskDelete` |
 | **Nhập / xuất hủy** | `btn btn-outline-secondary` + `bi-box-seam` (nằm trong thanh `CrudActions`) | `Transact` |
-| **Lô hàng** | `btn btn-outline-secondary` + `bi-stack` (cuối thanh `CrudActions`, cần chọn một nguyên liệu) — hộp chỉ xem các lô còn hàng | `ShowLots` |
 | **Lọc danh sách** (trong khung cảnh báo) | `btn btn-link` | `ShowNeedRestock` |
 | Nút cuối hộp | **Hủy** `btn-outline-secondary` (`CancelDialog`) · **Thêm / Lưu / Lưu phiếu** `btn-primary` (submit) · hộp Xóa: **Xóa** `btn-danger` | `SaveIngredient`, `SaveTransaction`, `Delete` |
 
@@ -48,8 +47,8 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 
 - `Add` / `Edit` mở hộp `dialog = "ingredient"`, sửa một `NguyenLieuForm` riêng; `SaveIngredient` gửi `POST nguyen-lieu` hoặc `PATCH nguyen-lieu/{id}`.
 - **Loại hàng** (`LoaiHangKho`, 07/12/2026 — cột + bộ lọc "Loại hàng" trên bảng): **Nguyên liệu pha chế** (gam, ml, quả… — dùng trong công thức đồ uống và định lượng topping; không được dùng đơn vị "phần") · **Hàng bán sẵn** (bánh — đếm theo cái, gắn cho món bán sẵn). Đổi loại của hàng đang nằm trong công thức → backend 409.
-- Thêm: tên, **loại hàng \*** (phải chọn), đơn vị, **tồn ban đầu** và **hạn sử dụng** (ô hạn luôn hiện: tồn ban đầu > 0 thì bắt buộc — thành lô đầu tiên, backend ghi dòng lịch sử "Tồn kho ban đầu"; tồn ban đầu = 0 thì để trống, hạn nhập ở lần Nhập kho đầu tiên), mức cảnh báo. Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Loại hàng** và **Trạng thái** (Đang sử dụng / Ngừng sử dụng).
-- Bốn thao tác khác nhau: **Thêm** = tạo mặt hàng mới trong danh mục kho (kèm lô đầu nếu có hàng sẵn); **Nhập kho** = thêm một lô mới (số lượng + hạn) cho mặt hàng đã có; **Xuất hủy** = bỏ một phần của một lô (hỏng, hết hạn — bắt buộc lý do); **Xóa** = bỏ mặt hàng khỏi danh sách (chỉ khi đã hết hàng — còn hàng thì xuất hủy hết trước; lịch sử kho giữ nguyên).
+- Thêm: tên, đơn vị, mức cảnh báo (không có tồn ban đầu — hàng vào kho chỉ bằng phiếu Nhập hàng). Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng); đơn vị tính bị khóa khi còn hàng.
+- Bốn thao tác khác nhau: **Thêm** = tạo mặt hàng mới trong danh mục kho; **Nhập kho** = thêm một lần nhập (số lượng + hạn) cho mặt hàng đã có; **Xuất hủy** = bỏ một phần hàng trong kho (hỏng, quá hạn, nhập dư — bắt buộc lý do; không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước); **Xóa** = bỏ mặt hàng khỏi danh sách (chỉ khi đã hết hàng — còn hàng thì xuất hủy hết trước; lịch sử kho giữ nguyên).
 - Ngừng sử dụng nguyên liệu còn trong công thức của món / topping đang bán → backend **409**, câu báo liệt kê món – size / topping cần sửa công thức trước (P7).
 
 ## 5.4. Xóa
@@ -61,14 +60,14 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 ## 5.5. Nhập kho / Xuất hủy
 
 - Nút **Nhập / xuất hủy** (`Transact`) bấm được ngay; đang chọn một nguyên liệu đang dùng thì điền sẵn.
-- **Quản lý theo lô** (chủ quán chốt 06/12/2026, phương án A trong `docs/ke-hoach-sua-loi-06-12.md`): mỗi lần nhập = **một lô** có hạn sử dụng; Trong kho = tổng còn lại của các lô. Khi bắt đầu pha, backend trừ **lô hạn sớm nhất trước** (lô chưa có hạn — hàng có từ trước khi quản lý theo lô, điền hạn cho nó trong form Sửa — được trừ trước tiên) và **bỏ qua lô đã quá hạn**; đặt món cũng chỉ tính lô còn hạn. Lô quá hạn vẫn nằm trong kho cho tới khi xuất hủy (xuất hủy được cả khi nguyên liệu đã ngừng sử dụng).
+- **Hạn theo từng lần nhập** (quy trình kho Q1, 10/12/2026: giao diện không dùng chữ "lô"): mỗi lần nhập có hạn riêng (trong CSDL là một lô); Trong kho = tổng còn lại của các lần nhập. Khi bắt đầu pha, backend trừ **hàng hạn sớm nhất trước** (hàng chưa có hạn — có từ trước khi quản lý hạn, điền hạn cho nó trong form Sửa — được trừ trước tiên) và **bỏ qua hàng đã quá hạn**; đặt món cũng chỉ tính hàng còn hạn. Hàng quá hạn vẫn nằm trong kho cho tới khi xuất hủy (xuất hủy được cả khi nguyên liệu đã ngừng sử dụng).
 - Phiếu: loại (`NhapHang` / `XuatHuy`), nguyên liệu (chỉ nguyên liệu đang dùng, kèm tồn hiện tại), rồi:
   - **Nhập hàng**: số lượng, **Hạn sử dụng \*** (`InputDate`, không trước hôm nay), ghi chú tùy chọn → `ImportAsync`.
-  - **Xuất hủy**: ô **Lô \*** (tải `GetLotsAsync` khi đổi loại / nguyên liệu — `TransactionTargetChanged`; chữ mỗi lô "Lô #12 · HSD 08/12/2026 · còn 500 gram (Hết hạn)"), số lượng, **Lý do \*** (bắt buộc) → `DisposeLotAsync`.
+  - **Xuất hủy**: nguyên liệu, số lượng, **Lý do \*** (bắt buộc) → `DisposeAsync`. Không có ô chọn lô.
   - Kiểm tra trên form: `GiaoDichKhoForm.Validate` (test `LoHangTests`); backend kiểm lại.
-- Xuất hủy quá số còn của lô → backend **422** "Lô #… chỉ còn … không thể xuất hủy …" (trừ có điều kiện, hai máy bấm cùng lúc không làm âm). Nguyên liệu đã ngừng sử dụng → backend **409** (trước đây chỉ web chặn).
-- Bảng nguyên liệu: nhãn thứ hai ở cột Tình trạng (không có cột hạn riêng — bảng bị bóp chữ ở máy tính bảng; xem hạn từng lô ở nút **Lô hàng**): **Có hàng quá hạn** (đỏ) / **Sắp hết hạn** (vàng, còn ≤ 3 ngày) — `TinhTrangHan`.
-- Hộp **Lô hàng**: bảng Lô · Ngày nhập · Hạn sử dụng · Còn lại · Tình trạng, theo đúng thứ tự trừ kho.
+- Xuất hủy quá số trong kho → backend **422** "Trong kho chỉ còn … không thể xuất hủy …"; máy khác vừa trừ cùng hàng → **409**, không trừ gì (trừ có điều kiện, không bao giờ âm). Nhập hàng cho nguyên liệu đã ngừng sử dụng → backend **409**.
+- Bảng nguyên liệu: cột **Ngày hết hạn** (hạn gần nhất của hàng còn hạn) và nhãn thứ hai ở cột Tình trạng: **Có hàng quá hạn** (đỏ) / **Sắp hết hạn** (vàng, còn ≤ 3 ngày) — `TinhTrangHan`.
+- Form **Sửa**: bảng **Hàng trong kho** (Ngày nhập · Còn lại · Hết hạn ngày, sửa được hạn), theo đúng thứ tự trừ kho. Lịch sử kho ghi hạn của hàng bị cộng / trừ ("Hết hạn dd/MM/yyyy"), không hiện mã lô.
 - Lưu lỗi: hộp vẫn mở, focus được đưa về trong hộp (`Modal` theo dõi `Busy`, 7.1) nên Escape đóng được.
 
 ## 5.6. Lịch sử kho

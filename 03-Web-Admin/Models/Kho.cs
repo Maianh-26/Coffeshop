@@ -227,10 +227,9 @@ public class NhapKhoRequest
     public string? GhiChu { get; set; }
 }
 
-/// <summary>POST api/v1/nguyen-lieu/{id}/xuat-huy — trừ một lô, bắt buộc lý do (ghiChu).</summary>
+/// <summary>POST api/v1/nguyen-lieu/{id}/xuat-huy — không chọn lô (trừ phần quá hạn trước, rồi hạn gần trước), bắt buộc lý do (ghiChu).</summary>
 public class XuatHuyRequest
 {
-    public int MaLo { get; set; }
     public decimal? SoLuong { get; set; }
     public string GhiChu { get; set; } = "";
 }
@@ -344,8 +343,8 @@ public class LoSua
 
     /// <summary>Lỗi của ô hạn (null = hợp lệ): không bỏ trống lô đã có hạn, không trước ngày nhập (cùng luật backend).</summary>
     public string? Loi =>
-        HanSuDung is null ? (HanCu is null ? null : $"Nhập hết hạn ngày của lô nhập {NgayNhap:dd/MM/yyyy}.")
-        : HanSuDung.Value.Date < NgayNhap.Date ? $"Hết hạn ngày của lô nhập {NgayNhap:dd/MM/yyyy} không được trước ngày nhập."
+        HanSuDung is null ? (HanCu is null ? null : $"Nhập hết hạn ngày của hàng nhập {NgayNhap:dd/MM/yyyy}.")
+        : HanSuDung.Value.Date < NgayNhap.Date ? $"Hết hạn ngày của hàng nhập {NgayNhap:dd/MM/yyyy} không được trước ngày nhập."
         : null;
 }
 
@@ -385,7 +384,7 @@ public sealed class KiemTraTruongAttribute : ValidationAttribute
             : ValidationResult.Success;
 }
 
-/// <summary>Form tạo phiếu nhập kho (một lô mới, có hạn) / xuất hủy (từ một lô, có lý do).</summary>
+/// <summary>Form tạo phiếu nhập kho (một lô mới, có hạn) / xuất hủy (không chọn lô, có lý do).</summary>
 public class GiaoDichKhoForm : IKiemTraTruong
 {
     /// <summary>LoaiGiaoDichKho.NhapHang hoặc XuatHuy.</summary>
@@ -402,10 +401,6 @@ public class GiaoDichKhoForm : IKiemTraTruong
     [KiemTraTruong]
     public DateTime? HanSuDung { get; set; }
 
-    /// <summary>Xuất hủy: lô bị trừ (0 = chưa chọn).</summary>
-    [KiemTraTruong]
-    public int MaLo { get; set; }
-
     /// <summary>Nhập kho: ghi chú tùy chọn. Xuất hủy: lý do, bắt buộc.</summary>
     [StringLength(255, ErrorMessage = "Ghi chú không được vượt quá 255 ký tự.")]
     [KiemTraTruong]
@@ -416,7 +411,6 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when !XuatHuy => HanSuDungKho.Loi(HanSuDung),
-        nameof(MaLo) when XuatHuy && MaLo <= 0 => "Chọn lô.",
         nameof(GhiChu) when XuatHuy && string.IsNullOrWhiteSpace(GhiChu) => "Nhập lý do xuất hủy.",
         _ => null,
     };

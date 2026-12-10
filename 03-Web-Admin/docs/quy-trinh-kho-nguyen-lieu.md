@@ -124,7 +124,7 @@ Mỗi bước gồm: ô nhập → hệ thống làm gì → ràng buộc → hi
 - **Ô:** Nguyên liệu · Số lượng · Lý do (bắt buộc). **Không chọn lô.** ✘ (Đ2-1; hiện đang phải chọn lô)
 - **Hệ thống trừ theo thứ tự:**
   1. phần **quá hạn** trước;
-  2. sau đó tới phần chưa quá hạn, hạn gần trước.
+  2. sau đó tới phần chưa quá hạn, cùng thứ tự trừ kho khi pha: hàng chưa có hạn trước, rồi hạn gần trước.
 
   Hàng bị bỏ đi thường là hàng quá hạn hoặc hàng đang dùng dở, đúng thứ tự này. Mỗi lần nhập bị trừ ghi một dòng `XuatHuy`.
 - Số lượng không được lớn hơn Trong kho.

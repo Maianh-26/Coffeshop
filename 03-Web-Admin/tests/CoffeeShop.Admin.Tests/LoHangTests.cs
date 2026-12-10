@@ -41,17 +41,16 @@ public class LoHangTests
     }
 
     [Fact]
-    public void XuatHuy_ThieuLoVaLyDo_BaoHaiLoi()
+    public void XuatHuy_ThieuLyDo_BaoLoi()
     {
         var loi = Validate(Phieu(LoaiGiaoDichKho.XuatHuy)).Select(r => r.ErrorMessage).ToList();
-        Assert.Equal(["Chọn lô.", "Nhập lý do xuất hủy."], loi);
+        Assert.Equal(["Nhập lý do xuất hủy."], loi);
     }
 
     [Fact]
-    public void XuatHuy_KhongCanHan()
+    public void XuatHuy_KhongCanHanVaLo()
     {
         var phieu = Phieu(LoaiGiaoDichKho.XuatHuy);
-        phieu.MaLo = 3;
         phieu.GhiChu = "Sữa hỏng";
         Assert.Empty(Validate(phieu));
     }

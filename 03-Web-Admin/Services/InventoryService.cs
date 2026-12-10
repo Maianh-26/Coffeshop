@@ -40,8 +40,8 @@ public class InventoryService
     public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>
         _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
 
-    /// <summary>Xuất hủy từ một lô (bắt buộc lý do); ghi lịch sử kho.</summary>
-    public Task<NguyenLieu> DisposeLotAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
+    /// <summary>Xuất hủy (không chọn lô, bắt buộc lý do); ghi lịch sử kho.</summary>
+    public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
         _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
 
     /// <param name="tuNgay">Mốc bắt đầu chính xác (đã là 00:00 nếu người dùng chọn ngày).</param>
