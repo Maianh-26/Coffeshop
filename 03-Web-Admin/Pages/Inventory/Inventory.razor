@@ -138,7 +138,7 @@
 
                     @* Giống trang Đơn hàng: chọn "Đã hủy" thì khóa lọc thanh toán; ở đây chọn "Ngừng sử dụng" thì khóa lọc tình trạng tồn *@
                     <select class="form-select filter-half"
-                            aria-label="Lọc tình trạng tồn kho"
+                            aria-label="Lọc tình trạng kho"
                             @bind="stockFilter"
                             @bind:after="ResetPage"
                             disabled="@(usageFilter == LocSuDung.NgungSuDung)">

@@ -454,6 +454,15 @@ public partial class Inventory : IDisposable
             && ingredients.Find(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu) is { } chon
             && !CoTheChon(chon, transactionModel.XuatHuy))
             transactionModel.MaNguyenLieu = 0;
+        if (transactionModel.MaNguyenLieu == 0)
+        {
+            // Chưa chọn nguyên liệu: bỏ danh sách lô cũ và lượt tải đang chạy (lotsOf = 0 → kết quả cũ bị bỏ qua)
+            lots = [];
+            lotsOf = 0;
+            lotsError = null;
+            lotsLoading = false;
+            return;
+        }
         if (transactionModel.XuatHuy && transactionModel.MaNguyenLieu > 0)
             await LoadLots(transactionModel.MaNguyenLieu);
     }
