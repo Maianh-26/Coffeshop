@@ -312,6 +312,12 @@ public class NguyenLieuForm : IKiemTraTruong
     /// <summary>Form Sửa: đơn vị lúc mở form — luật "phần" chỉ kiểm khi ô này đổi (cùng luật backend).</summary>
     public string? DonViTinhCu { get; set; }
 
+    /// <summary>
+    /// Form Sửa: khóa ô Đơn vị tính khi còn hàng trong kho (quy trình kho N6). Đã hết hàng nhưng có lịch sử kho thì web
+    /// không biết — backend trả 409 khi lưu.
+    /// </summary>
+    public bool KhoaDonVi { get; set; }
+
     /// <summary>Form Sửa: các lô còn hàng, sửa được "Hết hạn ngày".</summary>
     public List<LoSua> Lots { get; set; } = [];
 

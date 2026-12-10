@@ -511,6 +511,7 @@ public partial class Inventory : IDisposable
             DonViTinh = source.DonViTinh,
             LoaiHang = source.LoaiHang,
             DonViTinhCu = source.DonViTinh,
+            KhoaDonVi = source.SoLuongTon > 0,
             MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung
         };

@@ -354,6 +354,7 @@
                         <label class="form-label" for="i-unit">Đơn vị tính *</label>
                         <InputText class="form-control" id="i-unit"
                                    @bind-Value="ingredientModel.DonViTinh"
+                                   disabled="@ingredientModel.KhoaDonVi"
                                    placeholder="gam, ml, quả…" />
                         <ValidationMessage For="@(() => ingredientModel.DonViTinh)" />
                     </div>
