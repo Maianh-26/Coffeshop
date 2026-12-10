@@ -66,6 +66,9 @@ public class MenuService(AppDbContext db)
         var danhSach = congThucs.ToList();
         if (danhSach.Any(ct => ct.Select(r => r.MaNguyenLieu).Distinct().Count() != ct.Count))
             throw ApiException.BadRequest("Mỗi nguyên liệu chỉ xuất hiện một lần trong công thức");
+        // Công thức ghi số nguyên gam / ml / cái (quy trình kho 3.10): chia hệ số 1000 luôn ra đúng 3 chữ số lẻ, không làm tròn
+        if (danhSach.Any(ct => ct.Any(r => r.LuongSuDung!.Value != decimal.Truncate(r.LuongSuDung.Value))))
+            throw ApiException.BadRequest("Định lượng trong công thức nhập số nguyên (gam, ml, cái…)");
 
         var ids = danhSach.SelectMany(ct => ct.Select(r => r.MaNguyenLieu!.Value)).Distinct().ToList();
         var nguyenLieus = await db.NguyenLieus.Where(n => ids.Contains(n.MaNguyenLieu))

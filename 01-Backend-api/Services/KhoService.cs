@@ -11,7 +11,7 @@ public class KhoService(AppDbContext db)
     private const int SoNgayThongKe = 7;
 
     /// <summary>Số theo kiểu Việt Nam như web hiện (1.942,4) — không phụ thuộc ngôn ngữ của máy chủ.</summary>
-    private static string SoVn(decimal so) => so.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"));
+    private static string SoVn(decimal so) => so.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"));
     private const decimal NguongNgayConLai = 2; // còn ≤ 2 ngày dùng → coi như sắp hết
 
     /// <summary>
@@ -66,7 +66,8 @@ public class KhoService(AppDbContext db)
                 : h.SapHet ? TinhTrangHans.SapHetHan
                 : null;
             return new NguyenLieuDto(n.MaNguyenLieu, n.TenNguyenLieu, n.DonViTinh, n.SoLuongTon,
-                n.MucCanhBaoToiThieu, n.DangSuDung, sap, tbNgay, conLai, h?.GanNhat, h?.HetHan ?? 0, tinhTrangHan, n.LoaiHang);
+                n.MucCanhBaoToiThieu, n.DangSuDung, sap, tbNgay, conLai, h?.GanNhat, h?.HetHan ?? 0, tinhTrangHan, n.LoaiHang,
+                n.DonViCongThuc);
         });
         if (sapHet is { } s) list = list.Where(n => n.SapHet == s);
         return list.ToList();
@@ -125,6 +126,7 @@ public class KhoService(AppDbContext db)
     /// </summary>
     public async Task<NguyenLieuDto> NhapKho(int id, decimal soLuong, DateTime hanSuDung, string? ghiChu, int? maNguoiDung)
     {
+        if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest("Số lượng chỉ được tối đa 3 chữ số sau dấu phẩy");
         hanSuDung = GioViet.TuClient(hanSuDung).Date;
         if (hanSuDung < GioViet.Today) throw ApiException.BadRequest("Hạn sử dụng không được trước hôm nay");
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
@@ -159,6 +161,7 @@ public class KhoService(AppDbContext db)
     public async Task<NguyenLieuDto> XuatHuy(int id, decimal soLuong, string ghiChu, int? maNguoiDung)
     {
         if (string.IsNullOrWhiteSpace(ghiChu)) throw ApiException.BadRequest("Ghi lý do xuất hủy");
+        if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest("Số lượng chỉ được tối đa 3 chữ số sau dấu phẩy");
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = await db.NguyenLieus.AsNoTracking().FirstOrDefaultAsync(n => n.MaNguyenLieu == id) ?? throw ApiException.NotFound("Nguyên liệu");
 

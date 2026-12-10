@@ -561,7 +561,7 @@ paths:
         Hệ thống tự động:
         1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ. Chỉ món thuộc danh mục `THEO_SIZE` được chọn topping — món khác gửi `toppings` → **422 TOPPING_KHONG_AP_DUNG**.
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
-        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (lô còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được).
+        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (lô còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được; `canDung` / `conTon` / `donViTinh` theo đơn vị công thức — gam / ml / cái).
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
@@ -591,7 +591,7 @@ paths:
                 error:
                   code: HET_NGUYEN_LIEU
                   message: Không đủ nguyên liệu để pha chế đơn này
-                  details: [{ tenNguyenLieu: Bánh tiramisu, canDung: 5, conTon: 3, donViTinh: mieng }]
+                  details: [{ tenNguyenLieu: Cà phê hạt, canDung: 75, conTon: 50, donViTinh: gam }]
     get:
       tags: [Đơn hàng]
       summary: Danh sách đơn (NhanVien, QuanLy)
@@ -878,7 +878,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NguyenLieuRequest' }
-            example: { tenNguyenLieu: 'Muối biển', donViTinh: gram, loaiHang: PHA_CHE, soLuongTon: 1000, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 100 }
+            example: { tenNguyenLieu: 'Muối biển', donViTinh: kg, loaiHang: PHA_CHE, soLuongTon: 1, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 0.1 }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1271,14 +1271,14 @@ components:
       required: [maNguyenLieu, luongSuDung]
       properties:
         maNguyenLieu: { type: integer }
-        luongSuDung: { type: number, minimum: 0.01 }
+        luongSuDung: { type: integer, minimum: 1, description: 'Số nguyên theo đơn vị công thức (gam / ml / cái — donViCongThuc của nguyên liệu); số lẻ → 400' }
     CongThucDong:
       type: object
       properties:
         maCongThuc: { type: integer }
         maNguyenLieu: { type: integer }
         tenNguyenLieu: { type: string, example: Cà phê hạt }
-        donViTinh: { type: string, example: gram }
+        donViTinh: { type: string, example: gam, description: 'Đơn vị của luongSuDung = đơn vị công thức (kg → gam, lít → ml), không phải đơn vị kho' }
         luongSuDung: { type: number, example: 20 }
 
     # ---------------------------------------------------------- Topping
@@ -1444,17 +1444,18 @@ components:
       properties:
         maNguyenLieu: { type: integer }
         tenNguyenLieu: { type: string, example: Cà phê hạt }
-        donViTinh: { type: string, example: gram }
-        soLuongTon: { type: number, example: 4870 }
-        mucCanhBaoToiThieu: { type: number, example: 500 }
+        donViTinh: { type: string, enum: [kg, lít, cái, quả], example: kg, description: 'Đơn vị kho (KhoKgLit_20261210): mọi số lượng kho theo đơn vị này, tối đa 3 chữ số lẻ' }
+        soLuongTon: { type: number, example: 4.87 }
+        mucCanhBaoToiThieu: { type: number, example: 0.5 }
         dangSuDung: { type: boolean }
         sapHet: { type: boolean, description: 'soLuongTon ≤ mức cảnh báo hoặc soNgayConLai ≤ 2' }
-        tieuHaoTrungBinhNgay: { type: number, example: 650.5, description: Trung bình 7 ngày từ LichSuKho }
+        tieuHaoTrungBinhNgay: { type: number, example: 0.65, description: Trung bình 7 ngày từ LichSuKho }
         soNgayConLai: { type: number, nullable: true, example: 7.5, description: 'Dự báo; null nếu chưa có dữ liệu tiêu hao' }
         hanSuDungGanNhat: { type: string, format: date-time, nullable: true, description: 'Hạn sớm nhất của các lô còn hàng chưa hết hạn' }
         soLuongHetHan: { type: number, example: 0, description: 'Còn lại của các lô đã hết hạn — vẫn tính trong soLuongTon nhưng không dùng để pha; cần xuất hủy' }
         tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: có lô hết hạn còn hàng; SAP_HET_HAN: có lô còn ≤ 3 ngày' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'PHA_CHE: nguyên liệu pha chế (công thức đồ uống, định lượng topping); BAN_SAN: hàng bán sẵn (gắn cho món bán sẵn)' }
+        donViCongThuc: { type: string, example: gam, description: 'Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh. Lượng trừ kho = lượng công thức ÷ 1000 (kg, lít)' }
     LoCapNhatRequest:
       type: object
       required: [hanSuDung]
@@ -1476,17 +1477,17 @@ components:
       required: [tenNguyenLieu, donViTinh, loaiHang]
       properties:
         tenNguyenLieu: { type: string, maxLength: 100 }
-        donViTinh: { type: string, maxLength: 20, description: 'PHA_CHE không dùng "phần" (400) — phải là đơn vị đo được (gam, ml, quả…)' }
+        donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Đơn vị kho; khác danh sách → 400 (không phân biệt hoa thường, bỏ khoảng trắng)' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN] }
-        soLuongTon: { type: number, minimum: 0, default: 0 }
+        soLuongTon: { type: number, minimum: 0, default: 0, description: 'Tối đa 3 chữ số lẻ' }
         hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0 (hạn của lô đầu tiên)' }
-        mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10 }
+        mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ' }
         dangSuDung: { type: boolean, default: true }
     NguyenLieuCapNhatRequest:
       type: object
       properties:
         tenNguyenLieu: { type: string }
-        donViTinh: { type: string }
+        donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Khác danh sách → 400; đổi khi đã có lô / lịch sử → 409' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
         mucCanhBaoToiThieu: { type: number, minimum: 0 }
         dangSuDung: { type: boolean }
@@ -1495,7 +1496,7 @@ components:
       additionalProperties: false
       required: [soLuong, hanSuDung]
       properties:
-        soLuong: { type: number, minimum: 0.01 }
+        soLuong: { type: number, minimum: 0.001, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
         hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
     XuatHuyRequest:
@@ -1503,7 +1504,7 @@ components:
       additionalProperties: false
       required: [soLuong, ghiChu]
       properties:
-        soLuong: { type: number, minimum: 0.01 }
+        soLuong: { type: number, minimum: 0.001, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
         ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
     LichSuKho:
       type: object
@@ -1515,7 +1516,7 @@ components:
         maNguoiDung: { type: integer, nullable: true }
         tenNguoiDung: { type: string, nullable: true, example: Chủ quán, description: 'Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi' }
         loaiGiaoDich: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon] }
-        soLuongThayDoi: { type: number, example: -40 }
+        soLuongThayDoi: { type: number, example: -0.04 }
         thoiGian: { type: string, format: date-time }
         ghiChu: { type: string, nullable: true }
         maLo: { type: integer, nullable: true, description: 'Lô bị cộng / trừ; null với dòng trước khi quản lý theo lô' }

@@ -214,8 +214,9 @@ public class ToppingRequest
 public class CongThucDongRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [Required, Range(0.01, 99_999_999)] public decimal? LuongSuDung { get; set; }
+    [Required, Range(1, 99_999_999)] public decimal? LuongSuDung { get; set; }
 }
+/// DonViTinh: đơn vị của LuongSuDung — đơn vị công thức (gam / ml), không phải đơn vị kho
 public record CongThucDongDto(int MaCongThuc, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, decimal LuongSuDung);
 
 // ================================================================== KHO
@@ -233,7 +234,9 @@ public record NguyenLieuDto(
     /// HET_HAN (có lô hết hạn còn hàng) | SAP_HET_HAN (có lô còn ≤ 3 ngày) | null
     string? TinhTrangHan,
     /// PHA_CHE (nguyên liệu pha chế — công thức đồ uống, định lượng topping) | BAN_SAN (hàng bán sẵn — gắn cho món bán sẵn)
-    string LoaiHang);
+    string LoaiHang,
+    /// Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh
+    string DonViCongThuc);
 
 /// Lô hàng còn hàng của một nguyên liệu (GET nguyen-lieu/{id}/lo), theo thứ tự trừ kho
 public record LoNguyenLieuDto(
@@ -246,10 +249,10 @@ public class NguyenLieuRequest
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
     /// PHA_CHE | BAN_SAN
     [Required] public string? LoaiHang { get; set; }
-    [Range(0, 9_999_999_999)] public decimal SoLuongTon { get; set; }
+    [Range(0, 999_999_999)] public decimal SoLuongTon { get; set; }
     /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0 (thành lô đầu tiên)
     public DateTime? HanSuDung { get; set; }
-    [Range(0, 9_999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
+    [Range(0, 999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
 
@@ -259,14 +262,14 @@ public class NguyenLieuCapNhatRequest
     [StringLength(20, MinimumLength = 1)] public string? DonViTinh { get; set; }
     /// PHA_CHE | BAN_SAN — chỉ đổi được khi nguyên liệu chưa nằm trong công thức món / topping nào
     public string? LoaiHang { get; set; }
-    [Range(0, 9_999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
+    [Range(0, 999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
 }
 
 /// Nhập kho = một lô mới, bắt buộc hạn sử dụng (không trước hôm nay)
 public class NhapKhoRequest
 {
-    [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required, Range(0.001, 999_999_999)] public decimal? SoLuong { get; set; }
     [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
 }
@@ -280,7 +283,7 @@ public class LoCapNhatRequest
 /// Xuất hủy (không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước), bắt buộc ghi lý do
 public class XuatHuyRequest
 {
-    [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
+    [Required, Range(0.001, 999_999_999)] public decimal? SoLuong { get; set; }
     [Required, StringLength(255, MinimumLength = 1)] public string? GhiChu { get; set; }
 }
 

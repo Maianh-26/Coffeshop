@@ -156,6 +156,26 @@ public class NguyenLieu
     public string LoaiHang { get; set; } = LoaiHangKhos.PhaChe;
     /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
     public bool DaXoa { get; set; }
+    /// <summary>Cột tính (KhoKgLit_20261210): lượng công thức ÷ hệ số = lượng trừ kho (kg, lít → 1000; còn lại → 1). Chỉ đọc.</summary>
+    public int HeSoCongThuc { get; set; }
+    /// <summary>Cột tính: đơn vị của lượng trong công thức món / topping (kg → gam, lít → ml, còn lại = DonViTinh). Chỉ đọc.</summary>
+    public string DonViCongThuc { get; set; } = "";
+}
+
+/// <summary>
+/// Đơn vị kho (quy trình kho 3.10, 10/12/2026; CHECK CK_NguyenLieu_DonViTinh): kho lưu và hiện cùng một đơn vị ở mọi nơi.
+/// Công thức món / topping ghi theo đơn vị công thức (gam, ml) — NguyenLieu.HeSoCongThuc / DonViCongThuc.
+/// </summary>
+public static class DonViKhos
+{
+    public static readonly string[] TatCa = ["kg", "lít", "cái", "quả"];
+
+    /// <summary>Đơn vị chuẩn trong danh sách (bỏ khoảng trắng, không phân biệt hoa thường); null nếu không thuộc danh sách.</summary>
+    public static string? ChuanHoa(string donViTinh) =>
+        TatCa.FirstOrDefault(d => string.Equals(d, donViTinh.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg).</summary>
+    public static bool QuaBaSoLe(decimal soLuong) => decimal.Round(soLuong, 3) != soLuong;
 }
 
 /// <summary>
@@ -171,8 +191,6 @@ public static class LoaiHangKhos
     /// <summary>Loại hàng công thức của món thuộc kiểu món <paramref name="kieuMon"/> phải dùng.</summary>
     public static string ChoKieuMon(string kieuMon) => kieuMon == KieuMons.BanSan ? BanSan : PhaChe;
 
-    /// <summary>"phần" không cho biết bao nhiêu gam / ml — nguyên liệu pha chế phải tính theo đơn vị đo được.</summary>
-    public static bool DonViMoHo(string donViTinh) => string.Equals(donViTinh.Trim(), "phần", StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>

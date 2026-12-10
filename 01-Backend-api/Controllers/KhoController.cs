@@ -30,12 +30,15 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     {
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
-        KiemTraLoaiHang(req.LoaiHang!, req.DonViTinh);
+        KiemTraLoaiHang(req.LoaiHang!);
+        var donVi = DonViHoac400(req.DonViTinh);
+        KiemTraSoLuong(req.SoLuongTon, "Tồn ban đầu");
+        KiemTraSoLuong(req.MucCanhBaoToiThieu, "Mức cảnh báo");
         await KiemTraTrungTen(req.TenNguyenLieu, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
         {
-            TenNguyenLieu = req.TenNguyenLieu, DonViTinh = req.DonViTinh, SoLuongTon = 0,
+            TenNguyenLieu = req.TenNguyenLieu, DonViTinh = donVi, SoLuongTon = 0,
             MucCanhBaoToiThieu = req.MucCanhBaoToiThieu, DangSuDung = true, LoaiHang = req.LoaiHang!,
         };
         db.NguyenLieus.Add(nl);
@@ -68,11 +71,11 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
         if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
         var loaiHang = req.LoaiHang ?? nl.LoaiHang;
-        var donViTinh = req.DonViTinh ?? nl.DonViTinh;
-        // Chỉ kiểm khi loại / đơn vị đổi: hàng cũ còn tính theo "phần" vẫn sửa tên, mức cảnh báo, trạng thái được
-        if (loaiHang != nl.LoaiHang || donViTinh != nl.DonViTinh) KiemTraLoaiHang(loaiHang, donViTinh);
-        // Đơn vị cố định khi đã có lô / lịch sử kho (quy trình kho N6, Đ1-4): đổi "kg" thành "gam" làm sai nghĩa mọi số cũ
-        if (!string.Equals(donViTinh.Trim(), nl.DonViTinh.Trim(), StringComparison.OrdinalIgnoreCase)
+        if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
+        var donViTinh = req.DonViTinh is null ? nl.DonViTinh : DonViHoac400(req.DonViTinh);
+        if (req.MucCanhBaoToiThieu is { } muc) KiemTraSoLuong(muc, "Mức cảnh báo");
+        // Đơn vị cố định khi đã có lô / lịch sử kho (quy trình kho N5, Đ1-4): đổi "kg" thành "cái" làm sai nghĩa mọi số cũ
+        if (donViTinh != nl.DonViTinh
             && (await db.LoNguyenLieus.AnyAsync(l => l.MaNguyenLieu == id) || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
@@ -81,20 +84,27 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu) await KiemTraTrungTen(req.TenNguyenLieu, id);
         nl.LoaiHang = loaiHang;
         nl.TenNguyenLieu = req.TenNguyenLieu ?? nl.TenNguyenLieu;
-        nl.DonViTinh = req.DonViTinh ?? nl.DonViTinh;
+        nl.DonViTinh = donViTinh;
         nl.MucCanhBaoToiThieu = req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu;
         nl.DangSuDung = req.DangSuDung ?? nl.DangSuDung;
         await db.SaveChangesAsync();
         return await kho.Mot(id);
     }
 
-    /// <summary>Loại hàng phải hợp lệ; nguyên liệu pha chế không tính theo "phần" (phải biết bao nhiêu gam / ml).</summary>
-    private static void KiemTraLoaiHang(string loaiHang, string donViTinh)
+    private static void KiemTraLoaiHang(string loaiHang)
     {
         if (!LoaiHangKhos.TatCa.Contains(loaiHang))
             throw ApiException.BadRequest("Loại hàng phải là PHA_CHE (nguyên liệu pha chế) hoặc BAN_SAN (hàng bán sẵn)");
-        if (loaiHang == LoaiHangKhos.PhaChe && LoaiHangKhos.DonViMoHo(donViTinh))
-            throw ApiException.BadRequest("Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\"");
+    }
+
+    /// <summary>Đơn vị kho chỉ trong danh sách cố định (quy trình kho 3.10) — trả về dạng chuẩn.</summary>
+    private static string DonViHoac400(string donViTinh) =>
+        DonViKhos.ChuanHoa(donViTinh)
+        ?? throw ApiException.BadRequest($"Đơn vị tính phải là một trong: {string.Join(", ", DonViKhos.TatCa)}");
+
+    private static void KiemTraSoLuong(decimal soLuong, string ten)
+    {
+        if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest($"{ten} chỉ được tối đa 3 chữ số sau dấu phẩy");
     }
 
     /// <summary>
@@ -123,7 +133,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
                 : $"Đang dùng trong công thức: {string.Join(", ", dangDung)}. Bỏ nguyên liệu khỏi các công thức đó trước khi xóa.");
         if (nl.SoLuongTon > 0)
             throw ApiException.Conflict(
-                $"Còn {nl.SoLuongTon.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
+                $"Còn {nl.SoLuongTon.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
         await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
         return NoContent();

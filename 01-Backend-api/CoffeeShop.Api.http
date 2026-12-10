@@ -567,14 +567,14 @@ Content-Type: application/json
 
 {
   "tenNguyenLieu": "Muối biển",
-  "donViTinh": "gram",
+  "donViTinh": "kg",
   "loaiHang": "PHA_CHE",
-  "soLuongTon": 1000,
+  "soLuongTon": 1,
   "hanSuDung": "2027-06-30",
-  "mucCanhBaoToiThieu": 100
+  "mucCanhBaoToiThieu": 0.1
 }
 
-### Tạo nguyên liệu pha chế tính theo "phần" → 400 (phải là đơn vị đo được: gam, ml…)
+### Đơn vị ngoài danh sách kg · lít · cái · quả → 400
 POST {{host}}/nguyen-lieu
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -587,7 +587,7 @@ Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
-  "soLuong": 2000,
+  "soLuong": 2.5,
   "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
 }
@@ -613,7 +613,7 @@ Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
-  "soLuong": 500,
+  "soLuong": 0.5,
   "ghiChu": "Sữa hết hạn"
 }
 

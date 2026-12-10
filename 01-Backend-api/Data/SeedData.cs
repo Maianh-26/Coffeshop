@@ -28,16 +28,17 @@ public static class SeedData
         var banh = new DanhMuc { TenDanhMuc = "Bánh ngọt", KieuMon = KieuMons.BanSan };
         db.DanhMucs.AddRange(caPhe, tra, traSuaDm, banh);
 
+        // Kho theo kg / lít / cái (quy trình kho 3.10); công thức bên dưới ghi gam / ml (số nguyên)
         NguyenLieu NL(string ten, string dvt, decimal ton, decimal canhBao) =>
             new() { TenNguyenLieu = ten, DonViTinh = dvt, SoLuongTon = ton, MucCanhBaoToiThieu = canhBao };
-        var hat = NL("Cà phê hạt", "gram", 5000, 500);
-        var suaDac = NL("Sữa đặc", "ml", 3000, 300);
-        var suaTuoi = NL("Sữa tươi", "ml", 8000, 1000);
-        var da = NL("Đá viên", "gram", 50000, 5000);
-        var traDen = NL("Trà đen", "gram", 2000, 200);
-        var dao = NL("Đào ngâm", "gram", 3000, 300);
-        var tranChau = NL("Trân châu", "gram", 2000, 300);
-        var kem = NL("Kem cheese", "ml", 1500, 200);
+        var hat = NL("Cà phê hạt", "kg", 5, 0.5m);
+        var suaDac = NL("Sữa đặc", "lít", 3, 0.3m);
+        var suaTuoi = NL("Sữa tươi", "lít", 8, 1);
+        var da = NL("Đá viên", "kg", 50, 5);
+        var traDen = NL("Trà đen", "kg", 2, 0.2m);
+        var dao = NL("Đào ngâm", "kg", 3, 0.3m);
+        var tranChau = NL("Trân châu", "kg", 2, 0.3m);
+        var kem = NL("Kem cheese", "lít", 1.5m, 0.2m);
         var banhTiramisu = NL("Bánh Tiramisu", "cái", 20, 5);   // bánh nhập sẵn: 1 món = 1 cái trong kho
         banhTiramisu.LoaiHang = LoaiHangKhos.BanSan;
         NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, banhTiramisu];
@@ -71,7 +72,7 @@ public static class SeedData
         ChiTietMon Size(string ma, decimal gia, double heSo, params (NguyenLieu nl, decimal luong)[] ct) => new()
         {
             MaKichThuoc = ma, GiaBan = gia,
-            CongThucs = ct.Select(c => new CongThucMon { NguyenLieu = c.nl, LuongSuDung = Math.Round(c.luong * (decimal)heSo, 2) }).ToList(),
+            CongThucs = ct.Select(c => new CongThucMon { NguyenLieu = c.nl, LuongSuDung = Math.Round(c.luong * (decimal)heSo, 0) }).ToList(),
         };
         Mon Mon(DanhMuc dm, string ten, KhuyenMai? km, params ChiTietMon[] sizes) =>
             new() { DanhMuc = dm, TenMon = ten, KhuyenMais = km is null ? new() : new() { km }, ChiTietMons = sizes.ToList() };

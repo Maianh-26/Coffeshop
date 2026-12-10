@@ -119,8 +119,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.ToTable("NguyenLieu").HasKey(x => x.MaNguyenLieu);
             e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
-            e.Property(x => x.SoLuongTon).HasColumnType("decimal(12,2)");
-            e.Property(x => x.MucCanhBaoToiThieu).HasColumnType("decimal(12,2)");
+            e.Property(x => x.SoLuongTon).HasColumnType("decimal(12,3)");
+            e.Property(x => x.MucCanhBaoToiThieu).HasColumnType("decimal(12,3)");
+            // Cột tính trong CSDL (KhoKgLit_20261210) — EF không ghi, chỉ đọc
+            e.Property(x => x.HeSoCongThuc).HasComputedColumnSql("CAST(CASE WHEN DonViTinh IN (N'kg', N'lít') THEN 1000 ELSE 1 END AS INT)");
+            e.Property(x => x.DonViCongThuc).HasMaxLength(20)
+                .HasComputedColumnSql("CAST(CASE DonViTinh WHEN N'kg' THEN N'gam' WHEN N'lít' THEN N'ml' ELSE DonViTinh END AS NVARCHAR(20))");
             e.Property(x => x.LoaiHang).HasMaxLength(20).IsUnicode(false);
         });
 
@@ -134,7 +138,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         b.Entity<LichSuKho>(e =>
         {
             e.ToTable("LichSuKho").HasKey(x => x.MaLichSu);
-            e.Property(x => x.SoLuongThayDoi).HasColumnType("decimal(12,2)");
+            e.Property(x => x.SoLuongThayDoi).HasColumnType("decimal(12,3)");
             e.Property(x => x.ThoiGian).HasColumnType("datetime");
             e.HasOne(x => x.NguyenLieu).WithMany().HasForeignKey(x => x.MaNguyenLieu);
             e.HasOne(x => x.NguoiDung).WithMany().HasForeignKey(x => x.MaNguoiDung); // FK_LichSuKho_NguoiDung (đã có trong DB)
@@ -146,8 +150,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("LoNguyenLieu").HasKey(x => x.MaLo);
             e.Property(x => x.NgayNhap).HasColumnType("datetime");
             e.Property(x => x.HanSuDung).HasColumnType("date");
-            e.Property(x => x.SoLuongNhap).HasColumnType("decimal(12,2)");
-            e.Property(x => x.SoLuongCon).HasColumnType("decimal(12,2)");
+            e.Property(x => x.SoLuongNhap).HasColumnType("decimal(12,3)");
+            e.Property(x => x.SoLuongCon).HasColumnType("decimal(12,3)");
             e.HasOne(x => x.NguyenLieu).WithMany().HasForeignKey(x => x.MaNguyenLieu);
         });
 

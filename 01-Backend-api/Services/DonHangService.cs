@@ -176,7 +176,7 @@ public class DonHangService(AppDbContext db)
         decimal Con(int ma) => Math.Max(0, dungDuoc.GetValueOrDefault(ma));
         return canDung
             .Where(kv => Con(kv.Key) < kv.Value)
-            .Select(kv => (kv.Key, (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = Con(kv.Key), donViTinh = nls[kv.Key].DonViTinh }))
+            .Select(kv => (kv.Key, (object)new { tenNguyenLieu = nls[kv.Key].TenNguyenLieu, canDung = kv.Value, conTon = Con(kv.Key), donViTinh = nls[kv.Key].DonViCongThuc }))
             .ToList();
     }
 

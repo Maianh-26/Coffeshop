@@ -55,7 +55,7 @@ public static class Mapping
         new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs, tonDungDuoc), t.CongThucs.Count > 0);
 
     public static CongThucDongDto ToDto(this CongThucMon c) =>
-        new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViTinh ?? "", c.LuongSuDung);
+        new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViCongThuc ?? "", c.LuongSuDung);
 
     /// <summary>Cần Include: NguyenLieu, NguoiDung, Lo.</summary>
     public static LichSuKhoDto ToDto(this LichSuKho l) =>

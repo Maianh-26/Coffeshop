@@ -9,6 +9,8 @@ namespace CoffeeShop.Api.Services;
 /// lô còn hạn) trừ đi phần GIỮ cho đơn đang chờ — đơn tạo hôm nay, chưa hủy, còn WAITING, chưa bị trừ kho.
 /// Dùng chung cho thực đơn (coTheBan / duNguyenLieu) và kiểm tra khi đặt / sửa món, để khách sau không đặt được phần
 /// hàng đã có đơn trước giữ. Đơn chờ từ ngày trước không giữ hàng nữa (qua ngày tự nhả).
+/// Kết quả tính theo ĐƠN VỊ CÔNG THỨC (gam / ml — quy trình kho 3.10): lô (kg / lít) × NguyenLieu.HeSoCongThuc, để so thẳng
+/// với lượng công thức và phần đơn chờ giữ. Đổi đơn vị chỉ ở đây và trong sp_BatDauPhaVaTruKho.
 /// </summary>
 public static class TonDungDuoc
 {
@@ -25,7 +27,8 @@ public static class TonDungDuoc
         if (maNls is not null) lo = lo.Where(l => maNls.Contains(l.MaNguyenLieu));
         var ton = await lo.GroupBy(l => l.MaNguyenLieu)
             .Select(g => new { g.Key, Tong = g.Sum(l => l.SoLuongCon) })
-            .ToDictionaryAsync(x => x.Key, x => x.Tong);
+            .Join(db.NguyenLieus, x => x.Key, n => n.MaNguyenLieu, (x, n) => new { x.Key, Tong = x.Tong * n.HeSoCongThuc })
+            .ToDictionaryAsync(x => x.Key, x => decimal.Round(x.Tong, 3));
         if (!giuChoDonCho) return ton;
 
         foreach (var (maNl, luong) in await DangGiu(db, maNls, homNay, boQuaDon))
