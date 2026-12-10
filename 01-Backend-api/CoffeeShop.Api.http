@@ -603,7 +603,7 @@ Content-Type: application/json
 
 { "hanSuDung": "2026-12-30" }
 
-### Xóa nguyên liệu (còn trong công thức → 409)
+### Xóa nguyên liệu (còn trong công thức hoặc còn hàng trong kho → 409)
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 

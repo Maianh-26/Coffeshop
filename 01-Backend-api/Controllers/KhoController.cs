@@ -1,3 +1,4 @@
+using System.Globalization;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
@@ -95,7 +96,8 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// <summary>
     /// DELETE /nguyen-lieu/{id} — hàng biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong công thức của món /
     /// topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo); chưa có lô / lịch sử kho → xóa hẳn,
-    /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên).
+    /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409: phải xuất hủy hết trước, để mọi lượng hàng
+    /// rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3).
     /// </summary>
     [HttpDelete("nguyen-lieu/{id:int}")]
     public async Task<IActionResult> Xoa(int id)
@@ -115,6 +117,9 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
                 ? $"Hàng của món {string.Join(", ", mons)} — xóa món đó thì hàng xóa theo"
                 : $"Đang dùng trong công thức: {string.Join(", ", dangDung)}. Bỏ nguyên liệu khỏi các công thức đó trước khi xóa.");
+        if (nl.SoLuongTon > 0)
+            throw ApiException.Conflict(
+                $"Còn {nl.SoLuongTon.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
         await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
         return NoContent();

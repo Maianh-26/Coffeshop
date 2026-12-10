@@ -910,7 +910,7 @@ paths:
     delete:
       tags: [Kho]
       summary: Xóa nguyên liệu
-      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo) → **409**. Chưa có lô / lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
+      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lô / lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
