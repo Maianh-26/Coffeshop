@@ -277,10 +277,9 @@ public class LoCapNhatRequest
     [Required] public DateTime? HanSuDung { get; set; }
 }
 
-/// Xuất hủy từ một lô, bắt buộc ghi lý do
+/// Xuất hủy (không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước), bắt buộc ghi lý do
 public class XuatHuyRequest
 {
-    [Required, Range(1, int.MaxValue)] public int? MaLo { get; set; }
     [Required, Range(0.01, 9_999_999_999)] public decimal? SoLuong { get; set; }
     [Required, StringLength(255, MinimumLength = 1)] public string? GhiChu { get; set; }
 }

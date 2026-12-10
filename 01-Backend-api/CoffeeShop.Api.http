@@ -607,13 +607,12 @@ Content-Type: application/json
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
-### Xuất hủy (được cả khi nguyên liệu đã ngừng sử dụng — chỉ nhập hàng bị chặn)
+### Xuất hủy (không chọn lô: trừ phần quá hạn trước; được cả khi nguyên liệu đã ngừng sử dụng)
 POST {{host}}/nguyen-lieu/3/xuat-huy
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
-  "maLo": 3,
   "soLuong": 500,
   "ghiChu": "Sữa hết hạn"
 }

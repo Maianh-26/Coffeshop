@@ -964,22 +964,24 @@ paths:
   /nguyen-lieu/{id}/xuat-huy:
     post:
       tags: [Kho]
-      summary: Xuất hủy từ một lô — bắt buộc lý do, ghi LichSuKho 'XuatHuy' gắn lô
+      summary: Xuất hủy — không chọn lô, bắt buộc lý do, ghi LichSuKho 'XuatHuy' cho từng lô bị trừ
       description: |
-        Trừ lô và tồn bằng câu UPDATE có điều kiện (lô còn đủ) nên hai máy xuất cùng lúc không làm âm. Lô không đủ → **422 KHONG_DU_TON**;
-        lô không thuộc nguyên liệu → 404; `ghiChu` (lý do) trống → 400. Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
+        Trừ phần quá hạn trước, rồi phần còn hạn theo thứ tự trừ kho khi pha (quy trình kho 3.5, 10/12/2026); mỗi lô bị trừ một dòng 'XuatHuy'.
+        Tổng trong kho không đủ → **422 KHONG_DU_TON**; số lượng vừa bị máy khác trừ → **409** (không trừ gì); `ghiChu` (lý do) trống → 400.
+        Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/XuatHuyRequest' }
-            example: { maLo: 12, soLuong: 500, ghiChu: 'Sữa hết hạn' }
+            example: { soLuong: 500, ghiChu: 'Sữa hết hạn' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn số còn của lô', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'KHONG_DU_TON — số lượng xuất hủy lớn hơn số trong kho', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /lich-su-kho:
     get:
@@ -1499,9 +1501,8 @@ components:
     XuatHuyRequest:
       type: object
       additionalProperties: false
-      required: [maLo, soLuong, ghiChu]
+      required: [soLuong, ghiChu]
       properties:
-        maLo: { type: integer }
         soLuong: { type: number, minimum: 0.01 }
         ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
     LichSuKho:

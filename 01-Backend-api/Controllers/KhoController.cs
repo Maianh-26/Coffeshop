@@ -74,7 +74,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         // Đơn vị cố định khi đã có lô / lịch sử kho (quy trình kho N6, Đ1-4): đổi "kg" thành "gam" làm sai nghĩa mọi số cũ
         if (!string.Equals(donViTinh.Trim(), nl.DonViTinh.Trim(), StringComparison.OrdinalIgnoreCase)
             && (await db.LoNguyenLieus.AnyAsync(l => l.MaNguyenLieu == id) || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
-            throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có lô / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
+            throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
@@ -135,7 +135,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     {
         var lo = await db.LoNguyenLieus.FirstOrDefaultAsync(l => l.MaLo == maLo && l.MaNguyenLieu == id
                                                                  && db.NguyenLieus.Any(n => n.MaNguyenLieu == id))
-                 ?? throw ApiException.NotFound("Lô");
+                 ?? throw ApiException.NotFound("Lần nhập hàng");
         var han = GioViet.TuClient(req.HanSuDung!.Value).Date;
         if (han < lo.NgayNhap.Date) throw ApiException.BadRequest("Hạn sử dụng không được trước ngày nhập");
         lo.HanSuDung = han;
@@ -149,10 +149,10 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
         kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GhiChu, User.MaNguoiDung());
 
-    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ một lô (hỏng, đổ vỡ, hết hạn), bắt buộc lý do + ghi LichSuKho 'XuatHuy'</summary>
+    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ phần quá hạn trước rồi hạn gần trước (hỏng, đổ vỡ, quá hạn), bắt buộc lý do + ghi LichSuKho 'XuatHuy'</summary>
     [HttpPost("nguyen-lieu/{id:int}/xuat-huy")]
     public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
-        kho.XuatHuy(id, req.MaLo!.Value, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
+        kho.XuatHuy(id, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
 
     /// <summary>GET /lich-su-kho — nhật ký nhập/xuất/tiêu hao</summary>
     [HttpGet("lich-su-kho")]

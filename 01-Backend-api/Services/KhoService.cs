@@ -151,34 +151,53 @@ public class KhoService(AppDbContext db)
     }
 
     /// <summary>
-    /// Xuất hủy từ một lô (hỏng, đổ vỡ, hết hạn…), bắt buộc lý do. Trừ lô và tồn bằng câu UPDATE có điều kiện
-    /// "lô còn đủ": hai máy hủy cùng lúc thì câu thứ hai không khớp → tồn / lô không bao giờ âm. Lô không đủ → 422 KHONG_DU_TON.
-    /// Được cả khi nguyên liệu đã ngừng sử dụng (quy trình kho 3.5, Đ1-2): hàng quá hạn của nó vẫn phải đem bỏ được.
+    /// Xuất hủy (hỏng, đổ vỡ, quá hạn, nhập dư…), bắt buộc lý do; không chọn lô (quy trình kho 3.5, Đ2-1).
+    /// Trừ phần quá hạn trước, rồi tới phần còn hạn theo đúng thứ tự trừ kho khi pha; mỗi lô bị trừ một dòng 'XuatHuy'.
+    /// Mỗi lô trừ bằng câu UPDATE có điều kiện "lô còn đủ": máy khác vừa trừ cùng lô → hủy cả giao dịch, không bao giờ âm.
+    /// Được cả khi nguyên liệu đã ngừng sử dụng (Đ1-2): hàng quá hạn của nó vẫn phải đem bỏ được.
     /// </summary>
-    public async Task<NguyenLieuDto> XuatHuy(int id, int maLo, decimal soLuong, string ghiChu, int? maNguoiDung)
+    public async Task<NguyenLieuDto> XuatHuy(int id, decimal soLuong, string ghiChu, int? maNguoiDung)
     {
         if (string.IsNullOrWhiteSpace(ghiChu)) throw ApiException.BadRequest("Ghi lý do xuất hủy");
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = await db.NguyenLieus.AsNoTracking().FirstOrDefaultAsync(n => n.MaNguyenLieu == id) ?? throw ApiException.NotFound("Nguyên liệu");
 
-        var soDong = await db.LoNguyenLieus
-            .Where(l => l.MaLo == maLo && l.MaNguyenLieu == id && l.SoLuongCon >= soLuong)
-            .ExecuteUpdateAsync(u => u.SetProperty(l => l.SoLuongCon, l => l.SoLuongCon - soLuong));
-        if (soDong == 0)
-        {
-            var lo = await db.LoNguyenLieus.AsNoTracking().FirstOrDefaultAsync(l => l.MaLo == maLo && l.MaNguyenLieu == id)
-                     ?? throw ApiException.NotFound("Lô hàng");
+        // Khóa các lô còn hàng ngay lúc đọc (giống sp_BatDauPhaVaTruKho: khóa trước rồi mới trừ) → không bị máy khác
+        // chen giữa lúc đọc và lúc trừ, không khóa chéo thứ tự với thủ tục pha. Sắp xếp trong bộ nhớ.
+        var homNay = GioViet.Today;
+        var los = (await db.LoNguyenLieus
+                .FromSqlInterpolated($"SELECT * FROM LoNguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {id} AND SoLuongCon > 0")
+                .AsNoTracking()
+                .ToListAsync())
+            .OrderBy(l => l.HanSuDung is { } h && h < homNay ? 0 : 1)
+            .ThenBy(l => l.HanSuDung is null ? 0 : 1).ThenBy(l => l.HanSuDung).ThenBy(l => l.MaLo)
+            .ToList();
+        var conLai = los.Sum(l => l.SoLuongCon);
+        if (conLai < soLuong)
             throw ApiException.Unprocessable("KHONG_DU_TON",
-                $"Lô #{maLo} chỉ còn {SoVn(lo.SoLuongCon)} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {SoVn(soLuong)} {nl.DonViTinh}");
+                $"Trong kho chỉ còn {SoVn(conLai)} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {SoVn(soLuong)} {nl.DonViTinh}");
+
+        var thoiGian = GioViet.Now;
+        var canTru = soLuong;
+        foreach (var lo in los)
+        {
+            if (canTru <= 0) break;
+            var tru = Math.Min(canTru, lo.SoLuongCon);
+            var soDong = await db.LoNguyenLieus
+                .Where(l => l.MaLo == lo.MaLo && l.SoLuongCon >= tru)
+                .ExecuteUpdateAsync(u => u.SetProperty(l => l.SoLuongCon, l => l.SoLuongCon - tru));
+            if (soDong == 0)
+                throw ApiException.Conflict($"Số lượng {nl.TenNguyenLieu} trong kho vừa thay đổi — bấm Lưu phiếu lại");
+            db.LichSuKhos.Add(new LichSuKho
+            {
+                MaNguyenLieu = id, MaNguoiDung = maNguoiDung, LoaiGiaoDich = LoaiGiaoDichs.XuatHuy, MaLo = lo.MaLo,
+                SoLuongThayDoi = -tru, ThoiGian = thoiGian, GhiChu = ghiChu.Trim(),
+            });
+            canTru -= tru;
         }
 
         await db.NguyenLieus.Where(n => n.MaNguyenLieu == id)
             .ExecuteUpdateAsync(u => u.SetProperty(n => n.SoLuongTon, n => n.SoLuongTon - soLuong));
-        db.LichSuKhos.Add(new LichSuKho
-        {
-            MaNguyenLieu = id, MaNguoiDung = maNguoiDung, LoaiGiaoDich = LoaiGiaoDichs.XuatHuy, MaLo = maLo,
-            SoLuongThayDoi = -soLuong, ThoiGian = GioViet.Now, GhiChu = ghiChu.Trim(),
-        });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
         return await Mot(id);
