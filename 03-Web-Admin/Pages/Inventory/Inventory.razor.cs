@@ -409,14 +409,29 @@ public partial class Inventory : IDisposable
         TakeSnapshot();
     }
 
-    /// <summary>Phiếu nhập / xuất hủy: bấm được ngay; đang chọn nguyên liệu (đang sử dụng) thì điền sẵn.</summary>
-    private void Transact()
+    /// <summary>
+    /// Nguyên liệu chọn được trong phiếu: Nhập hàng chỉ nguyên liệu đang sử dụng; Xuất hủy thêm nguyên liệu ngừng sử dụng
+    /// còn hàng trong kho (quy trình kho 3.5 — hàng quá hạn của nó vẫn phải đem bỏ được).
+    /// </summary>
+    private IEnumerable<NguyenLieu> TransactionChoices =>
+        ingredients.Where(i => CoTheChon(i, transactionModel.XuatHuy));
+
+    private static bool CoTheChon(NguyenLieu i, bool xuatHuy) => i.DangSuDung || (xuatHuy && i.SoLuongTon > 0);
+
+    /// <summary>
+    /// Phiếu nhập / xuất hủy: bấm được ngay; đang chọn nguyên liệu thì điền sẵn — đang sử dụng: phiếu Nhập hàng;
+    /// ngừng sử dụng còn hàng: phiếu Xuất hủy (chỉ xuất hủy được).
+    /// </summary>
+    private async Task Transact()
     {
         error = null;
         message = null;
+        var source = Selected;
+        bool chiXuatHuy = source is { DangSuDung: false } && CoTheChon(source, true);
         transactionModel = new GiaoDichKhoForm
         {
-            MaNguyenLieu = Selected is { DangSuDung: true } source ? source.MaNguyenLieu : 0
+            Loai = chiXuatHuy ? LoaiGiaoDichKho.XuatHuy : LoaiGiaoDichKho.NhapHang,
+            MaNguyenLieu = source is not null && CoTheChon(source, chiXuatHuy) ? source.MaNguyenLieu : 0
         };
         lots = [];
         lotsOf = 0;
@@ -424,12 +439,21 @@ public partial class Inventory : IDisposable
         lotsLoading = false;
         dialog = "transaction";
         TakeSnapshot();
+
+        if (chiXuatHuy) await LoadLots(transactionModel.MaNguyenLieu);
     }
 
-    /// <summary>Đổi loại phiếu / nguyên liệu: phiếu xuất hủy cần danh sách lô của nguyên liệu đang chọn.</summary>
+    /// <summary>
+    /// Đổi loại phiếu / nguyên liệu: phiếu xuất hủy cần danh sách lô của nguyên liệu đang chọn;
+    /// đổi sang Nhập hàng mà đang chọn nguyên liệu ngừng sử dụng thì bỏ chọn (ngừng sử dụng không nhập được).
+    /// </summary>
     private async Task TransactionTargetChanged()
     {
         transactionModel.MaLo = 0;
+        if (transactionModel.MaNguyenLieu > 0
+            && ingredients.Find(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu) is { } chon
+            && !CoTheChon(chon, transactionModel.XuatHuy))
+            transactionModel.MaNguyenLieu = 0;
         if (transactionModel.XuatHuy && transactionModel.MaNguyenLieu > 0)
             await LoadLots(transactionModel.MaNguyenLieu);
     }

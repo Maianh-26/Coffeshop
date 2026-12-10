@@ -509,9 +509,9 @@
                                      @bind-Value="transactionModel.MaNguyenLieu"
                                      @bind-Value:after="TransactionTargetChanged">
                             <option value="0">Chọn nguyên liệu</option>
-                            @foreach (var item in ingredients.Where(i => i.DangSuDung))
+                            @foreach (var item in TransactionChoices)
                             {
-                                <option value="@item.MaNguyenLieu">@item.TenNguyenLieu (tồn @Number(item.SoLuongTon) @item.DonViTinh)</option>
+                                <option value="@item.MaNguyenLieu">@item.TenNguyenLieu (trong kho @Number(item.SoLuongTon) @item.DonViTinh)</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => transactionModel.MaNguyenLieu)" />
