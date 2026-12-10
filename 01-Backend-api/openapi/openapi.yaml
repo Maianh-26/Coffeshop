@@ -895,7 +895,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu đã có lô hoặc lịch sử kho → **409**. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
       requestBody:
         required: true
         content:
