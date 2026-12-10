@@ -83,6 +83,18 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
         return ketQua;
     }
 
+    /// <summary>Tổng tiền và có dòng thiếu giá của mỗi loại giao dịch kho trong khoảng (IX_LichSuKho_Loai_ThoiGian).</summary>
+    private async Task<Dictionary<string, decimal?>> TienKhoTheoLoai(KhoangThoiGian r)
+    {
+        var q = db.LichSuKhos.AsNoTracking();
+        if (r.TuNgay is { } tu) q = q.Where(l => l.ThoiGian >= tu);
+        if (r.DenNgay is { } den) q = q.Where(l => l.ThoiGian <= den);
+        var tong = await q.GroupBy(l => l.LoaiGiaoDich)
+            .Select(g => new { Loai = g.Key, Tien = g.Sum(l => l.ThanhTien) ?? 0, ThieuGia = g.Any(l => l.ThanhTien == null) })
+            .ToListAsync();
+        return tong.ToDictionary(x => x.Loai, x => x.ThieuGia ? null : (decimal?)x.Tien);
+    }
+
     // ------------------------------------------------------------ API
 
     /// <summary>GET /bao-cao/doanh-thu — doanh thu thuần = tiền đã thu theo giờ thu tiền − tiền hoàn theo giờ hoàn</summary>
@@ -103,18 +115,25 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
         var daThu = daThuTheoGio.Sum(x => x.TongTien);
         var soDonDaThu = daThuTheoGio.Sum(x => x.SoDon);
         var tienHoan = hoan?.TongTien ?? 0;
+        var doanhThu = daThu - tienHoan;
+        // Loại không có dòng nào trong khoảng = 0 đồng; có dòng thiếu giá = null (không đoán)
+        var kho = await TienKhoTheoLoai(r);
+        decimal? Tien(string loai) => kho.TryGetValue(loai, out var t) ? t : 0;
+        var tienNguyenLieu = Tien(LoaiGiaoDichs.TieuHaoTheoDon) - Tien(LoaiGiaoDichs.HoanKhoHuyDon);
+        var tienXuatHuy = Tien(LoaiGiaoDichs.XuatHuy);
         return new BaoCaoDoanhThuDto(
             r.TuNgay, r.DenNgay, tao.Values.Sum(), soDonDaThu,
             tao.GetValueOrDefault(TrangThais.Pending),
             tao.GetValueOrDefault(TrangThais.Cancelled),
             hoan?.SoDon ?? 0,
-            daThu - tienHoan,
+            doanhThu,
             tienHoan,
             soDonDaThu == 0 ? 0 : Math.Round(daThu / soDonDaThu, 0),
             // Đơn đã thu luôn có hình thức (thủ tục thu tiền ghi hình thức thực thu); null chỉ có ở đơn chưa thu
             daThuTheoGio.GroupBy(x => x.PhuongThuc!).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
             daThuTheoGio.GroupBy(x => DateOnly.FromDateTime(x.Ngay)).OrderBy(g => g.Key)
-                .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList());
+                .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList(),
+            tienNguyenLieu, tienXuatHuy, doanhThu - tienNguyenLieu - tienXuatHuy, Tien(LoaiGiaoDichs.NhapHang));
     }
 
     // ------------------------------------------------------------ Món bán chạy: gom thẳng từ chi tiết đơn

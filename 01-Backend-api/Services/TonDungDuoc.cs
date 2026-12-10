@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace CoffeeShop.Api.Services;
 
 /// <summary>
-/// Tồn dùng được của nguyên liệu (chủ quán chốt 07/12/2026): lượng trong các lô CÒN HẠN (giống sp_BatDauPhaVaTruKho chỉ trừ
-/// lô còn hạn) trừ đi phần GIỮ cho đơn đang chờ — đơn tạo hôm nay, chưa hủy, còn WAITING, chưa bị trừ kho.
+/// Tồn dùng được của nguyên liệu (chủ quán chốt 07/12/2026): Trong kho của nguyên liệu CÒN HẠN (quá hạn → 0, giống
+/// sp_BatDauPhaVaTruKho; không lô — BoLoGiaNhap_20261210) trừ đi phần GIỮ cho đơn đang chờ — đơn tạo hôm nay, chưa hủy, còn WAITING, chưa bị trừ kho.
 /// Dùng chung cho thực đơn (coTheBan / duNguyenLieu) và kiểm tra khi đặt / sửa món, để khách sau không đặt được phần
 /// hàng đã có đơn trước giữ. Đơn chờ từ ngày trước không giữ hàng nữa (qua ngày tự nhả).
-/// Kết quả tính theo ĐƠN VỊ CÔNG THỨC (gam / ml — quy trình kho 3.10): lô (kg / lít) × NguyenLieu.HeSoCongThuc, để so thẳng
+/// Kết quả tính theo ĐƠN VỊ CÔNG THỨC (gam / ml — quy trình kho 3.10): Trong kho (kg / lít) × NguyenLieu.HeSoCongThuc, để so thẳng
 /// với lượng công thức và phần đơn chờ giữ. Đổi đơn vị chỉ ở đây và trong sp_BatDauPhaVaTruKho.
 /// </summary>
 public static class TonDungDuoc
@@ -23,12 +23,10 @@ public static class TonDungDuoc
         this AppDbContext db, ICollection<int>? maNls = null, bool giuChoDonCho = true, int? boQuaDon = null)
     {
         var homNay = GioViet.Today;
-        var lo = db.LoNguyenLieus.Where(l => l.SoLuongCon > 0 && (l.HanSuDung == null || l.HanSuDung >= homNay));
-        if (maNls is not null) lo = lo.Where(l => maNls.Contains(l.MaNguyenLieu));
-        var ton = await lo.GroupBy(l => l.MaNguyenLieu)
-            .Select(g => new { g.Key, Tong = g.Sum(l => l.SoLuongCon) })
-            .Join(db.NguyenLieus, x => x.Key, n => n.MaNguyenLieu, (x, n) => new { x.Key, Tong = x.Tong * n.HeSoCongThuc })
-            .ToDictionaryAsync(x => x.Key, x => decimal.Round(x.Tong, 3));
+        var nls = db.NguyenLieus.Where(n => n.SoLuongTon > 0 && (n.HanSuDung == null || n.HanSuDung >= homNay));
+        if (maNls is not null) nls = nls.Where(n => maNls.Contains(n.MaNguyenLieu));
+        var ton = await nls.Select(n => new { n.MaNguyenLieu, Tong = n.SoLuongTon * n.HeSoCongThuc })
+            .ToDictionaryAsync(x => x.MaNguyenLieu, x => decimal.Round(x.Tong, 3));
         if (!giuChoDonCho) return ton;
 
         foreach (var (maNl, luong) in await DangGiu(db, maNls, homNay, boQuaDon))

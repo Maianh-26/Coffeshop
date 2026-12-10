@@ -227,21 +227,18 @@ public record NguyenLieuDto(
     decimal TieuHaoTrungBinhNgay,
     /// Dự báo số ngày còn dùng được (null nếu chưa có dữ liệu tiêu hao)
     decimal? SoNgayConLai,
-    /// Hạn sớm nhất trong các lô còn hàng chưa hết hạn (null: không có lô nào có hạn)
-    DateTime? HanSuDungGanNhat,
-    /// Tổng còn lại của các lô đã hết hạn (vẫn nằm trong SoLuongTon, không dùng để pha — cần xuất hủy)
+    /// Ngày hết hạn của hàng đang có (null: hết hàng hoặc chưa có hạn)
+    DateTime? HanSuDung,
+    /// = SoLuongTon khi đã quá hạn (vẫn nằm trong kho, không dùng để pha — cần xuất hủy), không thì 0
     decimal SoLuongHetHan,
-    /// HET_HAN (có lô hết hạn còn hàng) | SAP_HET_HAN (có lô còn ≤ 3 ngày) | null
+    /// HET_HAN (còn hàng đã quá hạn) | SAP_HET_HAN (còn ≤ 3 ngày) | null
     string? TinhTrangHan,
     /// PHA_CHE (nguyên liệu pha chế — công thức đồ uống, định lượng topping) | BAN_SAN (hàng bán sẵn — gắn cho món bán sẵn)
     string LoaiHang,
     /// Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh
-    string DonViCongThuc);
-
-/// Lô hàng còn hàng của một nguyên liệu (GET nguyen-lieu/{id}/lo), theo thứ tự trừ kho
-public record LoNguyenLieuDto(
-    int MaLo, int MaNguyenLieu, DateTime NgayNhap, DateTime? HanSuDung, decimal SoLuongNhap, decimal SoLuongCon,
-    string? GhiChu, string? TinhTrangHan);
+    string DonViCongThuc,
+    /// Giá 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: chưa đủ giá
+    decimal? DonGiaNhap);
 
 public class NguyenLieuRequest
 {
@@ -250,7 +247,7 @@ public class NguyenLieuRequest
     /// PHA_CHE | BAN_SAN
     [Required] public string? LoaiHang { get; set; }
     [Range(0, 999_999_999)] public decimal SoLuongTon { get; set; }
-    /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0 (thành lô đầu tiên)
+    /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0
     public DateTime? HanSuDung { get; set; }
     [Range(0, 999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
@@ -264,23 +261,20 @@ public class NguyenLieuCapNhatRequest
     public string? LoaiHang { get; set; }
     [Range(0, 999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
+    /// Sửa ngày hết hạn của hàng đang có (nhập sai hạn); null = giữ nguyên
+    public DateTime? HanSuDung { get; set; }
 }
 
-/// Nhập kho = một lô mới, bắt buộc hạn sử dụng (không trước hôm nay)
+/// Nhập kho, bắt buộc hạn sử dụng (không trước hôm nay); giá nhập = tiền cả phiếu, không bắt buộc
 public class NhapKhoRequest
 {
     [Required, Range(0.001, 999_999_999)] public decimal? SoLuong { get; set; }
+    [Range(0, 9_999_999_999)] public decimal? GiaNhap { get; set; }
     [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
 }
 
-/// Sửa hạn sử dụng của một lô (nhập sai hạn)
-public class LoCapNhatRequest
-{
-    [Required] public DateTime? HanSuDung { get; set; }
-}
-
-/// Xuất hủy (không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước), bắt buộc ghi lý do
+/// Xuất hủy, bắt buộc ghi lý do
 public class XuatHuyRequest
 {
     [Required, Range(0.001, 999_999_999)] public decimal? SoLuong { get; set; }
@@ -291,7 +285,7 @@ public record LichSuKhoDto(
     int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, int? MaDonHang, int? MaNguoiDung,
     string? TenNguoiDung, // Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi
     string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu,
-    int? MaLo, DateTime? HanSuDungLo); // Lô bị cộng / trừ và hạn của lô (null: dòng trước khi quản lý theo lô)
+    decimal? ThanhTien); // Tiền của dòng (≥ 0); null: chưa có giá
 
 public class LichSuKhoQuery : PageQuery
 {
@@ -398,7 +392,11 @@ public record DoanhThuNgayDto(DateOnly Ngay, int SoDon, decimal DoanhThu);
 public record BaoCaoDoanhThuDto(
     DateTime? TuNgay, DateTime? DenNgay, int TongSoDon, int SoDonDaThanhToan, int SoDonChoThanhToan, int SoDonHuy,
     int SoDonHoanTien, decimal DoanhThu, decimal TienHoan, decimal GiaTriDonTrungBinh,
-    Dictionary<string, decimal> TheoPhuongThuc, IReadOnlyList<DoanhThuNgayDto> TheoNgay);
+    Dictionary<string, decimal> TheoPhuongThuc, IReadOnlyList<DoanhThuNgayDto> TheoNgay,
+    /// Tiền kho trong khoảng, theo LichSuKho.ThanhTien (quy trình kho 3.8); null = có dòng chưa có giá ("Chưa đủ giá").
+    /// TienNguyenLieu = tiêu hao theo đơn − hoàn kho; LaiGop = DoanhThu − TienNguyenLieu − TienXuatHuy;
+    /// TienNhapHang = tổng giá nhập các phiếu nhập (tiền đã chi, không dùng để tính lãi)
+    decimal? TienNguyenLieu, decimal? TienXuatHuy, decimal? LaiGop, decimal? TienNhapHang);
 
 /// <summary>DoanhThu = tiền món (không gồm topping); TongDoanhThu = DoanhThu + DoanhThuTopping.</summary>
 public record MonBanChayDto(int MaTenMon, string TenMon, int SoLuong, decimal DoanhThu, decimal DoanhThuTopping, decimal TongDoanhThu);

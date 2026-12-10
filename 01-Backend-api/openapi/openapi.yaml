@@ -561,7 +561,7 @@ paths:
         Hệ thống tự động:
         1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ. Chỉ món thuộc danh mục `THEO_SIZE` được chọn topping — món khác gửi `toppings` → **422 TOPPING_KHONG_AP_DUNG**.
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
-        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (lô còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được; `canDung` / `conTon` / `donViTinh` theo đơn vị công thức — gam / ml / cái).
+        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (Trong kho còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được; `canDung` / `conTon` / `donViTinh` theo đơn vị công thức — gam / ml / cái).
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
@@ -871,7 +871,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/NguyenLieu' } } } } }
     post:
       tags: [Kho]
-      summary: Thêm nguyên liệu — tồn ban đầu > 0 thành lô đầu tiên (bắt buộc hanSuDung), ghi LichSuKho NhapHang
+      summary: Thêm nguyên liệu — tồn ban đầu > 0 như một lần nhập (bắt buộc hanSuDung), ghi LichSuKho NhapHang
       description: Tên trùng hàng kho khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
@@ -894,8 +894,8 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Kho]
-      summary: Sửa thông tin — không sửa tồn trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu đã có lô hoặc lịch sử kho → **409**. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
+      summary: Sửa thông tin + ngày hết hạn — không sửa tồn / giá trực tiếp, dùng nhap-kho/xuat-huy
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng hoặc đã có lịch sử kho → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
       requestBody:
         required: true
         content:
@@ -910,51 +910,27 @@ paths:
     delete:
       tags: [Kho]
       summary: Xóa nguyên liệu
-      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lô / lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
+      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
-  /nguyen-lieu/{id}/lo:
-    get:
-      tags: [Kho]
-      summary: Lô còn hàng của nguyên liệu (quản lý theo lô — 06/12/2026)
-      description: |
-        Chỉ lô `soLuongCon > 0`, theo đúng thứ tự trừ kho khi pha (FEFO): lô chưa có hạn (`hanSuDung` null) trước,
-        rồi hạn sớm nhất, rồi lô nhập trước. Lô hết hạn vẫn liệt kê (để xuất hủy) nhưng không được trừ khi pha.
-      parameters: [{ $ref: '#/components/parameters/Id' }]
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LoNguyenLieu' } } } } }
-        '404': { $ref: '#/components/responses/NotFound' }
-
-  /nguyen-lieu/{id}/lo/{maLo}:
-    patch:
-      tags: [Kho]
-      summary: Sửa hạn sử dụng của một lô (nhập sai hạn)
-      description: Hạn trước ngày nhập của lô → **400**.
-      parameters:
-        - { $ref: '#/components/parameters/Id' }
-        - { name: maLo, in: path, required: true, schema: { type: integer } }
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoCapNhatRequest' } } } }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LoNguyenLieu' } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
-
   /nguyen-lieu/{id}/nhap-kho:
     post:
       tags: [Kho]
-      summary: Nhập hàng — tạo một lô mới có hạn sử dụng, ghi LichSuKho 'NhapHang' gắn lô
+      summary: Nhập hàng — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (thanhTien = giaNhap)
       description: |
-        `hanSuDung` bắt buộc, không trước hôm nay (400). Nguyên liệu đã ngừng sử dụng → **409**.
+        Không lô (BoLoGiaNhap_20261210). `hanSuDung` bắt buộc, không trước hôm nay (400). Kho đang hết → hạn và giá của phiếu;
+        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (thiếu giá cũ hoặc phiếu không có `giaNhap` → `donGiaNhap` null).
+        Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NhapKhoRequest' }
-            example: { soLuong: 2000, hanSuDung: '2026-12-31', ghiChu: 'Nhập từ NCC Trung Nguyên' }
+            example: { soLuong: 10, giaNhap: 300000, hanSuDung: '2026-12-31', ghiChu: 'Nhập từ NCC Trung Nguyên' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -964,10 +940,9 @@ paths:
   /nguyen-lieu/{id}/xuat-huy:
     post:
       tags: [Kho]
-      summary: Xuất hủy — không chọn lô, bắt buộc lý do, ghi LichSuKho 'XuatHuy' cho từng lô bị trừ
+      summary: Xuất hủy — bắt buộc lý do, trừ tồn, ghi một dòng LichSuKho 'XuatHuy' (thanhTien = số lượng × donGiaNhap)
       description: |
-        Trừ phần quá hạn trước, rồi phần còn hạn theo thứ tự trừ kho khi pha (quy trình kho 3.5, 10/12/2026); mỗi lô bị trừ một dòng 'XuatHuy'.
-        Tổng trong kho không đủ → **422 KHONG_DU_TON**; số lượng vừa bị máy khác trừ → **409** (không trừ gì); `ghiChu` (lý do) trống → 400.
+        Trong kho không đủ → **422 KHONG_DU_TON**; `ghiChu` (lý do) trống → 400.
         Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -975,7 +950,7 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/XuatHuyRequest' }
-            example: { soLuong: 500, ghiChu: 'Sữa hết hạn' }
+            example: { soLuong: 0.5, ghiChu: 'Sữa hết hạn' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -1183,7 +1158,7 @@ components:
         Cách bán các món của danh mục (chủ quán chốt 03/12/2026):
         - `THEO_SIZE` (trà sữa): Size M bắt buộc + Size L tùy món, giá và công thức theo từng size, **được chọn topping**.
         - `CONG_THUC_CO_DINH` (cà phê, trà): một giá, một công thức cố định, không chọn size, không topping.
-        - `BAN_SAN` (bánh nhập sẵn): một giá, không công thức — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món, định lượng 1 (1 món = 1 cái, trừ kho theo lô khi bắt đầu pha — quy trình 08/12/2026), không size, không topping.
+        - `BAN_SAN` (bánh nhập sẵn): một giá, không công thức — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món, định lượng 1 (1 món = 1 cái, trừ kho khi bắt đầu pha — quy trình 08/12/2026), không size, không topping.
         Món một giá vẫn lưu đúng một dòng giá với `maKichThuoc` M (để đặt món bằng `maChiTietMon` như mọi món) — client không hiện size cho các món này.
     KichThuoc:
       type: object
@@ -1231,7 +1206,7 @@ components:
         giaBan: { type: number, example: 32000 }
         giaSauGiam: { type: number, example: 28800 }
         dangApDung: { type: boolean }
-        duNguyenLieu: { type: boolean, description: 'Đủ hàng cho 1 phần: có công thức (gắn kho) và mọi nguyên liệu có tồn dùng được ≥ định mức. Tồn dùng được = lô còn hạn − phần giữ cho đơn chờ (đơn tạo hôm nay, chưa hủy, còn WAITING, chưa trừ kho). Chưa có công thức → false (chưa bán được — chủ quán 07/12/2026)' }
+        duNguyenLieu: { type: boolean, description: 'Đủ hàng cho 1 phần: có công thức (gắn kho) và mọi nguyên liệu có tồn dùng được ≥ định mức. Tồn dùng được = Trong kho còn hạn − phần giữ cho đơn chờ (đơn tạo hôm nay, chưa hủy, còn WAITING, chưa trừ kho). Chưa có công thức → false (chưa bán được — chủ quán 07/12/2026)' }
         coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu (bánh: đã gắn nguyên liệu kho). false = chưa bán được' }
     GiaSizeRequest:
       type: object
@@ -1451,27 +1426,12 @@ components:
         sapHet: { type: boolean, description: 'soLuongTon ≤ mức cảnh báo hoặc soNgayConLai ≤ 2' }
         tieuHaoTrungBinhNgay: { type: number, example: 0.65, description: Trung bình 7 ngày từ LichSuKho }
         soNgayConLai: { type: number, nullable: true, example: 7.5, description: 'Dự báo; null nếu chưa có dữ liệu tiêu hao' }
-        hanSuDungGanNhat: { type: string, format: date-time, nullable: true, description: 'Hạn sớm nhất của các lô còn hàng chưa hết hạn' }
-        soLuongHetHan: { type: number, example: 0, description: 'Còn lại của các lô đã hết hạn — vẫn tính trong soLuongTon nhưng không dùng để pha; cần xuất hủy' }
-        tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: có lô hết hạn còn hàng; SAP_HET_HAN: có lô còn ≤ 3 ngày' }
+        hanSuDung: { type: string, format: date-time, nullable: true, description: 'Ngày hết hạn của hàng đang có; null khi hết hàng hoặc chưa có hạn' }
+        soLuongHetHan: { type: number, example: 0, description: '= soLuongTon khi đã quá hạn (không dùng để pha, cần xuất hủy), không thì 0' }
+        tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: còn hàng đã quá hạn; SAP_HET_HAN: còn ≤ 3 ngày' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'PHA_CHE: nguyên liệu pha chế (công thức đồ uống, định lượng topping); BAN_SAN: hàng bán sẵn (gắn cho món bán sẵn)' }
         donViCongThuc: { type: string, example: gam, description: 'Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh. Lượng trừ kho = lượng công thức ÷ 1000 (kg, lít)' }
-    LoCapNhatRequest:
-      type: object
-      required: [hanSuDung]
-      properties:
-        hanSuDung: { type: string, format: date, description: 'Ngày hết hạn mới, không trước ngày nhập của lô' }
-    LoNguyenLieu:
-      type: object
-      properties:
-        maLo: { type: integer }
-        maNguyenLieu: { type: integer }
-        ngayNhap: { type: string, format: date-time }
-        hanSuDung: { type: string, format: date-time, nullable: true, description: 'null: lô chưa có hạn (hàng có từ trước khi quản lý theo lô / hoàn kho cũ) — trừ trước tiên' }
-        soLuongNhap: { type: number }
-        soLuongCon: { type: number }
-        ghiChu: { type: string, nullable: true }
-        tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null] }
+        donGiaNhap: { type: number, nullable: true, example: 32500, description: 'Giá 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: chưa đủ giá' }
     NguyenLieuRequest:
       type: object
       required: [tenNguyenLieu, donViTinh, loaiHang]
@@ -1480,23 +1440,25 @@ components:
         donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Đơn vị kho; khác danh sách → 400 (không phân biệt hoa thường, bỏ khoảng trắng)' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN] }
         soLuongTon: { type: number, minimum: 0, default: 0, description: 'Tối đa 3 chữ số lẻ' }
-        hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0 (hạn của lô đầu tiên)' }
+        hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ' }
         dangSuDung: { type: boolean, default: true }
     NguyenLieuCapNhatRequest:
       type: object
       properties:
         tenNguyenLieu: { type: string }
-        donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Khác danh sách → 400; đổi khi đã có lô / lịch sử → 409' }
+        donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Khác danh sách → 400; đổi khi còn hàng / đã có lịch sử → 409' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
         mucCanhBaoToiThieu: { type: number, minimum: 0 }
         dangSuDung: { type: boolean }
+        hanSuDung: { type: string, format: date, nullable: true, description: 'Sửa ngày hết hạn của hàng đang có (nhập sai hạn); bỏ trống = giữ nguyên' }
     NhapKhoRequest:
       type: object
       additionalProperties: false
       required: [soLuong, hanSuDung]
       properties:
         soLuong: { type: number, minimum: 0.001, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
+        giaNhap: { type: number, minimum: 0, maximum: 9999999999, nullable: true, example: 300000, description: 'Tiền trả cho cả số hàng của phiếu (đồng, số nguyên); không bắt buộc' }
         hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
     XuatHuyRequest:
@@ -1519,8 +1481,7 @@ components:
         soLuongThayDoi: { type: number, example: -0.04 }
         thoiGian: { type: string, format: date-time }
         ghiChu: { type: string, nullable: true }
-        maLo: { type: integer, nullable: true, description: 'Lô bị cộng / trừ; null với dòng trước khi quản lý theo lô' }
-        hanSuDungLo: { type: string, format: date-time, nullable: true }
+        thanhTien: { type: number, nullable: true, example: 600, description: 'Tiền của dòng (≥ 0, tính lúc ghi): NhapHang = giá nhập cả phiếu; còn lại = số lượng × giá 1 đơn vị. null: chưa có giá' }
 
     # ---------------------------------------------------------- Báo cáo
     BaoCaoDoanhThu:
@@ -1545,3 +1506,7 @@ components:
               ngay: { type: string, format: date }
               soDon: { type: integer }
               doanhThu: { type: number, description: 'Tiền đã thu trong ngày theo giờ thu (chưa trừ hoàn tiền)' }
+        tienNguyenLieu: { type: number, nullable: true, description: 'Σ thanhTien TieuHaoTheoDon − Σ thanhTien HoanKhoHuyDon trong khoảng; null: có dòng chưa có giá' }
+        tienXuatHuy: { type: number, nullable: true, description: 'Σ thanhTien XuatHuy trong khoảng; null: có dòng chưa có giá' }
+        laiGop: { type: number, nullable: true, description: 'doanhThu − tienNguyenLieu − tienXuatHuy; null khi một trong hai null' }
+        tienNhapHang: { type: number, nullable: true, description: 'Σ giá nhập các phiếu nhập trong khoảng (tiền đã chi, không dùng tính lãi); null: có phiếu không có giá' }

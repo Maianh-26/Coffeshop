@@ -26,13 +26,12 @@ public static class XoaDuLieu
 
     /// <summary>
     /// Xóa một hàng trong kho (đã kiểm không còn trong công thức đang dùng): bỏ các dòng công thức cũ còn trỏ tới
-    /// (của món / topping đã xóa), rồi xóa hẳn nếu chưa có lô / lịch sử kho, không thì DaXoa = 1. Chưa SaveChanges.
+    /// (của món / topping đã xóa), rồi xóa hẳn nếu chưa có lịch sử kho, không thì DaXoa = 1. Chưa SaveChanges.
     /// </summary>
     public static async Task XoaNguyenLieu(this AppDbContext db, NguyenLieu nl)
     {
         db.CongThucMons.RemoveRange(await db.CongThucMons.Where(c => c.MaNguyenLieu == nl.MaNguyenLieu).ToListAsync());
-        bool coLichSu = await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == nl.MaNguyenLieu)
-                        || await db.LoNguyenLieus.AnyAsync(l => l.MaNguyenLieu == nl.MaNguyenLieu);
+        bool coLichSu = await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == nl.MaNguyenLieu);
         if (coLichSu) nl.DaXoa = true;
         else db.NguyenLieus.Remove(nl);
     }

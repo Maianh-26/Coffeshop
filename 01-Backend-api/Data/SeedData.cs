@@ -43,17 +43,13 @@ public static class SeedData
         banhTiramisu.LoaiHang = LoaiHangKhos.BanSan;
         NguyenLieu[] nguyenLieus = [hat, suaDac, suaTuoi, da, traDen, dao, tranChau, kem, banhTiramisu];
         db.NguyenLieus.AddRange(nguyenLieus);
-        // Tồn ban đầu = một lô (hạn 30 ngày) kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,
-        // để tồn kho luôn bằng tổng các lô và tổng lịch sử kho (đối soát kho)
+        // Tồn ban đầu (hạn 30 ngày, chưa có giá) kèm một dòng lịch sử "Tồn kho ban đầu" như khi thêm nguyên liệu qua API,
+        // để tồn kho luôn bằng tổng lịch sử kho (đối soát kho)
+        foreach (var nl in nguyenLieus) nl.HanSuDung = GioViet.Today.AddDays(30);
         db.LichSuKhos.AddRange(nguyenLieus.Select(nl => new LichSuKho
         {
             NguyenLieu = nl, LoaiGiaoDich = LoaiGiaoDichs.NhapHang, SoLuongThayDoi = nl.SoLuongTon,
             ThoiGian = GioViet.Now, GhiChu = "Tồn kho ban đầu",
-            Lo = new LoNguyenLieu
-            {
-                NguyenLieu = nl, NgayNhap = GioViet.Now, HanSuDung = GioViet.Today.AddDays(30),
-                SoLuongNhap = nl.SoLuongTon, SoLuongCon = nl.SoLuongTon, GhiChu = "Tồn kho ban đầu",
-            },
         }));
 
         // Giảm 20% cho trà một tuần ngay sau khuyến mãi khai trương (mỗi ngày tối đa 1 khuyến mãi)

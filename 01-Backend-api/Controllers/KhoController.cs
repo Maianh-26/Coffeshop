@@ -23,7 +23,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     public Task<NguyenLieuDto> ChiTiet(int id) => kho.Mot(id);
 
     /// <summary>
-    /// Tạo nguyên liệu. soLuongTon &gt; 0 → thành lô đầu tiên (bắt buộc hanSuDung) như một lần nhập kho, ghi LichSuKho NhapHang.
+    /// Tạo nguyên liệu. soLuongTon &gt; 0 (bắt buộc hanSuDung) → như một lần nhập kho, ghi LichSuKho NhapHang.
     /// </summary>
     [HttpPost("nguyen-lieu")]
     public async Task<IActionResult> Tao(NguyenLieuRequest req)
@@ -45,7 +45,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         await db.SaveChangesAsync();
         db.Entry(nl).State = EntityState.Detached;   // tồn do NhapKho cộng thẳng trong CSDL
         if (req.SoLuongTon > 0)
-            await kho.NhapKho(nl.MaNguyenLieu, req.SoLuongTon, req.HanSuDung!.Value, "Tồn kho ban đầu", User.MaNguoiDung());
+            await kho.NhapKho(nl.MaNguyenLieu, req.SoLuongTon, req.HanSuDung!.Value, null, "Tồn kho ban đầu", User.MaNguoiDung());
         if (!req.DangSuDung)
             await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
                 .ExecuteUpdateAsync(u => u.SetProperty(n => n.DangSuDung, false));
@@ -60,11 +60,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.Conflict($"Kho đã có hàng tên \"{ten}\"");
     }
 
-    /// <summary>GET /nguyen-lieu/{id}/lo — lô còn hàng, theo thứ tự trừ kho (FEFO)</summary>
-    [HttpGet("nguyen-lieu/{id:int}/lo")]
-    public Task<List<LoNguyenLieuDto>> DanhSachLo(int id) => kho.DanhSachLo(id);
-
-    /// <summary>Sửa thông tin. Không sửa trực tiếp SoLuongTon — dùng nhap-kho / xuat-huy để có lịch sử.</summary>
+    /// <summary>Sửa thông tin + ngày hết hạn (nhập sai hạn). Không sửa trực tiếp SoLuongTon / giá — dùng nhap-kho / xuat-huy để có lịch sử.</summary>
     [HttpPatch("nguyen-lieu/{id:int}")]
     public async Task<NguyenLieuDto> Sua(int id, NguyenLieuCapNhatRequest req)
     {
@@ -74,9 +70,9 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
         var donViTinh = req.DonViTinh is null ? nl.DonViTinh : DonViHoac400(req.DonViTinh);
         if (req.MucCanhBaoToiThieu is { } muc) KiemTraSoLuong(muc, "Mức cảnh báo");
-        // Đơn vị cố định khi đã có lô / lịch sử kho (quy trình kho N5, Đ1-4): đổi "kg" thành "cái" làm sai nghĩa mọi số cũ
+        // Đơn vị cố định khi đã có hàng / lịch sử kho (quy trình kho N5, Đ1-4): đổi "kg" thành "cái" làm sai nghĩa mọi số cũ
         if (donViTinh != nl.DonViTinh
-            && (await db.LoNguyenLieus.AnyAsync(l => l.MaNguyenLieu == id) || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
+            && (nl.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
@@ -87,6 +83,8 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         nl.DonViTinh = donViTinh;
         nl.MucCanhBaoToiThieu = req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu;
         nl.DangSuDung = req.DangSuDung ?? nl.DangSuDung;
+        // Hạn chỉ sửa khi còn hàng (quy trình kho 3.1); hết hàng thì lần nhập sau đặt hạn mới
+        if (req.HanSuDung is { } han && nl.SoLuongTon > 0) nl.HanSuDung = GioViet.TuClient(han).Date;
         await db.SaveChangesAsync();
         return await kho.Mot(id);
     }
@@ -109,7 +107,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
 
     /// <summary>
     /// DELETE /nguyen-lieu/{id} — hàng biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong công thức của món /
-    /// topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo); chưa có lô / lịch sử kho → xóa hẳn,
+    /// topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo); chưa có lịch sử kho → xóa hẳn,
     /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409: phải xuất hủy hết trước, để mọi lượng hàng
     /// rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3).
     /// </summary>
@@ -139,27 +137,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         return NoContent();
     }
 
-    /// <summary>PATCH /nguyen-lieu/{id}/lo/{maLo} — sửa hạn sử dụng của một lô (nhập sai hạn). Hạn không trước ngày nhập.</summary>
-    [HttpPatch("nguyen-lieu/{id:int}/lo/{maLo:int}")]
-    public async Task<LoNguyenLieuDto> SuaLo(int id, int maLo, LoCapNhatRequest req)
-    {
-        var lo = await db.LoNguyenLieus.FirstOrDefaultAsync(l => l.MaLo == maLo && l.MaNguyenLieu == id
-                                                                 && db.NguyenLieus.Any(n => n.MaNguyenLieu == id))
-                 ?? throw ApiException.NotFound("Lần nhập hàng");
-        var han = GioViet.TuClient(req.HanSuDung!.Value).Date;
-        if (han < lo.NgayNhap.Date) throw ApiException.BadRequest("Hạn sử dụng không được trước ngày nhập");
-        lo.HanSuDung = han;
-        await db.SaveChangesAsync();
-        return new LoNguyenLieuDto(lo.MaLo, lo.MaNguyenLieu, lo.NgayNhap, lo.HanSuDung, lo.SoLuongNhap, lo.SoLuongCon,
-            lo.GhiChu, TinhTrangHans.Cua(lo.HanSuDung, GioViet.Today));
-    }
-
-    /// <summary>POST /nguyen-lieu/{id}/nhap-kho — tạo lô mới (bắt buộc hạn sử dụng), cộng tồn + ghi LichSuKho 'NhapHang'</summary>
+    /// <summary>POST /nguyen-lieu/{id}/nhap-kho — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (quy trình kho 3.2)</summary>
     [HttpPost("nguyen-lieu/{id:int}/nhap-kho")]
     public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
-        kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GhiChu, User.MaNguoiDung());
+        kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GiaNhap, req.GhiChu, User.MaNguoiDung());
 
-    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ phần quá hạn trước rồi hạn gần trước (hỏng, đổ vỡ, quá hạn), bắt buộc lý do + ghi LichSuKho 'XuatHuy'</summary>
+    /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ Trong kho (hỏng, đổ vỡ, quá hạn), bắt buộc lý do, ghi một dòng LichSuKho 'XuatHuy' kèm tiền</summary>
     [HttpPost("nguyen-lieu/{id:int}/xuat-huy")]
     public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
         kho.XuatHuy(id, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
@@ -168,7 +151,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     [HttpGet("lich-su-kho")]
     public async Task<Paged<LichSuKhoDto>> LichSu([FromQuery] LichSuKhoQuery q)
     {
-        var query = db.LichSuKhos.AsNoTracking().IgnoreQueryFilters().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).Include(l => l.Lo).AsQueryable();
+        var query = db.LichSuKhos.AsNoTracking().IgnoreQueryFilters().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).AsQueryable();
         if (q.MaNguyenLieu is { } nl) query = query.Where(l => l.MaNguyenLieu == nl);
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);

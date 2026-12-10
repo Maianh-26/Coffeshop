@@ -588,16 +588,13 @@ Content-Type: application/json
 
 {
   "soLuong": 2.5,
+  "giaNhap": 75000,
   "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
 }
 
-### Lô còn hàng của nguyên liệu (thứ tự trừ kho: không hạn → hạn sớm nhất)
-GET {{host}}/nguyen-lieu/1/lo
-Authorization: Bearer {{tokenQL}}
-
-### Sửa hạn sử dụng của một lô (nhập sai hạn)
-PATCH {{host}}/nguyen-lieu/1/lo/1
+### Sửa ngày hết hạn của hàng đang có (nhập sai hạn)
+PATCH {{host}}/nguyen-lieu/1
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
@@ -607,7 +604,7 @@ Content-Type: application/json
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
-### Xuất hủy (không chọn lô: trừ phần quá hạn trước; được cả khi nguyên liệu đã ngừng sử dụng)
+### Xuất hủy (được cả khi nguyên liệu đã ngừng sử dụng)
 POST {{host}}/nguyen-lieu/3/xuat-huy
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
