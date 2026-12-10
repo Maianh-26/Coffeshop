@@ -607,7 +607,7 @@ Content-Type: application/json
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
-### Xuất hủy
+### Xuất hủy (được cả khi nguyên liệu đã ngừng sử dụng — chỉ nhập hàng bị chặn)
 POST {{host}}/nguyen-lieu/3/xuat-huy
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json

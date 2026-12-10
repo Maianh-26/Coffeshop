@@ -967,7 +967,7 @@ paths:
       summary: Xuất hủy từ một lô — bắt buộc lý do, ghi LichSuKho 'XuatHuy' gắn lô
       description: |
         Trừ lô và tồn bằng câu UPDATE có điều kiện (lô còn đủ) nên hai máy xuất cùng lúc không làm âm. Lô không đủ → **422 KHONG_DU_TON**;
-        lô không thuộc nguyên liệu → 404; nguyên liệu đã ngừng sử dụng → **409**; `ghiChu` (lý do) trống → 400.
+        lô không thuộc nguyên liệu → 404; `ghiChu` (lý do) trống → 400. Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true

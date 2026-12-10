@@ -153,12 +153,13 @@ public class KhoService(AppDbContext db)
     /// <summary>
     /// Xuất hủy từ một lô (hỏng, đổ vỡ, hết hạn…), bắt buộc lý do. Trừ lô và tồn bằng câu UPDATE có điều kiện
     /// "lô còn đủ": hai máy hủy cùng lúc thì câu thứ hai không khớp → tồn / lô không bao giờ âm. Lô không đủ → 422 KHONG_DU_TON.
+    /// Được cả khi nguyên liệu đã ngừng sử dụng (quy trình kho 3.5, Đ1-2): hàng quá hạn của nó vẫn phải đem bỏ được.
     /// </summary>
     public async Task<NguyenLieuDto> XuatHuy(int id, int maLo, decimal soLuong, string ghiChu, int? maNguoiDung)
     {
         if (string.IsNullOrWhiteSpace(ghiChu)) throw ApiException.BadRequest("Ghi lý do xuất hủy");
         await using var tx = await db.Database.BeginTransactionAsync();
-        var nl = await DangSuDungHoac409(id, "xuất hủy");
+        var nl = await db.NguyenLieus.AsNoTracking().FirstOrDefaultAsync(n => n.MaNguyenLieu == id) ?? throw ApiException.NotFound("Nguyên liệu");
 
         var soDong = await db.LoNguyenLieus
             .Where(l => l.MaLo == maLo && l.MaNguyenLieu == id && l.SoLuongCon >= soLuong)
