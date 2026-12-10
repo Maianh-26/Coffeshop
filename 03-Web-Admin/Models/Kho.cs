@@ -20,6 +20,9 @@ public class NguyenLieu
     /// <summary><see cref="LoaiHangKho"/>: PHA_CHE | BAN_SAN.</summary>
     public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
 
+    /// <summary>Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = DonViTinh (backend tính).</summary>
+    public string DonViCongThuc { get; set; } = "";
+
     // Ba trường dự báo dưới đây backend vẫn trả về (giữ để khớp DTO) nhưng giao diện KHÔNG dùng nữa:
     // dự báo theo trung bình 7 ngày không đáng tin khi quán đông bất thường, và quy tắc "còn ≤ 2 ngày" bị ẩn.
     // Tình trạng hiển thị dùng một quy tắc rõ ràng: TinhTrangKho.Of (phần dùng được so với mức cảnh báo).
@@ -73,9 +76,19 @@ public static class LoaiHangKho
     /// <summary>Loại hàng mà công thức của món thuộc kiểu món <paramref name="kieuMon"/> phải dùng.</summary>
     public static string ChoKieuMon(string? kieuMon) => kieuMon == KieuMons.BanSan ? BanSan : PhaChe;
 
-    /// <summary>"phần" không cho biết bao nhiêu gam / ml — nguyên liệu pha chế phải tính theo đơn vị đo được (cùng luật backend).</summary>
-    public static bool DonViMoHo(string? donViTinh) =>
-        string.Equals(donViTinh?.Trim(), "phần", StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// Đơn vị kho (quy trình kho 3.10, 10/12/2026): kho lưu và hiện cùng một đơn vị ở mọi nơi, tối đa 3 chữ số lẻ
+/// (1 gam = 0,001 kg). Công thức món / topping ghi số nguyên theo đơn vị công thức (gam, ml) — NguyenLieu.DonViCongThuc.
+/// </summary>
+public static class DonViKho
+{
+    public static readonly string[] TatCa = ["kg", "lít", "cái", "quả"];
+
+    public static bool QuaBaSoLe(decimal? soLuong) => soLuong is { } s && decimal.Round(s, 3) != s;
+
+    public const string LoiBaSoLe = "Chỉ nhập tối đa 3 chữ số sau dấu phẩy.";
 }
 
 /// <summary>
@@ -292,24 +305,21 @@ public class NguyenLieuForm : IKiemTraTruong
     [StringLength(100, ErrorMessage = "Tên không được vượt quá 100 ký tự.")]
     public string TenNguyenLieu { get; set; } = "";
 
-    [Required(ErrorMessage = "Nhập đơn vị tính.")]
-    [StringLength(20, ErrorMessage = "Đơn vị không được vượt quá 20 ký tự.")]
+    [Required(ErrorMessage = "Chọn đơn vị tính.")]
     [KiemTraTruong]
     public string DonViTinh { get; set; } = "";
 
     /// <summary>LoaiHangKho: Thêm luôn là nguyên liệu pha chế (hàng bán sẵn tự tạo theo món bánh); Sửa giữ nguyên loại.</summary>
     public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
 
-    [Range(0, 9_999_999_999, ErrorMessage = "Mức cảnh báo không được âm.")]
-    public decimal MucCanhBaoToiThieu { get; set; } = 10;
+    [Range(0, 999_999_999, ErrorMessage = "Mức cảnh báo không được âm.")]
+    [KiemTraTruong]
+    public decimal MucCanhBaoToiThieu { get; set; }
 
     public bool DangSuDung { get; set; } = true;
 
     /// <summary>Đang thêm mới (hàng vào kho chỉ bằng phiếu Nhập hàng — form không có ô tồn / hạn).</summary>
     public bool IsNew { get; set; }
-
-    /// <summary>Form Sửa: đơn vị lúc mở form — luật "phần" chỉ kiểm khi ô này đổi (cùng luật backend).</summary>
-    public string? DonViTinhCu { get; set; }
 
     /// <summary>
     /// Form Sửa: khóa ô Đơn vị tính khi còn hàng trong kho (quy trình kho N6). Đã hết hàng nhưng có lịch sử kho thì web
@@ -322,9 +332,8 @@ public class NguyenLieuForm : IKiemTraTruong
 
     public string? Loi(string truong) => truong switch
     {
-        nameof(DonViTinh) when LoaiHang == LoaiHangKho.PhaChe && LoaiHangKho.DonViMoHo(DonViTinh)
-                               && (IsNew || DonViTinh.Trim() != DonViTinhCu) =>
-            "Nguyên liệu pha chế phải tính theo đơn vị đo được (gam, ml, quả…), không dùng \"phần\".",
+        nameof(DonViTinh) when DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(DonViTinh) => "Chọn đơn vị tính.",
+        nameof(MucCanhBaoToiThieu) when DonViKho.QuaBaSoLe(MucCanhBaoToiThieu) => DonViKho.LoiBaSoLe,
         _ => null,
     };
 }
@@ -394,7 +403,8 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public int MaNguyenLieu { get; set; }
 
     [Required(ErrorMessage = "Nhập số lượng.")]
-    [Range(0.01, 9_999_999_999, ErrorMessage = "Số lượng phải lớn hơn 0.")]
+    [Range(0.001, 999_999_999, ErrorMessage = "Số lượng phải lớn hơn 0.")]
+    [KiemTraTruong]
     public decimal? SoLuong { get; set; }
 
     /// <summary>Nhập kho: hạn sử dụng của lô mới.</summary>
@@ -411,6 +421,7 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when !XuatHuy => HanSuDungKho.Loi(HanSuDung),
+        nameof(SoLuong) when DonViKho.QuaBaSoLe(SoLuong) => DonViKho.LoiBaSoLe,
         nameof(GhiChu) when XuatHuy && string.IsNullOrWhiteSpace(GhiChu) => "Nhập lý do xuất hủy.",
         _ => null,
     };

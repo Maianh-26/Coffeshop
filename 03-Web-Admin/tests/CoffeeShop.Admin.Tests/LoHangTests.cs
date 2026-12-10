@@ -73,12 +73,28 @@ public class LoHangTests
     }
 
     [Theory]
-    [InlineData(LoaiHangKho.PhaChe, "phần", false)]
-    [InlineData(LoaiHangKho.PhaChe, " Phần ", false)]
-    [InlineData(LoaiHangKho.PhaChe, "gam", true)]
-    [InlineData(LoaiHangKho.BanSan, "phần", true)]
-    public void NguyenLieuPhaChe_KhongTinhTheoPhan(string loai, string donVi, bool hopLe) =>
-        Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = donVi, LoaiHang = loai }).Count == 0);
+    [InlineData("kg", true)]
+    [InlineData("lít", true)]
+    [InlineData("cái", true)]
+    [InlineData("quả", true)]
+    [InlineData("gam", false)]
+    [InlineData("phần", false)]
+    [InlineData("", false)]
+    public void NguyenLieu_DonViChiTrongDanhSach(string donVi, bool hopLe) =>
+        Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = donVi }).Count == 0);
+
+    [Theory]
+    [InlineData("0.025", true)]
+    [InlineData("1.5", true)]
+    [InlineData("0.0005", false)]
+    public void SoLuongKho_ToiDaBaSoLe(string soLuong, bool hopLe)
+    {
+        var so = decimal.Parse(soLuong, System.Globalization.CultureInfo.InvariantCulture);
+        var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
+        phieu.SoLuong = so;
+        Assert.Equal(hopLe, Validate(phieu).All(r => r.ErrorMessage != DonViKho.LoiBaSoLe));
+        Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = "kg", MucCanhBaoToiThieu = so }).Count == 0);
+    }
 
     [Theory]
     [InlineData(TinhTrangHan.HetHan, "Có hàng quá hạn", "Quá hạn", "red")]

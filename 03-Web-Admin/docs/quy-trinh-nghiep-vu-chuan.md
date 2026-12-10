@@ -103,19 +103,19 @@ Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong th�
 
 | Loại | Tạo ở đâu | Dùng cho |
 |---|---|---|
-| Nguyên liệu pha chế (gam, ml…) | Trang Kho → **Thêm nguyên liệu** | Công thức đồ uống, định lượng topping |
+| Nguyên liệu pha chế (kg, lít, quả; công thức ghi gam / ml) | Trang Kho → **Thêm nguyên liệu** | Công thức đồ uống, định lượng topping |
 | Hàng bán sẵn (bánh) | **Tự tạo** khi thêm món bánh | Món bánh |
 
 ### 5.2 Thêm / Sửa nguyên liệu
 
-- Thêm: **Tên · Đơn vị tính · Mức cảnh báo**. Không có ô tồn ban đầu / hạn sử dụng: hàng vào kho **chỉ** bằng phiếu Nhập hàng (một nơi nhập hạn duy nhất).
-- Sửa: các ô trên + **Trạng thái** + bảng **các lô đang còn** (Ngày nhập · Hết hạn ngày · Còn lại); sửa được **Hết hạn ngày** của từng lô (nhập sai hạn thì sửa ở đây). Ngày nhập không sửa (là ngày lập phiếu). **Đơn vị tính** không đổi được khi nguyên liệu đã có lô hoặc lịch sử kho.
+- Thêm: **Tên · Đơn vị tính · Mức cảnh báo**. Đơn vị tính chọn trong **kg · lít · cái · quả**; số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg). Không có ô tồn ban đầu / hạn sử dụng: hàng vào kho **chỉ** bằng phiếu Nhập hàng (một nơi nhập hạn duy nhất).
+- Sửa: các ô trên + **Trạng thái** + bảng **Hàng trong kho** (Ngày nhập · Còn lại · Hết hạn ngày); sửa được **Hết hạn ngày** của từng dòng (nhập sai hạn thì sửa ở đây). Ngày nhập không sửa (là ngày lập phiếu). **Đơn vị tính** không đổi được khi nguyên liệu đã có lô hoặc lịch sử kho.
 
 ### 5.3 Lô hàng và hạn sử dụng
 
 - **Hạn sử dụng chỉ là một ngày: ngày hết hạn** (như in trên bao bì). Người nhập chỉ điền "Hết hạn ngày". Hàng dùng được **đến hết ngày đó**; từ ngày hôm sau là hàng hết hạn. Không cần "dùng từ ngày nào": hàng dùng được ngay từ lúc nhập.
 - **Mỗi lần nhập hàng = một lô**. Lô tự ghi **Ngày nhập** = ngày lập phiếu (không phải nhập tay) để biết hàng nào cũ, hàng nào mới.
-- Ví dụ đào ngâm: lô 1 còn 1.000 g, hạn 09/12; hôm nay nhập lô 2 5.000 g, hạn 30/12. Bảng kho hiện tổng 6.000 g; form Sửa hiện 2 dòng lô riêng. Khi pha, hệ thống trừ lô 1 (gần hết hạn) trước rồi mới trừ lô 2. Lô 1 qua 09/12 mà còn hàng → nhãn "Có hàng quá hạn", không bị trừ khi pha, chủ quán **Xuất hủy** lô đó.
+- Ví dụ đào ngâm: lô 1 còn 1 kg, hạn 09/12; hôm nay nhập lô 2 5 kg, hạn 30/12. Bảng kho hiện tổng 6 kg; form Sửa hiện 2 dòng lô riêng. Khi pha, hệ thống trừ lô 1 (gần hết hạn) trước rồi mới trừ lô 2. Lô 1 qua 09/12 mà còn hàng → nhãn "Có hàng quá hạn", không bị trừ khi pha, chủ quán **Xuất hủy** lô đó.
 - Sắp hết hạn: còn ≤ 3 ngày.
 
 ### 5.3a Theo dõi hạn (quản lý / báo)
@@ -126,16 +126,16 @@ Các mục 5.2–5.5 dưới đây là hiện trạng; đợt nào làm xong th�
 | Bảng kho, cột **Tình trạng** | Nhãn **Sắp hết hạn** (≤ 3 ngày) / **Có hàng quá hạn** |
 | Ô cảnh báo đầu trang Kho | Liệt kê nguyên liệu **sắp hết / hết hàng** và nguyên liệu **có lô sắp hết hạn / đã quá hạn** (kèm ngày) |
 | Bộ lọc **Hạn sử dụng** | Tất cả · Sắp hết hạn · Có hàng quá hạn |
-| Form **Sửa** | Từng lô: Ngày nhập · Hết hạn ngày · Còn lại · nhãn hạn |
-| Lịch sử kho | Mỗi dòng ghi lô + hạn của lô bị cộng / trừ |
-| Xử lý hàng quá hạn | Phiếu **Xuất hủy** chọn đúng lô quá hạn, lý do bắt buộc (được cả khi nguyên liệu đã ngừng sử dụng) |
+| Form **Sửa** | Bảng Hàng trong kho: Ngày nhập · Còn lại · Hết hạn ngày |
+| Lịch sử kho | Mỗi dòng ghi hạn của phần hàng bị cộng / trừ |
+| Xử lý hàng quá hạn | Phiếu **Xuất hủy** (không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước), lý do bắt buộc (được cả khi nguyên liệu đã ngừng sử dụng) |
 
 ### 5.4 Phiếu Nhập / Xuất hủy
 
 | Phiếu | Ô |
 |---|---|
 | Nhập hàng | Nguyên liệu · Số lượng · **Hết hạn ngày** (không trước hôm nay) · Ghi chú |
-| Xuất hủy | Nguyên liệu · Lô · Số lượng · Lý do (bắt buộc) |
+| Xuất hủy | Nguyên liệu · Số lượng · Lý do (bắt buộc) |
 
 ### 5.5 Bảng kho
 

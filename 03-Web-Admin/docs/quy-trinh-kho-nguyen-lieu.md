@@ -72,15 +72,15 @@ Mỗi bước gồm: ô nhập → hệ thống làm gì → ràng buộc → hi
 ### 3.1 Khai báo nguyên liệu (Thêm / Sửa)
 
 - **Thêm:** Tên · Đơn vị tính · Mức cảnh báo. Không có ô tồn ban đầu, vì hàng vào kho chỉ bằng phiếu Nhập. ✔
-- **Đơn vị tính:** chọn trong danh sách cố định **kg · lít · cái · quả** (mục 3.10), không gõ tự do. ✘ (Đ3-3)
+- **Đơn vị tính:** chọn trong danh sách cố định **kg · lít · cái · quả** (mục 3.10), không gõ tự do. ✔
   Đơn vị bị khóa khi đã có hàng nhập hoặc lịch sử (N5). ✔
-- **Mức cảnh báo** nhập theo đơn vị kho, ví dụ 0,5 kg. ✘ (Đ3-4)
+- **Mức cảnh báo** nhập theo đơn vị kho, ví dụ 0,5 kg; tối đa 3 chữ số lẻ. ✔
 - **Hàng bán sẵn (bánh):** tự tạo khi thêm món bánh, đơn vị "cái", xóa theo món. ✔
 - **Sửa:** các ô trên, Trạng thái, và bảng **Hàng trong kho**.
   - Mỗi dòng là một lần nhập còn hàng: **Ngày nhập · Còn lại · Hết hạn ngày · Giá nhập**.
   - Sửa được **Hết hạn ngày** và **Giá nhập** khi nhập sai. Ngày nhập và Còn lại không sửa được.
   - Thường chỉ có một dòng. Bảng không dùng chữ "lô", không hiện mã lô.
-  - Hiện trạng: bảng đang gọi là "lô" và chưa có Giá nhập. ✘ (Đ2-2, Đ4-3)
+  - Hiện trạng: chưa có Giá nhập. ✘ (Đ4-3)
 
 ### 3.2 Nhập hàng
 
@@ -104,10 +104,10 @@ Mỗi bước gồm: ô nhập → hệ thống làm gì → ràng buộc → hi
   - thiếu dù chỉ một nguyên liệu thì không trừ gì và báo thiếu từng nguyên liệu;
   - mỗi lần nhập bị trừ ghi một dòng `TieuHaoTheoDon`.
 
-  Phần lấy theo hạn và báo thiếu đã đúng ✔. Bước đổi đơn vị chưa có ✘ (Đ3-2).
+  ✔
 - **Giữ hàng cho đơn chờ hôm nay:** tablet chỉ cho đặt phần **dùng được** chưa bị đơn chờ khác giữ (`TonDungDuoc`).
   - Phần giữ này không trừ kho và không hiện trên trang Kho.
-  - Lượng giữ cũng phải đổi sang đơn vị kho. ✘ (Đ3-2)
+  - Tồn dùng được đổi sang đơn vị công thức (× hệ số) để so với lượng công thức và phần giữ. ✔
 - **Giới hạn đã biết:** máy chỉ trừ theo công thức. Nó không biết nhân viên cân dư vài gam, làm rơi vãi hay pha hỏng phải làm
   lại. Không theo dõi phần hao hụt này (Q4).
   - Đổ bỏ cả một lượng lớn thì Quản lý lập Xuất hủy.
@@ -121,7 +121,7 @@ Mỗi bước gồm: ô nhập → hệ thống làm gì → ràng buộc → hi
 
 ### 3.5 Xuất hủy
 
-- **Ô:** Nguyên liệu · Số lượng · Lý do (bắt buộc). **Không chọn lô.** ✘ (Đ2-1; hiện đang phải chọn lô)
+- **Ô:** Nguyên liệu · Số lượng · Lý do (bắt buộc). **Không chọn lô.** ✔
 - **Hệ thống trừ theo thứ tự:**
   1. phần **quá hạn** trước;
   2. sau đó tới phần chưa quá hạn, cùng thứ tự trừ kho khi pha: hàng chưa có hạn trước, rồi hạn gần trước.
@@ -196,7 +196,7 @@ Dùng chữ thường ngày của người bán hàng. Không dùng "lô", "tồ
 - **48 lần nhập cũ chưa có hạn** (hàng có sẵn khi chuyển sang quản lý hạn ngày 06/12/2026): chủ quán xem hàng thật rồi điền
   **Hết hạn ngày** trong form Sửa. Không đặt tên hay chữ riêng cho chúng.
 
-### 3.10 Đơn vị tính và quy đổi (✘ Đ3)
+### 3.10 Đơn vị tính và quy đổi (✔ Đ3, 10/12/2026)
 
 **Nguyên tắc: kho lưu và hiện cùng một đơn vị (kg / lít / cái / quả) ở mọi nơi (N7). Chỉ công thức món ghi đơn vị nhỏ, và
 việc đổi xảy ra đúng một lần, lúc tính lượng cần trừ.**
@@ -208,7 +208,10 @@ việc đổi xảy ra đúng một lần, lúc tính lượng cần trừ.**
 | Đếm | **cái**, **quả** | cái, quả | 1 |
 
 - Hệ số suy ra từ đơn vị kho. Nó nằm ở **một chỗ duy nhất trong CSDL**: cột tính toán `NguyenLieu.HeSoCongThuc` (kg, lít →
-  1000; còn lại → 1). Thủ tục trừ kho, `TonDungDuoc` và báo cáo đều đọc cột này, không tự viết số 1000.
+  1000; còn lại → 1). Thủ tục trừ kho, `TonDungDuoc` và báo cáo đều đọc cột này, không tự viết số 1000. Cột tính thứ hai
+  `NguyenLieu.DonViCongThuc` (kg → gam, lít → ml, còn lại giữ nguyên) là đơn vị công thức; API trả về `donViCongThuc`.
+- Việc đổi chỉ nằm ở **hai chỗ**: thủ tục trừ kho chia lượng công thức cho hệ số (ra đơn vị kho); `TonDungDuoc` nhân tồn dùng
+  được với hệ số (ra đơn vị công thức) để so thẳng với lượng công thức và phần đơn chờ giữ.
 - **Lượng trừ kho = Lượng công thức × Số ly ÷ Hệ số.**
   Ví dụ: 3 ly bạc xỉu, mỗi ly 25 g cà phê → 25 × 3 ÷ 1000 = **0,075 kg**. Kho 2,000 kg còn **1,925 kg**; lịch sử ghi
   −0,075 kg cho đơn đó.
@@ -220,8 +223,8 @@ việc đổi xảy ra đúng một lần, lúc tính lượng cần trừ.**
   - Công thức chỉ được nhập số nguyên gam / ml (đã đúng ở dữ liệu hiện có; API kiểm khi lưu).
 - **Công thức món và định lượng topping** vẫn ghi và hiện gam / ml. Ô đơn vị trong công thức hiện đơn vị công thức suy ra từ
   đơn vị kho (kg → gam, lít → ml).
-- **Câu thiếu nguyên liệu** (422 `HET_NGUYEN_LIEU`, trang Đơn hàng) báo theo đơn vị kho, ví dụ "Cà phê: cần 0,075 kg, còn
-  0,05 kg".
+- **Câu thiếu nguyên liệu** (422 `HET_NGUYEN_LIEU`, trang Đơn hàng) báo theo **đơn vị công thức**, ví dụ "Cà phê: cần 75 gam,
+  còn 50 gam": lượng cần tính từ công thức (gam / ml) nên giữ cùng đơn vị, không làm tròn.
 - **Hiển thị số:** tối đa 3 chữ số lẻ, bỏ số 0 thừa (1,925 kg · 4,94 lít · 2 kg).
 
 ---
@@ -259,7 +262,7 @@ rồi xuất lại `CoffeeShopDB_Final.sql`.
 | Mã | Việc | Chỗ sửa | Xong khi |
 |---|---|---|---|
 | Đ3-1 | **Bản vá CSDL** `KhoKgLit_<ngày>.sql` (**hỏi trước**). Đổi các cột số lượng kho (`NguyenLieu.SoLuongTon`, `MucCanhBaoToiThieu`, `LoNguyenLieu.SoLuongNhap`, `SoLuongCon`, `LichSuKho.SoLuongThayDoi`) từ 2 lên **3 chữ số thập phân**. Đổi dữ liệu: nguyên liệu gam / gram → kg, ml → lít, các số lượng kho chia 1000. Thêm cột tính `NguyenLieu.HeSoCongThuc`. `CongThucMon` giữ nguyên. | `01-Backend-api/database/` | Hai câu đối soát (mục 6) ra 0; tổng Trong kho trước và sau đúng bằng ÷ 1000 |
-| Đ3-2 | Trừ kho và giữ hàng dùng hệ số: `sp_BatDauPhaVaTruKho` chia lượng công thức cho `HeSoCongThuc`; `TonDungDuoc` cũng vậy; câu thiếu nguyên liệu theo đơn vị kho | Thủ tục trong bản vá Đ3-1, `Services/TonDungDuoc.cs` | Kịch bản bạc xỉu (mục 3.10) trừ đúng 0,075 kg; tablet hiện Tạm hết đúng lúc |
+| Đ3-2 | Trừ kho và giữ hàng dùng hệ số: `sp_BatDauPhaVaTruKho` chia lượng công thức cho `HeSoCongThuc`; `TonDungDuoc` nhân tồn dùng được với hệ số; câu thiếu nguyên liệu theo đơn vị công thức (gam / ml) | Thủ tục trong bản vá Đ3-1, `Services/TonDungDuoc.cs` | Kịch bản bạc xỉu (mục 3.10) trừ đúng 0,075 kg; tablet hiện Tạm hết đúng lúc |
 | Đ3-3 | Đơn vị tính chọn từ danh sách **kg · lít · cái · quả**; API từ chối đơn vị khác; số lượng nhập / xuất hủy tối đa 3 chữ số lẻ; công thức chỉ nhận số nguyên gam / ml | API `KhoController`, DTO, `openapi.yaml`; web form Thêm / Sửa | Gõ đơn vị lạ hoặc 0,0005 kg → bị từ chối |
 | Đ3-4 | Web hiện đúng đơn vị: trang Kho định dạng 3 chữ số lẻ; ô đơn vị trong công thức món / topping hiện gam / ml | `Pages/Inventory/*`, `Components/RecipeEditor.razor` | Trang Kho toàn kg / lít, công thức toàn gam / ml |
 

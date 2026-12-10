@@ -46,8 +46,8 @@ Nguyên liệu ngừng sử dụng **không bị ẩn** (quyết định chủ q
 ## 5.3. Thêm / Sửa nguyên liệu
 
 - `Add` / `Edit` mở hộp `dialog = "ingredient"`, sửa một `NguyenLieuForm` riêng; `SaveIngredient` gửi `POST nguyen-lieu` hoặc `PATCH nguyen-lieu/{id}`.
-- **Loại hàng** (`LoaiHangKho`, 07/12/2026 — cột + bộ lọc "Loại hàng" trên bảng): **Nguyên liệu pha chế** (gam, ml, quả… — dùng trong công thức đồ uống và định lượng topping; không được dùng đơn vị "phần") · **Hàng bán sẵn** (bánh — đếm theo cái, gắn cho món bán sẵn). Đổi loại của hàng đang nằm trong công thức → backend 409.
-- Thêm: tên, đơn vị, mức cảnh báo (không có tồn ban đầu — hàng vào kho chỉ bằng phiếu Nhập hàng). Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng); đơn vị tính bị khóa khi còn hàng.
+- **Loại hàng** (`LoaiHangKho`, 07/12/2026 — cột + bộ lọc "Loại hàng" trên bảng): **Nguyên liệu pha chế** (kg, lít, quả — dùng trong công thức đồ uống và định lượng topping; công thức ghi gam / ml) · **Hàng bán sẵn** (bánh — đếm theo cái, gắn cho món bán sẵn). Đổi loại của hàng đang nằm trong công thức → backend 409.
+- Thêm: tên, đơn vị (chọn kg · lít · cái · quả), mức cảnh báo (không có tồn ban đầu — hàng vào kho chỉ bằng phiếu Nhập hàng). Sửa: không sửa được tồn (tồn chỉ đổi qua nhập kho / xuất hủy), có ô **Trạng thái** (Đang sử dụng / Ngừng sử dụng); đơn vị tính bị khóa khi còn hàng.
 - Bốn thao tác khác nhau: **Thêm** = tạo mặt hàng mới trong danh mục kho; **Nhập kho** = thêm một lần nhập (số lượng + hạn) cho mặt hàng đã có; **Xuất hủy** = bỏ một phần hàng trong kho (hỏng, quá hạn, nhập dư — bắt buộc lý do; không chọn lô: trừ phần quá hạn trước, rồi hạn gần trước); **Xóa** = bỏ mặt hàng khỏi danh sách (chỉ khi đã hết hàng — còn hàng thì xuất hủy hết trước; lịch sử kho giữ nguyên).
 - Ngừng sử dụng nguyên liệu còn trong công thức của món / topping đang bán → backend **409**, câu báo liệt kê món – size / topping cần sửa công thức trước (P7).
 

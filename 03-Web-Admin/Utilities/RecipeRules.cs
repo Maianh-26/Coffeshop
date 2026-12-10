@@ -4,7 +4,7 @@ namespace CoffeeShop.Admin.Utilities;
 
 /// <summary>
 /// Luật kiểm tra một công thức đang nhập (món-size hoặc topping) — khớp luật của backend
-/// (MenuService.KiemTraCongThuc): định lượng &gt; 0, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng.
+/// (MenuService.KiemTraCongThuc): định lượng là số nguyên &gt; 0, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng.
 /// Món bắt buộc có ít nhất một dòng; topping thì không (chủ quán chốt 28/11).
 /// </summary>
 public static class RecipeRules
@@ -25,8 +25,12 @@ public static class RecipeRules
         if (rows.Any(r => r.MaNguyenLieu == 0))
             return "Chọn nguyên liệu cho mọi dòng (hoặc xóa dòng trống).";
 
-        if (rows.Any(r => r.LuongSuDung is null or < 0.01m))
+        if (rows.Any(r => r.LuongSuDung is null or <= 0m))
             return "Định lượng phải lớn hơn 0.";
+
+        // Công thức ghi số nguyên gam / ml / cái (quy trình kho 3.10) — khớp backend
+        if (rows.Any(r => r.LuongSuDung is { } l && l != decimal.Truncate(l)))
+            return "Định lượng nhập số nguyên (gam, ml, cái…).";
 
         if (rows.Any(r => r.LuongSuDung > MaxAmount))
             return "Định lượng quá lớn.";

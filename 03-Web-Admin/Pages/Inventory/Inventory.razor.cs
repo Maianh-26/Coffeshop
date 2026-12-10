@@ -97,7 +97,7 @@ public partial class Inventory : IDisposable
     private string? lotsError;
     private bool lotChecked;       // đã bấm Lưu: hiện lỗi ô hạn của từng lô
 
-    private static string Number(decimal value) => value.ToString("#,##0.##", Vi);
+    private static string Number(decimal value) => value.ToString("#,##0.###", Vi);
 
     private string UnitOf(int maNguyenLieu) =>
         ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViTinh ?? "";
@@ -491,7 +491,6 @@ public partial class Inventory : IDisposable
             TenNguyenLieu = source.TenNguyenLieu,
             DonViTinh = source.DonViTinh,
             LoaiHang = source.LoaiHang,
-            DonViTinhCu = source.DonViTinh,
             KhoaDonVi = source.SoLuongTon > 0,
             MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung

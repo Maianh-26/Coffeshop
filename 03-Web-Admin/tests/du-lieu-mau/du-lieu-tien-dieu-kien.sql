@@ -42,27 +42,27 @@ GO
 DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
 DECLARE @HomNay DATE = CAST(@Now AS DATE);
 DECLARE @QuanLy INT = (SELECT MaNguoiDung FROM NguoiDung WHERE TenDangNhap = 'quanly');
-DECLARE @MaNL INT, @MaLo INT, @SoLuong DECIMAL(12, 2);
+DECLARE @MaNL INT, @MaLo INT, @SoLuong DECIMAL(12, 3);
 
 BEGIN TRANSACTION;
 
 -- 1. Danh mục trống (không có món) → xóa được
 INSERT INTO DanhMuc (TenDanhMuc, KieuMon, DaXoa) VALUES (N'Sinh tố', 'CONG_THUC_CO_DINH', 0);
 
--- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái một lô 500 g còn hạn
+-- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái một lô 0,5 kg còn hạn
 DECLARE @MoiNL TABLE (Ten NVARCHAR(100) PRIMARY KEY);
 INSERT INTO @MoiNL (Ten) VALUES (N'Bột Vani'), (N'Bột Quế');
 DECLARE @Ten NVARCHAR(100) = (SELECT MIN(Ten) FROM @MoiNL);
 WHILE @Ten IS NOT NULL
 BEGIN
     INSERT INTO NguyenLieu (TenNguyenLieu, DonViTinh, SoLuongTon, MucCanhBaoToiThieu, DangSuDung, LoaiHang, DaXoa)
-    VALUES (@Ten, N'gam', 500, 100, 1, 'PHA_CHE', 0);
+    VALUES (@Ten, N'kg', 0.5, 0.1, 1, 'PHA_CHE', 0);
     SET @MaNL = SCOPE_IDENTITY();
     INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-    VALUES (@MaNL, @Now, DATEADD(DAY, 60, @HomNay), 500, 500, NULL);
+    VALUES (@MaNL, @Now, DATEADD(DAY, 60, @HomNay), 0.5, 0.5, NULL);
     SET @MaLo = SCOPE_IDENTITY();
     INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 500, @Now, NULL, @MaLo);
+    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 0.5, @Now, NULL, @MaLo);
     SET @Ten = (SELECT MIN(Ten) FROM @MoiNL WHERE Ten > @Ten);
 END
 
@@ -75,10 +75,10 @@ FROM LoNguyenLieu WHERE MaNguyenLieu = @MaNL AND SoLuongCon > 0;
 UPDATE LoNguyenLieu SET SoLuongCon = 0 WHERE MaNguyenLieu = @MaNL;
 UPDATE NguyenLieu SET SoLuongTon = 0 WHERE MaNguyenLieu = @MaNL;
 
--- 4. Bột Matcha Nhật Bản: thêm lô 500 g hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
+-- 4. Bột Matcha Nhật Bản: thêm lô 0,5 kg hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Bột Matcha Nhật Bản');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Bột Matcha Nhật Bản" trong dữ liệu gốc.', 1;
-SET @SoLuong = 500;
+SET @SoLuong = 0.5;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -5, @Now), DATEADD(DAY, 2, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();
@@ -86,10 +86,10 @@ UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @M
 INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
 VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -5, @Now), NULL, @MaLo);
 
--- 5. Đào ngâm đóng hộp: thêm lô 1.000 gram đã hết hạn hôm qua, còn nguyên → "Có hàng hết hạn", xuất hủy được
+-- 5. Đào ngâm đóng hộp: thêm lô 1 kg đã hết hạn hôm qua, còn nguyên → "Có hàng hết hạn", xuất hủy được
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Đào ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Đào ngâm đóng hộp" trong dữ liệu gốc.', 1;
-SET @SoLuong = 1000;
+SET @SoLuong = 1;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -10, @Now), DATEADD(DAY, -1, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();
@@ -97,10 +97,10 @@ UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @M
 INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
 VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -10, @Now), NULL, @MaLo);
 
--- Vải ngâm đóng hộp: thêm lô 500 gram đã hết hạn 2 ngày trước, còn nguyên → lọc "Có hàng hết hạn" vẫn có dữ liệu sau KHO-08
+-- Vải ngâm đóng hộp: thêm lô 0,5 kg đã hết hạn 2 ngày trước, còn nguyên → lọc "Có hàng hết hạn" vẫn có dữ liệu sau KHO-08
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Vải ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Vải ngâm đóng hộp" trong dữ liệu gốc.', 1;
-SET @SoLuong = 500;
+SET @SoLuong = 0.5;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -12, @Now), DATEADD(DAY, -2, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();

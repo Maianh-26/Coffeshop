@@ -352,10 +352,19 @@
 
                     <div class="field">
                         <label class="form-label" for="i-unit">Đơn vị tính *</label>
-                        <InputText class="form-control" id="i-unit"
-                                   @bind-Value="ingredientModel.DonViTinh"
-                                   disabled="@ingredientModel.KhoaDonVi"
-                                   placeholder="gam, ml, quả…" />
+                        <InputSelect class="form-select" id="i-unit"
+                                     @bind-Value="ingredientModel.DonViTinh"
+                                     disabled="@ingredientModel.KhoaDonVi">
+                            <option value="">Chọn đơn vị</option>
+                            @foreach (var donVi in DonViKho.TatCa)
+                            {
+                                <option value="@donVi">@donVi</option>
+                            }
+                            @if (ingredientModel.DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(ingredientModel.DonViTinh))
+                            {
+                                <option value="@ingredientModel.DonViTinh">@ingredientModel.DonViTinh</option>
+                            }
+                        </InputSelect>
                         <ValidationMessage For="@(() => ingredientModel.DonViTinh)" />
                     </div>
 
@@ -365,7 +374,7 @@
                                      @bind-Value="ingredientModel.MucCanhBaoToiThieu"
                                      ParsingErrorMessage="Nhập mức cảnh báo bằng số (không cần cảnh báo thì nhập 0)."
                                      min="0"
-                                     step="0.01" />
+                                     step="0.001" />
                         <ValidationMessage For="@(() => ingredientModel.MucCanhBaoToiThieu)" />
                     </div>
 
@@ -533,7 +542,7 @@
                                      @bind-Value="transactionModel.SoLuong"
                                      ParsingErrorMessage="Nhập số lượng bằng số."
                                      min="0"
-                                     step="0.01" />
+                                     step="0.001" />
                         <ValidationMessage For="@(() => transactionModel.SoLuong)" />
                     </div>
 

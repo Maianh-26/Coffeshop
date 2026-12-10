@@ -1,6 +1,6 @@
 ﻿-- =====================================================================================================================
 -- CSDL KIỂM THỬ QuanCaPheDB_KiemThu — FILE SINH TỰ ĐỘNG, KHÔNG SỬA TAY
--- Nguồn: 01-Backend-api/database/CoffeeShopDB_Final.sql (commit 12f58d5 2026-12-09) + tests/du-lieu-mau/du-lieu-tien-dieu-kien.sql
+-- Nguồn: 01-Backend-api/database/CoffeeShopDB_Final.sql (commit 0717984 2026-12-10) + tests/du-lieu-mau/du-lieu-tien-dieu-kien.sql
 -- Sinh lại: 03-Web-Admin/tests/du-lieu-mau/tao-db-kiem-thu.ps1 -TenDb QuanCaPheDB_KiemThu -ChiSinhFile
 -- Chạy: sqlcmd -S . -E -C -I -b -f 65001 -i QuanCaPheDB_KiemThu.sql   (hoặc mở trong SSMS → Execute)
 -- File XÓA và TẠO LẠI CSDL QuanCaPheDB_KiemThu; không đụng CSDL QuanCaPheDB thật.
@@ -87,7 +87,7 @@ ALTER DATABASE [QuanCaPheDB_KiemThu] SET QUERY_STORE (OPERATION_MODE = READ_WRIT
 GO
 USE [QuanCaPheDB_KiemThu]
 GO
-/****** Object:  Table [dbo].[DonHang]    Script Date: 12/8/2026 11:25:42 AM ******/
+/****** Object:  Table [dbo].[DonHang]    Script Date: 12/10/2026 3:02:56 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -112,7 +112,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  View [dbo].[vw_BC_DoanhThuGio]    Script Date: 12/8/2026 11:25:42 AM ******/
+/****** Object:  View [dbo].[vw_BC_DoanhThuGio]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -138,7 +138,7 @@ SET ANSI_PADDING ON
 SET ANSI_WARNINGS ON
 SET NUMERIC_ROUNDABORT OFF
 GO
-/****** Object:  Index [CX_vw_BC_DoanhThuGio]    Script Date: 12/8/2026 11:25:42 AM ******/
+/****** Object:  Index [CX_vw_BC_DoanhThuGio]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE CLUSTERED INDEX [CX_vw_BC_DoanhThuGio] ON [dbo].[vw_BC_DoanhThuGio]
 (
 	[Ngay] ASC,
@@ -146,7 +146,7 @@ CREATE UNIQUE CLUSTERED INDEX [CX_vw_BC_DoanhThuGio] ON [dbo].[vw_BC_DoanhThuGio
 	[PhuongThucThanhToan] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[KichThuoc]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[KichThuoc]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -160,41 +160,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[Topping]    Script Date: 12/8/2026 11:25:43 AM ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE TABLE [dbo].[Topping](
-	[MaTopping] [int] IDENTITY(1,1) NOT NULL,
-	[TenTopping] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-	[GiaThem] [decimal](18, 0) NOT NULL,
-	[ConHang] [bit] NOT NULL,
-	[NgungBan] [bit] NOT NULL,
-	[DaXoa] [bit] NOT NULL,
-PRIMARY KEY CLUSTERED 
-(
-	[MaTopping] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-/****** Object:  Table [dbo].[DanhMuc]    Script Date: 12/8/2026 11:25:43 AM ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE TABLE [dbo].[DanhMuc](
-	[MaDanhMuc] [int] IDENTITY(1,1) NOT NULL,
-	[TenDanhMuc] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-	[KieuMon] [varchar](20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-	[DaXoa] [bit] NOT NULL,
-PRIMARY KEY CLUSTERED 
-(
-	[MaDanhMuc] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-/****** Object:  Table [dbo].[NguyenLieu]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[NguyenLieu]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -203,18 +169,20 @@ CREATE TABLE [dbo].[NguyenLieu](
 	[MaNguyenLieu] [int] IDENTITY(1,1) NOT NULL,
 	[TenNguyenLieu] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
 	[DonViTinh] [nvarchar](20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-	[SoLuongTon] [decimal](12, 2) NOT NULL,
-	[MucCanhBaoToiThieu] [decimal](12, 2) NOT NULL,
+	[SoLuongTon] [decimal](12, 3) NOT NULL,
+	[MucCanhBaoToiThieu] [decimal](12, 3) NOT NULL,
 	[DangSuDung] [bit] NOT NULL,
 	[LoaiHang] [varchar](20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
 	[DaXoa] [bit] NOT NULL,
+	[HeSoCongThuc]  AS (CONVERT([int],case when [DonViTinh]=N'lít' OR [DonViTinh]=N'kg' then (1000) else (1) end)),
+	[DonViCongThuc]  AS (CONVERT([nvarchar](20),case [DonViTinh] when N'kg' then N'gam' when N'lít' then N'ml' else [DonViTinh] end)),
 PRIMARY KEY CLUSTERED 
 (
 	[MaNguyenLieu] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[NguoiDung]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[NguoiDung]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -234,7 +202,41 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[KhuyenMai]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[Topping]    Script Date: 12/10/2026 3:02:57 PM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[Topping](
+	[MaTopping] [int] IDENTITY(1,1) NOT NULL,
+	[TenTopping] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
+	[GiaThem] [decimal](18, 0) NOT NULL,
+	[ConHang] [bit] NOT NULL,
+	[NgungBan] [bit] NOT NULL,
+	[DaXoa] [bit] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[MaTopping] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[DanhMuc]    Script Date: 12/10/2026 3:02:57 PM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[DanhMuc](
+	[MaDanhMuc] [int] IDENTITY(1,1) NOT NULL,
+	[TenDanhMuc] [nvarchar](100) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
+	[KieuMon] [varchar](20) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
+	[DaXoa] [bit] NOT NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[MaDanhMuc] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[KhuyenMai]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -251,26 +253,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[LoNguyenLieu]    Script Date: 12/8/2026 11:25:43 AM ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-CREATE TABLE [dbo].[LoNguyenLieu](
-	[MaLo] [int] IDENTITY(1,1) NOT NULL,
-	[MaNguyenLieu] [int] NOT NULL,
-	[NgayNhap] [datetime] NOT NULL,
-	[HanSuDung] [date] NULL,
-	[SoLuongNhap] [decimal](12, 2) NOT NULL,
-	[SoLuongCon] [decimal](12, 2) NOT NULL,
-	[GhiChu] [nvarchar](255) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
-PRIMARY KEY CLUSTERED 
-(
-	[MaLo] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-/****** Object:  Table [dbo].[TenMon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[TenMon]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -289,22 +272,26 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[KhuyenMai_Mon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[LoNguyenLieu]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-CREATE TABLE [dbo].[KhuyenMai_Mon](
-	[MaKhuyenMai] [int] NOT NULL,
-	[MaTenMon] [int] NOT NULL,
- CONSTRAINT [PK_KhuyenMai_Mon] PRIMARY KEY CLUSTERED 
+CREATE TABLE [dbo].[LoNguyenLieu](
+	[MaLo] [int] IDENTITY(1,1) NOT NULL,
+	[MaNguyenLieu] [int] NOT NULL,
+	[NgayNhap] [datetime] NOT NULL,
+	[HanSuDung] [date] NULL,
+	[SoLuongNhap] [decimal](12, 3) NOT NULL,
+	[SoLuongCon] [decimal](12, 3) NOT NULL,
+	[GhiChu] [nvarchar](255) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
+PRIMARY KEY CLUSTERED 
 (
-	[MaKhuyenMai] ASC,
-	[MaTenMon] ASC
+	[MaLo] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[LichSuKho]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[LichSuKho]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -315,7 +302,7 @@ CREATE TABLE [dbo].[LichSuKho](
 	[MaDonHang] [int] NULL,
 	[MaNguoiDung] [int] NULL,
 	[LoaiGiaoDich] [nvarchar](50) COLLATE SQL_Latin1_General_CP1_CI_AS NOT NULL,
-	[SoLuongThayDoi] [decimal](12, 2) NOT NULL,
+	[SoLuongThayDoi] [decimal](12, 3) NOT NULL,
 	[ThoiGian] [datetime] NOT NULL,
 	[GhiChu] [nvarchar](255) COLLATE SQL_Latin1_General_CP1_CI_AS NULL,
 	[MaLo] [int] NULL,
@@ -325,7 +312,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[ChiTietMon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[ChiTietMon]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -342,7 +329,22 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[ChiTietDonHang]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[KhuyenMai_Mon]    Script Date: 12/10/2026 3:02:57 PM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[KhuyenMai_Mon](
+	[MaKhuyenMai] [int] NOT NULL,
+	[MaTenMon] [int] NOT NULL,
+ CONSTRAINT [PK_KhuyenMai_Mon] PRIMARY KEY CLUSTERED 
+(
+	[MaKhuyenMai] ASC,
+	[MaTenMon] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+/****** Object:  Table [dbo].[ChiTietDonHang]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -361,7 +363,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[CongThucMon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[CongThucMon]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -378,7 +380,7 @@ PRIMARY KEY CLUSTERED
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
 GO
-/****** Object:  Table [dbo].[ChiTietDonHang_Topping]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Table [dbo].[ChiTietDonHang_Topping]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -398,6 +400,140 @@ GO
 INSERT [dbo].[KichThuoc] ([MaKichThuoc], [TenKichThuoc]) VALUES (N'L', N'Size L')
 GO
 INSERT [dbo].[KichThuoc] ([MaKichThuoc], [TenKichThuoc]) VALUES (N'M', N'Size M')
+GO
+SET IDENTITY_INSERT [dbo].[NguyenLieu] ON
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (1, N'Hạt cà phê Robusta', N'kg', CAST(10.000 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (2, N'Hạt cà phê Arabica', N'kg', CAST(7.982 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (3, N'Sữa đặc Ngôi Sao Phương Nam', N'lít', CAST(12.000 AS Decimal(12, 3)), CAST(1.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (4, N'Sữa tươi thanh trùng không đường', N'lít', CAST(15.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (5, N'Kem béo thực vật (Rich)', N'lít', CAST(6.000 AS Decimal(12, 3)), CAST(0.800 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (6, N'Whipping Cream', N'lít', CAST(5.000 AS Decimal(12, 3)), CAST(0.800 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (7, N'Hồng trà (Trà đen)', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (8, N'Trà Oolong lá', N'kg', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (9, N'Trà xanh lài', N'kg', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (10, N'Bột Matcha Nhật Bản', N'kg', CAST(2.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (11, N'Bột Cacao nguyên chất', N'kg', CAST(2.500 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (12, N'Đường cát trắng', N'kg', CAST(15.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (13, N'Đường đen Hàn Quốc', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (14, N'Siro Đào', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (15, N'Siro Vải', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (16, N'Đào ngâm đóng hộp', N'kg', CAST(6.000 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (17, N'Vải ngâm đóng hộp', N'kg', CAST(6.000 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (18, N'Cốt dừa đóng lon', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (19, N'Đá viên', N'kg', CAST(9.840 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (20, N'Bánh bông lan trứng muối', N'cái', CAST(24.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (21, N'Bánh Tiramisu', N'cái', CAST(25.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (22, N'Bánh Croissant bơ tỏi', N'cái', CAST(20.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (23, N'Bánh Brownie socola', N'cái', CAST(20.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (24, N'Bánh Matcha opera', N'cái', CAST(20.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (25, N'Bánh Cheesecake dâu tây', N'cái', CAST(15.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (26, N'Bánh Mousse chanh leo', N'cái', CAST(15.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (27, N'Bánh su kem vỏ giòn', N'cái', CAST(40.000 AS Decimal(12, 3)), CAST(10.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (28, N'Bánh Red velvet', N'cái', CAST(15.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (29, N'Bánh Tart trứng', N'cái', CAST(40.000 AS Decimal(12, 3)), CAST(10.000 AS Decimal(12, 3)), 1, N'BAN_SAN', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (30, N'Muối hồng Himalaya', N'kg', CAST(2.000 AS Decimal(12, 3)), CAST(0.200 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (31, N'Trứng gà tươi', N'quả', CAST(200.000 AS Decimal(12, 3)), CAST(30.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (32, N'Sốt Caramel', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (33, N'Trà Hibiscus khô', N'kg', CAST(3.000 AS Decimal(12, 3)), CAST(0.400 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (34, N'Bột Khoai môn', N'kg', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (35, N'Siro Thái xanh', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (36, N'Siro Thái đỏ', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (37, N'Siro Bạc hà', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (38, N'Siro Hạt dẻ nướng', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (39, N'Cam vàng tươi', N'kg', CAST(6.000 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (40, N'Sả tươi', N'kg', CAST(2.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (41, N'Siro Dâu tằm', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (42, N'Siro Chanh leo', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (43, N'Siro Ổi hồng', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (44, N'Hạt sen tươi đóng lon', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.800 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (45, N'Củ năng đóng lon', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.800 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (46, N'Siro Mãng cầu', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (47, N'Siro Dứa', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (48, N'Siro Táo xanh', N'lít', CAST(4.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (49, N'Hạt chia khô', N'kg', CAST(2.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (50, N'Củ năng giòn', N'kg', CAST(3.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (51, N'Hạt chia', N'kg', CAST(1.000 AS Decimal(12, 3)), CAST(0.100 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (52, N'Kem cheese mặn', N'lít', CAST(3.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (53, N'Kem trứng nướng', N'lít', CAST(3.000 AS Decimal(12, 3)), CAST(0.300 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (54, N'Pudding trứng', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (55, N'Thạch cà phê', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (56, N'Thạch đào giòn', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (57, N'Thạch dừa sợi', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (58, N'Thạch vải', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (59, N'Trân châu đen', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (60, N'Trân châu hoàng kim', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (61, N'Trân châu trắng (3Q)', N'kg', CAST(5.000 AS Decimal(12, 3)), CAST(0.500 AS Decimal(12, 3)), 1, N'PHA_CHE', 0)
+GO
+SET IDENTITY_INSERT [dbo].[NguyenLieu] OFF
+GO
+SET IDENTITY_INSERT [dbo].[NguoiDung] ON
+GO
+INSERT [dbo].[NguoiDung] ([MaNguoiDung], [TenDangNhap], [MatKhau], [HoTen], [Email], [VaiTro], [TrangThai], [DaXoa]) VALUES (1, N'quanly', N'$2a$12$3ag5Vo2uSHY8v4nY2pETsOkVuZjA5/A8if./5.7WO2/1U7M4Rd0Jy', N'Chủ quán', N'quanly@gmail.com', N'QuanLy', 1, 0)
+GO
+INSERT [dbo].[NguoiDung] ([MaNguoiDung], [TenDangNhap], [MatKhau], [HoTen], [Email], [VaiTro], [TrangThai], [DaXoa]) VALUES (2, N'nhanvien', N'$2a$12$EwkwXGWy0Ro0eYRHO/A15ebDrzFbBFx48THC/fKz3LHTM3lrWlwiC', N'Thu ngân', N'nhanvien@gmail.com', N'NhanVien', 1, 0)
+GO
+SET IDENTITY_INSERT [dbo].[NguoiDung] OFF
 GO
 SET IDENTITY_INSERT [dbo].[Topping] ON
 GO
@@ -439,140 +575,6 @@ INSERT [dbo].[DanhMuc] ([MaDanhMuc], [TenDanhMuc], [KieuMon], [DaXoa]) VALUES (4
 GO
 SET IDENTITY_INSERT [dbo].[DanhMuc] OFF
 GO
-SET IDENTITY_INSERT [dbo].[NguyenLieu] ON
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (1, N'Hạt cà phê Robusta', N'gam', CAST(10000.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (2, N'Hạt cà phê Arabica', N'gam', CAST(7982.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (3, N'Sữa đặc Ngôi Sao Phương Nam', N'ml', CAST(12000.00 AS Decimal(12, 2)), CAST(1500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (4, N'Sữa tươi thanh trùng không đường', N'ml', CAST(15000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (5, N'Kem béo thực vật (Rich)', N'ml', CAST(6000.00 AS Decimal(12, 2)), CAST(800.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (6, N'Whipping Cream', N'ml', CAST(5000.00 AS Decimal(12, 2)), CAST(800.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (7, N'Hồng trà (Trà đen)', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (8, N'Trà Oolong lá', N'gam', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (9, N'Trà xanh lài', N'gam', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (10, N'Bột Matcha Nhật Bản', N'gam', CAST(2000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (11, N'Bột Cacao nguyên chất', N'gam', CAST(2500.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (12, N'Đường cát trắng', N'gam', CAST(15000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (13, N'Đường đen Hàn Quốc', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (14, N'Siro Đào', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (15, N'Siro Vải', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (16, N'Đào ngâm đóng hộp', N'gram', CAST(6000.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (17, N'Vải ngâm đóng hộp', N'gram', CAST(6000.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (18, N'Cốt dừa đóng lon', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (19, N'Đá viên', N'gram', CAST(9840.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (20, N'Bánh bông lan trứng muối', N'cái', CAST(24.00 AS Decimal(12, 2)), CAST(5.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (21, N'Bánh Tiramisu', N'cái', CAST(25.00 AS Decimal(12, 2)), CAST(5.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (22, N'Bánh Croissant bơ tỏi', N'cái', CAST(20.00 AS Decimal(12, 2)), CAST(5.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (23, N'Bánh Brownie socola', N'cái', CAST(20.00 AS Decimal(12, 2)), CAST(5.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (24, N'Bánh Matcha opera', N'cái', CAST(20.00 AS Decimal(12, 2)), CAST(5.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (25, N'Bánh Cheesecake dâu tây', N'cái', CAST(15.00 AS Decimal(12, 2)), CAST(3.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (26, N'Bánh Mousse chanh leo', N'cái', CAST(15.00 AS Decimal(12, 2)), CAST(3.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (27, N'Bánh su kem vỏ giòn', N'cái', CAST(40.00 AS Decimal(12, 2)), CAST(10.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (28, N'Bánh Red velvet', N'cái', CAST(15.00 AS Decimal(12, 2)), CAST(3.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (29, N'Bánh Tart trứng', N'cái', CAST(40.00 AS Decimal(12, 2)), CAST(10.00 AS Decimal(12, 2)), 1, N'BAN_SAN', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (30, N'Muối hồng Himalaya', N'gam', CAST(2000.00 AS Decimal(12, 2)), CAST(200.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (31, N'Trứng gà tươi', N'quả', CAST(200.00 AS Decimal(12, 2)), CAST(30.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (32, N'Sốt Caramel', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (33, N'Trà Hibiscus khô', N'gam', CAST(3000.00 AS Decimal(12, 2)), CAST(400.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (34, N'Bột Khoai môn', N'gam', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (35, N'Siro Thái xanh', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (36, N'Siro Thái đỏ', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (37, N'Siro Bạc hà', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (38, N'Siro Hạt dẻ nướng', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (39, N'Cam vàng tươi', N'gram', CAST(6000.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (40, N'Sả tươi', N'gram', CAST(2000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (41, N'Siro Dâu tằm', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (42, N'Siro Chanh leo', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (43, N'Siro Ổi hồng', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (44, N'Hạt sen tươi đóng lon', N'gram', CAST(5000.00 AS Decimal(12, 2)), CAST(800.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (45, N'Củ năng đóng lon', N'gram', CAST(5000.00 AS Decimal(12, 2)), CAST(800.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (46, N'Siro Mãng cầu', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (47, N'Siro Dứa', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (48, N'Siro Táo xanh', N'ml', CAST(4000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (49, N'Hạt chia khô', N'gam', CAST(2000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (50, N'Củ năng giòn', N'gam', CAST(3000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (51, N'Hạt chia', N'gam', CAST(1000.00 AS Decimal(12, 2)), CAST(100.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (52, N'Kem cheese mặn', N'ml', CAST(3000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (53, N'Kem trứng nướng', N'ml', CAST(3000.00 AS Decimal(12, 2)), CAST(300.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (54, N'Pudding trứng', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (55, N'Thạch cà phê', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (56, N'Thạch đào giòn', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (57, N'Thạch dừa sợi', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (58, N'Thạch vải', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (59, N'Trân châu đen', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (60, N'Trân châu hoàng kim', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-INSERT [dbo].[NguyenLieu] ([MaNguyenLieu], [TenNguyenLieu], [DonViTinh], [SoLuongTon], [MucCanhBaoToiThieu], [DangSuDung], [LoaiHang], [DaXoa]) VALUES (61, N'Trân châu trắng (3Q)', N'gam', CAST(5000.00 AS Decimal(12, 2)), CAST(500.00 AS Decimal(12, 2)), 1, N'PHA_CHE', 0)
-GO
-SET IDENTITY_INSERT [dbo].[NguyenLieu] OFF
-GO
-SET IDENTITY_INSERT [dbo].[NguoiDung] ON
-GO
-INSERT [dbo].[NguoiDung] ([MaNguoiDung], [TenDangNhap], [MatKhau], [HoTen], [Email], [VaiTro], [TrangThai], [DaXoa]) VALUES (1, N'quanly', N'$2a$12$3ag5Vo2uSHY8v4nY2pETsOkVuZjA5/A8if./5.7WO2/1U7M4Rd0Jy', N'Chủ quán', N'quanly@gmail.com', N'QuanLy', 1, 0)
-GO
-INSERT [dbo].[NguoiDung] ([MaNguoiDung], [TenDangNhap], [MatKhau], [HoTen], [Email], [VaiTro], [TrangThai], [DaXoa]) VALUES (2, N'nhanvien', N'$2a$12$EwkwXGWy0Ro0eYRHO/A15ebDrzFbBFx48THC/fKz3LHTM3lrWlwiC', N'Thu ngân', N'nhanvien@gmail.com', N'NhanVien', 1, 0)
-GO
-SET IDENTITY_INSERT [dbo].[NguoiDung] OFF
-GO
 SET IDENTITY_INSERT [dbo].[KhuyenMai] ON
 GO
 INSERT [dbo].[KhuyenMai] ([MaKhuyenMai], [Code], [PhanTramGiam], [NgayBatDau], [NgayKetThuc]) VALUES (0, N'SALE1212', CAST(15.00 AS Decimal(5, 2)), CAST(N'2026-12-11T00:00:00.000' AS DateTime), CAST(N'2026-12-12T23:59:59.000' AS DateTime))
@@ -590,132 +592,6 @@ GO
 INSERT [dbo].[DonHang] ([MaDonHang], [MaNguoiDung], [TongTien], [PhuongThucThanhToan], [TrangThaiThanhToan], [ThoiGianTao], [LyDoHuy], [DaHoanTien], [GioHoanTien], [SoNhanMon], [TrangThaiPhucVu], [ThoiGianThanhToan], [MaNguoiThu]) VALUES (2, NULL, CAST(54500 AS Decimal(18, 0)), N'QR_TRANSFER', N'PENDING', CAST(N'2026-12-04T09:45:29.793' AS DateTime), NULL, 0, NULL, NULL, N'WAITING', NULL, NULL)
 GO
 SET IDENTITY_INSERT [dbo].[DonHang] OFF
-GO
-SET IDENTITY_INSERT [dbo].[LoNguyenLieu] ON
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (1, 1, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(10000.00 AS Decimal(12, 2)), CAST(10000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (2, 2, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(7982.00 AS Decimal(12, 2)), CAST(7982.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (3, 3, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(12000.00 AS Decimal(12, 2)), CAST(12000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (4, 4, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15000.00 AS Decimal(12, 2)), CAST(15000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (5, 5, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6000.00 AS Decimal(12, 2)), CAST(6000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (6, 6, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (7, 7, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (8, 8, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (9, 9, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (10, 10, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (11, 11, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2500.00 AS Decimal(12, 2)), CAST(2500.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (12, 12, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15000.00 AS Decimal(12, 2)), CAST(15000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (13, 13, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (14, 14, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (15, 15, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (16, 16, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6000.00 AS Decimal(12, 2)), CAST(6000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (17, 17, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6000.00 AS Decimal(12, 2)), CAST(6000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (18, 18, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (19, 19, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(9840.00 AS Decimal(12, 2)), CAST(9840.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (20, 20, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(24.00 AS Decimal(12, 2)), CAST(24.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (21, 21, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(25.00 AS Decimal(12, 2)), CAST(25.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (22, 22, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.00 AS Decimal(12, 2)), CAST(20.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (23, 23, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.00 AS Decimal(12, 2)), CAST(20.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (24, 24, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.00 AS Decimal(12, 2)), CAST(20.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (25, 25, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.00 AS Decimal(12, 2)), CAST(15.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (26, 26, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.00 AS Decimal(12, 2)), CAST(15.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (27, 27, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(40.00 AS Decimal(12, 2)), CAST(40.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (28, 28, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.00 AS Decimal(12, 2)), CAST(15.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (29, 29, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(40.00 AS Decimal(12, 2)), CAST(40.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (30, 30, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (31, 31, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(200.00 AS Decimal(12, 2)), CAST(200.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (32, 32, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (33, 33, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(3000.00 AS Decimal(12, 2)), CAST(3000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (34, 34, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (35, 35, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (36, 36, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (37, 37, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (38, 38, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (39, 39, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6000.00 AS Decimal(12, 2)), CAST(6000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (40, 40, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (41, 41, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (42, 42, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (43, 43, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (44, 44, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (45, 45, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (46, 46, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (47, 47, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (48, 48, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4000.00 AS Decimal(12, 2)), CAST(4000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (49, 49, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2000.00 AS Decimal(12, 2)), CAST(2000.00 AS Decimal(12, 2)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (50, 50, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3000.00 AS Decimal(12, 2)), CAST(3000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (51, 51, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(1000.00 AS Decimal(12, 2)), CAST(1000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (52, 52, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3000.00 AS Decimal(12, 2)), CAST(3000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (53, 53, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3000.00 AS Decimal(12, 2)), CAST(3000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (54, 54, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (55, 55, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (56, 56, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (57, 57, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (58, 58, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (59, 59, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (60, 60, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (61, 61, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5000.00 AS Decimal(12, 2)), CAST(5000.00 AS Decimal(12, 2)), N'Tồn kho ban đầu')
-GO
-SET IDENTITY_INSERT [dbo].[LoNguyenLieu] OFF
 GO
 SET IDENTITY_INSERT [dbo].[TenMon] ON
 GO
@@ -801,97 +677,185 @@ INSERT [dbo].[TenMon] ([MaTenMon], [MaDanhMuc], [TenMon], [HinhAnh], [ConHang], 
 GO
 SET IDENTITY_INSERT [dbo].[TenMon] OFF
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 1)
+SET IDENTITY_INSERT [dbo].[LoNguyenLieu] ON
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 2)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (1, 1, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(10.000 AS Decimal(12, 3)), CAST(10.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 6)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (2, 2, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(7.982 AS Decimal(12, 3)), CAST(7.982 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 8)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (3, 3, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(12.000 AS Decimal(12, 3)), CAST(12.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 10)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (4, 4, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.000 AS Decimal(12, 3)), CAST(15.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 12)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (5, 5, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6.000 AS Decimal(12, 3)), CAST(6.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 16)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (6, 6, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 17)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (7, 7, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 18)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (8, 8, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 22)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (9, 9, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 23)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (10, 10, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 26)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (11, 11, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2.500 AS Decimal(12, 3)), CAST(2.500 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 29)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (12, 12, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.000 AS Decimal(12, 3)), CAST(15.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 30)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (13, 13, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 30)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (14, 14, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 32)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (15, 15, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 33)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (16, 16, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6.000 AS Decimal(12, 3)), CAST(6.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 38)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (17, 17, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6.000 AS Decimal(12, 3)), CAST(6.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
 GO
-INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 38)
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (18, 18, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (19, 19, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(9.840 AS Decimal(12, 3)), CAST(9.840 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (20, 20, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(24.000 AS Decimal(12, 3)), CAST(24.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (21, 21, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(25.000 AS Decimal(12, 3)), CAST(25.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (22, 22, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.000 AS Decimal(12, 3)), CAST(20.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (23, 23, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.000 AS Decimal(12, 3)), CAST(20.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (24, 24, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(20.000 AS Decimal(12, 3)), CAST(20.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (25, 25, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.000 AS Decimal(12, 3)), CAST(15.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (26, 26, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.000 AS Decimal(12, 3)), CAST(15.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (27, 27, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(40.000 AS Decimal(12, 3)), CAST(40.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (28, 28, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(15.000 AS Decimal(12, 3)), CAST(15.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (29, 29, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(40.000 AS Decimal(12, 3)), CAST(40.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (30, 30, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (31, 31, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(200.000 AS Decimal(12, 3)), CAST(200.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (32, 32, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (33, 33, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(3.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (34, 34, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (35, 35, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (36, 36, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (37, 37, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (38, 38, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (39, 39, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(6.000 AS Decimal(12, 3)), CAST(6.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (40, 40, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (41, 41, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (42, 42, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (43, 43, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (44, 44, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (45, 45, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (46, 46, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (47, 47, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (48, 48, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(4.000 AS Decimal(12, 3)), CAST(4.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (49, 49, CAST(N'2026-12-07T16:02:11.417' AS DateTime), NULL, CAST(2.000 AS Decimal(12, 3)), CAST(2.000 AS Decimal(12, 3)), N'Tồn đầu kỳ (trước khi quản lý theo lô)')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (50, 50, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (51, 51, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(1.000 AS Decimal(12, 3)), CAST(1.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (52, 52, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (53, 53, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(3.000 AS Decimal(12, 3)), CAST(3.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (54, 54, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (55, 55, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (56, 56, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (57, 57, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (58, 58, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (59, 59, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (60, 60, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+INSERT [dbo].[LoNguyenLieu] ([MaLo], [MaNguyenLieu], [NgayNhap], [HanSuDung], [SoLuongNhap], [SoLuongCon], [GhiChu]) VALUES (61, 61, CAST(N'2026-12-07T16:02:11.760' AS DateTime), CAST(N'2027-01-06' AS Date), CAST(5.000 AS Decimal(12, 3)), CAST(5.000 AS Decimal(12, 3)), N'Tồn kho ban đầu')
+GO
+SET IDENTITY_INSERT [dbo].[LoNguyenLieu] OFF
 GO
 SET IDENTITY_INSERT [dbo].[LichSuKho] ON
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (0, 19, NULL, 1, N'NhapHang', CAST(10000.00 AS Decimal(12, 2)), CAST(N'2026-12-03T21:59:14.557' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (0, 19, NULL, 1, N'NhapHang', CAST(10.000 AS Decimal(12, 3)), CAST(N'2026-12-03T21:59:14.557' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (1, 20, NULL, 1, N'NhapHang', CAST(25.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:01:21.783' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (1, 20, NULL, 1, N'NhapHang', CAST(25.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:01:21.783' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (2, 21, NULL, 1, N'NhapHang', CAST(25.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:01:41.260' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (2, 21, NULL, 1, N'NhapHang', CAST(25.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:01:41.260' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (3, 22, NULL, 1, N'NhapHang', CAST(20.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:02:20.383' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (3, 22, NULL, 1, N'NhapHang', CAST(20.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:02:20.383' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (4, 23, NULL, 1, N'NhapHang', CAST(20.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:03:22.717' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (4, 23, NULL, 1, N'NhapHang', CAST(20.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:03:22.717' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (5, 24, NULL, 1, N'NhapHang', CAST(20.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:03:52.290' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (5, 24, NULL, 1, N'NhapHang', CAST(20.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:03:52.290' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (6, 25, NULL, 1, N'NhapHang', CAST(15.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:04:23.760' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (6, 25, NULL, 1, N'NhapHang', CAST(15.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:04:23.760' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (7, 26, NULL, 1, N'NhapHang', CAST(15.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:04:47.260' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (7, 26, NULL, 1, N'NhapHang', CAST(15.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:04:47.260' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (8, 27, NULL, 1, N'NhapHang', CAST(40.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:05:23.237' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (8, 27, NULL, 1, N'NhapHang', CAST(40.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:05:23.237' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (9, 28, NULL, 1, N'NhapHang', CAST(15.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:05:43.017' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (9, 28, NULL, 1, N'NhapHang', CAST(15.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:05:43.017' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (10, 29, NULL, 1, N'NhapHang', CAST(40.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:06:06.250' AS DateTime), N'Tồn kho ban đầu', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (10, 29, NULL, 1, N'NhapHang', CAST(40.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:06:06.250' AS DateTime), N'Tồn kho ban đầu', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (11, 2, 0, NULL, N'TieuHaoTheoDon', CAST(-18.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:17:59.870' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #0', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (11, 2, 0, NULL, N'TieuHaoTheoDon', CAST(-0.018 AS Decimal(12, 3)), CAST(N'2026-12-03T22:17:59.870' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #0', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (12, 19, 0, NULL, N'TieuHaoTheoDon', CAST(-160.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:17:59.870' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #0', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (12, 19, 0, NULL, N'TieuHaoTheoDon', CAST(-0.160 AS Decimal(12, 3)), CAST(N'2026-12-03T22:17:59.870' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #0', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (13, 20, 1, NULL, N'TieuHaoTheoDon', CAST(-1.00 AS Decimal(12, 2)), CAST(N'2026-12-03T22:32:50.963' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #1', NULL)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (13, 20, 1, NULL, N'TieuHaoTheoDon', CAST(-1.000 AS Decimal(12, 3)), CAST(N'2026-12-03T22:32:50.963' AS DateTime), N'Tự động trừ kho khi bắt đầu pha đơn hàng #1', NULL)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (14, 50, NULL, NULL, N'NhapHang', CAST(3000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 50)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (14, 50, NULL, NULL, N'NhapHang', CAST(3.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 50)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (15, 51, NULL, NULL, N'NhapHang', CAST(1000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 51)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (15, 51, NULL, NULL, N'NhapHang', CAST(1.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 51)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (16, 52, NULL, NULL, N'NhapHang', CAST(3000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 52)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (16, 52, NULL, NULL, N'NhapHang', CAST(3.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 52)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (17, 53, NULL, NULL, N'NhapHang', CAST(3000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 53)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (17, 53, NULL, NULL, N'NhapHang', CAST(3.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 53)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (18, 54, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 54)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (18, 54, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 54)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (19, 55, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 55)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (19, 55, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 55)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (20, 56, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 56)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (20, 56, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 56)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (21, 57, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 57)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (21, 57, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 57)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (22, 58, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 58)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (22, 58, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 58)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (23, 59, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 59)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (23, 59, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 59)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (24, 60, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 60)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (24, 60, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 60)
 GO
-INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (25, 61, NULL, NULL, N'NhapHang', CAST(5000.00 AS Decimal(12, 2)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 61)
+INSERT [dbo].[LichSuKho] ([MaLichSu], [MaNguyenLieu], [MaDonHang], [MaNguoiDung], [LoaiGiaoDich], [SoLuongThayDoi], [ThoiGian], [GhiChu], [MaLo]) VALUES (25, 61, NULL, NULL, N'NhapHang', CAST(5.000 AS Decimal(12, 3)), CAST(N'2026-12-07T16:02:11.760' AS DateTime), N'Tồn kho ban đầu', 61)
 GO
 SET IDENTITY_INSERT [dbo].[LichSuKho] OFF
 GO
@@ -1018,6 +982,44 @@ GO
 INSERT [dbo].[ChiTietMon] ([MaChiTietMon], [MaTenMon], [MaKichThuoc], [GiaBan], [DangApDung]) VALUES (60, 40, N'M', CAST(15000 AS Decimal(18, 0)), 1)
 GO
 SET IDENTITY_INSERT [dbo].[ChiTietMon] OFF
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 1)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 2)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 6)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 8)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 10)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 12)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 16)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 17)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 18)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 22)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 23)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 26)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 29)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 30)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 30)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 32)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 33)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (0, 38)
+GO
+INSERT [dbo].[KhuyenMai_Mon] ([MaKhuyenMai], [MaTenMon]) VALUES (1, 38)
 GO
 SET IDENTITY_INSERT [dbo].[ChiTietDonHang] ON
 GO
@@ -1511,7 +1513,7 @@ SET IDENTITY_INSERT [dbo].[CongThucMon] OFF
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [UQ__NguoiDun__55F68FC0297B00F9]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ__NguoiDun__55F68FC0CA06EA29]    Script Date: 12/10/2026 3:02:57 PM ******/
 ALTER TABLE [dbo].[NguoiDung] ADD UNIQUE NONCLUSTERED 
 (
 	[TenDangNhap] ASC
@@ -1519,7 +1521,7 @@ ALTER TABLE [dbo].[NguoiDung] ADD UNIQUE NONCLUSTERED
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [UX_NguoiDung_Email]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UX_NguoiDung_Email]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UX_NguoiDung_Email] ON [dbo].[NguoiDung]
 (
 	[Email] ASC
@@ -1529,7 +1531,7 @@ WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNOR
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [UX_NguoiDung_MotQuanLy]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UX_NguoiDung_MotQuanLy]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UX_NguoiDung_MotQuanLy] ON [dbo].[NguoiDung]
 (
 	[VaiTro] ASC
@@ -1539,13 +1541,13 @@ WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNOR
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [UQ__KhuyenMa__A25C5AA78B23E74A]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ__KhuyenMa__A25C5AA76B54D817]    Script Date: 12/10/2026 3:02:57 PM ******/
 ALTER TABLE [dbo].[KhuyenMai] ADD UNIQUE NONCLUSTERED 
 (
 	[Code] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_GioHoanTien]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_GioHoanTien]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_GioHoanTien] ON [dbo].[DonHang]
 (
 	[GioHoanTien] ASC
@@ -1553,7 +1555,7 @@ CREATE NONCLUSTERED INDEX [IX_DonHang_GioHoanTien] ON [dbo].[DonHang]
 WHERE ([DaHoanTien]=(1) AND [GioHoanTien] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_SoNhanMon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_SoNhanMon]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_SoNhanMon] ON [dbo].[DonHang]
 (
 	[SoNhanMon] ASC
@@ -1561,7 +1563,7 @@ CREATE NONCLUSTERED INDEX [IX_DonHang_SoNhanMon] ON [dbo].[DonHang]
 WHERE ([SoNhanMon] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_ThoiGianTao]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_ThoiGianTao]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_ThoiGianTao] ON [dbo].[DonHang]
 (
 	[ThoiGianTao] DESC,
@@ -1569,7 +1571,7 @@ CREATE NONCLUSTERED INDEX [IX_DonHang_ThoiGianTao] ON [dbo].[DonHang]
 )
 INCLUDE([TrangThaiThanhToan]) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_ThoiGianThanhToan]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_ThoiGianThanhToan]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_ThoiGianThanhToan] ON [dbo].[DonHang]
 (
 	[ThoiGianThanhToan] ASC
@@ -1578,14 +1580,14 @@ INCLUDE([TrangThaiThanhToan],[PhuongThucThanhToan],[TongTien])
 WHERE ([ThoiGianThanhToan] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_TongTien]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_TongTien]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_TongTien] ON [dbo].[DonHang]
 (
 	[TongTien] ASC,
 	[MaDonHang] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_DonHang_TongTien_MaGiam]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_TongTien_MaGiam]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_TongTien_MaGiam] ON [dbo].[DonHang]
 (
 	[TongTien] ASC,
@@ -1594,7 +1596,7 @@ CREATE NONCLUSTERED INDEX [IX_DonHang_TongTien_MaGiam] ON [dbo].[DonHang]
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [IX_DonHang_TrangThai_ThoiGianTao]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_TrangThai_ThoiGianTao]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_TrangThai_ThoiGianTao] ON [dbo].[DonHang]
 (
 	[TrangThaiThanhToan] ASC,
@@ -1604,14 +1606,14 @@ CREATE NONCLUSTERED INDEX [IX_DonHang_TrangThai_ThoiGianTao] ON [dbo].[DonHang]
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [IX_DonHang_TrangThaiPhucVu]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_DonHang_TrangThaiPhucVu]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_DonHang_TrangThaiPhucVu] ON [dbo].[DonHang]
 (
 	[TrangThaiPhucVu] ASC,
 	[ThoiGianTao] DESC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [UX_DonHang_SoNhanMon_DangGiu]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UX_DonHang_SoNhanMon_DangGiu]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UX_DonHang_SoNhanMon_DangGiu] ON [dbo].[DonHang]
 (
 	[SoNhanMon] ASC
@@ -1619,7 +1621,7 @@ CREATE UNIQUE NONCLUSTERED INDEX [UX_DonHang_SoNhanMon_DangGiu] ON [dbo].[DonHan
 WHERE ([SoNhanMon] IS NOT NULL AND ([TrangThaiPhucVu] IN ('WAITING', 'PREPARING')) AND [TrangThaiThanhToan]<>'CANCELLED')
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_LoNguyenLieu_ConHang]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_LoNguyenLieu_ConHang]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_LoNguyenLieu_ConHang] ON [dbo].[LoNguyenLieu]
 (
 	[MaNguyenLieu] ASC,
@@ -1629,15 +1631,9 @@ INCLUDE([SoLuongCon])
 WHERE ([SoLuongCon]>(0))
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_KhuyenMaiMon_TenMon]    Script Date: 12/8/2026 11:25:43 AM ******/
-CREATE NONCLUSTERED INDEX [IX_KhuyenMaiMon_TenMon] ON [dbo].[KhuyenMai_Mon]
-(
-	[MaTenMon] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
-GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [IX_LichSuKho_Loai_ThoiGian]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_LichSuKho_Loai_ThoiGian]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_LichSuKho_Loai_ThoiGian] ON [dbo].[LichSuKho]
 (
 	[LoaiGiaoDich] ASC,
@@ -1645,20 +1641,20 @@ CREATE NONCLUSTERED INDEX [IX_LichSuKho_Loai_ThoiGian] ON [dbo].[LichSuKho]
 )
 INCLUDE([MaNguyenLieu],[SoLuongThayDoi]) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_LichSuKho_MaDonHang]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_LichSuKho_MaDonHang]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_LichSuKho_MaDonHang] ON [dbo].[LichSuKho]
 (
 	[MaDonHang] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_LichSuKho_NguyenLieu_ThoiGian]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_LichSuKho_NguyenLieu_ThoiGian]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_LichSuKho_NguyenLieu_ThoiGian] ON [dbo].[LichSuKho]
 (
 	[MaNguyenLieu] ASC,
 	[ThoiGian] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_LichSuKho_ThoiGian]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_LichSuKho_ThoiGian]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_LichSuKho_ThoiGian] ON [dbo].[LichSuKho]
 (
 	[ThoiGian] ASC
@@ -1666,20 +1662,26 @@ CREATE NONCLUSTERED INDEX [IX_LichSuKho_ThoiGian] ON [dbo].[LichSuKho]
 GO
 SET ANSI_PADDING ON
 GO
-/****** Object:  Index [UQ_TenMon_KichThuoc]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ_TenMon_KichThuoc]    Script Date: 12/10/2026 3:02:57 PM ******/
 ALTER TABLE [dbo].[ChiTietMon] ADD  CONSTRAINT [UQ_TenMon_KichThuoc] UNIQUE NONCLUSTERED 
 (
 	[MaTenMon] ASC,
 	[MaKichThuoc] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [IX_ChiTietDonHang_MaDonHang]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [IX_KhuyenMaiMon_TenMon]    Script Date: 12/10/2026 3:02:57 PM ******/
+CREATE NONCLUSTERED INDEX [IX_KhuyenMaiMon_TenMon] ON [dbo].[KhuyenMai_Mon]
+(
+	[MaTenMon] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+GO
+/****** Object:  Index [IX_ChiTietDonHang_MaDonHang]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE NONCLUSTERED INDEX [IX_ChiTietDonHang_MaDonHang] ON [dbo].[ChiTietDonHang]
 (
 	[MaDonHang] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [UQ_CongThuc_ChiTietMon]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ_CongThuc_ChiTietMon]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UQ_CongThuc_ChiTietMon] ON [dbo].[CongThucMon]
 (
 	[MaChiTietMon] ASC,
@@ -1688,7 +1690,7 @@ CREATE UNIQUE NONCLUSTERED INDEX [UQ_CongThuc_ChiTietMon] ON [dbo].[CongThucMon]
 WHERE ([MaChiTietMon] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [UQ_CongThuc_Topping]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ_CongThuc_Topping]    Script Date: 12/10/2026 3:02:57 PM ******/
 CREATE UNIQUE NONCLUSTERED INDEX [UQ_CongThuc_Topping] ON [dbo].[CongThucMon]
 (
 	[MaTopping] ASC,
@@ -1697,28 +1699,16 @@ CREATE UNIQUE NONCLUSTERED INDEX [UQ_CongThuc_Topping] ON [dbo].[CongThucMon]
 WHERE ([MaTopping] IS NOT NULL)
 WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-/****** Object:  Index [UQ_ChiTietDon_Topping]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  Index [UQ_ChiTietDon_Topping]    Script Date: 12/10/2026 3:02:57 PM ******/
 ALTER TABLE [dbo].[ChiTietDonHang_Topping] ADD  CONSTRAINT [UQ_ChiTietDon_Topping] UNIQUE NONCLUSTERED 
 (
 	[MaChiTietDon] ASC,
 	[MaTopping] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, IGNORE_DUP_KEY = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 GO
-ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((0)) FOR [GiaThem]
+ALTER TABLE [dbo].[NguyenLieu] ADD  CONSTRAINT [DF_NguyenLieu_SoLuongTon]  DEFAULT ((0)) FOR [SoLuongTon]
 GO
-ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((1)) FOR [ConHang]
-GO
-ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((0)) FOR [NgungBan]
-GO
-ALTER TABLE [dbo].[Topping] ADD  CONSTRAINT [DF_Topping_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
-GO
-ALTER TABLE [dbo].[DanhMuc] ADD  CONSTRAINT [DF_DanhMuc_KieuMon]  DEFAULT ('THEO_SIZE') FOR [KieuMon]
-GO
-ALTER TABLE [dbo].[DanhMuc] ADD  CONSTRAINT [DF_DanhMuc_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
-GO
-ALTER TABLE [dbo].[NguyenLieu] ADD  DEFAULT ((0)) FOR [SoLuongTon]
-GO
-ALTER TABLE [dbo].[NguyenLieu] ADD  DEFAULT ((10)) FOR [MucCanhBaoToiThieu]
+ALTER TABLE [dbo].[NguyenLieu] ADD  CONSTRAINT [DF_NguyenLieu_MucCanhBao]  DEFAULT ((10)) FOR [MucCanhBaoToiThieu]
 GO
 ALTER TABLE [dbo].[NguyenLieu] ADD  DEFAULT ((1)) FOR [DangSuDung]
 GO
@@ -1732,6 +1722,18 @@ ALTER TABLE [dbo].[NguoiDung] ADD  DEFAULT ((1)) FOR [TrangThai]
 GO
 ALTER TABLE [dbo].[NguoiDung] ADD  CONSTRAINT [DF_NguoiDung_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
 GO
+ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((0)) FOR [GiaThem]
+GO
+ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((1)) FOR [ConHang]
+GO
+ALTER TABLE [dbo].[Topping] ADD  DEFAULT ((0)) FOR [NgungBan]
+GO
+ALTER TABLE [dbo].[Topping] ADD  CONSTRAINT [DF_Topping_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
+GO
+ALTER TABLE [dbo].[DanhMuc] ADD  CONSTRAINT [DF_DanhMuc_KieuMon]  DEFAULT ('THEO_SIZE') FOR [KieuMon]
+GO
+ALTER TABLE [dbo].[DanhMuc] ADD  CONSTRAINT [DF_DanhMuc_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
+GO
 ALTER TABLE [dbo].[DonHang] ADD  DEFAULT ((0)) FOR [TongTien]
 GO
 ALTER TABLE [dbo].[DonHang] ADD  DEFAULT ('PENDING') FOR [TrangThaiThanhToan]
@@ -1742,13 +1744,13 @@ ALTER TABLE [dbo].[DonHang] ADD  DEFAULT ((0)) FOR [DaHoanTien]
 GO
 ALTER TABLE [dbo].[DonHang] ADD  CONSTRAINT [DF_DonHang_TrangThaiPhucVu]  DEFAULT ('WAITING') FOR [TrangThaiPhucVu]
 GO
-ALTER TABLE [dbo].[LoNguyenLieu] ADD  CONSTRAINT [DF_LoNguyenLieu_NgayNhap]  DEFAULT (dateadd(hour,(7),sysutcdatetime())) FOR [NgayNhap]
-GO
 ALTER TABLE [dbo].[TenMon] ADD  DEFAULT ((1)) FOR [ConHang]
 GO
 ALTER TABLE [dbo].[TenMon] ADD  DEFAULT ((0)) FOR [NgungBan]
 GO
 ALTER TABLE [dbo].[TenMon] ADD  CONSTRAINT [DF_TenMon_DaXoa]  DEFAULT ((0)) FOR [DaXoa]
+GO
+ALTER TABLE [dbo].[LoNguyenLieu] ADD  CONSTRAINT [DF_LoNguyenLieu_NgayNhap]  DEFAULT (dateadd(hour,(7),sysutcdatetime())) FOR [NgayNhap]
 GO
 ALTER TABLE [dbo].[LichSuKho] ADD  CONSTRAINT [DF_LichSuKho_ThoiGian]  DEFAULT (dateadd(hour,(7),sysutcdatetime())) FOR [ThoiGian]
 GO
@@ -1764,26 +1766,15 @@ REFERENCES [dbo].[NguoiDung] ([MaNguoiDung])
 GO
 ALTER TABLE [dbo].[DonHang] CHECK CONSTRAINT [FK_DonHang_NguoiThu]
 GO
-ALTER TABLE [dbo].[LoNguyenLieu]  WITH CHECK ADD  CONSTRAINT [FK_LoNguyenLieu_NguyenLieu] FOREIGN KEY([MaNguyenLieu])
-REFERENCES [dbo].[NguyenLieu] ([MaNguyenLieu])
-GO
-ALTER TABLE [dbo].[LoNguyenLieu] CHECK CONSTRAINT [FK_LoNguyenLieu_NguyenLieu]
-GO
 ALTER TABLE [dbo].[TenMon]  WITH CHECK ADD  CONSTRAINT [FK_TenMon_DanhMuc] FOREIGN KEY([MaDanhMuc])
 REFERENCES [dbo].[DanhMuc] ([MaDanhMuc])
 GO
 ALTER TABLE [dbo].[TenMon] CHECK CONSTRAINT [FK_TenMon_DanhMuc]
 GO
-ALTER TABLE [dbo].[KhuyenMai_Mon]  WITH CHECK ADD  CONSTRAINT [FK_KhuyenMaiMon_KhuyenMai] FOREIGN KEY([MaKhuyenMai])
-REFERENCES [dbo].[KhuyenMai] ([MaKhuyenMai])
-ON DELETE CASCADE
+ALTER TABLE [dbo].[LoNguyenLieu]  WITH CHECK ADD  CONSTRAINT [FK_LoNguyenLieu_NguyenLieu] FOREIGN KEY([MaNguyenLieu])
+REFERENCES [dbo].[NguyenLieu] ([MaNguyenLieu])
 GO
-ALTER TABLE [dbo].[KhuyenMai_Mon] CHECK CONSTRAINT [FK_KhuyenMaiMon_KhuyenMai]
-GO
-ALTER TABLE [dbo].[KhuyenMai_Mon]  WITH CHECK ADD  CONSTRAINT [FK_KhuyenMaiMon_TenMon] FOREIGN KEY([MaTenMon])
-REFERENCES [dbo].[TenMon] ([MaTenMon])
-GO
-ALTER TABLE [dbo].[KhuyenMai_Mon] CHECK CONSTRAINT [FK_KhuyenMaiMon_TenMon]
+ALTER TABLE [dbo].[LoNguyenLieu] CHECK CONSTRAINT [FK_LoNguyenLieu_NguyenLieu]
 GO
 ALTER TABLE [dbo].[LichSuKho]  WITH CHECK ADD  CONSTRAINT [FK_LichSuKho_DonHang] FOREIGN KEY([MaDonHang])
 REFERENCES [dbo].[DonHang] ([MaDonHang])
@@ -1814,6 +1805,17 @@ ALTER TABLE [dbo].[ChiTietMon]  WITH CHECK ADD  CONSTRAINT [FK_ChiTietMon_TenMon
 REFERENCES [dbo].[TenMon] ([MaTenMon])
 GO
 ALTER TABLE [dbo].[ChiTietMon] CHECK CONSTRAINT [FK_ChiTietMon_TenMon]
+GO
+ALTER TABLE [dbo].[KhuyenMai_Mon]  WITH CHECK ADD  CONSTRAINT [FK_KhuyenMaiMon_KhuyenMai] FOREIGN KEY([MaKhuyenMai])
+REFERENCES [dbo].[KhuyenMai] ([MaKhuyenMai])
+ON DELETE CASCADE
+GO
+ALTER TABLE [dbo].[KhuyenMai_Mon] CHECK CONSTRAINT [FK_KhuyenMaiMon_KhuyenMai]
+GO
+ALTER TABLE [dbo].[KhuyenMai_Mon]  WITH CHECK ADD  CONSTRAINT [FK_KhuyenMaiMon_TenMon] FOREIGN KEY([MaTenMon])
+REFERENCES [dbo].[TenMon] ([MaTenMon])
+GO
+ALTER TABLE [dbo].[KhuyenMai_Mon] CHECK CONSTRAINT [FK_KhuyenMaiMon_TenMon]
 GO
 ALTER TABLE [dbo].[ChiTietDonHang]  WITH CHECK ADD  CONSTRAINT [FK_ChiTietDon_ChiTietMon] FOREIGN KEY([MaChiTietMon])
 REFERENCES [dbo].[ChiTietMon] ([MaChiTietMon])
@@ -1850,11 +1852,9 @@ REFERENCES [dbo].[Topping] ([MaTopping])
 GO
 ALTER TABLE [dbo].[ChiTietDonHang_Topping] CHECK CONSTRAINT [FK_CTDH_Topping_Topping]
 GO
-ALTER TABLE [dbo].[Topping]  WITH CHECK ADD CHECK  (([GiaThem]>=(0)))
+ALTER TABLE [dbo].[NguyenLieu]  WITH CHECK ADD  CONSTRAINT [CK_NguyenLieu_DonViTinh] CHECK  (([DonViTinh]=N'quả' OR [DonViTinh]=N'cái' OR [DonViTinh]=N'lít' OR [DonViTinh]=N'kg'))
 GO
-ALTER TABLE [dbo].[DanhMuc]  WITH CHECK ADD  CONSTRAINT [CK_DanhMuc_KieuMon] CHECK  (([KieuMon]='BAN_SAN' OR [KieuMon]='CONG_THUC_CO_DINH' OR [KieuMon]='THEO_SIZE'))
-GO
-ALTER TABLE [dbo].[DanhMuc] CHECK CONSTRAINT [CK_DanhMuc_KieuMon]
+ALTER TABLE [dbo].[NguyenLieu] CHECK CONSTRAINT [CK_NguyenLieu_DonViTinh]
 GO
 ALTER TABLE [dbo].[NguyenLieu]  WITH CHECK ADD  CONSTRAINT [CK_NguyenLieu_LoaiHang] CHECK  (([LoaiHang]='BAN_SAN' OR [LoaiHang]='PHA_CHE'))
 GO
@@ -1863,6 +1863,12 @@ GO
 ALTER TABLE [dbo].[NguyenLieu]  WITH CHECK ADD  CONSTRAINT [CK_NguyenLieu_SoLuongTon] CHECK  (([SoLuongTon]>=(0)))
 GO
 ALTER TABLE [dbo].[NguyenLieu] CHECK CONSTRAINT [CK_NguyenLieu_SoLuongTon]
+GO
+ALTER TABLE [dbo].[Topping]  WITH CHECK ADD CHECK  (([GiaThem]>=(0)))
+GO
+ALTER TABLE [dbo].[DanhMuc]  WITH CHECK ADD  CONSTRAINT [CK_DanhMuc_KieuMon] CHECK  (([KieuMon]='BAN_SAN' OR [KieuMon]='CONG_THUC_CO_DINH' OR [KieuMon]='THEO_SIZE'))
+GO
+ALTER TABLE [dbo].[DanhMuc] CHECK CONSTRAINT [CK_DanhMuc_KieuMon]
 GO
 ALTER TABLE [dbo].[KhuyenMai]  WITH CHECK ADD CHECK  (([PhanTramGiam]>(0) AND [PhanTramGiam]<=(100)))
 GO
@@ -1888,7 +1894,7 @@ ALTER TABLE [dbo].[CongThucMon]  WITH CHECK ADD  CONSTRAINT [CK_CongThuc_DoiTuon
 GO
 ALTER TABLE [dbo].[CongThucMon] CHECK CONSTRAINT [CK_CongThuc_DoiTuong]
 GO
-/****** Object:  StoredProcedure [dbo].[sp_ThanhToan]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  StoredProcedure [dbo].[sp_ThanhToan]    Script Date: 12/10/2026 3:02:57 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
@@ -1919,13 +1925,13 @@ BEGIN
         THROW 50000, N'Đơn hàng không tồn tại hoặc đã được thanh toán/hủy trước đó.', 1;  -- câu cho người dùng (API trả 409)
 END;
 GO
-/****** Object:  StoredProcedure [dbo].[sp_BatDauPhaVaTruKho]    Script Date: 12/8/2026 11:25:43 AM ******/
+/****** Object:  StoredProcedure [dbo].[sp_BatDauPhaVaTruKho]    Script Date: 12/10/2026 3:02:58 PM ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
 
--- ---------------------------------------------------------------- 4. Trừ kho theo lô khi bắt đầu pha
+-- ---------------------------------------------------------------- 5. Trừ kho khi bắt đầu pha: chia hệ số
 CREATE   PROCEDURE sp_BatDauPhaVaTruKho
     @MaDonHang INT
 AS
@@ -1947,10 +1953,11 @@ BEGIN
         -- 2. Đơn chưa bị trừ kho thì trừ (đơn thu tiền trước khi pha theo luật cũ đã bị trừ lúc thu)
         IF NOT EXISTS (SELECT 1 FROM LichSuKho WHERE MaDonHang = @MaDonHang AND LoaiGiaoDich = N'TieuHaoTheoDon')
         BEGIN
-            DECLARE @CanTru TABLE (MaNguyenLieu INT PRIMARY KEY, SoLuong DECIMAL(12, 2));
+            DECLARE @CanTru TABLE (MaNguyenLieu INT PRIMARY KEY, SoLuong DECIMAL(12, 3));
 
+            -- Công thức ghi theo đơn vị công thức (gam / ml); kho theo đơn vị kho (kg / lít) → chia hệ số (quy trình kho 3.10)
             INSERT INTO @CanTru (MaNguyenLieu, SoLuong)
-            SELECT MaNguyenLieu, SUM(SoLuong)
+            SELECT x.MaNguyenLieu, CAST(SUM(x.SoLuong) / MAX(nl.HeSoCongThuc) AS DECIMAL(12, 3))
             FROM (
                 -- Định mức món - size (kèm topping mặc định)
                 SELECT ctm.MaNguyenLieu, ctm.LuongSuDung * ctd.SoLuong AS SoLuong
@@ -1965,13 +1972,14 @@ BEGIN
                 INNER JOIN CongThucMon ctm ON ctm.MaTopping = ctt.MaTopping
                 WHERE ctd.MaDonHang = @MaDonHang
             ) x
-            GROUP BY MaNguyenLieu;
+            INNER JOIN NguyenLieu nl ON nl.MaNguyenLieu = x.MaNguyenLieu
+            GROUP BY x.MaNguyenLieu;
 
             -- Lô còn hạn của các nguyên liệu cần trừ, khóa lại (UPDLOCK, HOLDLOCK) để hai đơn bắt đầu pha cùng lúc phải
             -- xếp hàng — đơn sau thấy số còn lại sau khi đơn trước đã trừ. Thứ tự trừ (FEFO): lô không hạn (tồn đầu kỳ)
             -- trước, rồi hạn sớm nhất, rồi lô nhập trước. Lô đã hết hạn (HanSuDung < hôm nay) không được dùng.
             DECLARE @HomNay DATE = CAST(@Now AS DATE);
-            DECLARE @Lo TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuongCon DECIMAL(12, 2) NOT NULL, LuyKe DECIMAL(14, 2) NOT NULL);
+            DECLARE @Lo TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuongCon DECIMAL(12, 3) NOT NULL, LuyKe DECIMAL(14, 3) NOT NULL);
 
             INSERT INTO @Lo (MaLo, MaNguyenLieu, SoLuongCon, LuyKe)
             SELECT lo.MaLo, lo.MaNguyenLieu, lo.SoLuongCon,
@@ -1988,7 +1996,7 @@ BEGIN
                 THROW 50001, N'Không đủ nguyên liệu để pha chế đơn này', 1;   -- API trả 422 HET_NGUYEN_LIEU kèm từng nguyên liệu thiếu
 
             -- Phần trừ của từng lô: lấy hết lô đầu, tới lô cuối chỉ lấy phần còn thiếu
-            DECLARE @Tru TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuong DECIMAL(12, 2) NOT NULL);
+            DECLARE @Tru TABLE (MaLo INT PRIMARY KEY, MaNguyenLieu INT NOT NULL, SoLuong DECIMAL(12, 3) NOT NULL);
 
             INSERT INTO @Tru (MaLo, MaNguyenLieu, SoLuong)
             SELECT l.MaLo, l.MaNguyenLieu,
@@ -2075,27 +2083,27 @@ GO
 DECLARE @Now DATETIME = DATEADD(HOUR, 7, SYSUTCDATETIME());
 DECLARE @HomNay DATE = CAST(@Now AS DATE);
 DECLARE @QuanLy INT = (SELECT MaNguoiDung FROM NguoiDung WHERE TenDangNhap = 'quanly');
-DECLARE @MaNL INT, @MaLo INT, @SoLuong DECIMAL(12, 2);
+DECLARE @MaNL INT, @MaLo INT, @SoLuong DECIMAL(12, 3);
 
 BEGIN TRANSACTION;
 
 -- 1. Danh mục trống (không có món) → xóa được
 INSERT INTO DanhMuc (TenDanhMuc, KieuMon, DaXoa) VALUES (N'Sinh tố', 'CONG_THUC_CO_DINH', 0);
 
--- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái một lô 500 g còn hạn
+-- 2. Hai nguyên liệu pha chế không có trong công thức nào, mỗi cái một lô 0,5 kg còn hạn
 DECLARE @MoiNL TABLE (Ten NVARCHAR(100) PRIMARY KEY);
 INSERT INTO @MoiNL (Ten) VALUES (N'Bột Vani'), (N'Bột Quế');
 DECLARE @Ten NVARCHAR(100) = (SELECT MIN(Ten) FROM @MoiNL);
 WHILE @Ten IS NOT NULL
 BEGIN
     INSERT INTO NguyenLieu (TenNguyenLieu, DonViTinh, SoLuongTon, MucCanhBaoToiThieu, DangSuDung, LoaiHang, DaXoa)
-    VALUES (@Ten, N'gam', 500, 100, 1, 'PHA_CHE', 0);
+    VALUES (@Ten, N'kg', 0.5, 0.1, 1, 'PHA_CHE', 0);
     SET @MaNL = SCOPE_IDENTITY();
     INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
-    VALUES (@MaNL, @Now, DATEADD(DAY, 60, @HomNay), 500, 500, NULL);
+    VALUES (@MaNL, @Now, DATEADD(DAY, 60, @HomNay), 0.5, 0.5, NULL);
     SET @MaLo = SCOPE_IDENTITY();
     INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
-    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 500, @Now, NULL, @MaLo);
+    VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', 0.5, @Now, NULL, @MaLo);
     SET @Ten = (SELECT MIN(Ten) FROM @MoiNL WHERE Ten > @Ten);
 END
 
@@ -2108,10 +2116,10 @@ FROM LoNguyenLieu WHERE MaNguyenLieu = @MaNL AND SoLuongCon > 0;
 UPDATE LoNguyenLieu SET SoLuongCon = 0 WHERE MaNguyenLieu = @MaNL;
 UPDATE NguyenLieu SET SoLuongTon = 0 WHERE MaNguyenLieu = @MaNL;
 
--- 4. Bột Matcha Nhật Bản: thêm lô 500 g hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
+-- 4. Bột Matcha Nhật Bản: thêm lô 0,5 kg hết hạn sau 2 ngày (≤ 3 ngày → "Sắp hết hạn")
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Bột Matcha Nhật Bản');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Bột Matcha Nhật Bản" trong dữ liệu gốc.', 1;
-SET @SoLuong = 500;
+SET @SoLuong = 0.5;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -5, @Now), DATEADD(DAY, 2, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();
@@ -2119,10 +2127,10 @@ UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @M
 INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
 VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -5, @Now), NULL, @MaLo);
 
--- 5. Đào ngâm đóng hộp: thêm lô 1.000 gram đã hết hạn hôm qua, còn nguyên → "Có hàng hết hạn", xuất hủy được
+-- 5. Đào ngâm đóng hộp: thêm lô 1 kg đã hết hạn hôm qua, còn nguyên → "Có hàng hết hạn", xuất hủy được
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Đào ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Đào ngâm đóng hộp" trong dữ liệu gốc.', 1;
-SET @SoLuong = 1000;
+SET @SoLuong = 1;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -10, @Now), DATEADD(DAY, -1, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();
@@ -2130,10 +2138,10 @@ UPDATE NguyenLieu SET SoLuongTon = SoLuongTon + @SoLuong WHERE MaNguyenLieu = @M
 INSERT INTO LichSuKho (MaNguyenLieu, MaDonHang, MaNguoiDung, LoaiGiaoDich, SoLuongThayDoi, ThoiGian, GhiChu, MaLo)
 VALUES (@MaNL, NULL, @QuanLy, N'NhapHang', @SoLuong, DATEADD(DAY, -10, @Now), NULL, @MaLo);
 
--- Vải ngâm đóng hộp: thêm lô 500 gram đã hết hạn 2 ngày trước, còn nguyên → lọc "Có hàng hết hạn" vẫn có dữ liệu sau KHO-08
+-- Vải ngâm đóng hộp: thêm lô 0,5 kg đã hết hạn 2 ngày trước, còn nguyên → lọc "Có hàng hết hạn" vẫn có dữ liệu sau KHO-08
 SET @MaNL = (SELECT MaNguyenLieu FROM NguyenLieu WHERE TenNguyenLieu = N'Vải ngâm đóng hộp');
 IF @MaNL IS NULL THROW 50000, N'Không thấy nguyên liệu "Vải ngâm đóng hộp" trong dữ liệu gốc.', 1;
-SET @SoLuong = 500;
+SET @SoLuong = 0.5;
 INSERT INTO LoNguyenLieu (MaNguyenLieu, NgayNhap, HanSuDung, SoLuongNhap, SoLuongCon, GhiChu)
 VALUES (@MaNL, DATEADD(DAY, -12, @Now), DATEADD(DAY, -2, @HomNay), @SoLuong, @SoLuong, NULL);
 SET @MaLo = SCOPE_IDENTITY();
