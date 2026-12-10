@@ -36,7 +36,7 @@ Cách làm được tham khảo từ các phần mềm bán hàng F&B phổ bi�
 |---|---|---|
 | Món / Topping | Đang có trong đơn chưa xong (chờ, đang pha, chưa thu tiền) | "Đang có trong đơn chưa xong" |
 | Danh mục | Còn món chưa xóa | "Danh mục còn n món" |
-| Nguyên liệu pha chế | Đang nằm trong công thức của món / topping chưa xóa | "Đang dùng trong công thức: …" |
+| Nguyên liệu pha chế | Đang nằm trong công thức của món / topping chưa xóa; hoặc **còn hàng trong kho** | "Đang dùng trong công thức: …" / "Còn n … trong kho — xuất hủy hết trước khi xóa" |
 | Hàng bán sẵn (bánh) | Không xóa ở trang Kho — xóa món bánh thì hàng kho của nó xóa theo | — |
 | Khuyến mãi | Không chặn — xóa hẳn (như hiện nay) | — |
 | Tài khoản | Tài khoản Quản lý (như hiện nay) | — |
@@ -48,9 +48,9 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 | Trang | Trạng thái chọn trong Sửa | Trạng thái hệ thống tự tính |
 |---|---|---|
 | Món / Topping | Đang bán · Tạm hết · Ngừng bán | **Tạm hết** khi kho không đủ để làm (gộp với "Tạm hết" chọn tay — bỏ hẳn nhãn "Hết nguyên liệu") |
-| Nguyên liệu | Đang sử dụng · Ngừng sử dụng | Tồn: **Đủ dùng · Sắp hết · Hết hàng**; hạn: **Sắp hết hạn · Có hàng hết hạn** |
+| Nguyên liệu | Đang sử dụng · Ngừng sử dụng | Tồn: **Đủ dùng · Sắp hết · Hết hàng**; hạn: **Sắp hết hạn · Có hàng quá hạn** |
 
-- "Sắp hết" = tồn ≤ mức cảnh báo. Bỏ lựa chọn lọc "Cần nhập thêm" (trùng nghĩa với Sắp hết).
+- "Sắp hết" = phần **dùng được** (Trong kho trừ hàng quá hạn) ≤ mức cảnh báo; dùng được = 0 → "Hết hàng". Bỏ lựa chọn lọc "Cần nhập thêm" (trùng nghĩa với Sắp hết).
 - Ngừng bán / Ngừng sử dụng: vẫn hiện trong bảng, Sửa lại để dùng tiếp.
 
 ---
@@ -93,6 +93,8 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 
 ## 5. Kho
 
+Chi tiết luật kho (nguyên tắc, cách gọi các con số, quy tắc sửa đổi): `quy-trinh-kho-nguyen-lieu.md`.
+
 ### 5.1 Hai loại hàng
 
 | Loại | Tạo ở đâu | Dùng cho |
@@ -103,13 +105,13 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 ### 5.2 Thêm / Sửa nguyên liệu
 
 - Thêm: **Tên · Đơn vị tính · Mức cảnh báo**. Không có ô tồn ban đầu / hạn sử dụng: hàng vào kho **chỉ** bằng phiếu Nhập hàng (một nơi nhập hạn duy nhất).
-- Sửa: các ô trên + **Trạng thái** + bảng **các lô đang còn** (Ngày nhập · Hết hạn ngày · Còn lại); sửa được **Hết hạn ngày** của từng lô (nhập sai hạn thì sửa ở đây). Ngày nhập không sửa (là ngày lập phiếu).
+- Sửa: các ô trên + **Trạng thái** + bảng **các lô đang còn** (Ngày nhập · Hết hạn ngày · Còn lại); sửa được **Hết hạn ngày** của từng lô (nhập sai hạn thì sửa ở đây). Ngày nhập không sửa (là ngày lập phiếu). **Đơn vị tính** không đổi được khi nguyên liệu đã có lô hoặc lịch sử kho.
 
 ### 5.3 Lô hàng và hạn sử dụng
 
 - **Hạn sử dụng chỉ là một ngày: ngày hết hạn** (như in trên bao bì). Người nhập chỉ điền "Hết hạn ngày". Hàng dùng được **đến hết ngày đó**; từ ngày hôm sau là hàng hết hạn. Không cần "dùng từ ngày nào": hàng dùng được ngay từ lúc nhập.
 - **Mỗi lần nhập hàng = một lô**. Lô tự ghi **Ngày nhập** = ngày lập phiếu (không phải nhập tay) để biết hàng nào cũ, hàng nào mới.
-- Ví dụ đào ngâm: lô 1 còn 1.000 g, hạn 09/12; hôm nay nhập lô 2 5.000 g, hạn 30/12. Bảng kho hiện tổng 6.000 g; form Sửa hiện 2 dòng lô riêng. Khi pha, hệ thống trừ lô 1 (gần hết hạn) trước rồi mới trừ lô 2. Lô 1 qua 09/12 mà còn hàng → nhãn "Có hàng hết hạn", không bị trừ khi pha, chủ quán **Xuất hủy** lô đó.
+- Ví dụ đào ngâm: lô 1 còn 1.000 g, hạn 09/12; hôm nay nhập lô 2 5.000 g, hạn 30/12. Bảng kho hiện tổng 6.000 g; form Sửa hiện 2 dòng lô riêng. Khi pha, hệ thống trừ lô 1 (gần hết hạn) trước rồi mới trừ lô 2. Lô 1 qua 09/12 mà còn hàng → nhãn "Có hàng quá hạn", không bị trừ khi pha, chủ quán **Xuất hủy** lô đó.
 - Sắp hết hạn: còn ≤ 3 ngày.
 
 ### 5.3a Theo dõi hạn (quản lý / báo)
@@ -117,12 +119,12 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 | Nơi | Hiện gì |
 |---|---|
 | Bảng kho, cột **Ngày hết hạn** | Ngày hết hạn sớm nhất của các lô còn hàng |
-| Bảng kho, cột **Tình trạng** | Nhãn **Sắp hết hạn** (≤ 3 ngày) / **Có hàng hết hạn** |
-| Ô cảnh báo đầu trang Kho | Liệt kê nguyên liệu **sắp hết / hết hàng** và nguyên liệu **có lô sắp hết hạn / đã hết hạn** (kèm ngày) |
-| Bộ lọc **Hạn sử dụng** | Tất cả · Sắp hết hạn · Có hàng hết hạn |
+| Bảng kho, cột **Tình trạng** | Nhãn **Sắp hết hạn** (≤ 3 ngày) / **Có hàng quá hạn** |
+| Ô cảnh báo đầu trang Kho | Liệt kê nguyên liệu **sắp hết / hết hàng** và nguyên liệu **có lô sắp hết hạn / đã quá hạn** (kèm ngày) |
+| Bộ lọc **Hạn sử dụng** | Tất cả · Sắp hết hạn · Có hàng quá hạn |
 | Form **Sửa** | Từng lô: Ngày nhập · Hết hạn ngày · Còn lại · nhãn hạn |
 | Lịch sử kho | Mỗi dòng ghi lô + hạn của lô bị cộng / trừ |
-| Xử lý hàng hết hạn | Phiếu **Xuất hủy** chọn đúng lô hết hạn, lý do bắt buộc |
+| Xử lý hàng quá hạn | Phiếu **Xuất hủy** chọn đúng lô quá hạn, lý do bắt buộc (được cả khi nguyên liệu đã ngừng sử dụng) |
 
 ### 5.4 Phiếu Nhập / Xuất hủy
 
@@ -136,10 +138,10 @@ Hộp xác nhận chỉ có một câu: "Xóa món **Bánh kem**?" + nút Hủy 
 | Cột | Nội dung |
 |---|---|
 | Mã · Tên (loại hàng dưới tên) | |
-| Tồn kho | tổng còn lại của các lô |
+| Trong kho | tổng còn lại của các lô (kể cả lô quá hạn chưa hủy) |
 | Ngày hết hạn | hạn sớm nhất của các lô còn hàng |
 | Mức cảnh báo | |
-| Tình trạng | Đủ dùng / Sắp hết / Hết hàng (+ Sắp hết hạn / Có hàng hết hạn) |
+| Tình trạng | Đủ dùng / Sắp hết / Hết hàng theo phần dùng được (+ Sắp hết hạn / Có hàng quá hạn) |
 
 - Bộ lọc tình trạng: Đủ dùng · Sắp hết · Hết hàng.
 - Bỏ nút **Lô hàng** riêng (lô xem và sửa trong form Sửa).
