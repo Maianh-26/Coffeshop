@@ -196,7 +196,7 @@
         <CrudActions AddLabel="Thêm nguyên liệu"
                      ItemName="nguyên liệu"
                      HasSelection="@(Selected is not null)"
-                     DeleteBlockedReason="@(Selected is { LoaiHang: LoaiHangKho.BanSan } ? "Hàng của món bán sẵn" : null)"
+                     DeleteBlockedReason="@DeleteBlockedReason"
                      OnAdd="Add"
                      OnEdit="Edit"
                      OnDelete="AskDelete">

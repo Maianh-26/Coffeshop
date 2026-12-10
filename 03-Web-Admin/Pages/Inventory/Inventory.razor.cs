@@ -531,9 +531,20 @@ public partial class Inventory : IDisposable
         if (untouched) TakeSnapshot();
     }
 
+    /// <summary>
+    /// Lý do khóa nút Xóa: hàng bán sẵn xóa theo món; còn hàng trong kho phải xuất hủy hết trước (quy trình kho 3.9 —
+    /// backend cũng chặn 409).
+    /// </summary>
+    private string? DeleteBlockedReason => Selected switch
+    {
+        { LoaiHang: LoaiHangKho.BanSan } => "Hàng của món bán sẵn",
+        { SoLuongTon: > 0 } => "Còn hàng trong kho",
+        _ => null
+    };
+
     private void AskDelete()
     {
-        if (Selected is null or { LoaiHang: LoaiHangKho.BanSan }) return;
+        if (Selected is null || DeleteBlockedReason is not null) return;
 
         error = null;
         message = null;
