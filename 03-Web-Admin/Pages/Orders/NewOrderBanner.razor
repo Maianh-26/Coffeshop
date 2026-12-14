@@ -10,7 +10,7 @@
                 @if (unseen.Count == 1)
                 {
                     <span>
-                        <strong>Đơn mới #@first.MaDonHang</strong><span class="d-none d-sm-inline"> từ Tablet, @first.SoPhan phần</span>, <span class="text-nowrap">@OrderFormat.Money(first.TongTien)</span>
+                        <strong>Đơn mới DH@(first.MaDonHang)</strong><span class="d-none d-sm-inline"> từ Tablet, @first.SoPhan phần</span>, <span class="text-nowrap">@OrderFormat.Money(first.TongTien)</span>
                     </span>
                 }
                 else
