@@ -17,7 +17,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ [Hôm nay ▾]  [⟳]  [⤓ Xuất Excel]                            │  bộ lọc (khung .filters-panel), dòng 7–72
 ├───────────────────┬───────────────────┬─────────────────────┤
-│ Doanh thu thuần   │ Đơn đã thanh toán │ Giá trị đơn TB      │  3 thẻ Bootstrap card (row-cols-md-3), dòng 88–148
+│ Doanh thu thuần   │ Đơn đã thanh toán │ Giá trị đơn TB      │ Lãi gộp │  4 thẻ Bootstrap card (row-cols-md-2 row-cols-xl-4)
 │ Tiền mặt · CK     │ Chờ TT · Đã hủy   │                     │
 ├───────────────────┴───────────────────┴─────────────────────┤
 │ Biểu đồ doanh thu   Hôm nay, 23/11/2026                     │  RadzenChart (.chart-panel), dòng 150–207
@@ -71,6 +71,7 @@ Tất cả lấy từ một lần gọi `GET api/v1/bao-cao/doanh-thu` (backend 
 | **Doanh thu thuần** | **Tiền đã thu** (Σ tổng tiền các đơn có **giờ thu tiền** trong khoảng, kể cả đơn sau đó bị hủy hoàn tiền) − **tiền hoàn** (Σ tổng tiền các đơn có **giờ hoàn tiền** trong khoảng) | Tiền mặt · Chuyển khoản (tiền đã thu chia theo cách trả); có hoàn tiền thì thêm dòng "Đã hoàn tiền: −X (n đơn)" |
 | **Đơn đã thanh toán** | Số đơn có giờ thu tiền trong khoảng (kể cả đơn sau đó hoàn tiền) | "Đơn tạo trong kỳ: chờ thanh toán · đã hủy" — đếm theo **giờ tạo đơn** (không có cột giờ hủy — P18) |
 | **Giá trị đơn trung bình** | Tiền đã thu ÷ số đơn đã thanh toán, làm tròn đồng (0 đơn → 0 đ) | Không có |
+| **Lãi gộp** (10/12/2026, quy trình kho 3.8) | Doanh thu thuần − tiền nguyên liệu đã dùng (tiêu hao theo đơn − hoàn kho) − tiền hàng xuất hủy, cộng từ `LichSuKho.ThanhTien` trong khoảng | Tiền nguyên liệu · Xuất hủy; Tiền nhập hàng (tiền đã chi, không dùng tính lãi). Có dòng chưa có giá → "Chưa đủ giá" |
 
 **Hoàn tiền trừ vào ngày hoàn** (chủ quán Q7, P16–P17, 01/12/2026): đơn thu hôm qua, hôm nay hủy hoàn tiền → báo cáo **hôm qua không đổi** (vẫn tính tiền đã thu, món bán chạy, giờ cao điểm), báo cáo **hôm nay** trừ khoản hoàn. Nhờ vậy số của ngày đã chốt sổ không tự thay đổi về sau. Biểu đồ, bảng theo ngày / giờ, món bán chạy và theo hình thức đều là **tiền đã thu** (không âm); chỉ thẻ Doanh thu thuần và trang Tổng hợp của file Excel trừ tiền hoàn.
 
@@ -115,7 +116,7 @@ File là **báo cáo số liệu** — không có chữ giải thích cách tín
 
 | Trang tính | Cột / nội dung |
 |------------|----------------|
-| Tổng hợp | **1. Doanh thu**: Khoản mục · Số tiền · Tỷ trọng — Tiền mặt, Chuyển khoản, **Tổng tiền đã thu** (dòng tổng), Tiền hoàn, **Doanh thu thuần** (= đã thu − hoàn), Giá trị trung bình / đơn. **2. Đơn hàng**: đã thanh toán, chờ thanh toán (tạo trong kỳ), đã hủy (tạo trong kỳ), hoàn tiền trong kỳ |
+| Tổng hợp | **1. Doanh thu**: Khoản mục · Số tiền · Tỷ trọng — Tiền mặt, Chuyển khoản, **Tổng tiền đã thu** (dòng tổng), Tiền hoàn, **Doanh thu thuần** (= đã thu − hoàn), Giá trị trung bình / đơn. **2. Lãi gộp**: Trừ: tiền nguyên liệu đã dùng, Trừ: tiền hàng xuất hủy, **Lãi gộp**, Tiền nhập hàng (thiếu giá → "Chưa đủ giá"). **3. Đơn hàng**: đã thanh toán, chờ thanh toán (tạo trong kỳ), đã hủy (tạo trong kỳ), hoàn tiền trong kỳ |
 | Doanh thu theo ngày | Ngày · Thứ · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
 | Doanh thu theo giờ | Ngày · Khung giờ (09:00 – 10:00) · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |
 | Doanh thu theo tháng | Tháng · Số đơn · Tiền đã thu · Trung bình / đơn + dòng Tổng |

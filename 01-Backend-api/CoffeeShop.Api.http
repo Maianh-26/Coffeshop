@@ -567,14 +567,14 @@ Content-Type: application/json
 
 {
   "tenNguyenLieu": "Muối biển",
-  "donViTinh": "gram",
+  "donViTinh": "kg",
   "loaiHang": "PHA_CHE",
-  "soLuongTon": 1000,
+  "soLuongTon": 1,
   "hanSuDung": "2027-06-30",
-  "mucCanhBaoToiThieu": 100
+  "mucCanhBaoToiThieu": 0.1
 }
 
-### Tạo nguyên liệu pha chế tính theo "phần" → 400 (phải là đơn vị đo được: gam, ml…)
+### Đơn vị ngoài danh sách kg · lít · cái · quả → 400
 POST {{host}}/nguyen-lieu
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -587,34 +587,30 @@ Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
-  "soLuong": 2000,
+  "soLuong": 2.5,
+  "giaNhap": 75000,
   "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
 }
 
-### Lô còn hàng của nguyên liệu (thứ tự trừ kho: không hạn → hạn sớm nhất)
-GET {{host}}/nguyen-lieu/1/lo
-Authorization: Bearer {{tokenQL}}
-
-### Sửa hạn sử dụng của một lô (nhập sai hạn)
-PATCH {{host}}/nguyen-lieu/1/lo/1
+### Sửa ngày hết hạn của hàng đang có (nhập sai hạn)
+PATCH {{host}}/nguyen-lieu/1
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 { "hanSuDung": "2026-12-30" }
 
-### Xóa nguyên liệu (còn trong công thức → 409)
+### Xóa nguyên liệu (còn trong công thức hoặc còn hàng trong kho → 409)
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
-### Xuất hủy
+### Xuất hủy (được cả khi nguyên liệu đã ngừng sử dụng)
 POST {{host}}/nguyen-lieu/3/xuat-huy
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
 
 {
-  "maLo": 3,
-  "soLuong": 500,
+  "soLuong": 0.5,
   "ghiChu": "Sữa hết hạn"
 }
 

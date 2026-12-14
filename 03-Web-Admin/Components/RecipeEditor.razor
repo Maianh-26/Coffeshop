@@ -48,8 +48,8 @@
                                placeholder="@AmountHeader"
                                disabled="@Disabled"
                                @bind="row.LuongSuDung" @bind:after="NotifyChanged"
-                               min="0.01"
-                               step="0.01" />
+                               min="1"
+                               step="1" />
                     </td>
                     <td>@UnitOf(row.MaNguyenLieu)</td>
                     <td>
@@ -127,6 +127,7 @@
         return RowsChanged.InvokeAsync();
     }
 
+    /// <summary>Đơn vị của định lượng = đơn vị công thức (kg → gam, lít → ml) — quy trình kho 3.10.</summary>
     private string UnitOf(int maNguyenLieu) =>
-        Ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViTinh ?? "";
+        Ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViCongThuc ?? "";
 }

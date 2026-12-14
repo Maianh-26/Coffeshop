@@ -19,7 +19,14 @@ public class RecipeRulesTests
     [Fact]
     public void Validate_ValidRecipe_ReturnsNull()
     {
-        Assert.Null(RecipeRules.Validate([Row(1, 20), Row(2, 30.5m)], Ingredients, required: true));
+        Assert.Null(RecipeRules.Validate([Row(1, 20), Row(2, 30)], Ingredients, required: true));
+    }
+
+    [Fact]
+    public void Validate_FractionalAmount_IsRejected()
+    {
+        Assert.Equal("Định lượng nhập số nguyên (gam, ml, cái…).",
+            RecipeRules.Validate([Row(1, 20), Row(2, 30.5m)], Ingredients, required: true));
     }
 
     [Fact]
@@ -39,7 +46,6 @@ public class RecipeRulesTests
     [Theory]
     [InlineData(null)]
     [InlineData(0.0)]
-    [InlineData(0.009)]
     [InlineData(-1.0)]
     public void Validate_AmountNotPositive_IsRejected(double? amount)
     {
@@ -50,7 +56,8 @@ public class RecipeRulesTests
     [Fact]
     public void Validate_AmountAtLimits()
     {
-        Assert.Null(RecipeRules.Validate([Row(1, 0.01m)], Ingredients, required: true));
+        Assert.Null(RecipeRules.Validate([Row(1, 1)], Ingredients, required: true));
+        Assert.Equal("Định lượng nhập số nguyên (gam, ml, cái…).", RecipeRules.Validate([Row(1, 0.5m)], Ingredients, required: true));
         Assert.Null(RecipeRules.Validate([Row(1, RecipeRules.MaxAmount)], Ingredients, required: true));
         Assert.Equal("Định lượng quá lớn.",
             RecipeRules.Validate([Row(1, RecipeRules.MaxAmount + 1)], Ingredients, required: true));

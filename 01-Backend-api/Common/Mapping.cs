@@ -24,7 +24,7 @@ public static class Mapping
     /// <summary>
     /// Đủ hàng cho 1 phần không: phải gắn kho (có công thức — món pha chế, bánh, topping đều gắn; chưa gắn = không bán được,
     /// chủ quán 07/12/2026) và mọi nguyên liệu có tồn dùng được ≥ định mức. <paramref name="tonDungDuoc"/> từ
-    /// <see cref="Services.TonDungDuoc.TinhTonDungDuoc"/> (lô còn hạn trừ phần giữ cho đơn chờ).
+    /// <see cref="Services.TonDungDuoc.TinhTonDungDuoc"/> (hàng còn hạn trừ phần giữ cho đơn chờ).
     /// </summary>
     public static bool DuNguyenLieu(ICollection<CongThucMon> congThuc, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
         congThuc.Count > 0 && congThuc.All(c => tonDungDuoc.GetValueOrDefault(c.MaNguyenLieu) >= c.LuongSuDung);
@@ -55,13 +55,13 @@ public static class Mapping
         new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs, tonDungDuoc), t.CongThucs.Count > 0);
 
     public static CongThucDongDto ToDto(this CongThucMon c) =>
-        new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViTinh ?? "", c.LuongSuDung);
+        new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViCongThuc ?? "", c.LuongSuDung);
 
-    /// <summary>Cần Include: NguyenLieu, NguoiDung, Lo.</summary>
+    /// <summary>Cần Include: NguyenLieu, NguoiDung.</summary>
     public static LichSuKhoDto ToDto(this LichSuKho l) =>
         new(l.MaLichSu, l.MaNguyenLieu, l.NguyenLieu?.TenNguyenLieu ?? "", l.MaDonHang, l.MaNguoiDung,
             l.NguoiDung?.HoTen,
-            l.LoaiGiaoDich, l.SoLuongThayDoi, l.ThoiGian, l.GhiChu, l.MaLo, l.Lo?.HanSuDung);
+            l.LoaiGiaoDich, l.SoLuongThayDoi, l.ThoiGian, l.GhiChu, l.ThanhTien);
 
     /// <summary>Cần Include: NguoiDung, NguoiThu, ChiTiets.Toppings (dùng DonHangService.Query()).</summary>
     public static DonHangDto ToDto(this DonHang d, bool kemChiTiet = true) =>

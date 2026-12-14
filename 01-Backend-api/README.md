@@ -35,7 +35,7 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 sqlcmd -S .\SQLEXPRESS -E -C -I -i database\CoffeeShopDB_Final.sql
 ```
 > ⚠️ Script **xóa và tạo lại** `QuanCaPheDB` nếu đã tồn tại. Có dữ liệu thật thì sao lưu trước.
-> Script có sẵn dữ liệu mẫu: 2 tài khoản, 4 danh mục, 40 món, 12 topping, 61 hàng kho (có lô), 2 khuyến mãi, vài đơn mẫu.
+> Script có sẵn dữ liệu mẫu: 2 tài khoản, 4 danh mục, 40 món, 12 topping, 61 hàng kho (có hạn sử dụng), 2 khuyến mãi, vài đơn mẫu.
 >
 > **DB đã có dữ liệu, không muốn xóa** → chạy các script vá (giữ dữ liệu, chạy lại nhiều lần không sao), mỗi lệnh dạng
 > `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\<TenScript>.sql`:

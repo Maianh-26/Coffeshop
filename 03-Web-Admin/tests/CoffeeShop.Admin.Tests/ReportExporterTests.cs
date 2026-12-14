@@ -108,6 +108,22 @@ public class ReportExporterTests
     }
 
     [Fact]
+    public void TongHop_LaiGop_ThieuGiaGhiChuaDuGia()
+    {
+        var data = Data();
+        data.TongQuan.TienNguyenLieu = 120_000;
+        data.TongQuan.TienXuatHuy = null;
+        data.TongQuan.LaiGop = null;
+        data.TongQuan.TienNhapHang = 300_000;
+        var cells = ReadSheet(ReportExporter.Build(data, Shop), 1);
+
+        Assert.Equal(120_000, cells[$"B{RowOf(cells, "Trừ: tiền nguyên liệu đã dùng")}"].Number);
+        Assert.Equal(BaoCaoDoanhThu.ChuaDuGia, cells[$"B{RowOf(cells, "Trừ: tiền hàng xuất hủy")}"].Text);
+        Assert.Equal(BaoCaoDoanhThu.ChuaDuGia, cells[$"B{RowOf(cells, "Lãi gộp")}"].Text);
+        Assert.Equal(300_000, cells[$"B{RowOf(cells, "Tiền nhập hàng")}"].Number);
+    }
+
+    [Fact]
     public void TheoMoc_DongTongBangTongCacMoc()
     {
         var cells = ReadSheet(ReportExporter.Build(Data(DonViMoc.Ngay), Shop), 2);
