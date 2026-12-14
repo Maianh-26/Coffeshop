@@ -57,10 +57,15 @@
             }
             else
             {
-                @* Nhân viên: chỉ xử lý đơn hàng *@
+                @* Nhân viên: xử lý đơn hàng; trang Món chỉ để xem món và công thức lúc pha chế *@
                 <NavLink class="side-link" href="orders">
                     <i class="bi bi-receipt" aria-hidden="true"></i>
                     Đơn hàng
+                </NavLink>
+
+                <NavLink class="side-link" href="products">
+                    <i class="bi bi-cup-hot" aria-hidden="true"></i>
+                    Món
                 </NavLink>
             }
 
@@ -149,7 +154,7 @@
     private bool narrow;   // màn hình điện thoại (RadzenMediaQuery) — truyền xuống các trang để ẩn cột phụ của bảng
 
     // Trang chỉ dành cho chủ quán (khớp [Authorize(Roles = "Admin")] trên các trang)
-    private static readonly HashSet<string> AdminPages = ["", "products", "inventory", "promotions", "accounts"];
+    private static readonly HashSet<string> AdminPages = ["", "inventory", "promotions", "accounts"];
 
     private string CurrentPage =>
         Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');

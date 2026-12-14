@@ -16,7 +16,8 @@ public class RolesTests
 
     [Theory]
     [InlineData("", "orders")]
-    [InlineData("products", "orders")]         // trang quản lý → bỏ qua, về Đơn hàng
+    [InlineData("inventory", "orders")]        // trang quản lý → bỏ qua, về Đơn hàng
+    [InlineData("products?tab=toppings", "products?tab=toppings")]   // trang Món: nhân viên được xem
     [InlineData("accounts?x=1", "orders")]
     [InlineData("orders?trang=2", "orders?trang=2")]
     [InlineData("ORDERS", "ORDERS")]

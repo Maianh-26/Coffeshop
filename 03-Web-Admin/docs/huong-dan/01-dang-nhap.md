@@ -103,7 +103,7 @@ Dashboard / Products / Inventory / Promotions / Accounts .razor:2
   - Nhân viên mở `/` → chuyển sang `/orders` (dòng 19–23).
   - Nhân viên mở trang quản lý khác → khung "Không có quyền truy cập" có biểu tượng `bi-lock` và nút `btn btn-primary` "Về trang chính" (dòng 24–32).
   - Đường dẫn không tồn tại → "Không tìm thấy trang" (dòng 40–57).
-- Menu khác nhau theo vai trò: `Layout/MainLayout.razor:25`, khối `@if (auth.User.IsInRole(Roles.Admin))` — Quản lý thấy 6 mục (Tổng quan, Đơn hàng, Món, Kho, Khuyến mãi, Tài khoản; dòng 28–56), Nhân viên chỉ thấy Đơn hàng (dòng 61–64). Mỗi mục là `NavLink class="side-link"` kèm biểu tượng Bootstrap Icons (`bi-house`, `bi-receipt`, `bi-cup-hot`, `bi-box-seam`, `bi-tag`, `bi-person`).
+- Menu khác nhau theo vai trò: `Layout/MainLayout.razor:25`, khối `@if (auth.User.IsInRole(Roles.Admin))` — Quản lý thấy 6 mục (Tổng quan, Đơn hàng, Món, Kho, Khuyến mãi, Tài khoản; dòng 28–56), Nhân viên thấy Đơn hàng và Món (dòng 61–69; trang Món chỉ xem — không Thêm / Sửa / Xóa, chỉ còn nút Công thức / Định lượng để tra công thức lúc pha chế). Mỗi mục là `NavLink class="side-link"` kèm biểu tượng Bootstrap Icons (`bi-house`, `bi-receipt`, `bi-cup-hot`, `bi-box-seam`, `bi-tag`, `bi-person`).
 - **Máy chủ cũng chặn** (không chỉ giao diện): backend trả 403 nếu nhân viên gọi API chỉ dành cho Quản lý (hủy đơn, tài khoản, kho, báo cáo, sửa thực đơn).
 
 > Thầy hỏi *"Ẩn menu thì nhân viên gõ URL vẫn vào được à?"*: "Không ạ. Trang có `[Authorize(Roles = Roles.Admin)]` nên `AuthorizeRouteView` chặn. API phía máy chủ cũng kiểm tra vai trò và trả 403."

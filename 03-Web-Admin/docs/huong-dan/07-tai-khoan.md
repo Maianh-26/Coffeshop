@@ -50,7 +50,7 @@ Hộp Thêm / Sửa dùng `StaticBackdrop` (bấm nền tối không đóng); nh
 
 ## 7.4. Phân quyền liên quan
 
-Quản lý thấy mọi trang; Nhân viên chỉ thấy **Đơn hàng**. Vai trò và hạn token đọc từ JWT (`TokenClaims`), không từ `sessionStorage` — xem [01-dang-nhap.md](01-dang-nhap.md).
+Quản lý thấy mọi trang; Nhân viên thấy **Đơn hàng** và **Món** (chỉ xem món và công thức). Vai trò và hạn token đọc từ JWT (`TokenClaims`), không từ `sessionStorage` — xem [01-dang-nhap.md](01-dang-nhap.md).
 
 ## 7.5. Tra nhanh theo tên hàm
 
