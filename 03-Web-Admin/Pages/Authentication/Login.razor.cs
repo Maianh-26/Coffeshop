@@ -93,7 +93,16 @@ public partial class Login
     /// </summary>
     private string SafeReturnUrl()
     {
-        string candidate = (ReturnUrl ?? "").TrimStart('/');
+        string raw = ReturnUrl ?? "";
+
+        // "//evil.com", "/\evil.com": trình duyệt hiểu là trang của máy khác — coi như không có returnUrl, về trang chủ.
+        // Chỉ bỏ MỘT dấu '/' đầu, không TrimStart: cắt hết thì "//evil.com" thành "evil.com" hợp lệ và mở trang lạ (DN-30).
+        if (raw.StartsWith("//", StringComparison.Ordinal) || raw.StartsWith("/\\", StringComparison.Ordinal))
+        {
+            return "";
+        }
+
+        string candidate = raw.StartsWith('/') ? raw[1..] : raw;
 
         // Chữ/số ở đầu; sau đó chỉ các ký tự an toàn của đường dẫn + query.
         // Không có ':' (scheme), '\', khoảng trắng hay ký tự điều khiển.
