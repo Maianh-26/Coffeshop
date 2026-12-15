@@ -295,6 +295,9 @@ public partial class Products : IDisposable
     /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
     private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
 
+    /// <summary>Món một giá mà chưa tải được bảng size (không có size M): báo lỗi trong form và khóa nút lưu (MON-62).</summary>
+    private bool ChuaCoBangGia => ProductKind is not null && KieuMons.MotGia(ProductKind) && SinglePrice is null;
+
     /// <summary>
     /// Danh mục chọn được trong form món. Sửa món: chỉ danh mục cùng cách quản lý kho (bánh ↔ đồ uống không đổi được — backend 409).
     /// </summary>
@@ -697,7 +700,7 @@ public partial class Products : IDisposable
             if (!ReferenceEquals(form, productModel)) return;
 
             form.HinhAnh = path;
-            imageBroken = false;
+            DaXuLyAnhHong();
             imageStatus = $"Đã tải ảnh {file.Name}.";
         }
         catch (ApiException ex) when (ReferenceEquals(form, productModel))
@@ -735,10 +738,19 @@ public partial class Products : IDisposable
         focusImageInput |= focus;
     }
 
+    private const string LoiAnhHong = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+
+    /// <summary>Đã chọn ảnh khác / Xóa ảnh: bỏ cờ ảnh hỏng và câu báo ảnh hỏng ở cuối form (giữ các câu báo khác).</summary>
+    private void DaXuLyAnhHong()
+    {
+        imageBroken = false;
+        if (error == LoiAnhHong) error = null;
+    }
+
     private void ClearImage()
     {
         productModel.HinhAnh = null;
-        imageBroken = false;
+        DaXuLyAnhHong();
         imageStatus = null;
         imageError = null;
         ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
@@ -821,12 +833,11 @@ public partial class Products : IDisposable
             return;
         }
 
-        // Chỉ chặn khi ảnh vừa chọn trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
-        // thì vẫn cho lưu các thay đổi khác
-        string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
-        if (imageBroken && !string.Equals(productModel.HinhAnh?.Trim() ?? "", oldImage?.Trim() ?? "", StringComparison.Ordinal))
+        // Ảnh đang chọn (mới hay ảnh cũ của món) không mở được thì không lưu: phải chọn file khác hoặc Xóa ảnh
+        // (chủ quán chốt 15/12/2026, MON-49 — kể cả ảnh cũ hỏng, không để món lưu kèm ảnh hỏng)
+        if (imageBroken)
         {
-            error = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+            error = LoiAnhHong;
             return;
         }
 

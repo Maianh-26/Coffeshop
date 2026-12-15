@@ -73,7 +73,7 @@ Từ 07/12/2026 (chủ quán): món / size / topping **chưa có công thức (c
 
 | Cách | Hoạt động | Hàm |
 |------|-----------|-----|
-| **Chọn file** trong máy | `InputFile` (`form-control`), JPG / PNG / WEBP ≤ 2 MB. Chọn xong **tải ngay** lên `POST api/v1/mon/anh`, máy chủ API lưu và trả đường dẫn `/images/mon/<guid>.<ext>`, hiện "Đã tải ảnh …" và ảnh xem trước. Ảnh chỉ gắn vào món khi bấm Thêm / Lưu. Ảnh vừa chọn không mở được → "Ảnh không mở được…" và **chặn lưu** | `UploadImage`, `ProductService` |
+| **Chọn file** trong máy | `InputFile` (`form-control`), JPG / PNG / WEBP ≤ 2 MB. Chọn xong **tải ngay** lên `POST api/v1/mon/anh`, máy chủ API lưu và trả đường dẫn `/images/mon/<guid>.<ext>`, hiện "Đã tải ảnh …" và ảnh xem trước. Ảnh chỉ gắn vào món khi bấm Thêm / Lưu. Ảnh không mở được (ảnh vừa chọn hoặc ảnh cũ của món) → "Ảnh không mở được…" và **chặn lưu** tới khi chọn file khác hoặc Xóa ảnh (chủ quán chốt 15/12/2026, MON-49) | `UploadImage`, `ProductService` |
 | Xem trước / **Xóa ảnh** | Ảnh 64×64 lấy qua máy chủ API (`ProductService.ImageUrl` / `AnhMon.Url` ghép với địa chỉ API, giống tablet); nút `btn btn-outline-secondary` "Xóa ảnh". Món cũ đang dùng link ngoài vẫn hiện ảnh, chỉ không gõ được link mới | `ClearImage` |
 - Mở Sửa: `LoadProductForm` tải danh sách nguyên liệu và công thức hiện có của **mọi** size (kể cả size đang tắt, để bật lại thì công thức cũ hiện sẵn). Tải lỗi → nút Lưu bị khóa, báo đóng mở lại form.
 - Kiểm tra trước khi gửi (`RecipeRules.Validate`): có nguyên liệu cho mọi dòng, định lượng > 0 và không quá lớn, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng. Lỗi báo kèm size, ví dụ "Công thức size M: Định lượng phải lớn hơn 0.".
