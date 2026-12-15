@@ -84,7 +84,7 @@ public class GioCaoDiem
 /// Một mốc trên biểu đồ / một dòng bảng báo cáo của trang Tổng quan (một giờ, một ngày hoặc một tháng).
 /// Moc: nhãn ngắn dưới cột ("15h", "05/11", "11/2026"); MocDayDu: nhãn đầy đủ cho thẻ số liệu (tooltip) và trình đọc màn hình.
 /// BatDau: thời điểm bắt đầu của mốc (đầu giờ / 00:00 của ngày / ngày 1 của tháng) — file Excel ghi thành ô ngày thật.
-/// MocPhu: dòng phụ dưới nhãn (ngày, ở cột 00:00 khi biểu đồ theo giờ qua nửa đêm) — hiện chưa vẽ lên biểu đồ (trục Radzen chỉ ghi một dòng nhãn).
+/// MocPhu: dòng phụ dưới nhãn (ngày, ở cột 00:00 khi biểu đồ theo giờ qua nửa đêm) — vẽ thành dòng thứ hai của nhãn trục (RadzenTicks Template trên trang Tổng quan).
 /// </summary>
 public sealed record DongBaoCao(string Moc, string MocDayDu, int SoDon, decimal DoanhThu, DateTime BatDau, string? MocPhu = null);
 

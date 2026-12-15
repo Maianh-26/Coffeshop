@@ -233,8 +233,8 @@
                     <span class="fw-semibold me-1 text-nowrap">@label:</span>
                     @for (int k = 0; k < items.Count; k++)
                     {
-                        @* Mỗi mục không ngắt dòng bên trong; danh sách chỉ xuống dòng sau dấu phẩy *@
-                        <span class="text-nowrap">@items[k]@(k < items.Count - 1 ? "," : "")</span>
+                        @* Mỗi mục xuống dòng nguyên khối (.alert-item); chỉ mục dài hơn cả dòng mới ngắt bên trong *@
+                        <span class="alert-item">@items[k]@(k < items.Count - 1 ? "," : "")</span>
                         @(" ")
                     }
                 </p>
