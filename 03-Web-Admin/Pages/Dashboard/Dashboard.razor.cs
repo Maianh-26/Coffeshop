@@ -167,7 +167,6 @@ public partial class Dashboard : IDisposable
 
     private async Task ApplyCustomRange()
     {
-        // Chỉ chọn một đầu → xem đúng ngày đó
         if (DatePresets.ValidateCustom(customFrom, customTo, out DateTime from, out DateTime to) is { } rangeError)
         {
             await ShowDateError(rangeError);
