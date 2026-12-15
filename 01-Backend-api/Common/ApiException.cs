@@ -27,6 +27,18 @@ public static class DbErrors
     public static bool LaTrungKhoa(Microsoft.Data.SqlClient.SqlException ex) => ex.Number is 2601 or 2627;
 
     /// <summary>
+    /// Số vượt kiểu cột khi SaveChanges: SqlClient chặn tham số decimal quá độ chính xác ngay ở máy này (ArgumentException
+    /// "Parameter value '…' is out of range") hoặc SQL Server báo tràn số 8115.
+    /// Lưới an toàn cho chỗ chưa kiểm giới hạn trước — chỗ nào biết trước thì tự báo câu cụ thể.
+    /// </summary>
+    public static bool LaTranSo(Microsoft.EntityFrameworkCore.DbUpdateException ex) =>
+        ex.InnerException is Microsoft.Data.SqlClient.SqlException sql && LaTranSo(sql)
+        || ex.InnerException is ArgumentException { Source: "Microsoft.Data.SqlClient" };
+
+    /// <summary>Bản cho SqlException ném trực tiếp (thủ tục gọi qua ExecuteSql…): tràn số 8115 khi tính trong câu lệnh.</summary>
+    public static bool LaTranSo(Microsoft.Data.SqlClient.SqlException ex) => ex.Number == 8115;
+
+    /// <summary>
     /// Số lỗi của câu nghiệp vụ do thủ tục tự ném (<c>THROW 50000, N'…'</c>): nội dung là câu tiếng Việt cho người dùng.
     /// Lỗi SQL số khác là lỗi hệ thống — không đưa nguyên văn cho client.
     /// </summary>

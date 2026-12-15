@@ -923,7 +923,8 @@ paths:
       description: |
         Không lô (BoLoGiaNhap_20261210). `hanSuDung` bắt buộc, không trước hôm nay (400). Kho đang hết → hạn và giá của phiếu;
         còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (thiếu giá cũ hoặc phiếu không có `giaNhap` → `donGiaNhap` null).
-        Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
+        Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Trong kho sau khi nhập vượt 999.999.999,999 (giới hạn lưu) → **400**, câu báo nêu số còn nhập thêm được.
+        Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -1457,7 +1458,7 @@ components:
       additionalProperties: false
       required: [soLuong, hanSuDung]
       properties:
-        soLuong: { type: number, minimum: 0.001, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
+        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
         giaNhap: { type: number, minimum: 0, maximum: 9999999999, nullable: true, example: 300000, description: 'Tiền trả cho cả số hàng của phiếu (đồng, số nguyên); không bắt buộc' }
         hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
@@ -1466,7 +1467,7 @@ components:
       additionalProperties: false
       required: [soLuong, ghiChu]
       properties:
-        soLuong: { type: number, minimum: 0.001, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
+        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
         ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
     LichSuKho:
       type: object
