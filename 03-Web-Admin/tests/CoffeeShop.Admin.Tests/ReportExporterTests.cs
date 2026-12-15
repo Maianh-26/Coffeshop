@@ -138,6 +138,40 @@ public class ReportExporterTests
     }
 
     [Fact]
+    public void TheoMoc_KyKhongCoDoanhThu_ChiGhiMotCau()
+    {
+        var data = Data(DonViMoc.Gio) with
+        {
+            TheoMoc = Enumerable.Range(0, 24)
+                .Select(h => new DongBaoCao($"{h:00}:00", "", 0, 0, new DateTime(2026, 1, 1, h, 0, 0)))
+                .ToList(),
+        };
+        var cells = ReadSheet(ReportExporter.Build(data, Shop), 2);
+
+        RowOf(cells, "Không có doanh thu trong kỳ báo cáo");
+        Assert.DoesNotContain(cells.Values, c => c.Text == "Tổng");
+        Assert.DoesNotContain(cells.Values, c => c.Formula is not null);
+    }
+
+    [Fact]
+    public void TheoMoc_CoDon0Dong_VanGhiDuDong()
+    {
+        // Đơn 0 đ (khuyến mãi 100%) vẫn là có đơn: giữ đủ dòng và dòng Tổng, không ghi câu "không có doanh thu"
+        var data = Data(DonViMoc.Ngay) with
+        {
+            TheoMoc =
+            [
+                new DongBaoCao("01/12", "01/12/2026", 2, 0, new DateTime(2026, 12, 1)),
+                new DongBaoCao("02/12", "02/12/2026", 0, 0, new DateTime(2026, 12, 2)),
+            ],
+        };
+        var cells = ReadSheet(ReportExporter.Build(data, Shop), 2);
+
+        Assert.Equal(2, cells[$"C{RowOf(cells, "Tổng")}"].Number);
+        Assert.DoesNotContain(cells.Values, c => c.Text == "Không có doanh thu trong kỳ báo cáo");
+    }
+
+    [Fact]
     public void MonBanChay_DongTongBangTongCacMon_TyTrongTrenTienDaThu()
     {
         var cells = ReadSheet(ReportExporter.Build(Data(), Shop), 3);

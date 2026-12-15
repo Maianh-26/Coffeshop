@@ -205,8 +205,9 @@ public class ReportExporter
         // Cột số đơn / doanh thu
         string cnt = monthly ? "B" : "C", rev = monthly ? "C" : "D";
 
-        // Phòng thủ: trang luôn gửi ít nhất một mốc, nhưng file vẫn hợp lệ nếu danh sách rỗng
-        if (data.TheoMoc.Count == 0)
+        // Kỳ không có đơn nào được thu (mọi mốc 0 đơn, 0 đ — hoặc danh sách rỗng): chỉ ghi một câu thay cho các dòng 0 đ,
+        // giống trang Món bán chạy (chủ quán chốt 15/12/2026, TQ-32)
+        if (data.TheoMoc.All(p => p.SoDon == 0 && p.DoanhThu == 0))
         {
             sheet.Row(XlsxCell.Str("Không có doanh thu trong kỳ báo cáo"));
             return;
