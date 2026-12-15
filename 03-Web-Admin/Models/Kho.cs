@@ -339,7 +339,7 @@ public static class HanSuDungKho
 {
     public static string? Loi(DateTime? han) =>
         han is null ? "Nhập hết hạn ngày."
-        : han.Value.Date < DateTime.Today ? "Hết hạn ngày không được trước hôm nay."
+        : han.Value.Date < Utilities.GioViet.Today ? "Hết hạn ngày không được trước hôm nay."
         : null;
 }
 

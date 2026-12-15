@@ -7,7 +7,7 @@
                   class="@CssClass"
                   Value="Value" ValueChanged="OnValueChanged" ValueExpression="ValueExpression"
                   DateFormat="dd/MM/yyyy" ParseInput="ParseNgay"
-                  Min="Min" Max="Max" Name="@Id"
+                  DateRender="LamMoNgayNgoaiKhoang" Name="@Id"
                   InputAttributes="InputAttrs" />
 
 @code {
@@ -16,8 +16,15 @@
     // Ô gõ tay luôn đọc ngày trước tháng sau (5/12/2026 = 5 tháng 12), không theo ngôn ngữ trình duyệt
     private static readonly string[] NgayFormats = ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy"];
 
-    private static DateTime? ParseNgay(string? text) =>
-        DateTime.TryParseExact(text?.Trim(), NgayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+    /// <summary>Ngày vừa gõ tay, chờ Radzen kiểm qua DateRender (xem LamMoNgayNgoaiKhoang)</summary>
+    private DateTime? ngayGoTay;
+
+    private DateTime? ParseNgay(string? text)
+    {
+        ngayGoTay = DateTime.TryParseExact(text?.Trim(), NgayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d.Date : null;
+        return ngayGoTay;
+    }
     private EditContext? subscribedContext;
 
     /// <summary>Form chứa ô (nếu có): ô đang có lỗi kiểm tra → aria-invalid như InputDate</summary>
@@ -29,6 +36,7 @@
 
     /// <summary>id của ô nhập (cho label for)</summary>
     [Parameter] public string? Id { get; set; }
+    /// <summary>Ngày nhỏ nhất / lớn nhất: chỉ làm mờ ngày trong lịch; ngày gõ tay ngoài khoảng do form kiểm tra và báo lỗi</summary>
     [Parameter] public DateTime? Min { get; set; }
     [Parameter] public DateTime? Max { get; set; }
     [Parameter] public bool Invalid { get; set; }
@@ -74,6 +82,20 @@
     {
         Value = value?.Date;
         await ValueChanged.InvokeAsync(Value);
+    }
+
+    // Min / Max chỉ làm mờ ngày trong lịch, không truyền cho Radzen. Radzen bỏ (xóa / giữ ngày cũ) ngày GÕ TAY nằm ngoài Min / Max
+    // hoặc bị DateRender khóa, trước khi form kiểm tra — người dùng không biết vì sao. Nên ngày vừa gõ tay được cho qua (một lần)
+    // để form nhận đúng ngày đã gõ và báo câu lỗi của nó (TQ-21, TQ-22, DH-35, LSK-09, KHO-48); lịch vẫn khóa ngày ngoài khoảng.
+    // Dựa vào thứ tự Radzen 11.5 gọi: ParseInput rồi DateRender cho ngày vừa gõ — nâng bản Radzen thì thử lại 5 case trên.
+    private void LamMoNgayNgoaiKhoang(DateRenderEventArgs e)
+    {
+        if (e.Date.Date == ngayGoTay)
+        {
+            ngayGoTay = null;
+            return;
+        }
+        if (e.Date.Date < Min?.Date || e.Date.Date > Max?.Date) e.Disabled = true;
     }
 
     public ValueTask FocusAsync() => picker?.FocusAsync() ?? ValueTask.CompletedTask;

@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using CoffeeShop.Admin.Models;
+using CoffeeShop.Admin.Utilities;
 using Xunit;
 
 namespace CoffeeShop.Admin.Tests;
@@ -28,7 +29,7 @@ public class KhoHangTests
     public void NhapKho_HanTruocHomNay_BaoLoi()
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today.AddDays(-1);
+        phieu.HanSuDung = GioViet.Today.AddDays(-1);
         Assert.Equal("Hết hạn ngày không được trước hôm nay.", Assert.Single(Validate(phieu)).ErrorMessage);
     }
 
@@ -36,7 +37,7 @@ public class KhoHangTests
     public void NhapKho_HanHomNay_HopLe()
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today;
+        phieu.HanSuDung = GioViet.Today;
         Assert.Empty(Validate(phieu));
     }
 
@@ -64,7 +65,7 @@ public class KhoHangTests
     public void NhapKho_GiaNhap(string? gia, bool hopLe)
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today;
+        phieu.HanSuDung = GioViet.Today;
         phieu.GiaNhap = gia is null ? null : decimal.Parse(gia, System.Globalization.CultureInfo.InvariantCulture);
         Assert.Equal(hopLe, Validate(phieu).Count == 0);
     }
@@ -79,8 +80,8 @@ public class KhoHangTests
         var form = new NguyenLieuForm
         {
             TenNguyenLieu = "Sữa", DonViTinh = "lít", CoHang = coHang,
-            HanCu = hanCu is { } c ? DateTime.Today.AddDays(c) : null,
-            HanSuDung = hanMoi is { } m ? DateTime.Today.AddDays(m) : null,
+            HanCu = hanCu is { } c ? GioViet.Today.AddDays(c) : null,
+            HanSuDung = hanMoi is { } m ? GioViet.Today.AddDays(m) : null,
         };
         Assert.Equal(hopLe, Validate(form).Count == 0);
     }
