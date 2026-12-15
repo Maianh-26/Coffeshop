@@ -154,7 +154,7 @@ public partial class Products : IDisposable
         public string KieuMon { get; set; } = "";
     }
 
-    public class ToppingForm
+    public class ToppingForm : IKiemTraTruong
     {
         public int MaTopping { get; set; }
 
@@ -163,7 +163,7 @@ public partial class Products : IDisposable
         public string TenTopping { get; set; } = "";
 
         [Required(ErrorMessage = "Nhập giá thêm.")]
-        [Range(0, 1_000_000_000, ErrorMessage = "Giá thêm không được âm.")]
+        [KiemTraTruong]
         public decimal? GiaThem { get; set; }
 
         /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Topping mới luôn Đang bán.</summary>
@@ -171,6 +171,14 @@ public partial class Products : IDisposable
 
         /// <summary>Định lượng: đúng 1 dòng nguyên liệu pha chế + lượng cho 1 phần.</summary>
         public List<RecipeRow> Recipe { get; set; } = [];
+
+        // Âm và quá lớn báo câu riêng (một [Range] chỉ có một câu: quá lớn cũng báo "không được âm" — TP-07); giới hạn = backend
+        public string? Loi(string truong) => truong switch
+        {
+            nameof(GiaThem) when GiaThem < 0 => "Giá thêm không được âm.",
+            nameof(GiaThem) when GiaThem > 1_000_000_000 => "Giá thêm tối đa 1.000.000.000 đ.",
+            _ => null,
+        };
     }
 
     /// <summary>Cờ của backend → lựa chọn trong form (món tạm hết vì kho không đủ hiện là Đang bán: chỉ cờ chọn tay).</summary>
