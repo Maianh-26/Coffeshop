@@ -12,7 +12,7 @@ public static class Roles
     /// <summary>Chủ quán — toàn quyền (hiển thị "Quản lý").</summary>
     public const string Admin = "QuanLy";
 
-    /// <summary>Nhân viên — chỉ trang Đơn hàng.</summary>
+    /// <summary>Nhân viên — trang Đơn hàng, trang Món (chỉ xem).</summary>
     public const string Staff = "NhanVien";
 
     /// <summary>Nhãn tiếng Việt hiển thị cho vai trò.</summary>
@@ -29,7 +29,7 @@ public static class Roles
     public static string HomeUrl(ClaimsPrincipal user) => user.IsInRole(Admin) ? "" : StaffHome;
 
     /// <summary>Trang nhân viên được mở (khớp menu nhân viên trong MainLayout).</summary>
-    private static readonly string[] StaffPages = [StaffHome];
+    private static readonly string[] StaffPages = [StaffHome, "products"];
 
     private const string StaffHome = "orders";
 

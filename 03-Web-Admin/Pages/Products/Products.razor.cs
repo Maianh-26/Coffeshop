@@ -5,6 +5,7 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -24,6 +25,12 @@ public partial class Products : IDisposable
     [Inject] private ToppingService ToppingApi { get; set; } = default!;
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
     [Inject] private ILogger<Products> Logger { get; set; } = default!;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthState { get; set; }
+
+    /// <summary>Chủ quán: Thêm · Sửa · Xóa. Nhân viên: chỉ xem món / danh mục / topping và công thức.</summary>
+    private bool canManage;
 
     private readonly CancellationTokenSource pageCts = new();
 
@@ -293,7 +300,15 @@ public partial class Products : IDisposable
         }
     }
 
-    protected override Task OnInitializedAsync() => Load();
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null)
+        {
+            canManage = (await AuthState).User.IsInRole(Roles.Admin);
+        }
+
+        await Load();
+    }
 
     private async Task Load()
     {
@@ -435,6 +450,8 @@ public partial class Products : IDisposable
 
     private async Task Add()
     {
+        if (!canManage) return;
+
         Prepare();
         editing = false;
 
@@ -472,6 +489,8 @@ public partial class Products : IDisposable
 
     private async Task Edit()
     {
+        if (!canManage) return;
+
         Prepare();
         editing = true;
 
@@ -734,7 +753,8 @@ public partial class Products : IDisposable
     /// <summary>Gọi API ghi: khóa nút, báo lỗi trong hộp thoại, đóng hộp thoại và tải lại khi xong.</summary>
     private async Task Execute(Func<Task<string>> action)
     {
-        if (saving) return;
+        // Nhân viên chỉ xem: chặn mọi lệnh ghi tại một chỗ (backend cũng trả 403)
+        if (saving || !canManage) return;
 
         saving = true;
         error = null;
@@ -953,7 +973,7 @@ public partial class Products : IDisposable
 
     private void AskDelete()
     {
-        if (!HasSelection || DeleteBlockedReason is not null) return;
+        if (!canManage || !HasSelection || DeleteBlockedReason is not null) return;
 
         Prepare();
         dialog = "delete";

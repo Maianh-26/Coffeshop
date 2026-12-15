@@ -391,7 +391,7 @@ Không làm (đã quyết): ghi chú món có xuống dòng (chỉ gặp khi g�
 
 Bản chạy được (kèm cách tạo CSDL kiểm thử và 30 đơn mẫu): **`docs/kiem-thu/kich-ban-khoi.md`**. Tóm tắt:
 
-1. Đăng nhập Quản lý → đủ 6 mục menu; Nhân viên → chỉ Đơn hàng.
+1. Đăng nhập Quản lý → đủ 6 mục menu; Nhân viên → Đơn hàng + Món (chỉ xem, có nút Công thức).
 2. Thêm 1 món có công thức → hiện trong hộp tạo đơn tại quầy, đúng giá (kể cả khuyến mãi).
 3. Tạo đơn → gán số nhận món → Đang chuẩn bị → Thu tiền mặt → Đã phục vụ → xem trước hóa đơn (thu tiền trước khi phục vụ — luật Q5).
 4. Tạo đơn thứ 2 → hủy kèm lý do.

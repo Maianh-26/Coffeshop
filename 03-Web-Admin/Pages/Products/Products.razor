@@ -1,5 +1,6 @@
 ﻿@page "/products"
-@attribute [Authorize(Roles = Roles.Admin)]
+@* Nhân viên được vào để xem món / công thức (chỉ xem, không Thêm · Sửa · Xóa); API ghi vẫn chỉ cho QuanLy *@
+@attribute [Authorize(Roles = $"{Roles.Admin},{Roles.Staff}")]
 
 <PageTitle>Món - Coffee Shop</PageTitle>
 
@@ -88,25 +89,26 @@
 
     </section>
 
-    @* Thanh thao tác chung: Thêm · Sửa · Xóa, sau đó nút riêng của trang (Công thức) *@
-    <CrudActions AddLabel="@(ToppingTab ? "Thêm topping" : CategoryTab ? "Thêm danh mục" : "Thêm món")"
-                 ItemName="@TabNoun"
-                 HasSelection="HasSelection"
-                 DeleteBlockedReason="@DeleteBlockedReason"
-                 OnAdd="Add"
-                 OnEdit="Edit"
-                 OnDelete="AskDelete">
-        @if (ProductTab || ToppingTab)
-        {
-            @* Chỉ xem công thức món / định lượng topping đang chọn (nhập và sửa trong form Thêm / Sửa); bánh không có công thức *@
-            <button type="button" class="btn btn-outline-secondary"
-                    disabled="@(!CanViewRecipe)"
-                    @onclick="OpenRecipe">
-                <i class="bi bi-journal-text" aria-hidden="true"></i>
-                @(ToppingTab ? "Định lượng" : "Công thức")
-            </button>
-        }
-    </CrudActions>
+    @if (canManage)
+    {
+        @* Thanh thao tác chung: Thêm · Sửa · Xóa, sau đó nút riêng của trang (Công thức) *@
+        <CrudActions AddLabel="@(ToppingTab ? "Thêm topping" : CategoryTab ? "Thêm danh mục" : "Thêm món")"
+                     ItemName="@TabNoun"
+                     HasSelection="HasSelection"
+                     DeleteBlockedReason="@DeleteBlockedReason"
+                     OnAdd="Add"
+                     OnEdit="Edit"
+                     OnDelete="AskDelete">
+            @RecipeButton
+        </CrudActions>
+    }
+    else if (ProductTab || ToppingTab)
+    {
+        @* Nhân viên: chỉ xem công thức, không có Thêm · Sửa · Xóa *@
+        <section class="panel action-bar crud-actions">
+            @RecipeButton
+        </section>
+    }
 
     @if (message is not null)
     {
@@ -610,4 +612,20 @@
         }
 
     </Modal>
+}
+
+@code {
+    // Chỉ xem công thức món / định lượng topping đang chọn (nhập và sửa trong form Thêm / Sửa); bánh không có công thức
+    private RenderFragment RecipeButton => __builder =>
+    {
+        @if (ProductTab || ToppingTab)
+        {
+            <button type="button" class="btn btn-outline-secondary"
+                    disabled="@(!CanViewRecipe)"
+                    @onclick="OpenRecipe">
+                <i class="bi bi-journal-text" aria-hidden="true"></i>
+                @(ToppingTab ? "Định lượng" : "Công thức")
+            </button>
+        }
+    };
 }
