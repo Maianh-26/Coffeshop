@@ -2,6 +2,14 @@
 
 > Viết 02/12/2026, cập nhật 04/12/2026 theo chốt của chủ dự án. Trạng thái: **đã có bản mẫu** ở `03-Web-Admin/landing/` (chạy thử: `python -m http.server 5200 --directory 03-Web-Admin/landing` rồi mở http://localhost:5200).
 >
+> **Bản lần 6 (15/12/2026, chủ quán chốt — bản chuẩn hiện tại; tham khảo bố cục mẫu "CozyCup" trên Etsy, giữ màu kem):**
+> - **Hai trang:** `index.html` (trang chủ) và `menu.html` (menu đầy đủ). Menu không còn nằm trên trang chủ.
+> - **Thanh trên (cả 2 trang):** Giới thiệu (`index.html#gioi-thieu`) · Menu (`menu.html`, tô đậm khi đang ở trang Menu) · Ghé quán (`#lien-he`, chân trang có ở cả 2 trang). Điện thoại ≤ 560 px: ẩn tên quán, giữ logo + 3 mục.
+> - **Trang chủ:** Đầu trang (nút "Xem menu" → `menu.html`, "Ghé quán") → Giới thiệu (khối "Về quán" cũ) → **Món best seller của quán** (3 món chủ quán chọn trong `GIOI_THIEU.noiBat`, chỉ ảnh + tên + giá; nút "Xem toàn bộ menu" → `menu.html`) → Ghé quán. Không làm best seller theo số bán thật (API báo cáo chỉ Quản lý gọi được).
+> - **Trang Menu:** tiêu đề Menu + tab danh mục + thẻ món (ảnh, tên, giá; món theo size ghi M / L). **Không hiện topping, không chữ ghi chú** (bỏ câu "Món … có size M và L", "Giá có thể thay đổi…"). Trang không gọi API topping nữa.
+> - Bỏ các mục của mẫu không hợp với quán: Đội ngũ, Thư viện ảnh, Đánh giá, Hỏi đáp, Tích điểm, Giảm giá, nút Đặt hàng.
+> - Một file `js/landing.js` dùng chung, trang nào có khối nào thì dựng khối đó. API lỗi: trang Menu báo "Chưa tải được menu…" và ẩn tab; trang chủ ẩn khối best seller.
+>
 > **Bản lần 5 (11/12/2026) đã bỏ (12/12/2026):** thử giao diện nền sáng, chữ đậm, khối xanh lá – vàng; chủ quán thấy xấu hơn nên quay về giao diện bản lần 3 + phần tải API của bản lần 4 (bản chuẩn hiện tại). Tài liệu nghiên cứu `nghien-cuu-landing-page-quan-ca-phe.md` vẫn giữ để tham khảo.
 >
 > **Bản lần 4 (11/12/2026, chủ dự án đổi: menu tải từ API backend thay cho menu tĩnh — đây là bản chuẩn hiện tại):**

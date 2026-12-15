@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Menu — Coffee Shop</title>
+  <meta name="description" content="Menu và giá cà phê, trà sữa, trà trái cây, bánh ngọt của Coffee Shop.">
+  <meta property="og:title" content="Menu — Coffee Shop">
+  <meta property="og:description" content="Menu và giá cà phê, trà sữa, trà trái cây, bánh ngọt của Coffee Shop.">
+  <meta name="theme-color" content="#fbf6ef">
+  <link rel="icon" type="image/png" href="images/logo-sm.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="lib/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/landing.css?v=12">
+</head>
+<body>
+  <!-- Hình vẽ nét mảnh dự phòng cho món chưa có ảnh (dùng bằng <use href="#h-...">) -->
+  <svg width="0" height="0" class="visually-hidden" aria-hidden="true" focusable="false">
+    <symbol id="h-cafe" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M48 38c-5-6 5-10 0-17M62 38c-5-6 5-10 0-17"/>
+      <path d="M28 48h58v16a29 29 0 0 1-29 29h0a29 29 0 0 1-29-29z"/>
+      <path d="M86 54h5a10 10 0 0 1 0 20h-7"/>
+      <path d="M18 101c12 5 72 5 86 0"/>
+      <path d="M50 66c2-4 7-4 7 0 0-4 5-4 7 0 1 3-4 7-7 9-3-2-8-6-7-9z"/>
+    </symbol>
+    <symbol id="h-tra" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M68 14l-7 46"/>
+      <path d="M36 32h48l-6 70a6 6 0 0 1-6 6H48a6 6 0 0 1-6-6z"/>
+      <path d="M39 52h42"/>
+      <circle cx="80" cy="34" r="11"/>
+      <path d="M80 23v22M69 34h22"/>
+      <rect x="49" y="64" width="12" height="12" rx="3"/>
+      <rect x="60" y="80" width="12" height="12" rx="3"/>
+    </symbol>
+    <symbol id="h-banh" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 62l66-24 14 24z"/>
+      <path d="M20 62v32h80V62"/>
+      <path d="M20 78h80"/>
+      <path d="M78 36c-2-8 10-10 10-2"/>
+      <circle cx="84" cy="28" r="5"/>
+      <path d="M12 102h96"/>
+    </symbol>
+  </svg>
+
+  <a class="bo-qua" href="#noi-dung">Bỏ qua, xem nội dung</a>
+
+  <header class="thanh-tren">
+    <div class="khung thanh-tren-trong">
+      <a class="thuong-hieu" href="index.html">
+        <img src="images/logo-sm.png" alt="" width="40" height="40">
+        <span data-quan="ten">Coffee Shop</span>
+      </a>
+      <nav aria-label="Các phần của trang">
+        <a href="index.html#gioi-thieu">Giới thiệu</a>
+        <a href="menu.html" aria-current="page">Menu</a>
+        <a href="#lien-he">Ghé quán</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="noi-dung">
+    <section class="khoi trang-menu" id="menu" aria-labelledby="menu-tieu-de">
+      <div class="khung">
+        <div class="menu-dau">
+          <h1 class="tieu-de-khoi" id="menu-tieu-de">Menu</h1>
+          <div class="tab-thanh" id="tab-danh-muc" aria-label="Chọn danh mục"></div>
+        </div>
+
+        <div id="bang-menu" class="bang-menu" aria-labelledby="menu-tieu-de">
+          <noscript><p class="phu-de">Bật JavaScript trong trình duyệt để xem menu.</p></noscript>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Liên hệ -->
+  <footer class="lien-he" id="lien-he" aria-labelledby="lien-he-tieu-de">
+    <div class="khung">
+      <h2 class="tieu-de-khoi" id="lien-he-tieu-de">Ghé quán nhé</h2>
+      <dl id="lien-he-ds" class="lien-he-ds"></dl>
+      <p class="ban-quyen">© <span id="nam">2026</span> <span data-quan="ten">Coffee Shop</span></p>
+    </div>
+  </footer>
+
+  <script src="js/cau-hinh.js?v=12"></script>
+  <script src="js/landing.js?v=13"></script>
+</body>
+</html>

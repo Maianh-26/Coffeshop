@@ -1,6 +1,6 @@
 // =====================================================================
 // CẤU HÌNH CỦA TRANG — thông tin quán + địa chỉ API.
-// Menu (món, giá, ảnh, topping) KHÔNG nằm ở đây: trang tải trực tiếp từ API backend mỗi lần mở,
+// Menu (món, giá, ảnh) KHÔNG nằm ở đây: trang tải trực tiếp từ API backend mỗi lần mở,
 // nên đổi món / giá / ảnh trên web admin là trang tự cập nhật.
 // =====================================================================
 
@@ -16,7 +16,7 @@ const QUAN = {
   dienThoai: "",       // ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
   banDo: "",           // link Google Maps
   facebook: "",        // link trang Facebook
-  anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Về quán" (để trống thì dùng hình vẽ)
+  anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Giới thiệu" (để trống thì dùng hình vẽ)
   veQuan: [
     "Một góc nhỏ để ngồi lâu, nói chuyện hay làm việc. Mỗi ly được pha theo đúng size và khẩu vị bạn chọn.",
   ],
@@ -32,5 +32,5 @@ const QUAN = {
 // không khớp tên nào thì trang tự lấy món đầu tiên của mỗi danh mục.
 const GIOI_THIEU = {
   dauTrang: ["Cappuccino", "Trà đào cam sả", "Bánh Tiramisu"],   // 3 ảnh ghép ở đầu trang
-  noiBat: ["Cà phê muối", "Trà sữa trân châu đường đen", "Trà dâu tằm pha lê", "Bánh Cheesecake dâu tây"],   // khối "Món nên thử"
+  noiBat: ["Cà phê muối", "Trà sữa trân châu đường đen", "Bánh Cheesecake dâu tây"],   // khối "Món best seller của quán" (3 món)
 };

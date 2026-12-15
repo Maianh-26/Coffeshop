@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Fraunces:opsz,wght,SOFT@9..144,500..700,100&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="lib/bootstrap-icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="css/landing.css?v=11">
+  <link rel="stylesheet" href="css/landing.css?v=12">
 </head>
 <body>
   <!-- Hình vẽ nét mảnh dự phòng cho món chưa có ảnh (dùng bằng <use href="#h-...">) -->
@@ -45,7 +45,7 @@
     </symbol>
   </svg>
 
-  <a class="bo-qua" href="#menu">Bỏ qua, xem menu</a>
+  <a class="bo-qua" href="#noi-dung">Bỏ qua, xem nội dung</a>
 
   <header class="thanh-tren">
     <div class="khung thanh-tren-trong">
@@ -54,14 +54,14 @@
         <span data-quan="ten">Coffee Shop</span>
       </a>
       <nav aria-label="Các phần của trang">
-        <a href="#mon-nen-thu">Món nên thử</a>
-        <a href="#menu">Menu</a>
+        <a href="#gioi-thieu">Giới thiệu</a>
+        <a href="menu.html">Menu</a>
         <a href="#lien-he">Ghé quán</a>
       </nav>
     </div>
   </header>
 
-  <main>
+  <main id="noi-dung">
     <!-- Đầu trang -->
     <section class="hero" id="dau-trang" aria-labelledby="hero-tieu-de">
       <div class="khung hero-trong">
@@ -69,7 +69,7 @@
           <h1 id="hero-tieu-de">Ngồi xuống, nhâm nhi một ly thật ngon</h1>
           <p class="hero-mo-ta" data-quan="gioiThieu"></p>
           <div class="hero-hanh-dong">
-            <a class="nut nut-chinh" href="#menu">Xem menu</a>
+            <a class="nut nut-chinh" href="menu.html">Xem menu</a>
             <a class="nut nut-phu" href="#lien-he">Ghé quán</a>
           </div>
           <p class="hero-gio" id="hero-gio"></p>
@@ -84,45 +84,26 @@
       </div>
     </section>
 
-    <!-- Món nên thử -->
-    <section class="khoi" id="mon-nen-thu" aria-labelledby="nen-thu-tieu-de" hidden>
-      <div class="khung">
-        <h2 class="tieu-de-khoi" id="nen-thu-tieu-de">Món nên thử</h2>
-        <p class="phu-de">Gợi ý của quán cho lần đầu ghé.</p>
-        <ul class="ds-nen-thu" id="nen-thu-ds" aria-label="Món nên thử"></ul>
-      </div>
-    </section>
-
-    <!-- Menu -->
-    <section class="khoi menu" id="menu" aria-labelledby="menu-tieu-de">
-      <div class="khung">
-        <div class="menu-dau">
-          <div>
-            <h2 class="tieu-de-khoi" id="menu-tieu-de">Menu</h2>
-            <p class="phu-de" id="menu-so-mon"></p>
-          </div>
-          <div class="tab-thanh" id="tab-danh-muc" aria-label="Chọn danh mục"></div>
-        </div>
-
-        <div id="bang-menu" class="bang-menu" aria-labelledby="menu-tieu-de">
-          <noscript><p class="phu-de">Bật JavaScript trong trình duyệt để xem menu.</p></noscript>
-        </div>
-
-        <p class="ghi-chu-cuoi">Giá có thể thay đổi, xem menu tại quầy để biết món đang có.</p>
-      </div>
-    </section>
-
-    <!-- Về quán -->
-    <section class="khoi ve-quan" id="ve-quan" aria-labelledby="ve-quan-tieu-de">
+    <!-- Giới thiệu -->
+    <section class="khoi ve-quan" id="gioi-thieu" aria-labelledby="gioi-thieu-tieu-de">
       <div class="khung ve-quan-trong">
         <div class="ve-quan-hinh vom" id="ve-quan-hinh" aria-hidden="true">
           <svg class="hinh-du-phong"><use href="#h-tra"/></svg>
         </div>
         <div>
-          <h2 class="tieu-de-khoi" id="ve-quan-tieu-de">Về quán</h2>
+          <h2 class="tieu-de-khoi" id="gioi-thieu-tieu-de">Giới thiệu</h2>
           <div id="ve-quan-noi-dung" class="ve-quan-noi-dung"></div>
           <ul class="ds-diem" id="diem-ds"></ul>
         </div>
+      </div>
+    </section>
+
+    <!-- Món best seller (3 món chọn trong js/cau-hinh.js) -->
+    <section class="khoi best-seller" id="best-seller" aria-labelledby="best-seller-tieu-de" hidden>
+      <div class="khung">
+        <h2 class="tieu-de-khoi" id="best-seller-tieu-de">Món best seller của quán</h2>
+        <ul class="ds-nen-thu" id="nen-thu-ds" aria-labelledby="best-seller-tieu-de"></ul>
+        <p class="xem-het"><a class="nut nut-phu" href="menu.html">Xem toàn bộ menu</a></p>
       </div>
     </section>
   </main>
@@ -136,7 +117,7 @@
     </div>
   </footer>
 
-  <script src="js/cau-hinh.js?v=11"></script>
-  <script src="js/landing.js?v=12"></script>
+  <script src="js/cau-hinh.js?v=12"></script>
+  <script src="js/landing.js?v=13"></script>
 </body>
 </html>

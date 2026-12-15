@@ -1,6 +1,6 @@
-// Dựng trang: thông tin quán lấy từ js/cau-hinh.js, MENU tải từ API backend
-// (GET api/v1/danh-muc, api/v1/mon, api/v1/topping — công khai, không cần đăng nhập).
-// Backend tắt hoặc lỗi → khối menu báo không tải được; phần còn lại của trang vẫn hiện bình thường.
+// Dùng chung cho index.html (trang chủ) và menu.html: trang nào có khối nào thì dựng khối đó.
+// Thông tin quán lấy từ js/cau-hinh.js, món tải từ API backend (GET api/v1/danh-muc, api/v1/mon — công khai).
+// Backend tắt hoặc lỗi → trang Menu báo không tải được, trang chủ ẩn khối best seller; phần còn lại vẫn hiện.
 (function () {
   "use strict";
 
@@ -24,8 +24,7 @@
 
   // Dữ liệu menu sau khi tải (đổi từ dạng API sang dạng trang dùng).
   let dsDanhMuc = [];   // { ma, ten, hinh, theoSize }
-  let dsMon = [];       // { ten, maDanhMuc, danhMuc, theoSize, anh, gia: [{ size, gia, giaGoc }], tamHet }
-  let dsTopping = [];   // { ten, gia }
+  let dsMon = [];       // { ten, maDanhMuc, theoSize, anh, gia: [{ size, gia, giaGoc }], tamHet }
 
   // ---------- Tải từ API ----------
   async function layJson(duong, tinHieu) {
@@ -58,12 +57,7 @@
     const huy = new AbortController();
     const hen = setTimeout(() => huy.abort(), CHO_TOI_DA);
     try {
-      // Topping lỗi thì chỉ thiếu khối topping, không làm mất cả menu.
-      const [dm, dsMonApi, tp] = await Promise.all([
-        layJson("danh-muc", huy.signal),
-        layHetMon(huy.signal),
-        layJson("topping", huy.signal).catch((e) => { console.warn("Không tải được topping", e); return []; }),
-      ]);
+      const [dm, dsMonApi] = await Promise.all([layJson("danh-muc", huy.signal), layHetMon(huy.signal)]);
 
       dsDanhMuc = mang(dm).filter(laObj)
         .map((d) => ({ ma: d.maDanhMuc, ten: chu(d.tenDanhMuc), hinh: HINH_THEO_KIEU[d.kieuMon] || "cafe", theoSize: d.kieuMon === "THEO_SIZE" }))
@@ -76,14 +70,11 @@
             .sort((a, b) => viTriSize(a.maKichThuoc) - viTriSize(b.maKichThuoc))
             .map((k) => ({ size: chu(k.maKichThuoc), gia: so(k.giaSauGiam) ?? k.giaBan, giaGoc: k.giaBan }));
           const dm = dsDanhMuc.find((d) => d.ma === m.maDanhMuc);
-          return { ten: chu(m.tenMon), maDanhMuc: m.maDanhMuc, danhMuc: dm ? dm.ten : "", theoSize: !!dm?.theoSize, anh: urlAnh(m.hinhAnh), gia, tamHet: m.coTheBan === false };
+          return dm ? { ten: chu(m.tenMon), maDanhMuc: m.maDanhMuc, theoSize: dm.theoSize, anh: urlAnh(m.hinhAnh), gia, tamHet: m.coTheBan === false } : null;
         })
-        .filter((m) => m.ten && m.gia.length && m.danhMuc);
+        .filter((m) => m && m.ten && m.gia.length);
       dsDanhMuc = dsDanhMuc.filter((d) => dsMon.some((m) => m.maDanhMuc === d.ma));   // chỉ giữ danh mục có món
 
-      dsTopping = mang(tp).filter((t) => laObj(t) && !t.ngungBan && t.conHang !== false && t.duNguyenLieu !== false && chu(t.tenTopping) && so(t.giaThem) !== null)
-        .map((t) => ({ ten: chu(t.tenTopping), gia: t.giaThem }))
-        .sort((a, b) => a.gia - b.gia || a.ten.localeCompare(b.ten, "vi"));
     } finally {
       clearTimeout(hen);
     }
@@ -107,7 +98,7 @@
   const hinhCua = (maDm) => (dsDanhMuc.find((d) => d.ma === maDm) || { hinh: "cafe" }).hinh;
   const giaThapNhat = (mon) => Math.min(...mon.gia.map((g) => g.gia));
 
-  // Món chưa có ảnh hoặc ảnh lỗi → hình vẽ nét mảnh theo danh mục (symbol trong index.html).
+  // Món chưa có ảnh hoặc ảnh lỗi → hình vẽ nét mảnh theo danh mục (symbol trong index.html / menu.html).
   function hinhVe(maDm) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("class", "hinh-du-phong");
@@ -154,6 +145,8 @@
   }
 
   // ---------- Phần không cần API ----------
+  const co = (id) => document.getElementById(id);
+
   function dienThongTin() {
     document.querySelectorAll("[data-quan]").forEach((node) => {
       const giaTri = chu(quan[node.dataset.quan]);
@@ -161,12 +154,14 @@
       else if (node.classList.contains("hero-mo-ta")) node.remove();
     });
 
-    const gio = document.getElementById("hero-gio");
+    const gio = co("hero-gio");
+    if (!gio) return;
     if (chu(quan.gioMoCua)) gio.append(el("i", { class: "bi bi-clock", "aria-hidden": "true" }), " Mở cửa " + chu(quan.gioMoCua));
     else gio.remove();
   }
 
   function dungVeQuan() {
+    if (!co("gioi-thieu")) return;
     const doan = (Array.isArray(quan.veQuan) ? quan.veQuan : [quan.veQuan]).map(chu).filter(Boolean);
     const veQuan = document.getElementById("ve-quan-noi-dung");
     doan.forEach((d) => veQuan.append(el("p", null, d)));
@@ -187,7 +182,7 @@
         el("div", null, el("h3", null, chu(d.tieuDe)), chu(d.moTa) ? el("p", null, chu(d.moTa)) : null))));
     if (!diem.children.length) diem.remove();
 
-    if (!doan.length && !document.getElementById("diem-ds")) document.getElementById("ve-quan").hidden = true;
+    if (!doan.length && !document.getElementById("diem-ds")) co("gioi-thieu").hidden = true;
   }
 
   function dungLienHe() {
@@ -213,6 +208,7 @@
   // ---------- Phần dựng từ menu ----------
   // Ảnh ghép đầu trang: món 1 vào vòm lớn, món 2 vào ô tròn, món 3 vào vòm nhỏ.
   function dungHero() {
+    if (!co("hero-hinh")) return;
     const o = document.querySelectorAll("#hero-hinh .ghep");
     const mon = monGioiThieu(gioiThieu.dauTrang, o.length, true);
     mon.forEach((m, i) => {
@@ -228,21 +224,20 @@
     return mon.tamHet ? el("span", { class: "tam-het" }, "Tạm hết") : null;
   }
 
-  function dungNenThu() {
-    const mon = monGioiThieu(gioiThieu.noiBat, 4, false);
-    if (!mon.length) {
-      document.querySelector('.thanh-tren a[href="#mon-nen-thu"]')?.remove();
-      return;
-    }
+  // Khối "Món best seller của quán" (trang chủ): 3 thẻ ảnh vòm, tên + giá.
+  function dungBestSeller() {
+    const khoi = co("best-seller");
+    if (!khoi) return;
+    const mon = monGioiThieu(gioiThieu.noiBat, 3, false);
+    khoi.hidden = !mon.length;
+    if (!mon.length) return;
 
-    const ds = document.getElementById("nen-thu-ds");
+    const ds = co("nen-thu-ds");
     ds.replaceChildren(...mon.map((m) =>
-      el("li", { class: "the-nen-thu nen-" + hinhCua(m.maDanhMuc) + (m.tamHet ? " het" : "") },
-        el("div", { class: "anh-nen-thu vom" }, anhMon(m), nhanTamHet(m)),
-        el("p", { class: "nhan-danh-muc" }, m.danhMuc),
+      el("li", { class: "the-nen-thu" + (m.tamHet ? " het" : "") },
+        el("div", { class: "anh-nen-thu vom nen-" + hinhCua(m.maDanhMuc) }, anhMon(m), nhanTamHet(m)),
         el("h3", null, m.ten),
-        el("p", { class: "gia-tu" }, m.gia.length > 1 ? "từ " + tien(giaThapNhat(m)) : m.theoSize ? [m.gia[0].size + " ", soTien(m.gia[0])] : soTien(m.gia[0])))));
-    document.getElementById("mon-nen-thu").hidden = false;
+        el("p", { class: "gia-tu" }, m.gia.length > 1 ? "từ " + tien(giaThapNhat(m)) : soTien(m.gia[0])))));
 
     // Chỉ khi thành băng vuốt ngang (điện thoại) mới cho dừng phím Tab để cuộn bằng phím mũi tên.
     const capNhatCuon = () => {
@@ -257,23 +252,15 @@
     return el("li", { class: "the-mon" + (mon.tamHet ? " het" : "") },
       el("div", { class: "anh-mon nen-" + hinhCua(mon.maDanhMuc) }, anhMon(mon), nhanTamHet(mon)),
       el("div", { class: "the-mon-chu" },
-        el("h4", null, mon.ten),
+        el("h3", null, mon.ten),
         giaMon(mon)));
-  }
-
-  function khoiTopping() {
-    return el("div", { class: "topping" },
-      el("h4", null, "Thêm topping"),
-      el("ul", null, dsTopping.map((t) =>
-        el("li", null, t.ten, el("span", { class: "topping-gia" }, "+" + tien(t.gia))))));
   }
 
   function nhomDanhMuc(dm, i) {
     const id = "dm-" + i;
     return el("section", { class: "nhom", "data-danh-muc": dm.ma, "aria-labelledby": id },
-      el("h3", { id, class: "nhom-ten" }, dm.ten),
-      el("ul", { class: "luoi-mon" }, dsMon.filter((m) => m.maDanhMuc === dm.ma).map(theMon)),
-      dm.theoSize && dsTopping.length ? khoiTopping() : null);
+      el("h2", { id, class: "nhom-ten" }, dm.ten),
+      el("ul", { class: "luoi-mon" }, dsMon.filter((m) => m.maDanhMuc === dm.ma).map(theMon)));
   }
 
   function dungMenu() {
@@ -285,18 +272,12 @@
     }
     bang.replaceChildren(...dsDanhMuc.map(nhomDanhMuc));
     bang.removeAttribute("aria-busy");
-
-    // Phụ đề: danh mục nào có món 2 size thì ghi ra (theo dữ liệu, không ghi cứng).
-    const coHaiSize = dsDanhMuc.filter((d) => dsMon.some((m) => m.maDanhMuc === d.ma && m.gia.length > 1)).map((d) => d.ten.toLowerCase());
-    const phuDe = document.getElementById("menu-so-mon");
-    if (coHaiSize.length) phuDe.textContent = "Món " + coHaiSize.join(", ") + " có size M và L.";
-    else phuDe.remove();
   }
 
   // Tab danh mục (mẫu tablist của WAI-ARIA).
   function dungTab() {
-    const thanh = document.getElementById("tab-danh-muc");
-    const panel = document.getElementById("bang-menu");
+    const thanh = co("tab-danh-muc");
+    const panel = co("bang-menu");
     if (dsDanhMuc.length < 2) {
       thanh.remove();
       return;
@@ -336,10 +317,12 @@
     chon(tabs[0], false);
   }
 
-  // Không tải được: khối menu báo lỗi; ẩn tab, phụ đề và liên kết "Món nên thử" (hiện lại khi tải được).
+  // Không tải được: trang Menu báo lỗi và ẩn tab (hiện lại khi tải được); trang chủ ẩn khối best seller.
   function baoLoiMenu(loi) {
     console.error("Không tải được menu từ API " + (apiGoc ? apiGoc.href : "(chưa cấu hình)"), loi);
-    const bang = document.getElementById("bang-menu");
+    if (co("best-seller")) co("best-seller").hidden = true;
+    const bang = co("bang-menu");
+    if (!bang) return;
     bang.removeAttribute("aria-busy");
     bang.removeAttribute("role");
     bang.removeAttribute("tabindex");
@@ -348,12 +331,8 @@
     let thongBao = bang.querySelector(".trang-thai-menu[role=status]");
     if (!thongBao) { thongBao = el("p", { class: "trang-thai-menu", role: "status" }); bang.replaceChildren(thongBao); }
     thongBao.textContent = "Chưa tải được menu. Tải lại trang sau ít phút hoặc xem menu tại quầy.";
-    anTheoMenu(true);
-  }
-
-  function anTheoMenu(an) {
-    [document.getElementById("tab-danh-muc"), document.getElementById("menu-so-mon"),
-      document.querySelector('.thanh-tren a[href="#mon-nen-thu"]')].forEach((n) => { if (n) n.hidden = an; });
+    const tab = co("tab-danh-muc");
+    if (tab) tab.hidden = true;
   }
 
   document.getElementById("nam").textContent = new Date().getFullYear();
@@ -362,18 +341,22 @@
   chay("liên hệ", dungLienHe);
 
   // Đang tải (dòng này do JS tạo, nên tắt JS thì chỉ còn câu trong <noscript>).
-  const bangMenu = document.getElementById("bang-menu");
-  bangMenu.setAttribute("aria-busy", "true");
-  bangMenu.replaceChildren(el("p", { class: "trang-thai-menu", role: "status" }, "Đang tải menu…"));
+  const bangMenu = co("bang-menu");
+  if (bangMenu) {
+    bangMenu.setAttribute("aria-busy", "true");
+    bangMenu.replaceChildren(el("p", { class: "trang-thai-menu", role: "status" }, "Đang tải menu…"));
+  }
 
   // Backend chưa chạy (hoặc đang khởi động) → tự thử lại mỗi 5 giây, tối đa 2 phút.
   const THU_LAI_MS = 5000, SO_LAN_THU = 24;
   let lanThu = 0;
   function tai() {
     taiMenu().then(() => {
-      anTheoMenu(false);
       chay("ảnh đầu trang", dungHero);
-      chay("món nên thử", dungNenThu);
+      chay("món best seller", dungBestSeller);
+      if (!bangMenu) return;
+      const tab = co("tab-danh-muc");
+      if (tab) tab.hidden = false;
       try {
         dungMenu();
         dungTab();
