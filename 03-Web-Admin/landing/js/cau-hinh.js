@@ -23,7 +23,7 @@ const QUAN = {
   // Ba điều khách nên biết về quán (icon: tên Bootstrap Icons).
   diemNoiBat: [
     { icon: "bi-tablet", tieuDe: "Gọi món tại bàn", moTa: "Chọn món trên tablet, không cần xếp hàng ở quầy." },
-    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Chọn size, bớt đá, bớt đường, thêm topping." },
+    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Chọn size, bớt đá, bớt đường." },
     { icon: "bi-qr-code", tieuDe: "Trả tiền nhanh", moTa: "Tiền mặt tại quầy hoặc quét mã QR chuyển khoản." },
   ],
 };
