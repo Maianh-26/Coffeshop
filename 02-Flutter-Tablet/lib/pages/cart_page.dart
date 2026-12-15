@@ -310,6 +310,8 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool hasItems = cart.lines.isNotEmpty;
+
     Widget row(String label, String value, {Color? color}) => Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -319,16 +321,16 @@ class _Summary extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              style: const TextStyle(fontSize: 13.5, color: AppColors.muted),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             value,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
-              color: color,
+              color: color ?? AppColors.text,
             ),
           ),
         ],
@@ -336,24 +338,41 @@ class _Summary extends StatelessWidget {
     );
 
     return Panel(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(22),
       shadow: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Thông tin thanh toán',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          // Tiêu đề khung
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.cream100,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_rounded,
+                  size: 18,
+                  color: AppColors.brown700,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text('Thông tin thanh toán', style: serif(size: 18)),
+            ],
           ),
-          const SizedBox(height: 14),
-          // Mã khuyến mãi thật của các món trong giỏ (bảng KhuyenMai), không còn mã cố định
+          const SizedBox(height: 16),
+
+          // Mã khuyến mãi thật của các món trong giỏ
           for (final code in cart.promoCodes)
             Container(
-              margin: const EdgeInsets.only(bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: AppColors.cream100,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.cream300),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -364,13 +383,18 @@ class _Summary extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12.5,
-                        color: AppColors.muted,
+                        color: AppColors.text,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   const Row(
                     children: [
-                      Icon(Icons.check, size: 14, color: AppColors.green),
+                      Icon(
+                        Icons.check_circle,
+                        size: 15,
+                        color: AppColors.green,
+                      ),
                       SizedBox(width: 4),
                       Text(
                         'Đã áp dụng',
@@ -385,123 +409,103 @@ class _Summary extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(height: 6),
-          row('Tạm tính (giá gốc)', formatVnd(cart.subtotal)),
-          if (cart.saved > 0)
-            row(
-              'Khuyến mãi (tối đa -${cart.maxDiscount}%)',
-              '-${formatVnd(cart.saved)}',
-              color: AppColors.red,
+
+          // Khung chi tiết số tiền
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.cream100,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.cream300),
             ),
-          const Divider(color: AppColors.line, height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Tổng cộng',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                formatVnd(cart.total),
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (cart.saved > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: AppColors.redSoft,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.info_outline,
-                    size: 15,
-                    color: AppColors.redText,
+            child: Column(
+              children: [
+                row('Tạm tính (giá gốc)', formatVnd(cart.subtotal)),
+                if (cart.saved > 0)
+                  row(
+                    'Khuyến mãi (tối đa -${cart.maxDiscount}%)',
+                    '-${formatVnd(cart.saved)}',
+                    color: AppColors.red,
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Bạn đã tiết kiệm ${formatVnd(cart.saved)} cho đơn này.',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.redText,
+                const Divider(color: AppColors.line, height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    const Text(
+                      'Tổng cộng',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    Text(
+                      formatVnd(cart.total),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.brown700,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          const SizedBox(height: 12),
-          const Text(
-            'Giá đã bao gồm thuế. Nhân viên sẽ mang món ra tận bàn.',
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
           ),
-          const SizedBox(height: 16),
-                    const SizedBox(height: 16),
+
+          // Dòng thông báo tiết kiệm (gọn bên ngoài, không nền đỏ)
+          if (cart.saved > 0) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                const Icon(
+                  Icons.local_offer_outlined,
+                  size: 14,
+                  color: AppColors.redText,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Bạn đã tiết kiệm ${formatVnd(cart.saved)} cho đơn này.',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.redText,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+
+          const SizedBox(height: 18),
+
+          // Nút Đặt món 
           DarkButton(
             expand: true,
-            icon: Icons.qr_code_2,
-            label: 'Thanh toán QR · ${formatVnd(cart.total)}',
-            onPressed: cart.lines.isEmpty
+            icon: Icons.shopping_bag_outlined,
+            label: 'Đặt món',
+            onPressed: !hasItems
                 ? null
                 : () {
                     cart.phuongThuc = PhuongThuc.qr;
                     onCheckout();
                   },
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.cream100,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.line),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: AppColors.brown700,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: RichText(
-                    text: TextSpan(
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: AppColors.text,
-                      ),
-                      children: const [
-                        TextSpan(
-                          text: 'Quét mã QR để thanh toán. Nếu trả tiền mặt, vui lòng ',
-                        ),
-                        TextSpan(
-                          text: 'báo nhân viên tại quầy',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brown700,
-                          ),
-                        ),
-                        TextSpan(text: '.'),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+          ), 
+
+          const SizedBox(height: 14),
+          // Chú thích thuế nằm gọn dưới nút Đặt món
+          const Text(
+            'Giá đã bao gồm thuế. Nhân viên sẽ mang món ra tận bàn.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.45,
+              color: AppColors.muted,
             ),
           ),
         ],

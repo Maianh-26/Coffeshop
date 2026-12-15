@@ -132,7 +132,7 @@
 
             <div class="order-detail-header">
                 <div>
-                    <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng #@detail.MaDonHang</h3>
+                    <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng DH@(detail.MaDonHang)</h3>
                     <div class="order-badges">
                         <StatusBadge Text="@TrangThaiPhucVus.Label(detail)" Tone="@TrangThaiPhucVus.Tone(detail)" />
                         <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(detail)" Tone="@PhuongThucThanhToans.Tone(detail)" />

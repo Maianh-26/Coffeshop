@@ -18,7 +18,7 @@
 
             <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
                 <Template Context="order">
-                    <strong>#@order.MaDonHang</strong>
+                    <strong>DH@(order.MaDonHang)</strong>
                     @if (NewOrderIds.Contains(order.MaDonHang))
                     {
                         <StatusBadge Text="Mới" Tone="yellow" Title="Đơn mới từ Tablet, chưa mở xem" />
