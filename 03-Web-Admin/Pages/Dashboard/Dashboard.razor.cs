@@ -416,6 +416,12 @@ public partial class Dashboard : IDisposable
         return every <= 1 || (points.Count - 1 - index) % every == 0 ? (string)value : "";
     }
 
+    /// <summary>Dòng ngày dưới cột (DongBaoCao.MocPhu), null nếu cột không có.</summary>
+    private string? MocPhu(object? value) => points.Find(p => p.Moc == Convert.ToString(value))?.MocPhu;
+
+    /// <summary>Tọa độ SVG luôn dùng dấu chấm (vi-VN viết 99,6 làm SVG đọc sai).</summary>
+    private static string SvgSo(double so) => so.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
     public void Dispose()
     {
         loadCts?.Cancel();

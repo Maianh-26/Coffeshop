@@ -212,6 +212,18 @@
             <RadzenColumnOptions MaxWidth="28" />
             <RadzenCategoryAxis Formatter="@CategoryLabel">
                 <RadzenAxisTitle Text="Thời gian" />
+                <RadzenTicks>
+                    <Template>
+                        @* Như nhãn mặc định của Radzen (dưới vạch trục 6px), thêm dòng ngày dưới cột 00:00 khi biểu đồ theo giờ qua nửa đêm (TQ-10) *@
+                        <text class="rz-tick-text" text-anchor="middle" x="@SvgSo(context.X)" y="@SvgSo(context.Y + 6)" dy="1em">
+                            @context.Text
+                            @if (MocPhu(context.Value) is { } ngay)
+                            {
+                                <tspan x="@SvgSo(context.X)" dy="1.2em">@ngay</tspan>
+                            }
+                        </text>
+                    </Template>
+                </RadzenTicks>
             </RadzenCategoryAxis>
             <RadzenValueAxis Min="0" Max="@((double)axis.Top)" Step="@((double)axis.Step)" Formatter="@AxisLabel">
                 <RadzenGridLines Visible="true" />

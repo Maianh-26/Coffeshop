@@ -475,6 +475,14 @@ textarea.form-control {
     margin-bottom: 0;
 }
 
+/* Một mục trong dòng cảnh báo kho: cả mục xuống dòng cùng nhau; mục dài hơn cả dòng (điện thoại) mới ngắt bên trong,
+   không tràn ra ngoài khung như text-nowrap (GD-05) */
+.alert-item {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
 /* Chữ mờ của Bootstrap (.text-muted) theo màu chữ phụ của trang */
 .text-muted {
     color: var(--muted) !important;

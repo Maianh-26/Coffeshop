@@ -173,7 +173,7 @@
         if (grid is null) return;
         try
         {
-            await JS.InvokeVoidAsync("appHelpers.focusInside", grid.Element, "table[tabindex]");
+            await JS.InvokeVoidAsync("appHelpers.focusInside", grid.Element, ".rz-data-grid-data[tabindex]");
         }
         catch (JSException)
         {

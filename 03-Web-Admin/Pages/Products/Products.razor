@@ -295,7 +295,7 @@
                 @* Chưa chọn danh mục (ProductKind null): chưa hiện khối giá *@
                 @if (ProductKind is not null)
                 {
-                    if (KieuMons.MotGia(ProductKind) && SinglePrice is null)
+                    if (ChuaCoBangGia)
                     {
                         <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
                     }
@@ -408,7 +408,7 @@
 
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
-                    <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed)">
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed || ChuaCoBangGia)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
                 </div>

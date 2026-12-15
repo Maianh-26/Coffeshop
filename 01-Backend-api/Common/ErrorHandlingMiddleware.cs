@@ -21,6 +21,12 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
         {
             await Write(ctx, 409, "CONFLICT", "Dữ liệu bị trùng (mã/tên/email đã tồn tại)");
         }
+        catch (Exception ex) when (ex is DbUpdateException db && DbErrors.LaTranSo(db)
+                                   || ex is Microsoft.Data.SqlClient.SqlException sql && DbErrors.LaTranSo(sql))
+        {
+            logger.LogWarning(ex, "Số vượt giới hạn lưu");
+            await Write(ctx, 400, "BAD_REQUEST", "Số quá lớn, vượt giới hạn lưu của hệ thống");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled error");

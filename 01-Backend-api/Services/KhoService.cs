@@ -111,6 +111,13 @@ public class KhoService(AppDbContext db)
         if (nl.SoLuongTon > 0 && nl.HanSuDung < homNay)
             throw ApiException.Conflict(
                 $"Còn {SoVn(nl.SoLuongTon)} {nl.DonViTinh} {nl.TenNguyenLieu} đã quá hạn — xuất hủy trước khi nhập hàng mới");
+        if (nl.SoLuongTon + soLuong > DonViKhos.TonToiDa)
+        {
+            var conNhapDuoc = DonViKhos.TonToiDa - nl.SoLuongTon;
+            throw ApiException.BadRequest(
+                $"Trong kho tối đa {SoVn(DonViKhos.TonToiDa)} {nl.DonViTinh} — {nl.TenNguyenLieu} đang có {SoVn(nl.SoLuongTon)} {nl.DonViTinh}, "
+                + (conNhapDuoc > 0 ? $"chỉ nhập thêm được tối đa {SoVn(conNhapDuoc)} {nl.DonViTinh}" : "không nhập thêm được"));
+        }
 
         var donGia = GiaBinhQuan(nl.SoLuongTon, nl.DonGiaNhap, soLuong, giaNhap);
         if (donGia > GiaToiDa) throw ApiException.BadRequest("Giá nhập quá lớn so với số lượng nhập");

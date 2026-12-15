@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using CoffeeShop.Admin.Models;
+using CoffeeShop.Admin.Utilities;
 using Xunit;
 
 namespace CoffeeShop.Admin.Tests;
@@ -28,7 +29,7 @@ public class KhoHangTests
     public void NhapKho_HanTruocHomNay_BaoLoi()
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today.AddDays(-1);
+        phieu.HanSuDung = GioViet.Today.AddDays(-1);
         Assert.Equal("Hết hạn ngày không được trước hôm nay.", Assert.Single(Validate(phieu)).ErrorMessage);
     }
 
@@ -36,7 +37,7 @@ public class KhoHangTests
     public void NhapKho_HanHomNay_HopLe()
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today;
+        phieu.HanSuDung = GioViet.Today;
         Assert.Empty(Validate(phieu));
     }
 
@@ -61,12 +62,17 @@ public class KhoHangTests
     [InlineData("300000", true)]
     [InlineData("-1", false)]
     [InlineData("1500.5", false)]
+    [InlineData("-0.5", false)]
+    [InlineData("10000000000", false)]
+    [InlineData("9999999999", true)]
     public void NhapKho_GiaNhap(string? gia, bool hopLe)
     {
         var phieu = Phieu(LoaiGiaoDichKho.NhapHang);
-        phieu.HanSuDung = DateTime.Today;
+        phieu.HanSuDung = GioViet.Today;
         phieu.GiaNhap = gia is null ? null : decimal.Parse(gia, System.Globalization.CultureInfo.InvariantCulture);
-        Assert.Equal(hopLe, Validate(phieu).Count == 0);
+        var loi = Validate(phieu);
+        Assert.Equal(hopLe, loi.Count == 0);
+        Assert.True(loi.Count <= 1);
     }
 
     [Theory]
@@ -79,8 +85,8 @@ public class KhoHangTests
         var form = new NguyenLieuForm
         {
             TenNguyenLieu = "Sữa", DonViTinh = "lít", CoHang = coHang,
-            HanCu = hanCu is { } c ? DateTime.Today.AddDays(c) : null,
-            HanSuDung = hanMoi is { } m ? DateTime.Today.AddDays(m) : null,
+            HanCu = hanCu is { } c ? GioViet.Today.AddDays(c) : null,
+            HanSuDung = hanMoi is { } m ? GioViet.Today.AddDays(m) : null,
         };
         Assert.Equal(hopLe, Validate(form).Count == 0);
     }
@@ -119,6 +125,33 @@ public class KhoHangTests
         Assert.Equal(hopLe, Validate(phieu).All(r => r.ErrorMessage != DonViKho.LoiBaSoLe));
         Assert.Equal(hopLe, Validate(new NguyenLieuForm { IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = "kg", MucCanhBaoToiThieu = so }).Count == 0);
     }
+
+    // Mỗi giá trị sai chỉ một câu báo, đúng nghĩa: âm / quá 3 số lẻ / quá lớn (KHO-27, KHO-40, KHO-46)
+    [Theory]
+    [InlineData("0", "Số lượng phải lớn hơn 0.")]
+    [InlineData("-1", "Số lượng phải lớn hơn 0.")]
+    [InlineData("0.0005", DonViKho.LoiBaSoLe)]
+    [InlineData("1000000000", "Số lượng tối đa 999.999.999.")]
+    [InlineData("999999999", null)]
+    public void SoLuongPhieu_MotCauBaoDungNghia(string soLuong, string? cauBao)
+    {
+        var phieu = Phieu(LoaiGiaoDichKho.XuatHuy);
+        phieu.GhiChu = "Hỏng";
+        phieu.SoLuong = decimal.Parse(soLuong, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(cauBao, Validate(phieu).SingleOrDefault()?.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData("-1", "Mức cảnh báo không được âm.")]
+    [InlineData("1000000000", "Mức cảnh báo tối đa 999.999.999.")]
+    [InlineData("999999999", null)]
+    [InlineData("0", null)]
+    public void MucCanhBao_MotCauBaoDungNghia(string muc, string? cauBao) =>
+        Assert.Equal(cauBao, Validate(new NguyenLieuForm
+        {
+            IsNew = true, TenNguyenLieu = "Thạch", DonViTinh = "kg",
+            MucCanhBaoToiThieu = decimal.Parse(muc, System.Globalization.CultureInfo.InvariantCulture),
+        }).SingleOrDefault()?.ErrorMessage);
 
     [Theory]
     [InlineData(TinhTrangHan.HetHan, "Có hàng quá hạn", "red")]

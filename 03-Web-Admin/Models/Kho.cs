@@ -92,6 +92,11 @@ public static class DonViKho
     public static bool QuaBaSoLe(decimal? soLuong) => soLuong is { } s && decimal.Round(s, 3) != s;
 
     public const string LoiBaSoLe = "Chỉ nhập tối đa 3 chữ số sau dấu phẩy.";
+
+    /// <summary>Số lượng / mức cảnh báo lớn nhất — cùng giới hạn [Range] của backend (Dtos.cs).</summary>
+    public const decimal SoToiDa = 999_999_999m;
+
+    public const string SoToiDaHienThi = "999.999.999";
 }
 
 /// <summary>
@@ -297,7 +302,6 @@ public class NguyenLieuForm : IKiemTraTruong
     /// <summary>LoaiHangKho: Thêm luôn là nguyên liệu pha chế (hàng bán sẵn tự tạo theo món bánh); Sửa giữ nguyên loại.</summary>
     public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
 
-    [Range(0, 999_999_999, ErrorMessage = "Mức cảnh báo không được âm.")]
     [KiemTraTruong]
     public decimal MucCanhBaoToiThieu { get; set; }
 
@@ -329,7 +333,9 @@ public class NguyenLieuForm : IKiemTraTruong
     {
         nameof(HanSuDung) when CoHang && HanCu is not null && HanSuDung is null => "Nhập hết hạn ngày.",
         nameof(DonViTinh) when DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(DonViTinh) => "Chọn đơn vị tính.",
+        nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu < 0 => "Mức cảnh báo không được âm.",
         nameof(MucCanhBaoToiThieu) when DonViKho.QuaBaSoLe(MucCanhBaoToiThieu) => DonViKho.LoiBaSoLe,
+        nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu > DonViKho.SoToiDa => $"Mức cảnh báo tối đa {DonViKho.SoToiDaHienThi}.",
         _ => null,
     };
 }
@@ -339,7 +345,7 @@ public static class HanSuDungKho
 {
     public static string? Loi(DateTime? han) =>
         han is null ? "Nhập hết hạn ngày."
-        : han.Value.Date < DateTime.Today ? "Hết hạn ngày không được trước hôm nay."
+        : han.Value.Date < Utilities.GioViet.Today ? "Hết hạn ngày không được trước hôm nay."
         : null;
 }
 
@@ -374,7 +380,6 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public int MaNguyenLieu { get; set; }
 
     [Required(ErrorMessage = "Nhập số lượng.")]
-    [Range(0.001, 999_999_999, ErrorMessage = "Số lượng phải lớn hơn 0.")]
     [KiemTraTruong]
     public decimal? SoLuong { get; set; }
 
@@ -383,7 +388,6 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public DateTime? HanSuDung { get; set; }
 
     /// <summary>Nhập kho: tiền trả cho cả số hàng của phiếu (đồng), không bắt buộc.</summary>
-    [Range(0, 9_999_999_999, ErrorMessage = "Giá nhập từ 0 đến 9.999.999.999 đ.")]
     [KiemTraTruong]
     public decimal? GiaNhap { get; set; }
 
@@ -397,8 +401,11 @@ public class GiaoDichKhoForm : IKiemTraTruong
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when !XuatHuy => HanSuDungKho.Loi(HanSuDung),
+        nameof(GiaNhap) when !XuatHuy && GiaNhap is < 0 or > 9_999_999_999 => "Giá nhập từ 0 đến 9.999.999.999 đ.",
         nameof(GiaNhap) when !XuatHuy && GiaNhap is { } gia && gia != decimal.Truncate(gia) => "Giá nhập là số tiền nguyên (đồng).",
+        nameof(SoLuong) when SoLuong <= 0 => "Số lượng phải lớn hơn 0.",
         nameof(SoLuong) when DonViKho.QuaBaSoLe(SoLuong) => DonViKho.LoiBaSoLe,
+        nameof(SoLuong) when SoLuong > DonViKho.SoToiDa => $"Số lượng tối đa {DonViKho.SoToiDaHienThi}.",
         nameof(GhiChu) when XuatHuy && string.IsNullOrWhiteSpace(GhiChu) => "Nhập lý do xuất hủy.",
         _ => null,
     };

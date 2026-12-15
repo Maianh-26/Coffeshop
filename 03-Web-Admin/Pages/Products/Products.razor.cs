@@ -154,7 +154,7 @@ public partial class Products : IDisposable
         public string KieuMon { get; set; } = "";
     }
 
-    public class ToppingForm
+    public class ToppingForm : IKiemTraTruong
     {
         public int MaTopping { get; set; }
 
@@ -163,7 +163,7 @@ public partial class Products : IDisposable
         public string TenTopping { get; set; } = "";
 
         [Required(ErrorMessage = "Nhập giá thêm.")]
-        [Range(0, 1_000_000_000, ErrorMessage = "Giá thêm không được âm.")]
+        [KiemTraTruong]
         public decimal? GiaThem { get; set; }
 
         /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Topping mới luôn Đang bán.</summary>
@@ -171,6 +171,14 @@ public partial class Products : IDisposable
 
         /// <summary>Định lượng: đúng 1 dòng nguyên liệu pha chế + lượng cho 1 phần.</summary>
         public List<RecipeRow> Recipe { get; set; } = [];
+
+        // Âm và quá lớn báo câu riêng (một [Range] chỉ có một câu: quá lớn cũng báo "không được âm" — TP-07); giới hạn = backend
+        public string? Loi(string truong) => truong switch
+        {
+            nameof(GiaThem) when GiaThem < 0 => "Giá thêm không được âm.",
+            nameof(GiaThem) when GiaThem > 1_000_000_000 => "Giá thêm tối đa 1.000.000.000 đ.",
+            _ => null,
+        };
     }
 
     /// <summary>Cờ của backend → lựa chọn trong form (món tạm hết vì kho không đủ hiện là Đang bán: chỉ cờ chọn tay).</summary>
@@ -286,6 +294,9 @@ public partial class Products : IDisposable
 
     /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
     private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
+
+    /// <summary>Món một giá mà chưa tải được bảng size (không có size M): báo lỗi trong form và khóa nút lưu (MON-62).</summary>
+    private bool ChuaCoBangGia => ProductKind is not null && KieuMons.MotGia(ProductKind) && SinglePrice is null;
 
     /// <summary>
     /// Danh mục chọn được trong form món. Sửa món: chỉ danh mục cùng cách quản lý kho (bánh ↔ đồ uống không đổi được — backend 409).
@@ -689,7 +700,7 @@ public partial class Products : IDisposable
             if (!ReferenceEquals(form, productModel)) return;
 
             form.HinhAnh = path;
-            imageBroken = false;
+            DaXuLyAnhHong();
             imageStatus = $"Đã tải ảnh {file.Name}.";
         }
         catch (ApiException ex) when (ReferenceEquals(form, productModel))
@@ -727,10 +738,19 @@ public partial class Products : IDisposable
         focusImageInput |= focus;
     }
 
+    private const string LoiAnhHong = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+
+    /// <summary>Đã chọn ảnh khác / Xóa ảnh: bỏ cờ ảnh hỏng và câu báo ảnh hỏng ở cuối form (giữ các câu báo khác).</summary>
+    private void DaXuLyAnhHong()
+    {
+        imageBroken = false;
+        if (error == LoiAnhHong) error = null;
+    }
+
     private void ClearImage()
     {
         productModel.HinhAnh = null;
-        imageBroken = false;
+        DaXuLyAnhHong();
         imageStatus = null;
         imageError = null;
         ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
@@ -813,12 +833,11 @@ public partial class Products : IDisposable
             return;
         }
 
-        // Chỉ chặn khi ảnh vừa chọn trong lần này mà không mở được; ảnh cũ tạm không tải được (mạng chập chờn)
-        // thì vẫn cho lưu các thay đổi khác
-        string? oldImage = editing ? products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon)?.HinhAnh : null;
-        if (imageBroken && !string.Equals(productModel.HinhAnh?.Trim() ?? "", oldImage?.Trim() ?? "", StringComparison.Ordinal))
+        // Ảnh đang chọn (mới hay ảnh cũ của món) không mở được thì không lưu: phải chọn file khác hoặc Xóa ảnh
+        // (chủ quán chốt 15/12/2026, MON-49 — kể cả ảnh cũ hỏng, không để món lưu kèm ảnh hỏng)
+        if (imageBroken)
         {
-            error = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+            error = LoiAnhHong;
             return;
         }
 

@@ -583,7 +583,7 @@ Content-Type: application/json
 
 ### Nhập hàng
 POST {{host}}/nguyen-lieu/1/nhap-kho
-Authorization: Bearer {{tokenNV}}
+Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 {
@@ -591,6 +591,16 @@ Content-Type: application/json
   "giaNhap": 75000,
   "hanSuDung": "2026-12-31",
   "ghiChu": "Nhập từ nhà cung cấp"
+}
+
+### Nhập kho làm Trong kho vượt giới hạn lưu → 400 (câu báo nêu số còn nhập thêm được)
+POST {{host}}/nguyen-lieu/1/nhap-kho
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "soLuong": 999999999,
+  "hanSuDung": "2026-12-31"
 }
 
 ### Sửa ngày hết hạn của hàng đang có (nhập sai hạn)

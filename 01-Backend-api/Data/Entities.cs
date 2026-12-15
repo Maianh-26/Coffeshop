@@ -183,6 +183,9 @@ public static class DonViKhos
 
     /// <summary>Số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg).</summary>
     public static bool QuaBaSoLe(decimal soLuong) => decimal.Round(soLuong, 3) != soLuong;
+
+    /// <summary>Trong kho lớn nhất lưu được: NguyenLieu.SoLuongTon DECIMAL(12,3).</summary>
+    public const decimal TonToiDa = 999_999_999.999m;
 }
 
 /// <summary>
