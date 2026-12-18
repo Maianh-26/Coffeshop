@@ -1,10 +1,6 @@
 // Danh mục, món, giá, khuyến mãi, topping đều lấy từ API (xem providers/menu_provider.dart).
 // File này chỉ còn các hằng số giao diện không có trong CSDL.
 
-/// Đá / đường không có cột trong CSDL -> gửi kèm vào ChiTietDonHang.GhiChu khi đặt món.
-const iceLevels = ['50%', '100%'];
-const sugarLevels = ['30%', '50%', '100%'];
-
 const aboutHeroImage =
     'https://images.unsplash.com/photo-1447933601403-0c6688de566e?auto=format&fit=crop&w=1200&q=70';
 

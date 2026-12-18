@@ -47,12 +47,8 @@ class _HomeShellState extends State<HomeShell> {
   AppPage _page = AppPage.menu;
   CartLine? _editing;
 
-  /// Món cần mở ở Danh mục (khi bấm từ trang Giới thiệu)
-  int? _focusProductId;
-
   void _navigate(AppPage p) => setState(() {
     if (p != AppPage.menu) _editing = null;
-    _focusProductId = null;
     _page = p;
   });
 
@@ -81,8 +77,9 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// QR / tiền mặt -> (server báo PAID) -> "Thanh toán thành công" / "Đã thanh toán bằng tiền mặt"
-  /// -> bấm X -> về Danh mục
+  /// Bấm "Thanh toán" -> hiện mã QR. Khách quét QR, hoặc trả tiền mặt tại quầy và nhân viên
+  /// xác nhận trên web admin -> (server báo PAID) -> "Thanh toán thành công" / "Đã thanh toán
+  /// bằng tiền mặt" -> bấm X -> về Danh mục
   Future<void> _checkout() async {
     final paid = await showPaymentDialog(context);
     if (paid == null || !mounted) return; // khách đóng popup / đơn bị hủy
@@ -97,7 +94,6 @@ class _HomeShellState extends State<HomeShell> {
           editing: _editing,
           onCancelEdit: () => setState(() => _editing = null),
           onUpdated: () => _navigate(AppPage.cart),
-          focusProductId: _focusProductId,
         );
       case AppPage.cart:
         return CartPage(

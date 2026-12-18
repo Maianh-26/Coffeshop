@@ -47,7 +47,8 @@ public static class Mapping
             ? new KhuyenMaiNgan(k.MaKhuyenMai, k.Code, k.PhanTramGiam, k.DangApDung(now))
             : null;
         return new MonDto(m.MaTenMon, m.MaDanhMuc, m.DanhMuc?.TenDanhMuc ?? "", kieuMon, m.TenMon, m.HinhAnh,
-            m.ConHang, m.NgungBan, coTheBan, km, sizes);
+            m.ConHang, m.NgungBan, coTheBan, km, sizes,
+            MucTuyChons.Tach(m.DanhMuc?.MucDa), MucTuyChons.Tach(m.DanhMuc?.MucDuong));
     }
 
     /// <summary>Cần Include: CongThucs. <paramref name="tonDungDuoc"/> như <see cref="DuNguyenLieu"/>.</summary>

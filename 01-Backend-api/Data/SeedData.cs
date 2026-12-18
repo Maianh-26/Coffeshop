@@ -22,9 +22,11 @@ public static class SeedData
                 new KichThuoc { MaKichThuoc = "L", TenKichThuoc = "Size L" });
 
         // Kiểu món theo danh mục (chủ quán 03/12/2026): chỉ trà sữa có size + topping; cà phê, trà 1 công thức; bánh chỉ giá
-        var caPhe = new DanhMuc { TenDanhMuc = "Cà phê", KieuMon = KieuMons.CongThucCoDinh };
-        var tra = new DanhMuc { TenDanhMuc = "Trà", KieuMon = KieuMons.CongThucCoDinh };
-        var traSuaDm = new DanhMuc { TenDanhMuc = "Trà sữa", KieuMon = KieuMons.TheoSize };
+        // Mức đá / đường do web admin chỉnh theo danh mục (18/12/2026); bánh không có
+        const string mucDa = "50%,100%", mucDuong = "30%,50%,100%";
+        var caPhe = new DanhMuc { TenDanhMuc = "Cà phê", KieuMon = KieuMons.CongThucCoDinh, MucDa = mucDa, MucDuong = mucDuong };
+        var tra = new DanhMuc { TenDanhMuc = "Trà", KieuMon = KieuMons.CongThucCoDinh, MucDa = mucDa, MucDuong = mucDuong };
+        var traSuaDm = new DanhMuc { TenDanhMuc = "Trà sữa", KieuMon = KieuMons.TheoSize, MucDa = mucDa, MucDuong = mucDuong };
         var banh = new DanhMuc { TenDanhMuc = "Bánh ngọt", KieuMon = KieuMons.BanSan };
         db.DanhMucs.AddRange(caPhe, tra, traSuaDm, banh);
 

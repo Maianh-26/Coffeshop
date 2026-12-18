@@ -71,7 +71,8 @@ class OrderApi {
   final ApiClient _client;
   OrderApi({ApiClient? client}) : _client = client ?? ApiClient();
 
-  /// POST /don-hang — khách tự đặt trên tablet (không cần token)
+  /// POST /don-hang — khách tự đặt trên tablet (không cần token). Tablet luôn gửi QR_TRANSFER;
+  /// đơn trả tiền mặt được nhân viên đổi sang CASH khi xác nhận trên web admin.
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc,
@@ -81,15 +82,6 @@ class OrderApi {
       'chiTiet': chiTiet,
     });
     return DonHang.fromJson(res as Map<String, dynamic>);
-  }
-
-  /// PUT /don-hang/{id}/phuong-thuc-thanh-toan — đổi QR <-> tiền mặt cho đơn còn PENDING
-  Future<TrangThaiDon> doiPhuongThuc(int maDonHang, PhuongThuc pt) async {
-    final res = await _client.put(
-      '/don-hang/$maDonHang/phuong-thuc-thanh-toan',
-      {'phuongThucThanhToan': pt.code},
-    );
-    return TrangThaiDon.fromJson(res as Map<String, dynamic>);
   }
 
   /// GET /don-hang/{id}/trang-thai

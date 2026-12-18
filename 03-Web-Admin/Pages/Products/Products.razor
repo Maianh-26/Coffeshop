@@ -156,6 +156,12 @@
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
+                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Tùy chọn trên tablet" Sortable="false" Visible="@(!Narrow)">
+                        <Template Context="item">
+                            <div>Đá: @(item.MucDa.Count > 0 ? MucTuyChons.Gop(item.MucDa) : "không chọn")</div>
+                            <div>Đường: @(item.MucDuong.Count > 0 ? MucTuyChons.Gop(item.MucDuong) : "không chọn")</div>
+                        </Template>
+                    </RadzenDataGridColumn>
                 </Columns>
             </DataTable>
         }
@@ -444,6 +450,26 @@
                         </InputSelect>
                         <ValidationMessage For="@(() => nameModel.KieuMon)" />
                     </div>
+
+                    @* Tùy chỉnh món trên tablet (18/12/2026): đá / đường theo danh mục, trống = tablet ẩn mục đó *@
+                    <div class="field">
+                        <label class="form-label" for="c-ice">Mức đá khách được chọn</label>
+                        <InputText class="form-control" id="c-ice" @bind-Value="nameModel.MucDa"
+                                   placeholder="vd: 50%, 100%" aria-describedby="c-ice-hint" />
+                        <div class="form-text" id="c-ice-hint">Cách nhau dấu phẩy. Để trống: tablet không hiện "Lượng đá".</div>
+                    </div>
+
+                    <div class="field">
+                        <label class="form-label" for="c-sugar">Mức đường khách được chọn</label>
+                        <InputText class="form-control" id="c-sugar" @bind-Value="nameModel.MucDuong"
+                                   placeholder="vd: 30%, 50%, 100%" aria-describedby="c-sugar-hint" />
+                        <div class="form-text" id="c-sugar-hint">Cách nhau dấu phẩy. Để trống: tablet không hiện "Lượng đường".</div>
+                    </div>
+
+                    <p class="form-text mb-0">
+                        Topping chỉ hiện trên tablet với danh mục kiểu "@KieuMons.Label(KieuMons.TheoSize)" và khi tab Topping có topping đang bán.
+                        Kích cỡ lấy theo bảng giá từng món.
+                    </p>
                 </div>
 
                 @if (error is not null)
