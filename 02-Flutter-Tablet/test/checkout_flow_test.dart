@@ -7,6 +7,7 @@ import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'widget_test.dart' show FakeMenuApi, bacXiu;
 
@@ -97,14 +98,17 @@ void main() {
     (t) async {
       final s = await _openCart(t);
 
-      // Mặc định chọn QR -> nút "Thanh toán"
-      await t.tap(find.textContaining('Thanh toán ·'));
+      // Giỏ không còn ô chọn phương thức, chỉ có nút "Thanh toán"
+      expect(find.text('Phương thức thanh toán'), findsNothing);
+      expect(find.text('Tiền mặt'), findsNothing);
+      await t.tap(find.text('Thanh toán'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(s.orderApi.createdWith, PhuongThuc.qr);
 
       // Đang hiện QR + chờ xác nhận, không còn nút "Tôi đã chuyển khoản"
-      expect(find.textContaining('DH7', findRichText: true), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.textContaining('DH7', findRichText: true), findsWidgets);
       expect(find.text('Đang chờ xác nhận thanh toán...'), findsOneWidget);
       expect(find.text('Tôi đã chuyển khoản'), findsNothing);
 
@@ -130,31 +134,26 @@ void main() {
   );
 
   testWidgets(
-    'Tiền mặt -> chờ tại quầy -> admin xác nhận -> Đã thanh toán bằng tiền mặt',
+    'QR đang hiện, khách trả tiền mặt -> admin xác nhận -> Đã thanh toán bằng tiền mặt',
     (t) async {
       final s = await _openCart(t);
 
-      // Chọn Tiền mặt -> nút đổi thành "Đặt món"
-      await t.tap(find.text('Tiền mặt'));
-      await t.pump();
-      expect(find.textContaining('Thanh toán ·'), findsNothing);
-      await t.tap(find.textContaining('Đặt món ·'));
+      await t.tap(find.text('Thanh toán'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      expect(s.orderApi.createdWith, PhuongThuc.cash);
+      expect(s.orderApi.createdWith, PhuongThuc.qr);
 
-      // Không có QR, hiện mã đơn để đọc cho thu ngân
-      expect(find.text('Mời bạn thanh toán tiền mặt tại quầy'), findsOneWidget);
-      expect(find.text('DH7'), findsOneWidget);
+      // Vẫn là QR, kèm hướng dẫn trả tiền mặt tại quầy bằng mã đơn
+      expect(find.byType(QrImageView), findsOneWidget);
       expect(
-        find.text('Đang chờ nhân viên xác nhận đã thu tiền...'),
+        find.textContaining('Trả tiền mặt?', findRichText: true),
         findsOneWidget,
       );
 
       await t.pump(const Duration(seconds: 3));
       expect(find.text('Đã thanh toán bằng tiền mặt'), findsNothing);
 
-      // Web admin bấm "Xác nhận đã thanh toán tiền mặt"
+      // Web admin bấm "Xác nhận đã thu tiền mặt" -> server trả PAID + CASH
       s.orderApi.paidBy = PhuongThuc.cash;
       await t.pump(const Duration(seconds: 3));
       await t.pumpAndSettle();

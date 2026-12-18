@@ -7,7 +7,6 @@ import 'widget_test.dart' show bacXiu;
 
 class FakeOrderApi extends OrderApi {
   int calls = 0;
-  int switches = 0;
   List<Map<String, dynamic>>? lastBody;
   PhuongThuc? lastMethod;
 
@@ -25,13 +24,6 @@ class FakeOrderApi extends OrderApi {
       trangThaiThanhToan: 'PENDING',
       phuongThuc: phuongThuc,
     );
-  }
-
-  @override
-  Future<TrangThaiDon> doiPhuongThuc(int maDonHang, PhuongThuc pt) async {
-    switches++;
-    lastMethod = pt;
-    return TrangThaiDon('PENDING', pt);
   }
 }
 
@@ -58,7 +50,7 @@ void main() {
     final p = buildVietQr(amount: 117400, addInfo: 'DH12');
     expect(p.startsWith('000201010212'), true); // 12 = QR động
     expect(p, contains('0006970422')); // MB Bank
-    expect(p, contains('0113VQRQAFCOL7024'));
+    expect(p, contains('01100899088807')); // số tài khoản quán (10 ký tự)
     expect(p, contains('5406117400')); // trường 54: số tiền
     expect(p, contains('62080804DH12')); // trường 62.08: nội dung CK
     expect(crc16(p.substring(0, p.length - 4)), p.substring(p.length - 4));
@@ -81,25 +73,10 @@ void main() {
     expect(c.maDonHang, isNot(a.maDonHang));
   });
 
-  test(
-    'Đặt bằng tiền mặt gửi CASH; đổi QR <-> tiền mặt dùng lại đơn cũ',
-    () async {
-      final api = FakeOrderApi();
-      final cart = _cart()..phuongThuc = PhuongThuc.cash;
-      final a = await cart.checkout(api);
-      expect(api.lastMethod, PhuongThuc.cash);
-      expect(a.phuongThuc, PhuongThuc.cash);
-
-      cart.phuongThuc = PhuongThuc.qr;
-      final b = await cart.checkout(api);
-      expect(api.calls, 1); // không tạo đơn mới
-      expect(api.switches, 1);
-      expect(b.maDonHang, a.maDonHang);
-      expect(b.phuongThuc, PhuongThuc.qr);
-
-      // Mở lại cùng cách -> không gọi API nữa
-      await cart.checkout(api);
-      expect(api.switches, 1);
-    },
-  );
+  test('Tablet luôn tạo đơn kèm QR (tiền mặt do web admin xác nhận)', () async {
+    final api = FakeOrderApi();
+    final order = await _cart().checkout(api);
+    expect(api.lastMethod, PhuongThuc.qr);
+    expect(order.phuongThuc, PhuongThuc.qr);
+  });
 }

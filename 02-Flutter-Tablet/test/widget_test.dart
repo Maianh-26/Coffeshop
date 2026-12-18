@@ -178,7 +178,7 @@ void main() {
     expect(find.text('Bạc xỉu'), findsOneWidget);
     expect(find.text('Cà phê'), findsOneWidget);
   });
-  test('Phân trang theo danh mục và trang Giới thiệu', () async {
+  test('Phân trang theo danh mục', () async {
     // Danh mục 1: 8 món, danh mục 2: 3 món (1 món hết hàng)
     final api = FakeMenuApi()
       ..mons = [
@@ -207,11 +207,6 @@ void main() {
     // Danh mục 2: 3 món -> 1 trang
     menu.selectCategory(2);
     expect(menu.pageCount, 1);
-
-    // Giới thiệu: 10 món bán được -> 2 trang (6 + 4)
-    expect(menu.aboutPageCount, 2);
-    menu.setAboutPage(1);
-    expect(menu.aboutVisible.length, 4);
   });
 }
 

@@ -14,15 +14,11 @@ class MenuPage extends StatefulWidget {
   final VoidCallback onCancelEdit;
   final VoidCallback onUpdated;
 
-  /// Món được chọn sẵn khi mở từ trang Giới thiệu (maTenMon)
-  final int? focusProductId;
-
   const MenuPage({
     super.key,
     required this.editing,
     required this.onCancelEdit,
     required this.onUpdated,
-    this.focusProductId,
   });
 
   @override
@@ -48,27 +44,12 @@ class _MenuPageState extends State<MenuPage> {
   void initState() {
     super.initState();
     _loadEditing();
-    _loadFocus();
   }
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
-  }
-
-  /// Mở từ trang Giới thiệu: chọn sẵn món (MenuProvider.focus đã nhảy tới đúng trang)
-  void _loadFocus() {
-    final id = widget.focusProductId;
-    if (id == null || widget.editing != null) return;
-    final m = context.read<MenuProvider>().findMon(id);
-    if (m == null || !m.coTheBan) return;
-    _selectedId = id;
-    _size = m.defaultSize?.maKichThuoc ?? '';
-    // Trên điện thoại: mở luôn bảng tùy chỉnh
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && isPhone(context)) _openSheet();
-    });
   }
 
   @override

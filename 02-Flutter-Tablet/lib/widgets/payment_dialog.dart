@@ -13,10 +13,9 @@ import '../services/order_api.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// Popup "Thanh toán đơn hàng": tạo đơn trên server theo cách khách chọn trong giỏ
-///  - QR: hiện mã VietQR có sẵn số tiền,
-///  - Tiền mặt: hiện "Mời thanh toán tại quầy" + mã đơn để nhân viên xác nhận trên web admin,
-/// rồi tự hỏi server đến khi đơn PAID.
+/// Popup "Thanh toán đơn hàng": tạo đơn trên server rồi hiện mã VietQR có sẵn số tiền + mã đơn.
+/// Khách quét QR để chuyển khoản, hoặc ra quầy trả tiền mặt (đọc mã đơn) để nhân viên
+/// xác nhận trên web admin. Popup tự hỏi server đến khi đơn PAID.
 /// Trả về đơn đã thanh toán (phuongThuc = cách quán thực sự đã thu), hoặc null nếu khách đóng popup / đơn bị hủy.
 Future<DonHang?> showPaymentDialog(BuildContext context) =>
     _showPopup<DonHang>(context, const _PaymentDialog());
@@ -161,10 +160,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       canRetry: false,
                     );
                   }
-                  final order = snap.data!;
-                  return order.phuongThuc == PhuongThuc.cash
-                      ? _cash(order)
-                      : _qr(order);
+                  return _qr(snap.data!);
                 },
               ),
             ),
@@ -309,89 +305,40 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             ],
           ),
         ),
-        if (priceChanged) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.redSoft,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Tổng tiền đã được cập nhật theo giá tại thời điểm tạo đơn '
-              '(giỏ hàng: ${formatVnd(_cartTotal)}).',
-              style: const TextStyle(fontSize: 12, color: AppColors.redText),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        // Không còn nút "Tôi đã chuyển khoản": hệ thống tự phát hiện khi đơn PAID
-        _waiting('Đang chờ xác nhận thanh toán...'),
-        const SizedBox(height: 12),
-        _back(),
-      ],
-    );
-  }
-
-  /// Tiền mặt: khách ra quầy trả tiền, nhân viên bấm "Xác nhận đã thanh toán tiền mặt" trên web admin
-  Widget _cash(DonHang order) {
-    final priceChanged = order.tongTien != _cartTotal;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _header(),
+        const SizedBox(height: 10),
+        // Tiền mặt: không có nút riêng — nhân viên bấm "Xác nhận đã thu tiền mặt" trên web admin,
+        // popup này tự nhận PAID (CASH) và chuyển sang "Đã thanh toán bằng tiền mặt".
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: AppColors.cream100,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.cream300),
           ),
-          child: Column(
+          child: Row(
             children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-                child: const Icon(
-                  Icons.payments_outlined,
-                  size: 32,
-                  color: AppColors.brown700,
-                ),
+              const Icon(
+                Icons.payments_outlined,
+                size: 20,
+                color: AppColors.brown700,
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Mời bạn thanh toán tiền mặt tại quầy',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Vui lòng đọc mã đơn cho nhân viên thu ngân',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                order.maHienThi,
-                style: serif(
-                  size: 34,
-                  weight: FontWeight.w700,
-                ).copyWith(letterSpacing: 2),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Số tiền cần trả',
-                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
-              ),
-              Text(
-                formatVnd(order.tongTien),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Trả tiền mặt? Ra quầy và đọc mã đơn ',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.text,
+                    ),
+                    children: [
+                      TextSpan(
+                        text: order.maHienThi,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const TextSpan(text: ' cho nhân viên thu ngân.'),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -413,7 +360,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           ),
         ],
         const SizedBox(height: 14),
-        _waiting('Đang chờ nhân viên xác nhận đã thu tiền...'),
+        // Không còn nút "Tôi đã chuyển khoản": hệ thống tự phát hiện khi đơn PAID
+        _waiting('Đang chờ xác nhận thanh toán...'),
         const SizedBox(height: 12),
         _back(),
       ],

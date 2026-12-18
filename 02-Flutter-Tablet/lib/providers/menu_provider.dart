@@ -110,25 +110,7 @@ class MenuProvider extends ChangeNotifier {
   List<Mon> get visible =>
       filtered.skip(page * pageSize).take(pageSize).toList();
 
-  // ---------------------------------------------------------------- Trang Giới thiệu
-  /// Số món mỗi trang ở trang Giới thiệu
-  static const aboutPageSize = 6;
-  int _aboutPage = 0;
-
-  /// Món đang bán được (trang Giới thiệu chỉ giới thiệu món gọi được)
-  List<Mon> get featured => _products.where((m) => m.coTheBan).toList();
-  int get aboutPageCount => (featured.length / aboutPageSize).ceil();
-  int get aboutPage =>
-      aboutPageCount == 0 ? 0 : _aboutPage.clamp(0, aboutPageCount - 1);
-  List<Mon> get aboutVisible =>
-      featured.skip(aboutPage * aboutPageSize).take(aboutPageSize).toList();
-
-  void setAboutPage(int p) {
-    _aboutPage = p;
-    notifyListeners();
-  }
-
-  /// Mở 1 món từ trang khác: về "Tất cả", bỏ tìm kiếm, nhảy tới trang chứa món
+  /// Mở 1 món từ trang khác (sửa món từ giỏ hàng): về "Tất cả", bỏ tìm kiếm, nhảy tới trang chứa món
   void focus(int maTenMon) {
     _categoryId = null;
     _query = '';

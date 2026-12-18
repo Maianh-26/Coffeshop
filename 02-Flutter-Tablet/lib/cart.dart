@@ -74,17 +74,6 @@ class CartStore extends ChangeNotifier {
       if (l.product.discount > 0) l.product.khuyenMai!.code,
   }.toList();
 
-  // ---------------------------------------------------------------- Cách thanh toán
-  /// Khách chọn trong giỏ: chuyển khoản QR (mặc định) hoặc tiền mặt tại quầy
-  PhuongThuc _phuongThuc = PhuongThuc.qr;
-  PhuongThuc get phuongThuc => _phuongThuc;
-
-  set phuongThuc(PhuongThuc pt) {
-    if (pt == _phuongThuc) return;
-    _phuongThuc = pt;
-    notifyListeners();
-  }
-
   // ---------------------------------------------------------------- Đơn hàng trên server
   DonHang? _order;
   String? _orderSig;
@@ -95,23 +84,16 @@ class CartStore extends ChangeNotifier {
   /// Đơn đã tạo cho ĐÚNG giỏ hiện tại (để mở lại không sinh thêm đơn trùng)
   DonHang? get pendingOrder => _orderSig == _sig ? _order : null;
 
-  /// Tạo đơn trên server (POST /don-hang) theo cách thanh toán đang chọn.
-  /// Giỏ không đổi mà khách đổi QR <-> tiền mặt -> dùng lại đơn cũ, chỉ đổi phương thức.
+  /// Tạo đơn trên server (POST /don-hang). Tablet không cho chọn cách trả: đơn luôn tạo kèm QR;
+  /// nếu khách trả tiền mặt thì nhân viên xác nhận trên web admin (đơn đổi sang CASH lúc đó).
+  /// Giỏ không đổi -> dùng lại đơn cũ, không tạo đơn trùng.
   Future<DonHang> checkout(OrderApi api) async {
-    final pt = _phuongThuc;
     final existing = pendingOrder;
-    if (existing != null) {
-      if (existing.phuongThuc == pt) return existing;
-      final st = await api.doiPhuongThuc(existing.maDonHang, pt);
-      return _order = existing.copyWith(
-        trangThaiThanhToan: st.trangThai,
-        phuongThuc: st.phuongThuc,
-      );
-    }
+    if (existing != null) return existing;
     final sig = _sig;
     final order = await api.datMon([
       for (final l in _lines) l.toOrderJson(),
-    ], pt);
+    ], PhuongThuc.qr);
     _order = order;
     _orderSig = sig;
     return order;
