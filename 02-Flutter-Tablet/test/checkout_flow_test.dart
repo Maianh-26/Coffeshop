@@ -143,11 +143,11 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
       expect(s.orderApi.createdWith, PhuongThuc.qr);
 
-      // Vẫn là QR, kèm hướng dẫn trả tiền mặt tại quầy bằng mã đơn
+      // Luôn là QR, không còn ô "Trả tiền mặt?" (tiền mặt do web admin xác nhận)
       expect(find.byType(QrImageView), findsOneWidget);
       expect(
         find.textContaining('Trả tiền mặt?', findRichText: true),
-        findsOneWidget,
+        findsNothing,
       );
 
       await t.pump(const Duration(seconds: 3));

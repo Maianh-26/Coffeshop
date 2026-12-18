@@ -93,15 +93,15 @@ class _MenuPageState extends State<MenuPage> {
     setState(() {
       _selectedId = m.maTenMon;
       _size = m.defaultSize?.maKichThuoc ?? '';
-      _ice = '50%';
-      _sugar = '50%';
+      _ice = Mon.mucMacDinh(m.mucDa);
+      _sugar = Mon.mucMacDinh(m.mucDuong);
       _qty = 1;
       _toppings = {};
     });
   }
 
-  /// Topping đã chọn, theo thứ tự danh sách từ API (món bánh không có topping)
-  List<ToppingItem> _chosenToppings(Mon product) => product.isDrink
+  /// Topping đã chọn, theo thứ tự danh sách từ API (chỉ món THEO_SIZE có topping)
+  List<ToppingItem> _chosenToppings(Mon product) => product.choTopping
       ? [
           for (final t in context.read<MenuProvider>().toppings)
             if (_toppings.contains(t.maTopping) && t.duNguyenLieu) t,
@@ -156,8 +156,11 @@ class _MenuPageState extends State<MenuPage> {
     final line = CartLine(
       product: product,
       size: size,
-      ice: _ice,
-      sugar: _sugar,
+      // Chỉ giữ mức admin còn cho chọn (sửa món cũ sau khi admin đổi danh mục)
+      ice: product.mucDa.contains(_ice) ? _ice : Mon.mucMacDinh(product.mucDa),
+      sugar: product.mucDuong.contains(_sugar)
+          ? _sugar
+          : Mon.mucMacDinh(product.mucDuong),
       toppings: _chosenToppings(product),
       qty: _qty,
     );
@@ -426,55 +429,54 @@ class _MenuPageState extends State<MenuPage> {
             size: 18,
           ),
         const SizedBox(height: 14),
-        _OptionGroup(
-          label: 'Kích cỡ',
-          options: {
-            for (final s in product.kichThuoc)
-              s.maKichThuoc: '${s.maKichThuoc} · ${formatVnd(s.giaSauGiam)}',
-          },
-          disabled: {
-            for (final s in product.kichThuoc)
-              if (!s.chonDuoc) s.maKichThuoc,
-          },
-          // Món giảm giá: hiện icon (i) kèm giá gốc từng size
-          hints: discount > 0
-              ? {
-                  for (final s in product.kichThuoc)
-                    s.maKichThuoc:
-                        '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -$discount%\n'
-                        'Giá gốc: ${formatVnd(s.giaBan)}',
-                }
-              : null,
-          value: size?.maKichThuoc ?? '',
-          onChanged: (v) => rebuild(() => _size = v),
-        ),
-        if (product.isDrink) ...[
+        // Mọi mục tùy chỉnh lấy từ web admin: kích cỡ = bảng giá của món, đá / đường = cấu hình
+        // danh mục, topping = danh sách topping đang bán. Mục nào không có gì để chọn thì ẩn.
+        if (product.kichThuoc.length > 1)
+          _OptionGroup(
+            label: 'Kích cỡ',
+            options: {
+              for (final s in product.kichThuoc)
+                s.maKichThuoc: '${s.maKichThuoc} · ${formatVnd(s.giaSauGiam)}',
+            },
+            disabled: {
+              for (final s in product.kichThuoc)
+                if (!s.chonDuoc) s.maKichThuoc,
+            },
+            // Món giảm giá: hiện icon (i) kèm giá gốc từng size
+            hints: discount > 0
+                ? {
+                    for (final s in product.kichThuoc)
+                      s.maKichThuoc:
+                          '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -$discount%\n'
+                          'Giá gốc: ${formatVnd(s.giaBan)}',
+                  }
+                : null,
+            value: size?.maKichThuoc ?? '',
+            onChanged: (v) => rebuild(() => _size = v),
+          ),
+        if (product.mucDa.isNotEmpty)
           _OptionGroup(
             label: 'Lượng đá',
-            options: {for (final s in iceLevels) s: s},
+            options: {for (final s in product.mucDa) s: s},
             value: _ice,
             onChanged: (v) => rebuild(() => _ice = v),
           ),
+        if (product.mucDuong.isNotEmpty)
           _OptionGroup(
             label: 'Lượng đường',
-            options: {for (final s in sugarLevels) s: s},
+            options: {for (final s in product.mucDuong) s: s},
             value: _sugar,
             onChanged: (v) => rebuild(() => _sugar = v),
           ),
-                    if (toppings.isNotEmpty &&
-              (product.tenDanhMuc == 'Trà sữa' ||
-                  product.tenDanhMuc == 'Trà trái cây'))
-            _ToppingGroup(
-              toppings: toppings,
-              selected: _toppings,
-              onToggle: (id) => rebuild(() {
-                _toppings = {..._toppings};
-                if (!_toppings.remove(id)) _toppings.add(id);
-              }),
-            ),
-           
-
-        ],
+        if (product.choTopping && toppings.isNotEmpty)
+          _ToppingGroup(
+            toppings: toppings,
+            selected: _toppings,
+            onToggle: (id) => rebuild(() {
+              _toppings = {..._toppings};
+              if (!_toppings.remove(id)) _toppings.add(id);
+            }),
+          ),
         if (discount > 0)
           _Note('Giá đã được áp dụng ưu đãi -$discount% (mã ${km!.code})')
         else if (km != null && km.khungGio != null)
@@ -948,29 +950,44 @@ class _ToppingGroupState extends State<_ToppingGroup> {
               child: Opacity(
                 opacity: disabled ? 0.5 : 1.0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.cream100 : const Color(0xFFF7F4F0),
+                    color: isSelected
+                        ? AppColors.cream100
+                        : const Color(0xFFF7F4F0),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: isSelected ? AppColors.brown700 : Colors.transparent,
+                      color: isSelected
+                          ? AppColors.brown700
+                          : Colors.transparent,
                       width: 1.2,
                     ),
                   ),
                   child: Row(
                     children: [
                       Icon(
-                        isSelected ? Icons.check_box : Icons.check_box_outline_blank,
+                        isSelected
+                            ? Icons.check_box
+                            : Icons.check_box_outline_blank,
                         size: 16,
-                        color: isSelected ? AppColors.brown700 : AppColors.muted,
+                        color: isSelected
+                            ? AppColors.brown700
+                            : AppColors.muted,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          disabled ? '${t.tenTopping} (Hết hàng)' : t.tenTopping,
+                          disabled
+                              ? '${t.tenTopping} (Hết hàng)'
+                              : t.tenTopping,
                           style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
                       ),
@@ -995,7 +1012,10 @@ class _ToppingGroupState extends State<_ToppingGroup> {
               onTap: () => setState(() => _expanded = !_expanded),
               borderRadius: BorderRadius.circular(14),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFEFE6DD),
                   borderRadius: BorderRadius.circular(14),
@@ -1032,7 +1052,6 @@ class _ToppingGroupState extends State<_ToppingGroup> {
     );
   }
 }
-
 
 class _ToppingTile extends StatelessWidget {
   final ToppingItem topping;

@@ -221,9 +221,7 @@ class _LineTile extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            p.isDrink
-                                ? 'Cỡ ${line.size.maKichThuoc} · ${line.ice} đá · ${line.sugar} đường'
-                                : 'Cỡ ${line.size.maKichThuoc}',
+                            line.moTa,
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.muted,
@@ -479,7 +477,6 @@ class _Summary extends StatelessWidget {
               ],
             ),
           ],
-
 
           const SizedBox(height: 18),
 

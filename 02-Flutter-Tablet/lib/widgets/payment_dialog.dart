@@ -305,45 +305,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        // Tiền mặt: không có nút riêng — nhân viên bấm "Xác nhận đã thu tiền mặt" trên web admin,
+        // Tiền mặt: không có ô / nút riêng — nhân viên bấm "Xác nhận đã thu tiền mặt" trên web admin,
         // popup này tự nhận PAID (CASH) và chuyển sang "Đã thanh toán bằng tiền mặt".
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.cream300),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.payments_outlined,
-                size: 20,
-                color: AppColors.brown700,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    text: 'Trả tiền mặt? Ra quầy và đọc mã đơn ',
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.text,
-                    ),
-                    children: [
-                      TextSpan(
-                        text: order.maHienThi,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const TextSpan(text: ' cho nhân viên thu ngân.'),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         if (priceChanged) ...[
           const SizedBox(height: 10),
           Container(

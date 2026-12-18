@@ -34,8 +34,24 @@ class CartLine {
   /// Giá 1 phần gốc, gồm topping (topping không giảm giá)
   int get oldPrice => size.giaBan + toppingTotal;
 
-  /// Đá/đường không có cột riêng trong CSDL -> ghi vào GhiChu
-  String? get ghiChu => product.isDrink ? 'Đá $ice, đường $sugar' : null;
+  /// Đá/đường không có cột riêng trong CSDL -> ghi vào GhiChu.
+  /// '' = danh mục không cho chọn mục đó (web admin để trống) -> không ghi.
+  String? get ghiChu {
+    final parts = [
+      if (ice.isNotEmpty) 'đá $ice',
+      if (sugar.isNotEmpty) 'đường $sugar',
+    ];
+    if (parts.isEmpty) return null;
+    final s = parts.join(', ');
+    return s[0].toUpperCase() + s.substring(1);
+  }
+
+  /// Dòng mô tả ngắn trong giỏ: "Cỡ M · 50% đá · 50% đường"
+  String get moTa => [
+    'Cỡ ${size.maKichThuoc}',
+    if (ice.isNotEmpty) '$ice đá',
+    if (sugar.isNotEmpty) '$sugar đường',
+  ].join(' · ');
 
   /// Một dòng của POST /don-hang (DongDatMonRequest) — dùng khi nối API đặt món
   Map<String, dynamic> toOrderJson() => {
