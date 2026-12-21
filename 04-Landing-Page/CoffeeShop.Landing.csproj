@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Landing page giới thiệu quán cho khách: chỉ gồm file tĩnh trong wwwroot (HTML/CSS/JS/ảnh),
+       đọc menu qua API công khai của CoffeeShop.Api. Program.cs chỉ phục vụ file tĩnh để chạy bằng F5 / dotnet run;
+       khi triển khai thật có thể chép nguyên wwwroot lên hosting tĩnh. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CoffeeShop.Landing</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Tài liệu của landing nằm cạnh project, không xuất kèm khi publish -->
+  <ItemGroup>
+    <None Remove="docs\**" />
+    <Content Remove="docs\**" />
+  </ItemGroup>
+
+</Project>

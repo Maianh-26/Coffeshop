@@ -1,6 +1,6 @@
 # Thiết kế Landing page giới thiệu quán (menu tải từ API)
 
-> Viết 02/12/2026, cập nhật 04/12/2026 theo chốt của chủ dự án. Trạng thái: **đã có bản mẫu** ở `03-Web-Admin/landing/` (chạy thử: `python -m http.server 5200 --directory 03-Web-Admin/landing` rồi mở http://localhost:5200).
+> Viết 02/12/2026, cập nhật 04/12/2026 theo chốt của chủ dự án. Trạng thái: **đã có bản mẫu**. Từ 21/12/2026 landing là project riêng `04-Landing-Page/CoffeeShop.Landing.csproj` (solution `CoffeeShop.Landing.sln`), file trang nằm trong `wwwroot/`; chạy thử: mở solution bấm F5, hoặc `dotnet run --project 04-Landing-Page` rồi mở http://localhost:5200.
 >
 > **Bản lần 6 (15/12/2026, chủ quán chốt — bản chuẩn hiện tại; tham khảo bố cục mẫu "CozyCup" trên Etsy, giữ màu kem):**
 > - **Hai trang:** `index.html` (trang chủ) và `menu.html` (menu đầy đủ). Menu không còn nằm trên trang chủ.
@@ -218,6 +218,8 @@ const MENU = {
 
 ## 7. Cấu trúc thư mục & triển khai
 
+> **Bản lịch sử (kế hoạch 02/12/2026).** Cấu trúc hiện tại (từ 21/12/2026): project `04-Landing-Page/`, file trang trong `wwwroot/` (`index.html`, `menu.html`, `css/landing.css`, `js/cau-hinh.js`, `js/landing.js`, `images/`, `lib/bootstrap-icons/`), menu đọc từ API — xem `README.md` của project.
+
 ```
 landing/
   index.html
@@ -229,7 +231,7 @@ landing/
 ```
 
 - Không dùng Bootstrap CSS (trang đơn giản, CSS tự viết ~200 dòng nhẹ hơn); chỉ dùng Bootstrap Icons.
-- **Nơi đặt:** thư mục `04-Landing/` ở gốc repo (cần nhóm trưởng đồng ý vì ngoài phạm vi `03-Web-Admin/`), hoặc tạm `03-Web-Admin/landing/` — **không** nằm trong `wwwroot` để không bị đóng gói chung với web admin.
+- **Nơi đặt (chốt 21/12/2026):** project riêng `04-Landing-Page/` ở gốc repo, solution riêng; trước đó để tạm ở `03-Web-Admin/landing/`. Báo nhóm trưởng khi mở PR vì thêm thư mục cấp gốc.
 - **Đăng:** GitHub Pages (miễn phí, có HTTPS) hoặc mở thẳng `index.html` trên máy. Không cần backend, không cần build.
 - Mã QR dẫn tới trang có thể in đặt ở bàn / quầy.
 
@@ -250,4 +252,4 @@ landing/
 2. **Thông tin:** tên hiển thị (giữ "COFFEE SHOP"?), địa chỉ, giờ mở cửa, số điện thoại, link Google Maps / Facebook (hiện `Receipt:Address` / `Phone` trong `appsettings.json` của admin đang trống).
 3. **Câu chữ:** tiêu đề đầu trang, 1 dòng mô tả, 2–3 câu "Về quán".
 4. **3 món nổi bật.**
-5. **Nơi đặt thư mục:** `04-Landing/` (cần nhóm trưởng đồng ý) hay `03-Web-Admin/landing/`.
+5. **Nơi đặt thư mục:** đã chốt 21/12/2026 — project riêng `04-Landing-Page/`.

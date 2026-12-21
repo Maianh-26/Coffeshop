@@ -1,6 +1,6 @@
 # Quy trình demo hệ thống khi báo cáo
 
-> Viết 19/12/2026. Áp dụng cho bản đang có trên nhánh `web-admin`: backend `01-Backend-api`, tablet `02-Flutter-Tablet`, web admin và landing `03-Web-Admin`.
+> Viết 19/12/2026. Áp dụng cho bản đang có trên nhánh `web-admin`: backend `01-Backend-api`, tablet `02-Flutter-Tablet`, web admin `03-Web-Admin`, landing `04-Landing-Page` (tách thành project riêng 21/12/2026).
 >
 > Mục đích: demo **đúng cấu trúc đã triển khai**, mỗi bước đều giải thích được "vì sao làm như vậy". Không dùng script gộp lệnh hay thủ thuật: mỗi thành phần được chạy riêng, đúng như cách nó sẽ được triển khai thật.
 
@@ -31,7 +31,7 @@
 | CSDL | SQL Server, tạo từ `database/CoffeeShopDB_Final.sql` | — | `01-Backend-api/database` | 1433 (mặc định) |
 | Backend API | ASP.NET Core 8, EF Core, JWT, SignalR | Mọi phía còn lại | `01-Backend-api` | 3000 |
 | Web admin | Blazor WebAssembly .NET 8, Radzen | Chủ quán, nhân viên | `03-Web-Admin` | 5101 |
-| Landing page | HTML/CSS/JS tĩnh, gọi API công khai | Khách | `03-Web-Admin/landing` | 5200 |
+| Landing page | HTML/CSS/JS tĩnh, gọi API công khai | Khách | `04-Landing-Page` (file trang ở `wwwroot`) | 5200 |
 | App tablet | Flutter (Android) | Khách gọi món tại bàn | `02-Flutter-Tablet` | — (chạy trong máy ảo) |
 
 **Nguyên tắc kiến trúc cần nói được khi báo cáo:**
@@ -50,7 +50,7 @@ Dự án phần mềm thường có 3 môi trường: **phát triển (Developme
 | CSDL | SQL Server trên máy | SQL Server trên máy chủ |
 | API | `dotnet run`, máy chủ web Kestrel, cổng 3000 | Kestrel hoặc IIS trên máy chủ, tên miền riêng (ví dụ `api.quan.vn`), HTTPS |
 | Web admin | `dotnet run`, cổng 5101 | `dotnet publish` ra file tĩnh, đặt trên IIS / hosting tĩnh (ví dụ `admin.quan.vn`) |
-| Landing | Server tĩnh `python -m http.server`, cổng 5200 | Hosting tĩnh / CDN (GitHub Pages, Netlify, IIS) — `quan.vn` |
+| Landing | `dotnet run` project `CoffeeShop.Landing` (chỉ phục vụ file tĩnh), cổng 5200 | Hosting tĩnh / CDN (GitHub Pages, Netlify, IIS) — `quan.vn` |
 | Tablet | Máy ảo LDPlayer + `adb reverse` | Tablet thật trong Wi-Fi của quán, cấu hình địa chỉ API của máy chủ |
 
 **Vì sao demo trên một máy, không đưa lên mạng:**
@@ -58,7 +58,7 @@ Dự án phần mềm thường có 3 môi trường: **phát triển (Developme
 - Kiến trúc không đổi: chỉ đổi **địa chỉ** của từng thành phần (localhost → tên miền), không đổi code. Các địa chỉ nằm trong file cấu hình:
   - API: `appsettings.json` (`Urls`, chuỗi kết nối).
   - Web admin: `wwwroot/appsettings.json` (`Api:BaseUrl`).
-  - Landing: `landing/js/cau-hinh.js` (`API_URL`).
+  - Landing: `04-Landing-Page/wwwroot/js/cau-hinh.js` (`API_URL`).
   - Tablet: `--dart-define=API_BASE_URL=…` lúc build.
 
 **Vì sao dùng máy ảo LDPlayer cho tablet:** nhóm không có tablet Android thật để mang theo. Máy ảo chạy đúng file APK như tablet thật, và màn hình hiện được ngay trên máy chiếu.
@@ -154,7 +154,7 @@ dotnet run --project CoffeeShop.Admin.csproj
 
 **Cửa sổ 3 — Landing**
 ```powershell
-python -m http.server 5200 --directory C:\dev\Coffeshop\03-Web-Admin\landing
+dotnet run --project C:\dev\Coffeshop\04-Landing-Page\CoffeeShop.Landing.csproj
 ```
 
 **Cửa sổ 4 — Nối máy ảo với API** (sau khi LDPlayer đã bật xong)
@@ -167,7 +167,7 @@ python -m http.server 5200 --directory C:\dev\Coffeshop\03-Web-Admin\landing
 - `dotnet run` chạy ứng dụng bằng máy chủ web Kestrel, đúng cách ASP.NET Core chạy khi triển khai.
 - IDE là công cụ phát triển, không phải một phần của hệ thống.
 
-**Vì sao landing chạy bằng `python -m http.server`:** landing chỉ gồm file HTML/CSS/JS/ảnh, không có code chạy trên server. Lệnh này là một server file tĩnh tối giản, đóng vai hosting tĩnh / CDN khi triển khai thật. Không mở thẳng file `index.html` bằng đường dẫn `file://`, vì trình duyệt chặn gọi API từ trang `file://`.
+**Landing chạy thế nào:** landing chỉ gồm file HTML/CSS/JS/ảnh trong `wwwroot`. Project `CoffeeShop.Landing` là một server ASP.NET Core tối giản chỉ phục vụ các file đó (cổng 5200), đóng vai hosting tĩnh / CDN khi triển khai thật; triển khai thật có thể chép nguyên `wwwroot` lên hosting tĩnh. Không mở thẳng file `index.html` bằng đường dẫn `file://`, vì trình duyệt chặn gọi API từ trang `file://`.
 
 ---
 
