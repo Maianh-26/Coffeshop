@@ -335,10 +335,142 @@
     if (tab) tab.hidden = true;
   }
 
+  // ---------- Trang trí Tết kiểu cắt giấy (bật / tắt bằng TET trong cau-hinh.js) ----------
+  // Hình vẽ cố định trong code, chỉ để trang trí nên ẩn với trình đọc màn hình.
+  // Mỗi mảng giấy có một lớp tối lệch xuống dưới (độ dày tờ giấy), không dùng màu chuyển.
+  const CANH = "M0 -1C-3.6 -2.8 -5.4 -6.6 -4.4 -9.6c.8-1.9 2.7-2.1 3.6-.8L0 -9.3l.8-1.1c.9-1.3 2.8-1.1 3.6.8C5.4 -6.6 3.6 -2.8 0 -1z";
+  const svgTet = (lop, khung, noiDung, them = "") =>
+    '<svg class="' + lop + '" viewBox="' + khung + '"' + them + ' aria-hidden="true" focusable="false">' + noiDung + "</svg>";
+
+  // Bông đào: soGoc = các góc cánh (bông nghiêng chỉ thấy 3 cánh), mỗi bông xoay và to nhỏ khác nhau.
+  function hoa(x, y, co, xoay, soGoc = [0, 72, 144, 216, 288]) {
+    const canh = soGoc.map((g) => '<path d="' + CANH + '" transform="rotate(' + g + ')"/>').join("");
+    return '<g class="bong-dao" transform="translate(' + x + " " + y + ") rotate(" + xoay + ") scale(" + co + ')">' +
+      '<g class="bong-hoa" transform="translate(.8 1.2)">' + canh + '</g><g class="canh-hoa">' + canh + "</g>" +
+      '<circle class="nhuy" r="1.9"/></g>';
+  }
+  const nu = (x, y, xoay) => '<ellipse class="nu" cx="' + x + '" cy="' + y + '" rx="2.3" ry="3.3" transform="rotate(' + xoay + " " + x + " " + y + ')"/>';
+
+  // Đèn lồng (đỉnh thân ở 0,0) và bao lì xì, đều treo bằng sợi chỉ từ điểm (x, y), dài `day`.
+  const THAN_DEN = "M0 1C21 1 24 45 0 45S-21 1 0 1z";
+  const DEN = '<rect class="vang" x="-8" y="-3" width="16" height="5" rx="1.5"/>' +
+    '<path class="bong-giay" transform="translate(2 2.5)" d="' + THAN_DEN + '"/><path class="giay" d="' + THAN_DEN + '"/>' +
+    '<path class="sang" d="M-12 9C-17 18-17 30-12 38C-14 29-14 19-12 9z"/>' +
+    '<path class="khe" d="M0 4V42M-9 6C-14 16-14 31-9 42M9 6C14 16 14 31 9 42"/>' +
+    '<rect class="vang" x="-7" y="43" width="14" height="5" rx="1.5"/><path class="soi" d="M0 48V56"/>' +
+    '<path class="bong-giay" transform="translate(1 1.5)" d="M-3 55H3L4.5 72H-4.5z"/><path class="giay" d="M-3 55H3L4.5 72H-4.5z"/>';
+  const LI_XI = '<rect class="bong-giay" x="-12" y="0" width="24" height="33" rx="2" transform="translate(2 2.5)"/>' +
+    '<rect class="giay" x="-12" y="0" width="24" height="33" rx="2"/><path class="nap" d="M-12 1L0 12L12 1z"/>' +
+    '<circle class="vang" cx="0" cy="13" r="4.2"/><circle class="giay" cx="0" cy="13" r="1.6"/><path class="vien-vang" d="M-8 27H8"/>';
+  const treo = (hinh, x, y, day, co, giay) =>
+    '<g class="lac" style="--lac:' + giay + 's"><path class="soi" d="M' + x + " " + y + "V" + (y + day) + '"/>' +
+    '<g transform="translate(' + x + " " + (y + day) + ") scale(" + co + ')">' + hinh + "</g></g>";
+
+  // Đầu trang: cành đào giấy mọc từ mép trái màn hình, rủ xuống trên tiêu đề; treo 2 đèn lồng và 1 bao lì xì.
+  function canhTreo() {
+    const nghieng = [-60, 0, 60];
+    return svgTet("tet-canh-treo", "0 -8 240 116",
+      treo(DEN, 52, 15, 18, 1, 4.2) + treo(LI_XI, 140, 23, 16, 1, 3.4) + treo(DEN, 204, 35, 14, 0.72, 5) +
+      '<g class="than-canh"><path class="bong-than" transform="translate(1 2)" d="M-900 -6C-560 -4 -240 2 0 9C60 11 130 14 236 40L235 44C128 20 60 21 0 19C-240 13 -560 12 -900 14Z"/>' +
+      '<path d="M-900 -6C-560 -4 -240 2 0 9C60 11 130 14 236 40L235 44C128 20 60 21 0 19C-240 13 -560 12 -900 14Z"/>' +
+      '<path d="M62 12C72 5 82 2 96 2L96 5C84 6 74 9 65 15Z"/><path d="M150 25C160 16 172 12 186 12L186 15C174 16 163 21 153 29Z"/>' +
+      '<path d="M100 16C106 24 108 32 106 40L103 39C104 32 102 25 97 17Z"/></g>' +
+      hoa(30, 11, 1.05, 12) + hoa(96, 3, 0.8, -25) + hoa(122, 17, 1.12, 38) + hoa(186, 12, 0.85, 8, nghieng) +
+      hoa(222, 37, 0.95, -15) + hoa(105, 41, 0.68, 170, nghieng) +
+      nu(12, 12, -20) + nu(78, 7, 30) + nu(162, 22, -40) + nu(238, 43, 60));
+  }
+
+  // Dải ruy băng đỏ võng ngang mép trên một khối, nơ ở giữa.
+  const NO = '<path d="M0 8C-8-2-26-4-24 8C-22 18-8 14 0 8zM0 8C8-2 26-4 24 8C22 18 8 14 0 8z"/>' +
+    '<path d="M-2 12L-12 38L-6 34L-3 40L1 13zM2 12L12 36L6 33L4 40L-.5 13z"/><rect x="-4.5" y="3" width="9" height="10" rx="2"/>';
+  const DAY = "M0 6Q150 38 300 6Q450 38 600 6Q750 38 900 6Q1050 38 1200 6";
+  function ruyBang(khoi) {
+    if (!khoi) return;
+    khoi.classList.add("co-ruy-bang");
+    khoi.insertAdjacentHTML("afterbegin",
+      svgTet("tet-day", "0 0 1200 40", '<path class="bong-day" d="' + DAY + '"/><path class="day" d="' + DAY + '"/>', ' preserveAspectRatio="none"') +
+      svgTet("tet-no", "-28 -6 56 48", '<g class="bong-giay" transform="translate(1.5 2)">' + NO + '</g><g class="giay">' + NO + "</g>"));
+  }
+
+  // Chân trang: hai đèn lồng treo từ mép trên, sáng nhẹ trên nền espresso.
+  const denChan = () => svgTet("tet-den-chan", "0 0 120 150", treo(DEN, 35, 0, 26, 1, 4.6) + treo(DEN, 86, 0, 54, 0.8, 3.8));
+
+  // Cánh đào rơi: mỗi cánh tách ra từ một bông (hoặc một đoạn thân) trên cành ở đầu trang,
+  // gió đẩy chéo sang phải, rơi chậm qua cả trang tới chân trang rồi tan. Cánh rơi xong thì xóa.
+  function canhRoi(canh) {
+    const lop = el("div", { class: "dao-roi", "aria-hidden": "true" });
+    document.body.append(lop);
+    const cao = () => document.documentElement.scrollHeight;
+    // Chiều cao trang đổi (khối Best seller tải xong sau) thì điểm cuối của mọi cánh đổi theo (--day trong CSS).
+    const datCao = () => { lop.style.height = "0"; const h = cao(); lop.style.height = h + "px"; lop.style.setProperty("--day", h + "px"); };
+    datCao();
+    new ResizeObserver(datCao).observe(document.body);
+
+    const dienThoai = window.matchMedia("(max-width: 700px)");
+    const toiDa = () => (dienThoai.matches ? 16 : 28);
+    const ngauNhien = (a, b) => a + Math.random() * (b - a);
+    let dangRoi = 0;
+
+    // Điểm bắt đầu (tọa độ trên trang): giữa một bông, hoặc một điểm trên thân cành (thân kéo dài tới mép trái).
+    function diemTrenCanh() {
+      const bong = canh.querySelectorAll(".bong-dao");
+      if (bong.length && Math.random() < 0.75) {
+        const r = bong[Math.floor(Math.random() * bong.length)].getBoundingClientRect();
+        return [r.left + r.width / 2 + scrollX, r.top + r.height / 2 + scrollY];
+      }
+      const r = canh.getBoundingClientRect();
+      return [ngauNhien(0, r.right) + scrollX, r.top + r.height * 0.12 + scrollY];
+    }
+
+    function tha(daRoiTruoc) {
+      if (document.hidden || dangRoi >= toiDa()) return;
+      const [x, y] = diemTrenCanh();
+      const gio = ngauNhien(0.1, 0.7) * innerWidth;       // gió đẩy sang phải
+      const bot = ngauNhien(30, 160);                   // tan dần ở chân trang, cách đáy trang bấy nhiêu px
+      const den = cao() - bot;
+      const giay = Math.max(8, (den - y) / ngauNhien(55, 85)); // rơi khoảng 55–85 px mỗi giây
+      const motCanh = el("span", {
+        style: "--x0:" + x.toFixed(0) + "px;--y0:" + y.toFixed(0) + "px;--dx:" + gio.toFixed(0) + "px;--bot:" + bot.toFixed(0) +
+          "px;--co:" + ngauNhien(10, 16).toFixed(1) + "px;--giay:" + giay.toFixed(1) + "s;--lac:" + ngauNhien(2.4, 4.2).toFixed(1) +
+          "s;--lech:" + ngauNhien(30, 80).toFixed(0) + "px;--cho:" + (daRoiTruoc ? -ngauNhien(0, giay) : 0).toFixed(1) + "s",
+      });
+      motCanh.innerHTML = '<svg viewBox="-6 -11 12 11"><path d="' + CANH + '"/></svg>';
+      motCanh.addEventListener("animationend", (e) => {
+        if (e.target !== motCanh) return;
+        motCanh.remove();
+        dangRoi--;
+      });
+      lop.append(motCanh);
+      dangRoi++;
+    }
+
+    // Mở trang (hoặc quay lại tab sau khi ẩn lâu): đã có sẵn cánh đang bay dọc trang, cuộn tới đâu cũng thấy.
+    const lapDay = () => { while (dangRoi < Math.round(toiDa() * 0.6)) tha(true); };
+    lapDay();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) lapDay(); });
+    setInterval(() => tha(false), 1700);
+  }
+
+  function dungTet() {
+    if (typeof TET === "undefined" || TET !== true) return;
+    document.documentElement.classList.add("tet");
+
+    ruyBang(co("best-seller"));
+    ruyBang(document.querySelector(".trang-menu"));
+    const chan = document.querySelector(".lien-he");
+    if (chan) { chan.classList.add("co-den"); chan.insertAdjacentHTML("afterbegin", denChan()); }
+
+    const hero = document.querySelector(".hero");
+    if (!hero) return;
+    hero.insertAdjacentHTML("afterbegin", canhTreo());
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) canhRoi(hero.querySelector(".tet-canh-treo"));
+  }
+
   document.getElementById("nam").textContent = new Date().getFullYear();
   chay("thông tin quán", dienThongTin);
   chay("về quán", dungVeQuan);
   chay("liên hệ", dungLienHe);
+  chay("trang trí Tết", dungTet);
 
   // Đang tải (dòng này do JS tạo, nên tắt JS thì chỉ còn câu trong <noscript>).
   const bangMenu = co("bang-menu");

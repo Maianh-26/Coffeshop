@@ -34,3 +34,6 @@ const GIOI_THIEU = {
   dauTrang: ["Cappuccino", "Trà đào cam sả", "Bánh Tiramisu"],   // 3 ảnh ghép ở đầu trang
   noiBat: ["Cà phê muối", "Trà sữa trân châu đường đen", "Bánh Cheesecake dâu tây"],   // khối "Món best seller của quán" (3 món)
 };
+
+// Trang trí Tết kiểu cắt giấy (cành đào treo đèn lồng, lì xì; ruy băng đỏ; đèn lồng chân trang). Qua Tết đổi thành false để tắt.
+const TET = true;
