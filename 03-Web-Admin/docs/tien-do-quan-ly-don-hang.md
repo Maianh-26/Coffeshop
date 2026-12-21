@@ -92,7 +92,7 @@ Người dùng đã được hỏi có ghi phần này vào tài liệu đề xu
 
 - *(Cập nhật 25/11/2026 — đồng bộ với trang Tổng quan:)* **Hôm nay** (mặc định), **Trong 24 giờ qua**, **Trong 7 ngày qua**, **Trong 30 ngày qua** (7 / 30 ngày lịch, tính cả hôm nay), **Chọn khoảng ngày…**; đã bỏ "Tất cả thời gian". Nút Làm mới đưa về "Hôm nay".
 - *(Cũ)* **Tất cả thời gian** (mặc định), **Trong 24 giờ qua**, **Trong 7 ngày qua**, **Trong 30 ngày qua** (áp dụng ngay) và **Chọn khoảng ngày…** (2 ô có nhãn Từ ngày / Đến ngày, chỉ lọc khi bấm **Áp dụng**). Đã bỏ Hôm nay / Hôm qua / Tháng này / Tháng trước theo yêu cầu; khoảng ngày tự chọn bị mất ở lần rút gọn trước nên đã làm lại (12/11/2026).
-- Mốc nhanh: khoảng trượt tính lùi từ **thời điểm hiện tại**, không có mốc kết thúc, tính lại ở đầu mỗi lần tải. Khoảng tự chọn: từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc (`denNgay`); chỉ chọn một ngày = lọc đúng ngày đó; khoảng ngược / ngày tương lai → báo lỗi, giữ bộ lọc cũ.
+- Mốc nhanh: khoảng trượt tính lùi từ **thời điểm hiện tại**, không có mốc kết thúc, tính lại ở đầu mỗi lần tải. Khoảng tự chọn: từ 00:00 ngày bắt đầu đến hết 23:59:59 ngày kết thúc (`denNgay`); phải điền đủ 2 ô, thiếu một ô → báo "Hãy chọn đủ Từ ngày và Đến ngày." (chủ quán chốt 15/12/2026; xem một ngày thì chọn Từ = Đến); khoảng ngược / ngày tương lai → báo lỗi, giữ bộ lọc cũ.
 - `OrderService.GetPageAsync` gửi `tuNgay` chính xác đến giờ phút. Giả định: trình duyệt và máy chủ cùng múi giờ (giờ VN).
 - Dòng chú thích: "Đang xem đơn tạo từ HH:mm dd/MM/yyyy đến nay (…)" hoặc "Đang xem đơn tạo từ dd/MM/yyyy đến hết dd/MM/yyyy".
 

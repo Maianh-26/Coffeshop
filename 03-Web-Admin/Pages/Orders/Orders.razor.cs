@@ -506,7 +506,6 @@ public partial class Orders : IAsyncDisposable
 
     private async Task ApplyCustomRange()
     {
-        // Chỉ chọn một đầu → lọc đúng ngày đó (không hiểu thành "từ ngày đó đến nay" hay "mọi ngày trước đó")
         if (DatePresets.ValidateCustom(filters.CustomFrom, filters.CustomTo, out DateTime from, out DateTime to) is { } rangeError)
         {
             await ShowDateError(rangeError);

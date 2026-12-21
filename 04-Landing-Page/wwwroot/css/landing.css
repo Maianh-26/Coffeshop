@@ -6,7 +6,7 @@
 :root {
     /* Màu */
     --kem: #fbf6ef;          /* nền trang */
-    --sua-nhat: #f5ece1;     /* nền khối Menu */
+    --sua-nhat: #f5ece1;     /* nền khối best seller */
     --sua: #efe2d1;          /* nền dưới ảnh cà phê, ô nhỏ */
     --hong: #f6e1d5;         /* nền dưới ảnh bánh */
     --la: #e5eadb;           /* nền dưới ảnh trà */
@@ -21,6 +21,13 @@
 
     --bong: 0 22px 44px -28px rgba(74, 44, 31, 0.45);
     --bong-nhe: 0 10px 24px -18px rgba(74, 44, 31, 0.4);
+
+    --dao: #f5b9c7;          /* hồng hoa đào (chỉ dùng cho trang trí Tết) */
+    --do-giay: #b8262f;      /* đỏ giấy cắt Tết */
+    --do-giay-dam: #7d1820;  /* lớp tối = độ dày giấy */
+    --do-giay-sang: #d24a44; /* vệt sáng trên đèn lồng */
+    --vang-kim: #dcae55;     /* chỉ vàng, nắp đèn, dấu lì xì */
+    --nhuy-dao: #b8405e;     /* nhụy hoa đào */
 
     /* Chữ */
     --font: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -189,9 +196,12 @@ h1, h2, h3,
     transition: background-color 200ms ease;
 }
 .thanh-tren nav a:hover { background: var(--sua); }
+.thanh-tren nav a[aria-current="page"] { background: var(--sua); color: var(--espresso); font-weight: 600; }
 
+/* Điện thoại: đủ chỗ cho 3 mục menu — tên quán ẩn, còn logo */
 @media (max-width: 560px) {
-    .thanh-tren nav a:not([href="#menu"]) { display: none; }
+    .thuong-hieu span { display: none; }
+    .thanh-tren nav a { padding: 0 10px; }
 }
 
 /* ---------- Đầu trang ---------- */
@@ -302,20 +312,27 @@ h1, h2, h3,
 
 .phu-de { margin-top: 10px; color: var(--mo); }
 
-/* ---------- Món nên thử ---------- */
-#mon-nen-thu { padding-top: 16px; }
+/* ---------- Món best seller (trang chủ) ---------- */
+.best-seller { background: var(--sua-nhat); text-align: center; }
+@media (min-width: 1240px) {
+    .best-seller { margin: 0 24px; border-radius: 56px; }
+}
 
+/* 1–3 món luôn nằm giữa một hàng */
 .ds-nen-thu {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 20px;
-    margin-top: 36px;
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    max-width: 960px;
+    margin: 40px auto 0;
+    text-align: center;
 }
-@media (min-width: 1000px) {
-    .ds-nen-thu { grid-template-columns: repeat(4, 1fr); gap: 24px; }
-}
+
+.xem-het { margin-top: 40px; }
 
 .the-nen-thu {
+    flex: 0 1 300px;
+    min-width: 0;
     padding: 12px 12px 24px;
     background: var(--trang);
     border-radius: 32px;
@@ -325,20 +342,14 @@ h1, h2, h3,
 
 .anh-nen-thu { aspect-ratio: 4 / 5; border-radius: 999px 999px 22px 22px; }
 
-.nhan-danh-muc {
-    margin-top: 18px;
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--mo);
-}
-.the-nen-thu h3 { margin-top: 4px; padding: 0 6px; font-size: 22px; line-height: 1.25; }
+.the-nen-thu h3 { margin-top: 18px; padding: 0 6px; font-size: 22px; line-height: 1.25; }
 .the-nen-thu .gia-tu { margin-top: 10px; font-weight: 600; color: var(--nau); }
 
 /* Điện thoại: thẻ vuốt ngang thay vì xếp lưới (đặt sau luật gốc để thắng) */
 @media (max-width: 759px) {
     .ds-nen-thu {
+        display: grid;
+        justify-content: start;
         grid-template-columns: none;
         grid-auto-flow: column;
         grid-auto-columns: 72%;
@@ -354,11 +365,8 @@ h1, h2, h3,
     .the-nen-thu { scroll-snap-align: start; }
 }
 
-/* ---------- Menu ---------- */
-.menu { background: var(--sua-nhat); }
-@media (min-width: 1240px) {
-    .menu { margin: 0 24px; border-radius: 56px; }
-}
+/* ---------- Trang Menu (menu.html) ---------- */
+.trang-menu { padding-top: 48px; }
 
 .menu-dau { display: grid; gap: 4px; }
 
@@ -379,7 +387,7 @@ h1, h2, h3,
     flex: none;
     min-height: 46px;
     padding: 0 22px;
-    border: 1px solid #c9b6a4;   /* đậm hơn --vien để tab chưa chọn vẫn thấy rõ trên nền menu */
+    border: 1px solid #c9b6a4;   /* đậm hơn --vien để tab chưa chọn vẫn thấy rõ */
     border-radius: 999px;
     background: var(--trang);
     color: var(--chu);
@@ -439,7 +447,7 @@ h1, h2, h3,
 }
 @media (min-width: 720px) { .the-mon-chu { padding: 14px 10px 0; } }
 
-.the-mon h4 { font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--espresso); }
+.the-mon h3 { font-family: var(--font); font-variation-settings: normal; letter-spacing: 0; font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--espresso); }
 
 .gia {
     font-weight: 600;
@@ -459,42 +467,6 @@ h1, h2, h3,
     font-size: 12px;
     color: var(--espresso);
 }
-
-/* Topping (dưới danh mục có topping) */
-.topping {
-    margin-top: 24px;
-    padding: 22px 24px;
-    background: var(--trang);
-    border-radius: 26px;
-    box-shadow: var(--bong-nhe);
-}
-.topping h4 {
-    font-family: var(--font-tieu-de);
-    font-variation-settings: "SOFT" 100;
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--espresso);
-}
-.topping ul {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 12px;
-}
-.topping li {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 38px;
-    padding: 0 14px;
-    border-radius: 999px;
-    background: var(--kem);
-    border: 1px solid var(--vien);
-    font-size: 14px;
-}
-.topping-gia { font-weight: 600; color: var(--nau); font-variant-numeric: tabular-nums; }
-
-.ghi-chu-cuoi { margin-top: 28px; font-size: 14px; color: var(--mo); }
 
 /* Giá khuyến mãi: giá cũ gạch ngang, nhạt hơn */
 .gia-cu { font-weight: 500; font-size: 0.9em; color: var(--mo); }
@@ -524,7 +496,7 @@ h1, h2, h3,
     color: var(--mo);
 }
 
-/* ---------- Về quán ---------- */
+/* ---------- Giới thiệu ---------- */
 .ve-quan-trong {
     display: grid;
     gap: 40px;
@@ -622,7 +594,110 @@ h1, h2, h3,
     color: var(--kem-toi);
 }
 
+/* ---------- Trang trí Tết kiểu cắt giấy (chỉ khi <html class="tet">, bật bằng TET trong cau-hinh.js) ---------- */
+/* Mảng giấy phẳng: đỏ son + lớp tối lệch xuống làm độ dày giấy, chi tiết vàng kim mảnh. */
+.tet .hero::before {
+    background: radial-gradient(circle, rgba(245, 185, 199, 0.28) 0%, rgba(246, 225, 213, 0.45) 40%, rgba(246, 225, 213, 0) 70%);
+}
+.tet-canh-treo, .tet-day, .tet-no, .tet-den-chan { position: absolute; pointer-events: none; overflow: visible; }
+.tet .giay { fill: var(--do-giay); }
+.tet .bong-giay { fill: var(--do-giay-dam); }
+.tet .sang { fill: var(--do-giay-sang); }
+.tet .nap { fill: var(--do-giay-dam); opacity: 0.55; }
+.tet .vang { fill: var(--vang-kim); }
+.tet .vien-vang { stroke: var(--vang-kim); stroke-width: 1; fill: none; }
+.tet .khe { stroke: var(--do-giay-dam); stroke-width: 1.1; fill: none; opacity: 0.7; }
+.tet .soi { stroke: var(--vang-kim); stroke-width: 0.9; fill: none; }
+.tet .canh-hoa { fill: var(--dao); }
+.tet .bong-hoa { fill: #d98299; }
+.tet .nhuy { fill: var(--nhuy-dao); }
+.tet .nu { fill: #e78aa3; }
+.tet .than-canh { fill: var(--nau); }
+.tet .bong-than { fill: var(--espresso); }
+
+/* Đồ treo đung đưa quanh điểm buộc chỉ */
+.tet .lac {
+    transform-box: fill-box;
+    transform-origin: 50% 0;
+    animation: lac-treo var(--lac) ease-in-out infinite alternate;
+}
+
+/* Đầu trang: cành mọc từ mép trái màn hình (điểm tựa), rủ xuống ngay trên tiêu đề.
+   Phần đầu trang chừa thêm khoảng trên đúng bằng chiều cao cành để đồ treo không đè chữ. */
+.tet .hero {
+    --rong-canh: clamp(210px, 27vw, 380px);
+    padding-top: calc(var(--rong-canh) * 0.48 + 20px);
+}
+/* Màn rộng: cành dời theo lề để luôn rủ tới tiêu đề; thân cành kéo dài sang trái tới tận mép màn hình.
+   Không đặt z-index: cành đứng trước .hero-trong trong DOM nên luôn nằm dưới chữ. */
+.tet-canh-treo { left: max(0px, (100vw - var(--rong)) / 2); top: 0; width: var(--rong-canh); }
+/* Màn rộng: chữ đứng sát ngay dưới cành (không căn giữa theo cột ảnh, kẻo bị đẩy xa cành) */
+@media (min-width: 880px) {
+    .tet .hero-chu { align-self: start; }
+}
+
+/* Ruy băng võng ngang mép trên khối, nơ ở giữa; nội dung nằm trên */
+.co-ruy-bang { position: relative; overflow: hidden; }
+.co-ruy-bang > .khung { position: relative; z-index: 1; }
+.tet-day { left: 0; right: 0; top: 0; width: 100%; height: 34px; }
+.tet-day .day, .tet-day .bong-day { fill: none; stroke-width: 4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.tet-day .day { stroke: var(--do-giay); }
+.tet-day .bong-day { stroke: var(--do-giay-dam); transform: translateY(2px); }
+.tet-no { left: 50%; top: -4px; width: 60px; transform: translateX(-50%); }
+@media (min-width: 1240px) {
+    .best-seller .tet-day { left: 56px; right: 56px; width: calc(100% - 112px); }
+}
+
+/* Chân trang: hai đèn lồng treo từ mép trên, góc phải, quầng sáng ấm */
+.co-den { position: relative; overflow: hidden; }
+.co-den > .khung { position: relative; z-index: 1; }
+.tet-den-chan {
+    right: 6%;
+    top: 0;
+    width: 110px;
+    filter: drop-shadow(0 0 14px rgba(255, 170, 90, 0.35));
+}
+@media (max-width: 767px) { .tet-den-chan { right: 2%; width: 76px; } }
+
+/* Cánh đào rơi từ cành xuống tới chân trang: lớp phủ cả chiều dài trang, dưới thanh trên cùng, không nhận chuột */
+.dao-roi { position: absolute; top: 0; left: 0; width: 100%; z-index: 15; overflow: hidden; pointer-events: none; }
+.dao-roi span {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--co);
+    height: var(--co);
+    margin: calc(var(--co) / -2) 0 0 calc(var(--co) / -2);
+    animation: dao-roi var(--giay) linear var(--cho) 1 both;
+}
+.dao-roi svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: var(--dao);
+    stroke: #d98299;
+    stroke-width: 0.5;
+    animation: dao-lac var(--lac) ease-in-out var(--cho) infinite alternate;
+}
+
+/* Rời bông: mờ lên nhanh; giữa đường đi chéo theo gió; cuối trang tan dần */
+@keyframes dao-roi {
+    0%   { transform: translate3d(var(--x0), var(--y0), 0); opacity: 0; }
+    2%   { opacity: 0.9; }
+    94%  { opacity: 0.9; }
+    100% { transform: translate3d(calc(var(--x0) + var(--dx)), calc(var(--day) - var(--bot)), 0); opacity: 0; }
+}
+@keyframes dao-lac {
+    from { transform: translateX(calc(var(--lech) * -0.5)) rotate(-40deg) rotateX(0deg); }
+    to   { transform: translateX(calc(var(--lech) * 0.5)) rotate(70deg) rotateX(55deg); }
+}
+@keyframes lac-treo {
+    from { transform: rotate(-3.5deg); }
+    to   { transform: rotate(3.5deg); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { transition: none !important; animation: none !important; }
+    .dao-roi { display: none; }
 }

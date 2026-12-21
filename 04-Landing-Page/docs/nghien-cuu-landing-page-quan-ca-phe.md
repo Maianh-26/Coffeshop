@@ -1,6 +1,6 @@
 # Nghiên cứu landing page quán cà phê — nên trình bày gì, theo thứ tự nào
 
-> Tổng hợp 11/12/2026 cho lần thiết kế lại landing page (`03-Web-Admin/landing/`). Nguồn ở cuối file. Phần lớn số liệu đến từ các công ty bán website / phần mềm nhà hàng (Owner.com, Toast, Square, Menufy…), nên chỉ coi là **xu hướng**, không phải nghiên cứu khoa học.
+> Tổng hợp 11/12/2026 cho lần thiết kế lại landing page (lúc đó ở `03-Web-Admin/landing/`, nay là project `04-Landing-Page/`). Nguồn ở cuối file. Phần lớn số liệu đến từ các công ty bán website / phần mềm nhà hàng (Owner.com, Toast, Square, Menufy…), nên chỉ coi là **xu hướng**, không phải nghiên cứu khoa học.
 
 ## 1. Khách mở trang của quán để làm gì
 

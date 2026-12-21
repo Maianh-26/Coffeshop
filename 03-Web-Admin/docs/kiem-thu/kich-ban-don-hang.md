@@ -52,8 +52,8 @@ Ký hiệu: **QL** = đăng nhập Quản lý, **NV** = đăng nhập Nhân viê
 | DH-15 | Gõ mã một đơn (ví dụ `1`) | Hiện các đơn có mã **bắt đầu bằng** 1 và đơn có **số nhận món đúng bằng** 1; tìm ở máy chủ **trong bộ lọc đang áp dụng** (mặc định Hôm nay → không thấy đơn treo 1, 2, 3; đổi sang 7 ngày thì thấy) | |
 | DH-16 | Gõ số không khớp đơn nào | "Không có đơn khớp "…"." | |
 | DH-17 | Lọc thời gian **Trong 24 giờ qua / 7 ngày / 30 ngày** | Áp dụng ngay; dòng chú thích ghi đúng mốc (24 giờ: giờ + ngày bắt đầu); 7 / 30 ngày tính cả hôm nay và thấy cả 3 đơn treo. **24 giờ không thấy đơn treo** (script lùi giờ tạo đúng 1 ngày, nên luôn cũ hơn 24 giờ một chút) | |
-| DH-18 | **Chọn khoảng ngày…** (hai ô tự điền sẵn khoảng đang lọc, hoặc hôm nay), bấm Áp dụng khi: xóa trống cả hai ô / Từ > Đến / có ngày tương lai | Lỗi dưới hai ô lần lượt: "Hãy chọn ít nhất một ngày." / "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." / "Không chọn ngày trong tương lai."; **giữ** bộ lọc cũ | |
-| DH-19 | Chọn khoảng hợp lệ; chọn **chỉ một** ô ngày, Áp dụng | "Đang xem đơn tạo từ … đến hết …"; chỉ một ô → lọc đúng ngày đó ("Đang xem đơn tạo ngày dd/MM/yyyy"); chỉ lọc khi bấm Áp dụng (đổi ô ngày chưa lọc) | |
+| DH-18 | **Chọn khoảng ngày…** (hai ô tự điền sẵn khoảng đang lọc, hoặc hôm nay), bấm Áp dụng khi: xóa trống một hoặc cả hai ô / Từ > Đến / có ngày tương lai | Lỗi dưới hai ô lần lượt: "Hãy chọn đủ Từ ngày và Đến ngày." / "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." / "Không chọn ngày trong tương lai."; **giữ** bộ lọc cũ | |
+| DH-19 | Chọn khoảng hợp lệ; chọn Từ = Đến, Áp dụng | "Đang xem đơn tạo từ … đến hết …"; Từ = Đến → "Đang xem đơn tạo ngày dd/MM/yyyy"; chỉ lọc khi bấm Áp dụng (đổi ô ngày chưa lọc) | |
 | DH-20 | Lọc trạng thái phục vụ: Chờ phục vụ / Đang chuẩn bị / Đã phục vụ / Đã hủy | Đúng nhóm đơn; chọn **Đã hủy** thì ô lọc thanh toán bị khóa (di chuột: "Đơn đã hủy không lọc theo thanh toán") | |
 | DH-21 | Lọc thanh toán Chưa thu / Đã thu | Đúng nhóm; kết hợp được với lọc phục vụ | |
 | DH-22 | Màn ≤ 1000px | Bộ lọc gom vào nút **Bộ lọc (n)**, n = số bộ lọc đang khác mặc định | |

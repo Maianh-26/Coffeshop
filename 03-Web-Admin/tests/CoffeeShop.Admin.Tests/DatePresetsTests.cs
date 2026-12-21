@@ -33,11 +33,20 @@ public class DatePresetsTests
     }
 
     [Fact]
-    public void ValidateCustom_ChiChonMotNgay_LocDungNgayDo()
+    public void ValidateCustom_BaoLoi_KhiChiChonMotO()
+    {
+        var day = GioViet.Today.AddDays(-8);
+
+        Assert.Equal("Hãy chọn đủ Từ ngày và Đến ngày.", DatePresets.ValidateCustom(day, null, out _, out _));
+        Assert.Equal("Hãy chọn đủ Từ ngày và Đến ngày.", DatePresets.ValidateCustom(null, day, out _, out _));
+    }
+
+    [Fact]
+    public void ValidateCustom_TuBangDen_LocDungNgayDo()
     {
         var day = GioViet.Today.AddDays(-8).AddHours(9);   // luôn là ngày quá khứ
 
-        string? error = DatePresets.ValidateCustom(day, null, out var start, out var end);
+        string? error = DatePresets.ValidateCustom(day, day.Date, out var start, out var end);
 
         Assert.Null(error);
         Assert.Equal(day.Date, start);
@@ -55,7 +64,7 @@ public class DatePresetsTests
     [Fact]
     public void ValidateCustom_BaoLoi_KhiChuaChonNgayNao()
     {
-        Assert.Equal("Hãy chọn ít nhất một ngày.", DatePresets.ValidateCustom(null, null, out _, out _));
+        Assert.Equal("Hãy chọn đủ Từ ngày và Đến ngày.", DatePresets.ValidateCustom(null, null, out _, out _));
     }
 
     [Fact]

@@ -43,17 +43,17 @@ public static class DatePresets
     };
 
     /// <summary>
-    /// Kiểm tra khoảng ngày tự chọn. Chỉ chọn một đầu → lọc đúng ngày đó.
-    /// Trả về lỗi (tiếng Việt) hoặc null kèm khoảng đã chuẩn hóa về 00:00.
+    /// Kiểm tra khoảng ngày tự chọn: phải điền đủ Từ ngày và Đến ngày (chủ quán chốt 15/12/2026 — thiếu một ô thì báo,
+    /// không tự hiểu thành một ngày; xem một ngày thì chọn Từ = Đến). Trả về lỗi (tiếng Việt) hoặc null kèm khoảng đã chuẩn hóa về 00:00.
     /// </summary>
     public static string? ValidateCustom(DateTime? from, DateTime? to, out DateTime start, out DateTime end)
     {
         start = end = default;
 
-        if (from is null && to is null) return "Hãy chọn ít nhất một ngày.";
+        if (from is null || to is null) return "Hãy chọn đủ Từ ngày và Đến ngày.";
 
-        start = (from ?? to)!.Value.Date;
-        end = (to ?? from)!.Value.Date;
+        start = from.Value.Date;
+        end = to.Value.Date;
 
         if (end < start) return "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.";
 
