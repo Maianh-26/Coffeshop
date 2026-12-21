@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../cart.dart';
 import '../data.dart';
-import '../services/order_api.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -222,9 +221,7 @@ class _LineTile extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            p.isDrink
-                                ? 'Cỡ ${line.size.maKichThuoc} · ${line.ice} đá · ${line.sugar} đường'
-                                : 'Cỡ ${line.size.maKichThuoc}',
+                            line.moTa,
                             style: const TextStyle(
                               fontSize: 12,
                               color: AppColors.muted,
@@ -481,24 +478,18 @@ class _Summary extends StatelessWidget {
             ),
           ],
 
-
           const SizedBox(height: 18),
 
-          // Nút Đặt món 
+          // Nút Thanh toán: luôn mở mã QR; khách trả tiền mặt thì nhân viên xác nhận trên web admin
           DarkButton(
             expand: true,
-            icon: Icons.shopping_bag_outlined,
-            label: 'Đặt món',
-            onPressed: !hasItems
-                ? null
-                : () {
-                    cart.phuongThuc = PhuongThuc.qr;
-                    onCheckout();
-                  },
-          ), 
+            icon: Icons.qr_code_2,
+            label: 'Thanh toán',
+            onPressed: !hasItems ? null : onCheckout,
+          ),
 
           const SizedBox(height: 14),
-          // Chú thích thuế nằm gọn dưới nút Đặt món
+          // Chú thích thuế nằm gọn dưới nút Thanh toán
           const Text(
             'Giá đã bao gồm thuế. Nhân viên sẽ mang món ra tận bàn.',
             textAlign: TextAlign.center,

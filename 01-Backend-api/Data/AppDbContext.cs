@@ -38,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.ToTable("DanhMuc").HasKey(x => x.MaDanhMuc);
             e.HasQueryFilter(x => !x.DaXoa);   // đã xóa (quy trình 08/12/2026): biến khỏi mọi truy vấn, lịch sử dùng IgnoreQueryFilters
             e.Property(x => x.KieuMon).HasMaxLength(20).IsUnicode(false);
+            e.Property(x => x.MucDa).HasMaxLength(200);
+            e.Property(x => x.MucDuong).HasMaxLength(200);
         });
 
         b.Entity<KhuyenMai>(e =>

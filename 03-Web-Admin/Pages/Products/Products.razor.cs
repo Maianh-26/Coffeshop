@@ -152,6 +152,12 @@ public partial class Products : IDisposable
         /// <summary>Kiểu món của danh mục (KieuMons) — danh mục mới phải tự chọn.</summary>
         [Required(ErrorMessage = "Chọn kiểu món.")]
         public string KieuMon { get; set; } = "";
+
+        /// <summary>Mức đá cho khách chọn trên tablet, cách nhau dấu phẩy; trống = không cho chọn đá.</summary>
+        public string MucDa { get; set; } = "";
+
+        /// <summary>Mức đường cho khách chọn trên tablet, cách nhau dấu phẩy; trống = không cho chọn đường.</summary>
+        public string MucDuong { get; set; } = "";
     }
 
     public class ToppingForm : IKiemTraTruong
@@ -532,7 +538,11 @@ public partial class Products : IDisposable
         }
         else if (SelectedCategory is { } c)
         {
-            nameModel = new NameForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon };
+            nameModel = new NameForm
+            {
+                Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon,
+                MucDa = MucTuyChons.Gop(c.MucDa), MucDuong = MucTuyChons.Gop(c.MucDuong),
+            };
             dialog = "category";
             TakeSnapshot();
         }
@@ -919,9 +929,23 @@ public partial class Products : IDisposable
             KichThuoc = priceRequests
         }, pageCts.Token);
 
-    private Task SaveCategory() => Execute(async () =>
+    private Task SaveCategory()
     {
-        var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
+        if ((MucTuyChons.Loi(nameModel.MucDa, "đá") ?? MucTuyChons.Loi(nameModel.MucDuong, "đường")) is { } loi)
+        {
+            error = loi;
+            return Task.CompletedTask;
+        }
+        return SaveCategoryCore();
+    }
+
+    private Task SaveCategoryCore() => Execute(async () =>
+    {
+        var request = new DanhMucRequest
+        {
+            TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon,
+            MucDa = MucTuyChons.Tach(nameModel.MucDa), MucDuong = MucTuyChons.Tach(nameModel.MucDuong),
+        };
         var saved = editing
             ? await CategoryApi.UpdateAsync(nameModel.Id, request, pageCts.Token)
             : await CategoryApi.CreateAsync(request, pageCts.Token);
