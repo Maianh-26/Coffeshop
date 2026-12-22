@@ -796,11 +796,11 @@
         <p>
             @if (pay.TienMat)
             {
-                <span>Xác nhận đã thu <strong>@Money(toPay.TongTien)</strong> tiền mặt cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Xác nhận đã thu <strong>@Money(pay.TongTien)</strong> tiền mặt cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
             }
             else
             {
-                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(toPay.TongTien)</strong> cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(pay.TongTien)</strong> cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
             }
         </p>
 

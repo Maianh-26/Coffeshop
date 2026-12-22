@@ -1042,8 +1042,10 @@ public partial class Orders : IAsyncDisposable
     /// <summary>Bấm nút thu tiền → mở hộp hỏi lại (chưa ghi gì).</summary>
     private void OpenPayConfirm(string method)
     {
+        if (selectedOrder is not { } order) return;
+
         ClearAlert();
-        payConfirm = new PayConfirm(method);
+        payConfirm = new PayConfirm(method, order.TongTien);
     }
 
     /// <summary>Đóng / Escape / bấm nền: không ghi gì.</summary>
@@ -1059,13 +1061,23 @@ public partial class Orders : IAsyncDisposable
     {
         if (payConfirm is not { Saving: false } dialog || selectedOrder is not { } order) return;
 
+        var ct = pageCts.Token;   // lấy trước khi chờ: rời trang giữa hai lần gọi thì pageCts đã đóng
         dialog.Saving = true;
         dialog.Error = null;
 
         try
         {
+            // Hộp đang mở thì tự làm mới tạm dừng: đơn có thể vừa được sửa món ở máy khác, còn máy chủ thu theo tổng tiền mới.
+            // Hỏi lại ngay trước khi thu; tổng tiền khác số trong hộp thì không thu (đơn đã thu / hủy: PayAsync trả 409).
+            var latest = await OrderApi.GetAsync(order.MaDonHang, ct);
+            if (latest.TongTien != dialog.TongTien)
+            {
+                await OnConflict(order.MaDonHang);
+                return;
+            }
+
             // Không gửi "tiền khách đưa": nhân viên chỉ xác nhận đã thu đủ tiền
-            var result = await OrderApi.PayAsync(order.MaDonHang, new ThanhToanRequest { PhuongThucThanhToan = dialog.Method }, pageCts.Token);
+            var result = await OrderApi.PayAsync(order.MaDonHang, new ThanhToanRequest { PhuongThucThanhToan = dialog.Method }, ct);
             OnPaid(result.DonHang);
         }
         catch (ApiException ex) when (ex.Status == 409)
@@ -1533,10 +1545,14 @@ public partial class Orders : IAsyncDisposable
         public List<ThieuNguyenLieu> Shortages { get; set; } = [];   // nguyên liệu thiếu của lần bắt đầu pha bị từ chối (422)
     }
 
-    /// <summary>Hộp hỏi lại trước khi ghi thu tiền; <paramref name="method"/> = hình thức đã chọn: CASH | QR_TRANSFER.</summary>
-    private sealed class PayConfirm(string method)
+    /// <summary>
+    /// Hộp hỏi lại trước khi ghi thu tiền; <paramref name="method"/> = hình thức đã chọn: CASH | QR_TRANSFER,
+    /// <paramref name="tongTien"/> = số tiền lúc mở hộp (giữ nguyên dù đơn được tải lại phía sau, để số trong hộp không tự đổi).
+    /// </summary>
+    private sealed class PayConfirm(string method, decimal tongTien)
     {
         public string Method { get; } = method;
+        public decimal TongTien { get; } = tongTien;
         public bool TienMat => Method == PhuongThucThanhToans.Cash;
         public bool Saving { get; set; }
         public string? Error { get; set; }
