@@ -118,7 +118,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     // Khách vừa bấm đóng popup -> không pop nhầm trang chính; mở lại sẽ báo
     if (ModalRoute.of(context)?.isCurrent != true) return;
     _poll?.cancel();
-    context.read<CartStore>().clear();
+    context.read<CartStore>().daThu(order);
     Navigator.of(context).pop(order);
   }
 

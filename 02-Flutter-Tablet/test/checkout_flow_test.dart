@@ -25,8 +25,9 @@ class FakeOrderApi extends OrderApi {
   @override
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
-    PhuongThuc phuongThuc,
-  ) async {
+    PhuongThuc phuongThuc, {
+    int? maDonCu,
+  }) async {
     createdWith = phuongThuc;
     cancelled = false;
     return DonHang(

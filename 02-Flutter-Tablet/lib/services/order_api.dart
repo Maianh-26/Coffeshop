@@ -87,13 +87,16 @@ class OrderApi {
 
   /// POST /don-hang — khách tự đặt trên tablet (không cần token). Tablet luôn gửi QR_TRANSFER;
   /// đơn trả tiền mặt được nhân viên đổi sang CASH khi xác nhận trên web admin.
+  /// [maDonCu]: khách đổi giỏ sau khi đã đặt -> server hủy đơn cũ chưa thu cùng lúc tạo đơn mới.
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
-    PhuongThuc phuongThuc,
-  ) async {
+    PhuongThuc phuongThuc, {
+    int? maDonCu,
+  }) async {
     final res = await _client.post('/don-hang', {
       'phuongThucThanhToan': phuongThuc.code,
       'chiTiet': chiTiet,
+      'maDonCu': ?maDonCu,
     });
     return DonHang.fromJson(res as Map<String, dynamic>);
   }
