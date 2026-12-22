@@ -43,7 +43,7 @@ Chuỗi mới hoặc gõ khác → báo lỗi.
 ### D. Quy ước dự án
 - Chữ hiển thị và comment bằng tiếng Việt.
 - CSS đặt trong `wwwroot/css/app.css` và dùng biến thiết kế (`var(--coffee-600)`, `var(--r-md)`…), không viết mã màu hex trực tiếp; tránh `style="..."` inline mới. Không dùng `.razor.css` (bundle CSS scoped không được nạp trong `index.html`). Sửa `app.css` thì phải tăng số `?v=` trong `index.html`.
-- Trang mới: có `NavLink` **và** dòng ánh xạ tiêu đề trong `Layout/MainLayout.razor`.
+- Trang mới: có một dòng trong `TrangQuanTri.TatCa` (`Utilities/Roles.cs` — menu, tiêu đề và quyền xem lấy từ đó) **và** `[Authorize(Roles = …)]` ở trang khớp cột `NhanVien` của dòng đó.
 - Icon dùng Bootstrap Icons (`<i class="bi bi-…" aria-hidden="true"></i>`, `wwwroot/lib/bootstrap-icons`); nút dùng class Bootstrap `btn btn-*`; biểu đồ dùng Radzen — không tự vẽ icon / nút / biểu đồ bằng CSS (xem CLAUDE.md mục Styling).
 - Định dạng tiền/ngày dùng culture `vi-VN`.
 
