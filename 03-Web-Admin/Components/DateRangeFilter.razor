@@ -1,0 +1,105 @@
+@* Ô lọc thời gian dùng chung (Tổng quan, Đơn hàng, Lịch sử kho): mốc nhanh áp dụng ngay;
+   "Chọn khoảng ngày…" mở 2 ô Từ ngày / Đến ngày, chỉ lọc khi bấm Áp dụng *@
+<select class="form-select date-preset"
+        aria-label="@Label"
+        @bind="Range.Preset"
+        @bind:after="OnPresetChanged">
+    @foreach (var p in DatePresets.Options)
+    {
+        <option value="@p">@DatePresets.Label(p)</option>
+    }
+</select>
+
+@ChildContent
+
+@if (Range.Preset == DatePresets.Custom)
+{
+    <form class="row g-2 align-items-end custom-range" @onsubmit="ApplyCustomRange" novalidate>
+
+        <label class="col-auto">
+            <span class="form-label small d-block mb-1">Từ ngày</span>
+            <DateInput @bind-Value="Range.CustomFrom"
+                       Max="@(Range.CustomTo ?? GioViet.Today)"
+                       Invalid="@(Range.Error is not null)"
+                       DescribedBy="@(Range.Error is not null ? "date-range-help" : null)" />
+        </label>
+
+        <label class="col-auto">
+            <span class="form-label small d-block mb-1">Đến ngày</span>
+            <DateInput @bind-Value="Range.CustomTo"
+                       Min="Range.CustomFrom"
+                       Max="GioViet.Today"
+                       Invalid="@(Range.Error is not null)"
+                       DescribedBy="@(Range.Error is not null ? "date-range-help" : null)" />
+        </label>
+
+        <div class="col-auto"><button type="submit" class="btn btn-outline-secondary" disabled="@Loading">Áp dụng</button></div>
+
+        @if (Range.Error is not null)
+        {
+            <p id="date-range-help" class="col-12 text-danger small mb-0">@Range.Error</p>
+        }
+
+        @* Vùng live luôn có mặt khi khung mở → lỗi được trình đọc màn hình đọc, kể cả lỗi lặp lại *@
+        <span class="visually-hidden" role="alert">@Range.Error</span>
+
+    </form>
+}
+
+@code {
+    /// <summary>Khoảng thời gian của trang (component sửa trực tiếp).</summary>
+    [Parameter, EditorRequired] public DateRange Range { get; set; } = default!;
+
+    /// <summary>Nhãn của ô chọn cho trình đọc màn hình.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    /// <summary>Đang tải → khóa nút Áp dụng.</summary>
+    [Parameter] public bool Loading { get; set; }
+
+    /// <summary>Khoảng lọc vừa đổi → trang tải lại.</summary>
+    [Parameter, EditorRequired] public EventCallback OnApply { get; set; }
+
+    /// <summary>Nút đặt giữa ô chọn và 2 ô ngày (Tổng quan: Làm mới, Xuất Excel).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private async Task OnPresetChanged()
+    {
+        Range.Error = null;
+
+        if (Range.Preset == DatePresets.Custom)
+        {
+            // Mở 2 ô Từ / Đến, điền sẵn khoảng đang xem (hoặc hôm nay). Chưa lọc cho tới khi bấm Áp dụng.
+            Range.CustomFrom = (Range.From ?? GioViet.Today).Date;
+            Range.CustomTo = (Range.To ?? GioViet.Today).Date;
+            return;
+        }
+
+        Range.Applied = Range.Preset;
+        await OnApply.InvokeAsync();
+    }
+
+    private async Task ApplyCustomRange()
+    {
+        if (DatePresets.ValidateCustom(Range.CustomFrom, Range.CustomTo, out DateTime from, out DateTime to) is { } error)
+        {
+            await ShowError(error);
+            return;
+        }
+
+        Range.SetCustom(from, to);
+        await OnApply.InvokeAsync();
+    }
+
+    /// <summary>Xóa lỗi một nhịp rồi mới gán, để vùng live đọc lại cả khi lỗi trùng lần trước.</summary>
+    private async Task ShowError(string error)
+    {
+        if (Range.Error == error)
+        {
+            Range.Error = null;
+            StateHasChanged();
+            await Task.Yield();
+        }
+
+        Range.Error = error;
+    }
+}

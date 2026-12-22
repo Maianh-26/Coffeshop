@@ -1,6 +1,6 @@
 ﻿@page "/promotions"
 @attribute [Authorize(Roles = Roles.Admin)]
-@implements IDisposable
+@inherits CrudPage
 @inject PromotionService PromotionApi
 @inject ProductService ProductApi
 
@@ -231,26 +231,13 @@
                     }
                 </fieldset>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-
-                    <button type="button" class="btn btn-outline-secondary"
-                            disabled="@saving"
-                            @onclick="CancelDialog">
-                        Hủy
-                    </button>
-
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || productsLoading)">
                         @(saving ? "Đang lưu…"
                             : editing ? "Lưu thay đổi"
                             : "Thêm khuyến mãi")
                     </button>
-
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -267,32 +254,17 @@
                 </p>
             }
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">
-                    Hủy
-                </button>
-
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
-
-            </div>
+            </DialogFooter>
         }
 
     </Modal>
 }
 
 @code {
-    private static readonly System.Globalization.CultureInfo Vi = new("vi-VN");
-
-    private readonly CancellationTokenSource pageCts = new();
-
     private List<KhuyenMai> promotions = [];
     private List<Mon> products = [];
     private string? productsError;
@@ -307,16 +279,10 @@
     private string search = "";
     private string statusFilter = "";
     private bool filtersOpen;       // màn hình hẹp: khung bộ lọc đang mở
-    private bool refreshing;        // đang tải lại do bấm nút Làm mới
 
     // Bảng (DataTable / RadzenDataGrid): tự phân trang 10 dòng và sắp xếp theo cột
     private DataTable<KhuyenMai>? table;
 
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
-    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
-
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
     private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<KhuyenMai> promotionView = new();
 
@@ -324,16 +290,10 @@
     private DateTime now = GioViet.Now;
     private int? selected;
 
-    private string dialog = "";
     private bool editing;
-    private bool loading;
-    private bool saving;
-    private string? error;
     private string? dateError;      // 409 trùng ngày với khuyến mãi khác → hiện ngay dưới ô ngày
     private bool focusDateError;    // vừa có dateError → đưa focus vào ô Ngày kết thúc sau khi vẽ lại
     private DateInput? endDateInput;
-    private string? loadError;
-    private string? message;
 
     private KhuyenMaiForm model = new();
 
@@ -389,28 +349,11 @@
         }
     }
 
-    private async Task Load()
+    protected override Task Load() => LoadSafely(async () =>
     {
-        loading = true;
-        loadError = null;
-
-        try
-        {
-            promotions = await PromotionApi.GetAllAsync(pageCts.Token);
-            now = GioViet.Now;
-        }
-        catch (ApiException ex)
-        {
-            loadError = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
+        promotions = await PromotionApi.GetAllAsync(pageCts.Token);
+        now = GioViet.Now;
+    });
 
     /// <summary>
     /// Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form), đánh dấu sẵn các món <paramref name="chosen"/>
@@ -464,18 +407,7 @@
         if (table is not null) await table.ResetAsync();
         message = null;
 
-        if (refreshing || loading) return;
-
-        refreshing = true;
-
-        try
-        {
-            await Load();
-        }
-        finally
-        {
-            refreshing = false;
-        }
+        await Reload();
     }
 
     private async Task Add()
@@ -535,8 +467,8 @@
 
         decimal min = prices.Min(), max = prices.Max();
         return min == max
-            ? $"{min.ToString("N0", Vi)} đ"
-            : $"{min.ToString("N0", Vi)} – {max.ToString("N0", Vi)} đ";
+            ? Money(min)
+            : $"{min.ToString("N0", Vi)} – {Money(max)}";
     }
 
     private void ToggleProduct(int id, ChangeEventArgs e)
@@ -554,41 +486,19 @@
         dialog = "delete";
     }
 
-    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
-    private Modal? formModal;
-    private string? formSnapshot;
-
-    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
-
     // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước (kể cả lỗi trùng ngày), chỉ còn lỗi dưới từng ô (CN-06)
-    private void ClearError()
+    protected override void ClearError()
     {
-        error = null;
+        base.ClearError();
         dateError = null;
     }
 
-    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
-
-    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
-    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
-
-    private object? FormState => dialog == "form" ? model : null;
-
-    private void Close()
-    {
-        if (saving) return;
-
-        dialog = "";
-        error = null;
-        dateError = null;
-    }
+    protected override object? FormState => dialog == "form" ? model : null;
 
     private async Task Save()
     {
         if (saving || productsLoading) return;
 
-        saving = true;
-        error = null;
         dateError = null;
 
         // Ngày chọn trên form là giờ địa phương "không múi giờ" — tránh gửi kèm +07:00
@@ -605,68 +515,40 @@
             MaTenMons = productsReady ? model.MaTenMons.Concat(stoppedProductIds).Distinct().ToList() : null
         };
 
-        try
+        await Execute(async () =>
         {
             var saved = editing
                 ? await PromotionApi.UpdateAsync(model.MaKhuyenMai, request, pageCts.Token)
                 : await PromotionApi.CreateAsync(request, pageCts.Token);
 
-            message = editing ? $"Đã cập nhật khuyến mãi {saved.Code}." : $"Đã thêm khuyến mãi {saved.Code}.";
             selected = saved.MaKhuyenMai;
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex) when (ex.Code == ApiErrorCodes.PromotionDateOverlap)
+            return editing ? $"Đã cập nhật khuyến mãi {saved.Code}." : $"Đã thêm khuyến mãi {saved.Code}.";
+        });
+    }
+
+    protected override void OnWriteError(ApiException ex)
+    {
+        if (ex.Code != ApiErrorCodes.PromotionDateOverlap)
         {
-            dateError = ex.Message;
-            focusDateError = true;
+            base.OnWriteError(ex);
+            return;
         }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
+
+        dateError = ex.Message;
+        focusDateError = true;
     }
 
     private void ClearDateError() => dateError = null;
 
     private async Task Delete()
     {
-        if (saving || Selected is not { } target) return;
+        if (Selected is not { } target) return;
 
-        saving = true;
-        error = null;
-
-        try
+        await Execute(async () =>
         {
             await PromotionApi.DeleteAsync(target.MaKhuyenMai, pageCts.Token);
-            message = $"Đã xóa khuyến mãi {target.Code}.";
             selected = null;
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
-    }
-
-    public void Dispose()
-    {
-        pageCts.Cancel();
-        pageCts.Dispose();
+            return $"Đã xóa khuyến mãi {target.Code}.";
+        });
     }
 }

@@ -31,9 +31,6 @@
 </div>
 
 @code {
-    private const string JsPlayNewOrderSound = "appHelpers.playNewOrderSound";
-    private const string JsIsNewOrderSoundMuted = "appHelpers.isNewOrderSoundMuted";
-
     private OrderRealtime? realtime;
     private bool hidden;   // bấm × (hiện lại khi có đơn mới nữa)
 
@@ -82,9 +79,9 @@
     {
         try
         {
-            if (!await JS.InvokeAsync<bool>(JsIsNewOrderSoundMuted))
+            if (!await JS.IsNewOrderSoundMutedAsync())
             {
-                await JS.InvokeVoidAsync(JsPlayNewOrderSound);
+                await JS.PlayNewOrderSoundAsync();
             }
         }
         catch (JSException ex)

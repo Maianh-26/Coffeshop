@@ -5,6 +5,7 @@ using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Radzen;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Pages.Inventory;
 
@@ -16,16 +17,12 @@ namespace CoffeeShop.Admin.Pages.Inventory;
 /// form Sửa có ô "Hết hạn ngày" khi còn hàng.
 /// API: api/v1/nguyen-lieu, nguyen-lieu/{id}/nhap-kho | xuat-huy, lich-su-kho.
 /// </summary>
-public partial class Inventory : IDisposable
+public partial class Inventory : CrudPage
 {
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
 
-    private static readonly System.Globalization.CultureInfo Vi = new("vi-VN");
-
     private static readonly string[] HistoryTypes =
         [LoaiGiaoDichKho.NhapHang, LoaiGiaoDichKho.XuatHuy, LoaiGiaoDichKho.TieuHaoTheoDon, LoaiGiaoDichKho.HoanKhoHuyDon];
-
-    private readonly CancellationTokenSource pageCts = new();
 
     private List<NguyenLieu> ingredients = [];
     private List<LichSuKho> history = [];
@@ -50,13 +47,7 @@ public partial class Inventory : IDisposable
     // Bộ lọc tab Lịch sử kho (lọc ở máy chủ, có phân trang)
     private int historyIngredient;
     private string historyType = "";
-    private string datePreset = DatePresets.Default;      // lựa chọn đang hiện trong ô chọn (mặc định Hôm nay)
-    private string appliedPreset = DatePresets.Default;   // lựa chọn ĐANG ÁP DỤNG (Custom chỉ có hiệu lực sau khi bấm Áp dụng)
-    private DateTime? fromDate;     // mốc đang lọc (tính lại mỗi lần tải với mốc nhanh)
-    private DateTime? toDate;       // chỉ có với khoảng ngày tự chọn
-    private DateTime? customFrom;
-    private DateTime? customTo;
-    private string? dateError;
+    private readonly DateRange historyDates = new();   // khoảng thời gian (Components/DateRangeFilter), mặc định Hôm nay
 
     private int? selected;
     private int page = 1;             // trang lịch sử kho đang xem (phân trang ở máy chủ)
@@ -66,26 +57,10 @@ public partial class Inventory : IDisposable
     private DataTable<NguyenLieu>? ingredientTable;
     private DataTable<LichSuKho>? historyTable;
 
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
-    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
-
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
-
-    private string dialog = "";
     private bool editingIngredient;
-    private bool loading;
-    private bool refreshing;
-    private bool saving;
-    private string? error;
-
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06)
-    private void ClearError() => error = null;
 
     /// <summary>Hộp Xóa bị backend chặn (409: nguyên liệu còn trong công thức) — bấm lại chỉ ra cùng lỗi nên khóa nút.</summary>
     private bool deleteBlocked;
-    private string? loadError;
-    private string? message;
 
     private NguyenLieuForm ingredientModel = new();
     private GiaoDichKhoForm transactionModel = new();
@@ -131,7 +106,7 @@ public partial class Inventory : IDisposable
     // ---------------------------------------------------------------- Bộ lọc
 
     private int ActiveFilterCount => transactionTab
-        ? (appliedPreset != DatePresets.Default ? 1 : 0) + (historyIngredient > 0 ? 1 : 0) + (historyType != "" ? 1 : 0)
+        ? (historyDates.Active ? 1 : 0) + (historyIngredient > 0 ? 1 : 0) + (historyType != "" ? 1 : 0)
         : (usageFilter != LocSuDung.TatCa ? 1 : 0) + (stockFilter != "" ? 1 : 0) + (kindFilter != "" ? 1 : 0) + (expiryFilter != "" ? 1 : 0);
 
     // Đang lọc / tìm khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
@@ -174,8 +149,8 @@ public partial class Inventory : IDisposable
 
     protected override async Task OnInitializedAsync() => await Load();
 
-    /// <summary>Tải danh sách nguyên liệu (và lịch sử nếu đang ở tab Lịch sử kho); true nếu thành công.</summary>
-    private Task<bool> Load() => RunLoad(async ct =>
+    /// <summary>Tải danh sách nguyên liệu (và lịch sử nếu đang ở tab Lịch sử kho).</summary>
+    protected override Task Load() => RunLoad(async ct =>
     {
         var list = await InventoryApi.GetIngredientsAsync(ct: ct);
         ct.ThrowIfCancellationRequested();
@@ -191,17 +166,13 @@ public partial class Inventory : IDisposable
     private async Task LoadHistory(CancellationToken ct)
     {
         // Mốc nhanh tính lại theo thời điểm hiện tại mỗi lần tải (khoảng trượt), giống trang Đơn hàng
-        if (appliedPreset != DatePresets.Custom)
-        {
-            fromDate = DatePresets.From(appliedPreset, GioViet.Now);
-            toDate = null;
-        }
+        historyDates.RefreshPreset();
 
         var result = await InventoryApi.GetHistoryAsync(
             page, PageSize,
             historyIngredient > 0 ? historyIngredient : null,
             historyType == "" ? null : historyType,
-            fromDate, toDate,
+            historyDates.From, historyDates.To,
             ct);
 
         // Lượt này đã bị lượt mới hơn thay thế → không ghi đè dữ liệu
@@ -212,11 +183,11 @@ public partial class Inventory : IDisposable
     }
 
     /// <summary>
-    /// Chạy một lượt tải: hiện trạng thái đang tải, báo lỗi; trả về true nếu thành công.
+    /// Chạy một lượt tải: hiện trạng thái đang tải, báo lỗi.
     /// Mỗi lượt mới hủy lượt đang chạy (đổi bộ lọc nhanh): lượt cũ không ghi đè dữ liệu,
     /// không hiện lỗi và không tắt trạng thái đang tải của lượt mới.
     /// </summary>
-    private async Task<bool> RunLoad(Func<CancellationToken, Task> action)
+    private async Task RunLoad(Func<CancellationToken, Task> action)
     {
         // Hủy lượt cũ; lượt cũ tự giải phóng token của nó khi kết thúc (finally bên dưới)
         loadCts?.Cancel();
@@ -230,7 +201,6 @@ public partial class Inventory : IDisposable
         try
         {
             await action(cts.Token);
-            return version == loadVersion;
         }
         catch (ApiException ex)
         {
@@ -247,8 +217,6 @@ public partial class Inventory : IDisposable
             // Lượt đã bị thay thế: giải phóng token liên kết (bỏ đăng ký khỏi pageCts). Lượt mới nhất được giải phóng ở Dispose.
             if (!ReferenceEquals(loadCts, cts)) cts.Dispose();
         }
-
-        return false;
     }
 
     private async Task SwitchTab(bool isTransaction)
@@ -293,53 +261,6 @@ public partial class Inventory : IDisposable
         await RunLoad(LoadHistory);
     }
 
-    private async Task OnDatePresetChanged()
-    {
-        dateError = null;
-
-        if (datePreset == DatePresets.Custom)
-        {
-            // Mở 2 ô Từ / Đến, điền sẵn khoảng đang lọc (hoặc hôm nay). Chưa lọc cho tới khi bấm Áp dụng.
-            customFrom = (fromDate ?? GioViet.Today).Date;
-            customTo = (toDate ?? GioViet.Today).Date;
-            return;
-        }
-
-        appliedPreset = datePreset;
-        await ApplyHistoryFilter();
-    }
-
-    /// <summary>Xóa lỗi một nhịp rồi mới gán, để vùng live đọc lại cả khi lỗi trùng lần trước.</summary>
-    private async Task ShowDateError(string text)
-    {
-        if (dateError == text)
-        {
-            dateError = null;
-            StateHasChanged();
-            await Task.Yield();
-        }
-
-        dateError = text;
-    }
-
-    private async Task ApplyCustomRange()
-    {
-        if (DatePresets.ValidateCustom(customFrom, customTo, out DateTime from, out DateTime to) is { } rangeError)
-        {
-            await ShowDateError(rangeError);
-            return;
-        }
-
-        dateError = null;
-        customFrom = from;
-        customTo = to;
-        fromDate = from;
-        toDate = to;
-        appliedPreset = DatePresets.Custom;
-
-        await ApplyHistoryFilter();
-    }
-
     /// <summary>Nút Làm mới: bỏ mọi bộ lọc của tab đang xem, về trang 1 và tải lại dữ liệu mới nhất.</summary>
     private async Task RefreshAll()
     {
@@ -351,13 +272,7 @@ public partial class Inventory : IDisposable
         {
             historyIngredient = 0;
             historyType = "";
-            datePreset = DatePresets.Default;
-            appliedPreset = DatePresets.Default;
-            fromDate = null;
-            toDate = null;
-            customFrom = null;
-            customTo = null;
-            dateError = null;
+            historyDates.Reset();
             if (historyTable is not null) await historyTable.FirstPageAsync();
         }
         else
@@ -487,74 +402,32 @@ public partial class Inventory : IDisposable
     {
         if (Selected is not { } target) return Task.CompletedTask;
 
-        return Save(() => DeleteIngredient(target));
+        return Execute(() => DeleteIngredient(target));
     }
 
-    private async Task<string> DeleteIngredient(NguyenLieu target)
+    private async Task<string?> DeleteIngredient(NguyenLieu target)
     {
         await InventoryApi.DeleteAsync(target.MaNguyenLieu, pageCts.Token);
         selected = null;
         return $"Đã xóa nguyên liệu {target.TenNguyenLieu}.";
     }
 
-    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
-    private Modal? formModal;
-    private string? formSnapshot;
-
-    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
-
-    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
-
-    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
-    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
-
-    /// <summary>Nội dung đang sửa của hộp đang mở; hộp xác nhận Xóa → null (đóng không hỏi).</summary>
-    private object? FormState => dialog switch
+    protected override object? FormState => dialog switch
     {
         "ingredient" => ingredientModel,
         "transaction" => transactionModel,
         _ => null,
     };
 
-    private void Close()
+    protected override void OnWriteError(ApiException ex)
     {
-        if (saving) return;
-
-        dialog = "";
-        error = null;
-    }
-
-    /// <summary>Gọi API ghi dữ liệu: khóa nút, báo lỗi trong hộp thoại, tải lại danh sách khi xong.</summary>
-    private async Task Save(Func<Task<string>> action)
-    {
-        if (saving) return;
-
-        saving = true;
-        error = null;
-
-        try
-        {
-            message = await action();
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-            deleteBlocked = dialog == "delete" && ex.Status == 409;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
+        base.OnWriteError(ex);
+        deleteBlocked = dialog == "delete" && ex.Status == 409;
     }
 
     private async Task SaveIngredient()
     {
-        await Save(async () =>
+        await Execute(async () =>
         {
             if (editingIngredient)
             {
@@ -589,7 +462,7 @@ public partial class Inventory : IDisposable
     /// <summary>Lưu phiếu; xuất hủy lỗi (vd. hàng vừa bị trừ khi pha) thì tải lại danh sách để số "trong kho" trong ô chọn đúng.</summary>
     private async Task SaveTransaction()
     {
-        await Save(SubmitTransaction);
+        await Execute(SubmitTransaction);
         if (dialog != "transaction" || error is null || !transactionModel.XuatHuy) return;
         try
         {
@@ -603,7 +476,7 @@ public partial class Inventory : IDisposable
         }
     }
 
-    private async Task<string> SubmitTransaction()
+    private async Task<string?> SubmitTransaction()
     {
         var saved = transactionModel.XuatHuy
             ? await InventoryApi.DisposeAsync(transactionModel.MaNguyenLieu, new XuatHuyRequest
@@ -623,10 +496,9 @@ public partial class Inventory : IDisposable
         return $"Đã {verb} {Number(transactionModel.SoLuong ?? 0)} {saved.DonViTinh} {saved.TenNguyenLieu}. Trong kho: {Number(saved.SoLuongTon)} {saved.DonViTinh}.";
     }
 
-    public void Dispose()
+    public override void Dispose()
     {
-        pageCts.Cancel();
+        base.Dispose();
         loadCts?.Dispose();
-        pageCts.Dispose();
     }
 }

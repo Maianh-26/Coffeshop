@@ -1,8 +1,8 @@
-using System.Globalization;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.JSInterop;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Services;
 
@@ -19,8 +19,6 @@ public class ReportExporter
     internal const string DownloadFileFunction = "appHelpers.downloadFile";
 
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-    private static readonly CultureInfo Vi = new("vi-VN");
 
     private readonly IJSRuntime _js;
     private readonly IConfiguration _config;

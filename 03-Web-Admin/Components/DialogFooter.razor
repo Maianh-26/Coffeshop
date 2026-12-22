@@ -1,0 +1,23 @@
+@* Cuối hộp thoại lưu / xóa: dòng lỗi, nút Hủy và nút chính của hộp (ChildContent) *@
+@if (Error is not null)
+{
+    <p class="alert alert-danger" role="alert">@Error</p>
+}
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-outline-secondary" disabled="@Saving" @onclick="OnCancel">Hủy</button>
+    @ChildContent
+</div>
+
+@code {
+    /// <summary>Lỗi của lần lưu / xóa vừa rồi.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Đang gọi API → khóa nút Hủy.</summary>
+    [Parameter] public bool Saving { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    /// <summary>Nút chính: Lưu / Thêm / Xóa.</summary>
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

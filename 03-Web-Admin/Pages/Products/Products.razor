@@ -1,4 +1,5 @@
 ﻿@page "/products"
+@inherits CrudPage
 @* Nhân viên được vào để xem món / công thức (chỉ xem, không Thêm · Sửa · Xóa); API ghi vẫn chỉ cho QuanLy *@
 @attribute [Authorize(Roles = $"{Roles.Admin},{Roles.Staff}")]
 
@@ -401,17 +402,11 @@
                     </div>
                 }
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed || ChuaCoBangGia)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -446,17 +441,11 @@
                     </div>
                 </div>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm danh mục")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -520,17 +509,11 @@
                     </div>
                 }
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm topping")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -539,17 +522,11 @@
         {
             <p>Xóa @TabNoun <strong>@SelectedName</strong>?</p>
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
-            </div>
+            </DialogFooter>
         }
 
         @if (dialog == "recipe")

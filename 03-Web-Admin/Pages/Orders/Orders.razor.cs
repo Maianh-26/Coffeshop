@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using Radzen;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Pages.Orders;
 
@@ -300,11 +301,7 @@ public partial class Orders : IAsyncDisposable
 
         // Mốc tính lại theo thời điểm hiện tại mỗi lần tải (kể cả lượt tự làm mới),
         // để "24 giờ qua" luôn đúng là 24 giờ tính tới lúc này
-        if (filters.AppliedPreset != DatePresets.Custom)
-        {
-            filters.FromDate = DatePresets.From(filters.AppliedPreset, GioViet.Now);
-            filters.ToDate = null;
-        }
+        filters.Dates.RefreshPreset();
 
         try
         {
@@ -318,8 +315,8 @@ public partial class Orders : IAsyncDisposable
             // Trừ "Hôm nay" trong 30 phút đầu ngày: mốc 00:00 (giờ Việt Nam) tính trên đồng hồ máy khách, có thể lệch vài phút với máy chủ,
             // làm đơn vừa tạo (còn mang ngày hôm qua theo giờ máy chủ) nằm ngoài danh sách → dò riêng cho chắc.
             DateTime clock = GioViet.Now;
-            bool openEndedPreset = filters.AppliedPreset != DatePresets.Custom
-                                   && !(filters.AppliedPreset == DatePresets.Today && clock.TimeOfDay < TimeSpan.FromMinutes(30));
+            bool openEndedPreset = !filters.Dates.IsCustom
+                                   && !(filters.Dates.Applied == DatePresets.Today && clock.TimeOfDay < TimeSpan.FromMinutes(30));
             bool unfilteredFirstPage = page == 1 && filters.StatusFilter == "" && filters.PaymentFilter == ""
                                        && openEndedPreset && requestedSort is null && filters.Search.Length == 0;
 
@@ -335,8 +332,8 @@ public partial class Orders : IAsyncDisposable
             string? trangThai = cancelledOnly ? TrangThaiDon.Cancelled : (filters.PaymentFilter == "" ? null : filters.PaymentFilter);
             string? trangThaiPhucVu = cancelledOnly || filters.StatusFilter == "" ? null : filters.StatusFilter;
             string? timKiem = filters.Search.Length == 0 ? null : filters.Search;
-            DateTime? tuNgay = filters.FromDate;
-            DateTime? denNgay = filters.ToDate;
+            DateTime? tuNgay = filters.Dates.From;
+            DateTime? denNgay = filters.Dates.To;
 
             // Lọc, tìm kiếm, sắp xếp và phân trang đều do máy chủ làm trên TOÀN BỘ dữ liệu:
             // web chỉ nhận đúng 1 trang (20 đơn), dù trong DB có bao nhiêu đơn.
@@ -479,53 +476,6 @@ public partial class Orders : IAsyncDisposable
     /// <summary>Các lựa chọn của ô lọc trạng thái phục vụ.</summary>
     private static readonly string[] ServingFilters =
         [TrangThaiPhucVus.Waiting, TrangThaiPhucVus.Preparing, TrangThaiPhucVus.Served, TrangThaiPhucVus.CancelledFilter];
-
-    private async Task OnDatePresetChanged()
-    {
-        filters.DateError = null;
-
-        if (filters.DatePreset == DatePresets.Custom)
-        {
-            // Mở 2 ô Từ / Đến, điền sẵn khoảng đang lọc (hoặc hôm nay). Chưa lọc cho tới khi bấm Áp dụng.
-            filters.CustomFrom = (filters.FromDate ?? GioViet.Today).Date;
-            filters.CustomTo = (filters.ToDate ?? GioViet.Today).Date;
-            return;
-        }
-
-        filters.AppliedPreset = filters.DatePreset;
-        await ApplyFilter();
-    }
-
-    /// <summary>Xóa lỗi một nhịp rồi mới gán, để vùng live đọc lại cả khi lỗi trùng lần trước.</summary>
-    private async Task ShowDateError(string message)
-    {
-        if (filters.DateError == message)
-        {
-            filters.DateError = null;
-            StateHasChanged();
-            await Task.Yield();
-        }
-
-        filters.DateError = message;
-    }
-
-    private async Task ApplyCustomRange()
-    {
-        if (DatePresets.ValidateCustom(filters.CustomFrom, filters.CustomTo, out DateTime from, out DateTime to) is { } rangeError)
-        {
-            await ShowDateError(rangeError);
-            return;
-        }
-
-        filters.DateError = null;
-        filters.CustomFrom = from;
-        filters.CustomTo = to;
-        filters.FromDate = from;
-        filters.ToDate = to;
-        filters.AppliedPreset = DatePresets.Custom;
-
-        await ApplyFilter();
-    }
 
     private DataTable<DonHang>? orderTable;
 
@@ -786,7 +736,7 @@ public partial class Orders : IAsyncDisposable
         if (soundMuted) return;
         try
         {
-            await JS.InvokeVoidAsync(JsPlayNewOrderSound);
+            await JS.PlayNewOrderSoundAsync();
         }
         catch (JSException)
         {
@@ -816,18 +766,14 @@ public partial class Orders : IAsyncDisposable
         soundMuted = !soundMuted;
         try
         {
-            await JS.InvokeVoidAsync(JsSetNewOrderSoundMuted, soundMuted);
-            if (!soundMuted) await JS.InvokeVoidAsync(JsPlayNewOrderSound);   // bật lại thì kêu thử một lần
+            await JS.SetNewOrderSoundMutedAsync(soundMuted);
+            if (!soundMuted) await JS.PlayNewOrderSoundAsync();   // bật lại thì kêu thử một lần
         }
         catch (JSException)
         {
             // Không lưu được lựa chọn thì vẫn áp dụng trong lần mở trang này
         }
     }
-
-    private const string JsPlayNewOrderSound = "appHelpers.playNewOrderSound";
-    private const string JsSetNewOrderSoundMuted = "appHelpers.setNewOrderSoundMuted";
-    private const string JsIsNewOrderSoundMuted = "appHelpers.isNewOrderSoundMuted";
 
     /// <summary>Đơn mới chưa xem, cũ nhất trước (đơn đến trước xử lý trước).</summary>
     private List<DonHang> UnseenNewOrders =>
@@ -1464,11 +1410,6 @@ public partial class Orders : IAsyncDisposable
     /// <summary>Câu kết quả cho bản sao ở đầu khung chi tiết: chỉ khi nói về đơn đang xem (≤1000px không lẫn sang đơn khác).</summary>
     private string? DetailAlert(DonHang detail) => alertOrderId == detail.MaDonHang ? alertMessage : null;
 
-    private static readonly CultureInfo Vi = new("vi-VN");
-
-    /// <summary>"29.000 đ"</summary>
-    private static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
-
     /// <summary>"29.000" / "0,5" — số trên hóa đơn và cảnh báo kho.</summary>
     private static string Number(decimal value) => value.ToString("#,##0.##", Vi);
 
@@ -1490,7 +1431,7 @@ public partial class Orders : IAsyncDisposable
         {
             try
             {
-                soundMuted = await JS.InvokeAsync<bool>(JsIsNewOrderSoundMuted);
+                soundMuted = await JS.IsNewOrderSoundMutedAsync();
                 if (soundMuted) StateHasChanged();
             }
             catch (JSException)
@@ -1846,10 +1787,6 @@ public partial class Orders : IAsyncDisposable
 
     /// <summary>
     /// Bộ lọc, tìm kiếm và sắp xếp của danh sách đơn — các ô lọc sửa trực tiếp, trang tải lại danh sách sau mỗi lần đổi.
-    /// Thời gian: mốc chọn nhanh (Hôm nay — mặc định, 24 giờ / 7 / 30 ngày qua) hoặc tự chọn khoảng ngày, giống trang
-    /// Tổng quan (<see cref="DatePresets"/>). Mốc nhanh: <see cref="FromDate"/> tính lại mỗi lần tải, không có mốc kết thúc.
-    /// Chọn khoảng ngày: <see cref="FromDate"/> = 00:00 ngày bắt đầu, <see cref="ToDate"/> = ngày kết thúc (gửi tới hết
-    /// 23:59:59); <see cref="CustomFrom"/> / <see cref="CustomTo"/> là bản nháp trong 2 ô, chỉ áp dụng khi bấm Áp dụng.
     /// </summary>
     private sealed class OrderFilters
     {
@@ -1862,13 +1799,8 @@ public partial class Orders : IAsyncDisposable
         /// <summary>Vừa gõ ký tự không phải số → hiện gợi ý "Chỉ nhập số".</summary>
         public bool SearchHint { get; set; }
 
-        public string DatePreset { get; set; } = DatePresets.Default;      // lựa chọn đang hiện trong ô chọn
-        public string AppliedPreset { get; set; } = DatePresets.Default;   // lựa chọn ĐANG ÁP DỤNG (Custom chỉ có hiệu lực sau Áp dụng)
-        public DateTime? FromDate { get; set; }
-        public DateTime? ToDate { get; set; }
-        public DateTime? CustomFrom { get; set; }
-        public DateTime? CustomTo { get; set; }
-        public string? DateError { get; set; }
+        /// <summary>Khoảng thời gian tạo đơn (Components/DateRangeFilter).</summary>
+        public DateRange Dates { get; } = new();
 
         /// <summary>Trạng thái phục vụ, hoặc <see cref="TrangThaiPhucVus.CancelledFilter"/> = đã hủy; "" = tất cả.</summary>
         public string StatusFilter { get; set; } = "";
@@ -1880,7 +1812,7 @@ public partial class Orders : IAsyncDisposable
         public bool SortDesc { get; set; }
 
         public int ActiveFilterCount =>
-            (AppliedPreset != DatePresets.Default ? 1 : 0) + (StatusFilter != "" ? 1 : 0) + (PaymentFilter != "" ? 1 : 0);
+            (Dates.Active ? 1 : 0) + (StatusFilter != "" ? 1 : 0) + (PaymentFilter != "" ? 1 : 0);
 
         /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định).</summary>
         public bool Active => Search.Length > 0 || ActiveFilterCount > 0 || SortKey != OrderSortKeys.None;
@@ -1890,20 +1822,14 @@ public partial class Orders : IAsyncDisposable
 
         /// <summary>Đang xem đúng danh sách đơn treo (đã bấm "Xem các đơn này") → không hiện lại thông báo.</summary>
         public bool ViewingStalePending =>
-            PaymentFilter == TrangThaiDon.Pending && AppliedPreset == DatePresets.Custom
-            && ToDate is { } to && to.Date < GioViet.Today;
+            PaymentFilter == TrangThaiDon.Pending && Dates.IsCustom
+            && Dates.To is { } to && to.Date < GioViet.Today;
 
         /// <summary>Bỏ mọi lọc, tìm kiếm, sắp xếp — về mặc định (Hôm nay, mới nhất trước).</summary>
         public void Reset()
         {
             ClearSearch();
-            DatePreset = DatePresets.Default;
-            AppliedPreset = DatePresets.Default;
-            FromDate = null;
-            ToDate = null;
-            CustomFrom = null;
-            CustomTo = null;
-            DateError = null;
+            Dates.Reset();
             SortKey = OrderSortKeys.None;
             SortDesc = false;
             StatusFilter = "";
@@ -1916,13 +1842,7 @@ public partial class Orders : IAsyncDisposable
             ClearSearch();
             StatusFilter = "";
             PaymentFilter = TrangThaiDon.Pending;
-            DatePreset = DatePresets.Custom;
-            AppliedPreset = DatePresets.Custom;
-            CustomFrom = from;
-            CustomTo = to;
-            FromDate = from;
-            ToDate = to;
-            DateError = null;
+            Dates.SetCustom(from, to);
         }
 
         private void ClearSearch()

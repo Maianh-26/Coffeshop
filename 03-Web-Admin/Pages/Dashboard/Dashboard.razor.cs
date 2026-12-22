@@ -1,9 +1,9 @@
-﻿using System.Globalization;
-using CoffeeShop.Admin.Models;
+﻿using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Pages.Dashboard;
 
@@ -26,24 +26,16 @@ public partial class Dashboard : IDisposable
     private readonly CancellationTokenSource pageCts = new();
     private CancellationTokenSource? loadCts;   // lượt tải đang chạy; đổi bộ lọc giữa chừng thì hủy lượt cũ
 
-    /// <summary>Mở trang / bấm Làm mới khi đang lọc → về hôm nay.</summary>
-    private const string DefaultPreset = DatePresets.Default;
-
     /// <summary>Số món / topping lấy cho file Excel (tối đa backend cho phép); trang chỉ hiện top 5 món.</summary>
     private const int ExportTop = 50;
 
     /// <summary>Khoảng dài hơn số ngày này thì biểu đồ gom theo tháng.</summary>
     private const int MaxDailyPoints = 62;
 
-    // ---- Bộ lọc: giống trang Đơn hàng — mốc nhanh áp dụng ngay, "Chọn khoảng ngày…" chỉ lọc khi bấm Áp dụng
-    private string datePreset = DefaultPreset;      // lựa chọn đang hiện trong ô chọn
-    private string appliedPreset = DefaultPreset;   // lựa chọn ĐANG ÁP DỤNG
-    private DateTime? customFrom;                   // bản nháp 2 ô Từ ngày / Đến ngày
-    private DateTime? customTo;
-    private string? dateError;
-    private DashboardFilter applied = new();        // khoảng đang chọn
+    // ---- Bộ lọc thời gian (Components/DateRangeFilter)
+    private readonly DateRange dates = new();
     private DashboardFilter? loaded;                // khoảng của lần tải thành công gần nhất (file Excel xuất đúng khoảng này)
-    private string loadedPreset = DefaultPreset;    // lựa chọn ứng với khoảng đó
+    private string loadedPreset = DatePresets.Default;   // lựa chọn ứng với khoảng đó
 
     /// <summary>Màn hình điện thoại (MainLayout): bảng Món bán chạy ẩn cột "#" và để bảng tự chia cột.</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
@@ -63,10 +55,7 @@ public partial class Dashboard : IDisposable
     private string? exportError;                    // lỗi của lần xuất Excel (tách riêng để không xóa lỗi tải trang)
     private string range = "";
 
-    private static readonly CultureInfo Vi = new("vi-VN");
-
-
-    private bool FiltersActive => appliedPreset != DefaultPreset;
+    private bool FiltersActive => dates.Active;
 
     private string RefreshTitle => FiltersActive
         ? "Làm mới và về hôm nay"
@@ -136,61 +125,9 @@ public partial class Dashboard : IDisposable
             : $"{from:dd/MM/yyyy} – {to:dd/MM/yyyy}";
     }
 
-    private async Task OnDatePresetChanged()
-    {
-        dateError = null;
-
-        if (datePreset == DatePresets.Custom)
-        {
-            // Mở 2 ô Từ / Đến, điền sẵn khoảng đang xem (hoặc hôm nay). Chưa tải cho tới khi bấm Áp dụng.
-            customFrom = (applied.From ?? GioViet.Today).Date;
-            customTo = (applied.To ?? GioViet.Today).Date;
-            return;
-        }
-
-        appliedPreset = datePreset;
-        await LoadAsync();
-    }
-
-    /// <summary>Xóa lỗi một nhịp rồi mới gán, để vùng live đọc lại cả khi lỗi trùng lần trước.</summary>
-    private async Task ShowDateError(string message)
-    {
-        if (dateError == message)
-        {
-            dateError = null;
-            StateHasChanged();
-            await Task.Yield();
-        }
-
-        dateError = message;
-    }
-
-    private async Task ApplyCustomRange()
-    {
-        if (DatePresets.ValidateCustom(customFrom, customTo, out DateTime from, out DateTime to) is { } rangeError)
-        {
-            await ShowDateError(rangeError);
-            return;
-        }
-
-        dateError = null;
-        customFrom = from;
-        customTo = to;
-        applied = new DashboardFilter { From = from, To = Query.EndOfDay(to) };
-        appliedPreset = DatePresets.Custom;
-
-        await LoadAsync();
-    }
-
     private async Task RefreshAll()
     {
-        if (FiltersActive || datePreset != appliedPreset)
-        {
-            datePreset = DefaultPreset;
-            appliedPreset = DefaultPreset;
-            dateError = null;
-        }
-
+        dates.Reset();
         await LoadAsync();
     }
 
@@ -206,11 +143,18 @@ public partial class Dashboard : IDisposable
         CancellationToken token = loadCts.Token;
 
         // Mốc nhanh tính lại theo thời điểm bấm, để "24 giờ qua" luôn tính tới lúc này
-        if (appliedPreset != DatePresets.Custom)
-            applied = RangeOf(appliedPreset, GioViet.Now);
+        string preset = dates.Applied;
+        DashboardFilter current;
+        if (dates.IsCustom)
+        {
+            current = new DashboardFilter { From = dates.From, To = Query.EndOfDay(dates.To) };
+        }
+        else
+        {
+            current = RangeOf(preset, GioViet.Now);
+            (dates.From, dates.To) = (current.From, current.To);   // để điền sẵn 2 ô ngày khi chọn "Chọn khoảng ngày…"
+        }
 
-        var current = new DashboardFilter { From = applied.From, To = applied.To };
-        string preset = appliedPreset;
         bool hourly = IsHourly(preset, current);
 
         loading = true;

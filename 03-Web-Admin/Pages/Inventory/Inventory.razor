@@ -1,4 +1,5 @@
 ﻿@page "/inventory"
+@inherits CrudPage
 @attribute [Authorize(Roles = Roles.Admin)]
 
 <PageTitle>Kho nguyên liệu - Coffee Shop</PageTitle>
@@ -56,48 +57,7 @@
                 @if (transactionTab)
                 {
                     @* Thời gian (mặc định Hôm nay): mốc nhanh (áp dụng ngay) hoặc "Chọn khoảng ngày…" (chỉ lọc khi bấm Áp dụng) — giống trang Tổng quan / Đơn hàng *@
-                    <select class="form-select date-preset"
-                            aria-label="Lọc theo thời gian giao dịch"
-                            @bind="datePreset"
-                            @bind:after="OnDatePresetChanged">
-                        @foreach (var p in DatePresets.Options)
-                        {
-                            <option value="@p">@DatePresets.Label(p)</option>
-                        }
-                    </select>
-
-                    @if (datePreset == DatePresets.Custom)
-                    {
-                        <form class="row g-2 align-items-end custom-range" @onsubmit="ApplyCustomRange" novalidate>
-
-                            <label class="col-auto">
-                                <span class="form-label small d-block mb-1">Từ ngày</span>
-                                <DateInput @bind-Value="customFrom"
-                                           Max="@(customTo ?? GioViet.Today)"
-                                           Invalid="@(dateError is not null)"
-                                           DescribedBy="@(dateError is not null ? "date-range-help" : null)" />
-                            </label>
-
-                            <label class="col-auto">
-                                <span class="form-label small d-block mb-1">Đến ngày</span>
-                                <DateInput @bind-Value="customTo"
-                                           Min="customFrom"
-                                           Max="GioViet.Today"
-                                           Invalid="@(dateError is not null)"
-                                           DescribedBy="@(dateError is not null ? "date-range-help" : null)" />
-                            </label>
-
-                            <div class="col-auto"><button type="submit" class="btn btn-outline-secondary" disabled="@loading">Áp dụng</button></div>
-
-                            @if (dateError is not null)
-                            {
-                                <p id="date-range-help" class="col-12 text-danger small mb-0">@dateError</p>
-                            }
-
-                            <span class="visually-hidden" role="alert">@dateError</span>
-
-                        </form>
-                    }
+                    <DateRangeFilter Range="historyDates" Label="Lọc theo thời gian giao dịch" Loading="loading" OnApply="ApplyHistoryFilter" />
 
                     <select class="form-select filter-half" aria-label="Lọc nguyên liệu" @bind="historyIngredient" @bind:after="ApplyHistoryFilter">
                         <option value="0">Tất cả nguyên liệu</option>
@@ -163,28 +123,9 @@
         </div>
 
         @* Khoảng thời gian đang lọc — ghi rõ mốc bắt đầu để không hiểu nhầm *@
-        @if (transactionTab && fromDate is { } rangeFrom)
+        @if (transactionTab && historyDates.Describe("giao dịch") is { } rangeText)
         {
-            <p class="small text-muted mt-2 mb-0">
-                @if (toDate is { } rangeTo)
-                {
-                    @(rangeFrom.Date == rangeTo.Date
-                        ? $"Đang xem giao dịch ngày {rangeFrom:dd/MM/yyyy}"
-                        : $"Đang xem giao dịch từ {rangeFrom:dd/MM/yyyy} đến hết {rangeTo:dd/MM/yyyy}")
-                }
-                else if (appliedPreset == DatePresets.Last24h)
-                {
-                    @($"Đang xem giao dịch từ {rangeFrom:HH:mm dd/MM/yyyy} đến nay (trong 24 giờ qua)")
-                }
-                else if (appliedPreset == DatePresets.Today)
-                {
-                    @($"Đang xem giao dịch hôm nay ({rangeFrom:dd/MM/yyyy})")
-                }
-                else
-                {
-                    @($"Đang xem giao dịch từ {rangeFrom:dd/MM/yyyy} đến nay ({DatePresets.Label(appliedPreset).ToLowerInvariant()})")
-                }
-            </p>
+            <p class="small text-muted mt-2 mb-0">@rangeText</p>
         }
 
     </section>
@@ -398,26 +339,13 @@
 
                 </div>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-
-                    <button type="button" class="btn btn-outline-secondary"
-                            disabled="@saving"
-                            @onclick="CancelDialog">
-                        Hủy
-                    </button>
-
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…"
                             : editingIngredient ? "Lưu thay đổi"
                             : "Thêm nguyên liệu")
                     </button>
-
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -426,18 +354,12 @@
         {
             <p>Xóa nguyên liệu <strong>@target.TenNguyenLieu</strong>?</p>
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 @* Bị chặn (409) thì khóa nút: bấm lại chỉ ra cùng lỗi — sửa công thức rồi xóa lại. Lỗi mạng vẫn bấm lại được *@
                 <button type="button" class="btn btn-danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
-            </div>
+            </DialogFooter>
         }
 
         @if (dialog == "transaction")

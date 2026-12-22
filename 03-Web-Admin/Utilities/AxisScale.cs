@@ -1,4 +1,4 @@
-using System.Globalization;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Utilities;
 
@@ -9,8 +9,6 @@ namespace CoffeeShop.Admin.Utilities;
 /// </summary>
 public readonly record struct AxisScale(decimal Step, int Steps)
 {
-    private static readonly CultureInfo Vi = new("vi-VN");
-
     /// <summary>Mốc cao nhất của trục.</summary>
     public decimal Top => Step * Steps;
 

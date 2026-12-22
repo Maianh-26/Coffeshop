@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Pages.Products;
 
@@ -18,7 +19,7 @@ namespace CoffeeShop.Admin.Pages.Products;
 /// Khuyến mãi gắn cho món được quản lý ở trang Khuyến mãi — trang này chỉ hiện và lưu giá gốc.
 /// API: api/v1/mon, danh-muc, topping, kich-thuoc (chỉ đọc), chi-tiet-mon/{id}/cong-thuc, topping/{id}/cong-thuc.
 /// </summary>
-public partial class Products : IDisposable
+public partial class Products : CrudPage
 {
     [Inject] private ProductService ProductApi { get; set; } = default!;
     [Inject] private CategoryService CategoryApi { get; set; } = default!;
@@ -32,8 +33,6 @@ public partial class Products : IDisposable
     /// <summary>Chủ quán: Thêm · Sửa · Xóa. Nhân viên: chỉ xem món / danh mục / topping và công thức.</summary>
     private bool canManage;
 
-    private readonly CancellationTokenSource pageCts = new();
-
     private List<Mon> products = [];
     private List<DanhMuc> categories = [];
     private List<Topping> toppings = [];
@@ -46,8 +45,6 @@ public partial class Products : IDisposable
     private bool CategoryTab => activeTab == "categories";
     private bool ToppingTab => activeTab == "toppings";
 
-    private bool loading;
-    private bool refreshing;     // đang tải lại do bấm nút Làm mới (biểu tượng xoay)
     private bool uploading;      // đang tải ảnh món lên máy chủ (khóa nút lưu)
     private string? imageError;  // lỗi chọn / tải ảnh, hiện ngay dưới ô chọn file
     private string? imageStatus; // "Đã tải ảnh … lên" (chưa lưu vào món đến khi bấm lưu)
@@ -56,23 +53,13 @@ public partial class Products : IDisposable
     private bool focusImageInput;
 
     private InputFile? imageFileInput;
-    private bool saving;
     private bool editing;
-    private string? loadError;
-    private string? error;
-    private string? message;
 
     // Bảng của từng tab (DataTable / RadzenDataGrid: tự phân trang 10 dòng và sắp xếp theo cột)
     private DataTable<Mon>? productTable;
     private DataTable<DanhMuc>? categoryTable;
     private DataTable<Topping>? toppingTable;
     private bool sorted;   // bảng đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
-
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
-    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
-
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
 
     private readonly FilteredView<Mon> productView = new();
     private readonly FilteredView<DanhMuc> categoryView = new();
@@ -86,8 +73,7 @@ public partial class Products : IDisposable
     /// <summary>Khóa dòng đang chọn: mã món / danh mục / topping.</summary>
     private string? selected;
 
-    /// <summary>"" | "product" | "category" | "topping" | "delete" | "recipe"</summary>
-    private string dialog = "";
+    // Hộp thoại (dialog): "product" | "category" | "topping" | "delete" | "recipe"
 
     private ProductForm productModel = new();
     private NameForm nameModel = new();
@@ -98,10 +84,6 @@ public partial class Products : IDisposable
     private List<(string? Title, List<CongThucDong> Lines)> recipeView = [];
     private bool formLoading;     // form món / topping đang tải nguyên liệu và công thức
     private bool formLoadFailed;  // tải form lỗi → khóa nút Lưu (tránh lưu bảng công thức trống đè công thức thật)
-
-    private static readonly CultureInfo Vi = new("vi-VN");
-
-    private static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
 
     // =====================================================================
     // FORM
@@ -321,36 +303,18 @@ public partial class Products : IDisposable
         await Load();
     }
 
-    private async Task Load()
+    protected override Task Load() => LoadSafely(async () =>
     {
-        loading = true;
-        loadError = null;
+        var productTask = ProductApi.GetAllAsync(pageCts.Token);
+        var categoryTask = CategoryApi.GetAllAsync(pageCts.Token);
+        var toppingTask = ToppingApi.GetAllAsync(includeStopped: true, pageCts.Token);
+        var sizeTask = CategoryApi.GetSizesAsync(pageCts.Token);
 
-        try
-        {
-            var productTask = ProductApi.GetAllAsync(pageCts.Token);
-            var categoryTask = CategoryApi.GetAllAsync(pageCts.Token);
-            var toppingTask = ToppingApi.GetAllAsync(includeStopped: true, pageCts.Token);
-            var sizeTask = CategoryApi.GetSizesAsync(pageCts.Token);
-
-            products = await productTask;
-            categories = await categoryTask;
-            toppings = await toppingTask;
-            sizes = await sizeTask;
-
-        }
-        catch (ApiException ex)
-        {
-            loadError = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
+        products = await productTask;
+        categories = await categoryTask;
+        toppings = await toppingTask;
+        sizes = await sizeTask;
+    });
 
     private void Select(int? id) => selected = id?.ToString(CultureInfo.InvariantCulture);
 
@@ -403,16 +367,7 @@ public partial class Products : IDisposable
         if (refreshing || loading) return;
 
         message = null;
-        refreshing = true;
-
-        try
-        {
-            await Load();
-        }
-        finally
-        {
-            refreshing = false;
-        }
+        await Reload();
     }
 
     private void Prepare()
@@ -427,33 +382,13 @@ public partial class Products : IDisposable
         focusImageInput = false;
     }
 
-    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
-    private Modal? formModal;
-    private string? formSnapshot;
-
-    /// <summary>Nội dung đang sửa của hộp đang mở; hộp chỉ xem / xác nhận → null (đóng không hỏi).</summary>
-    private object? FormState => dialog switch
+    protected override object? FormState => dialog switch
     {
         "product" => productModel,
         "category" => nameModel,
         "topping" => toppingModel,
         _ => null,
     };
-
-    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
-
-    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
-
-    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
-    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
-
-    private void Close()
-    {
-        if (saving) return;
-
-        dialog = "";
-        error = null;
-    }
 
     // =====================================================================
     // THÊM / SỬA
@@ -770,37 +705,12 @@ public partial class Products : IDisposable
         if (price.Ban && price.Recipe.Count == 0) price.Recipe.Add(new());
     }
 
-    /// <summary>Gọi API ghi: khóa nút, báo lỗi trong hộp thoại, đóng hộp thoại và tải lại khi xong.</summary>
-    private async Task Execute(Func<Task<string>> action)
-    {
-        // Nhân viên chỉ xem: chặn mọi lệnh ghi tại một chỗ (backend cũng trả 403)
-        if (saving || !canManage) return;
-
-        saving = true;
-        error = null;
-
-        try
-        {
-            message = await action();
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
-    }
+    /// <summary>Nhân viên chỉ xem: chặn mọi lệnh ghi tại một chỗ (backend cũng trả 403).</summary>
+    protected override bool CanWrite => canManage;
 
     // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06).
     // Giữ lỗi "không tải được form" vì nó hướng dẫn đóng / mở lại.
-    private void ClearError()
+    protected override void ClearError()
     {
         if (!formLoadFailed) error = null;
     }
@@ -958,7 +868,7 @@ public partial class Products : IDisposable
         });
     }
 
-    private async Task<string> WriteTopping()
+    private async Task<string?> WriteTopping()
     {
         // Topping mới luôn Đang bán. Khi sửa: Ngừng bán giữ nguyên cờ "còn hàng" đang có.
         var original = editing ? toppings.FirstOrDefault(t => t.MaTopping == toppingModel.MaTopping) : null;
@@ -1063,11 +973,5 @@ public partial class Products : IDisposable
         {
             if (Current()) recipeLoading = false;
         }
-    }
-
-    public void Dispose()
-    {
-        pageCts.Cancel();
-        pageCts.Dispose();
     }
 }
