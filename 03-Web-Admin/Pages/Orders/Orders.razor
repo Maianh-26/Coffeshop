@@ -885,14 +885,14 @@
 
     <div id="receipt-source" hidden>
         <div class="r-center r-head">
-            <div class="r-shop">@ReceiptShopName</div>
-            @if (!string.IsNullOrWhiteSpace(ReceiptAddress))
+            <div class="r-shop">@Quan.Ten</div>
+            @if (!string.IsNullOrWhiteSpace(Quan.DiaChi))
             {
-                <div class="r-small">@ReceiptAddress</div>
+                <div class="r-small">@Quan.DiaChi</div>
             }
-            @if (!string.IsNullOrWhiteSpace(ReceiptPhone))
+            @if (!string.IsNullOrWhiteSpace(Quan.DienThoai))
             {
-                <div class="r-small">ĐT: @ReceiptPhone</div>
+                <div class="r-small">ĐT: @Quan.DienThoai</div>
             }
             <div class="r-title">HÓA ĐƠN THANH TOÁN</div>
         </div>
@@ -970,9 +970,9 @@
         }
 
         <div class="r-center r-thanks">Cảm ơn quý khách!</div>
-        @if (!string.IsNullOrWhiteSpace(ReceiptFooter))
+        @if (!string.IsNullOrWhiteSpace(Quan.LoiCamOn))
         {
-            <div class="r-center r-small">@ReceiptFooter</div>
+            <div class="r-center r-small">@Quan.LoiCamOn</div>
         }
     </div>
 }

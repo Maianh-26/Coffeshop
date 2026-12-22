@@ -23,7 +23,7 @@ public partial class Orders : IAsyncDisposable
 {
     [Inject] private OrderService OrderApi { get; set; } = default!;
     [Inject] private MenuService MenuApi { get; set; } = default!;
-    [Inject] private IConfiguration Configuration { get; set; } = default!;
+    [Inject] private ThongTinQuan Quan { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<Orders> Logger { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
@@ -145,7 +145,7 @@ public partial class Orders : IAsyncDisposable
             }
 
             // Bỏ ?don khỏi địa chỉ: tải lại trang / Back không mở lại đơn này
-            Navigation.NavigateTo("orders", replace: true);
+            Navigation.NavigateTo(TrangQuanTri.DonHang, replace: true);
         }
 
         // Rời trang khi lần tải đầu chưa xong → Dispose đã chạy, không tạo timer nữa
@@ -1350,15 +1350,6 @@ public partial class Orders : IAsyncDisposable
     private string? receiptSignature;   // nội dung hóa đơn đang hiện trong hộp (đơn tự làm mới → dựng lại khi đổi)
     private bool receiptFailed;
 
-    // Thông tin in trên hóa đơn — chỉnh trong wwwroot/appsettings.json, mục "Receipt"
-    private string ReceiptShopName => Configuration["Receipt:ShopName"] is { Length: > 0 } n ? n : "COFFEE SHOP";
-    private string? ReceiptAddress => Configuration["Receipt:Address"];
-    private string? ReceiptPhone => Configuration["Receipt:Phone"];
-    private string? ReceiptFooter => Configuration["Receipt:FooterNote"];
-
-    /// <summary>Khổ giấy máy in hóa đơn: 80 (K80, mặc định) hoặc 58 (K58). Giá trị khác → 80.</summary>
-    private int ReceiptPaperWidthMm => Configuration.GetValue("Receipt:PaperWidthMm", 80) == 58 ? 58 : 80;
-
     private bool ReceiptOpen => selectedOrder is { DaHuy: false } order && order.MaDonHang == receiptOrderId;
 
     private void OpenReceipt(DonHang order)
@@ -1379,7 +1370,7 @@ public partial class Orders : IAsyncDisposable
 
         try
         {
-            await JS.InvokeVoidAsync("appHelpers.buildReceiptFrame", "#receipt-source", ReceiptPaperWidthMm, receiptRef);
+            await JS.InvokeVoidAsync("appHelpers.buildReceiptFrame", "#receipt-source", Quan.KhoGiayMm, receiptRef);
         }
         catch (JSException ex)
         {

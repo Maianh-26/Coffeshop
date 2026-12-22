@@ -82,23 +82,16 @@ public partial class Dashboard : IDisposable
     private static DashboardFilter RangeOf(string preset, DateTime now)
     {
         if (preset == DatePresets.Today)
-            return new() { From = now.Date, To = Query.EndOfDay(now.Date) };
+            return new() { From = now.Date, To = GioViet.HetNgay(now.Date) };
 
         if (preset == DatePresets.Last24h)
         {
             DateTime start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(-23);
-            return new() { From = start, To = start.AddHours(24).AddMilliseconds(-3) };
+            return new() { From = start, To = GioViet.LienTruoc(start.AddHours(24)) };
         }
 
-        return RangeOfDays(preset, now);
+        return new() { From = DatePresets.From(preset, now) };
     }
-
-    private static DashboardFilter RangeOfDays(string preset, DateTime now) => preset switch
-    {
-        DatePresets.Last7 => new() { From = now.Date.AddDays(-6) },
-        DatePresets.Last30 => new() { From = now.Date.AddDays(-29) },
-        _ => new()
-    };
 
     private static bool IsHourly(string preset, DashboardFilter f) =>
         preset is DatePresets.Today or DatePresets.Last24h
@@ -147,7 +140,7 @@ public partial class Dashboard : IDisposable
         DashboardFilter current;
         if (dates.IsCustom)
         {
-            current = new DashboardFilter { From = dates.From, To = Query.EndOfDay(dates.To) };
+            current = new DashboardFilter { From = dates.From, To = GioViet.HetNgay(dates.To) };
         }
         else
         {

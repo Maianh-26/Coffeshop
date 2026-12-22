@@ -22,50 +22,12 @@
         <nav aria-label="Điều hướng chính"
              @onclick="() => menuOpen = false">
 
-            @if (auth.User.IsInRole(Roles.Admin))
+            @foreach (var trang in TrangQuanTri.TatCa.Where(t => t.ChoPhep(auth.User)))
             {
-                @* Chủ quán: đầy đủ chức năng quản lý *@
-                <NavLink class="side-link" href="" Match="NavLinkMatch.All">
-                    <i class="bi bi-house" aria-hidden="true"></i>
-                    Tổng quan
-                </NavLink>
-
-                <NavLink class="side-link" href="orders">
-                    <i class="bi bi-receipt" aria-hidden="true"></i>
-                    Đơn hàng
-                </NavLink>
-
-                <NavLink class="side-link" href="products">
-                    <i class="bi bi-cup-hot" aria-hidden="true"></i>
-                    Món
-                </NavLink>
-
-                <NavLink class="side-link" href="inventory">
-                    <i class="bi bi-box-seam" aria-hidden="true"></i>
-                    Kho nguyên liệu
-                </NavLink>
-
-                <NavLink class="side-link" href="promotions">
-                    <i class="bi bi-tag" aria-hidden="true"></i>
-                    Khuyến mãi
-                </NavLink>
-
-                <NavLink class="side-link" href="accounts">
-                    <i class="bi bi-person" aria-hidden="true"></i>
-                    Tài khoản
-                </NavLink>
-            }
-            else
-            {
-                @* Nhân viên: xử lý đơn hàng; trang Món chỉ để xem món và công thức lúc pha chế *@
-                <NavLink class="side-link" href="orders">
-                    <i class="bi bi-receipt" aria-hidden="true"></i>
-                    Đơn hàng
-                </NavLink>
-
-                <NavLink class="side-link" href="products">
-                    <i class="bi bi-cup-hot" aria-hidden="true"></i>
-                    Món
+                <NavLink @key="trang.Url" class="side-link" href="@trang.Url"
+                         Match="@(trang.Url == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                    <i class="bi @trang.Icon" aria-hidden="true"></i>
+                    @trang.Ten
                 </NavLink>
             }
 
@@ -153,32 +115,18 @@
     private bool menuOpen;
     private bool narrow;   // màn hình điện thoại (RadzenMediaQuery) — truyền xuống các trang để ẩn cột phụ của bảng
 
-    // Trang chỉ dành cho chủ quán (khớp [Authorize(Roles = "Admin")] trên các trang)
-    private static readonly HashSet<string> AdminPages = ["", "inventory", "promotions", "accounts"];
-
-    private string CurrentPage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-
     /// <summary>
     /// Tiêu đề header; nhân viên đứng ở trang của chủ quán thì ghi "Không có quyền truy cập"
     /// thay vì tên trang (tránh nhầm "Tài khoản" quản lý với "Tài khoản" của mình).
     /// </summary>
-    private string TitleFor(System.Security.Claims.ClaimsPrincipal user) =>
-        !user.IsInRole(Roles.Admin) && AdminPages.Contains(CurrentPage)
-            ? "Không có quyền truy cập"
-            : Title;
+    private string TitleFor(System.Security.Claims.ClaimsPrincipal user)
+    {
+        string url = TrangQuanTri.DangMo(Navigation);
 
-    private string Title =>
-        CurrentPage switch
-        {
-            "products" => "Món",
-            "orders" => "Đơn hàng",
-            "inventory" => "Kho nguyên liệu",
-            "promotions" => "Khuyến mãi",
-            "accounts" => "Tài khoản",
-            "" => "Tổng quan",
-            _ => "Không tìm thấy trang"
-        };
+        return TrangQuanTri.TatCa.FirstOrDefault(t => t.Url == url) is not { } trang ? "Không tìm thấy trang"
+            : trang.ChoPhep(user) ? trang.Ten
+            : "Không có quyền truy cập";
+    }
 
     protected override void OnInitialized()
     {

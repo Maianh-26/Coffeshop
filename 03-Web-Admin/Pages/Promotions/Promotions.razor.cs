@@ -261,7 +261,7 @@ public partial class Promotions : CrudPage
             Code = model.Code.Trim().ToUpperInvariant(),
             PhanTramGiam = model.PhanTramGiam,
             NgayBatDau = Plain(model.NgayBatDau!.Value.Date),
-            NgayKetThuc = Plain(model.NgayKetThuc!.Value.Date.AddDays(1).AddSeconds(-1)),
+            NgayKetThuc = Plain(GioViet.HetNgayTronGiay(model.NgayKetThuc!.Value)),
             // Chưa tải được danh sách món → gửi null = giữ nguyên món áp dụng (không gỡ hết).
             // Có danh sách → món đã chọn + món ngừng bán đang gắn khuyến mãi này (không để mất).
             MaTenMons = productsReady ? model.MaTenMons.Concat(stoppedProductIds).Distinct().ToList() : null

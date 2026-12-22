@@ -1,4 +1,5 @@
 using CoffeeShop.Admin.Models;
+using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Services;
 
@@ -53,5 +54,5 @@ public class InventoryService
             ("loaiGiaoDich", loaiGiaoDich),
             // Gửi CHÍNH XÁC đến giờ phút (mốc "24 giờ qua" = lúc này trừ 24 giờ), giống trang Đơn hàng
             ("tuNgay", tuNgay),
-            ("denNgay", Query.EndOfDay(denNgay))), ct);
+            ("denNgay", GioViet.HetNgay(denNgay))), ct);
 }

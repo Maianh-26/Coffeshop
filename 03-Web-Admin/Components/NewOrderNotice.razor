@@ -34,8 +34,7 @@
     private OrderRealtime? realtime;
     private bool hidden;   // bấm × (hiện lại khi có đơn mới nữa)
 
-    private bool OnOrdersPage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/') == "orders";
+    private bool OnOrdersPage => TrangQuanTri.DangMo(Navigation) == TrangQuanTri.DonHang;
 
     protected override async Task OnInitializedAsync()
     {
@@ -91,7 +90,7 @@
         }
     }
 
-    private void Open(int maDonHang) => Navigation.NavigateTo($"orders?don={maDonHang}");
+    private void Open(int maDonHang) => Navigation.NavigateTo($"{TrangQuanTri.DonHang}?don={maDonHang}");
 
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {

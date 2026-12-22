@@ -697,7 +697,7 @@ public partial class Products : CrudPage
             {
                 saved = editing ? await UpdateProduct(priceRequests, image) : await CreateProduct(priceRequests, image);
             }
-            catch (ApiException ex) when (ex.Code is "NGUYEN_LIEU_NGUNG_DUNG" or "NGUYEN_LIEU_SAI_LOAI")
+            catch (ApiException ex) when (ex.Code is ApiErrorCodes.IngredientStopped or ApiErrorCodes.IngredientWrongType)
             {
                 // Nguyên liệu vừa bị ngừng dùng / đổi loại ở trang Kho → tải lại để đánh dấu đúng dòng cần thay
                 await TryReloadIngredients();
@@ -775,7 +775,7 @@ public partial class Products : CrudPage
             {
                 return await WriteTopping();
             }
-            catch (ApiException ex) when (ex.Code is "NGUYEN_LIEU_NGUNG_DUNG" or "NGUYEN_LIEU_SAI_LOAI")
+            catch (ApiException ex) when (ex.Code is ApiErrorCodes.IngredientStopped or ApiErrorCodes.IngredientWrongType)
             {
                 await TryReloadIngredients();
                 throw;

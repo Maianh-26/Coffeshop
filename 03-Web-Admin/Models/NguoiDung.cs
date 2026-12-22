@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Models;
 
@@ -62,7 +63,7 @@ public class NguoiDungTaoRequest
     /// <summary>Không bắt buộc: web không có ô email nên luôn gửi null (backend coi null / "" là không có email).</summary>
     public string? Email { get; set; }
 
-    public string VaiTro { get; set; } = "NhanVien";
+    public string VaiTro { get; set; } = Roles.Staff;
 }
 
 /// <summary>

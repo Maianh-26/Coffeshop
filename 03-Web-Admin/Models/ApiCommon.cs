@@ -54,6 +54,10 @@ public static class ApiErrorCodes
     public const string Conflict = "CONFLICT";
     public const string OutOfIngredients = "HET_NGUYEN_LIEU";
 
+    /// <summary>422 khi công thức có nguyên liệu vừa ngừng dùng / vừa đổi loại ở trang Kho.</summary>
+    public const string IngredientStopped = "NGUYEN_LIEU_NGUNG_DUNG";
+    public const string IngredientWrongType = "NGUYEN_LIEU_SAI_LOAI";
+
     /// <summary>409 khi khoảng ngày của khuyến mãi chồng lên khuyến mãi khác (mỗi ngày tối đa 1 khuyến mãi).</summary>
     public const string PromotionDateOverlap = "KHUYEN_MAI_TRUNG_NGAY";
 

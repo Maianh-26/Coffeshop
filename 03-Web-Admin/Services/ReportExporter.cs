@@ -1,6 +1,5 @@
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Utilities;
-using Microsoft.Extensions.Configuration;
 using Microsoft.JSInterop;
 using static CoffeeShop.Admin.Utilities.DinhDang;
 
@@ -21,26 +20,18 @@ public class ReportExporter
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     private readonly IJSRuntime _js;
-    private readonly IConfiguration _config;
+    private readonly ThongTinQuan _shop;
 
-    public ReportExporter(IJSRuntime js, IConfiguration config)
+    public ReportExporter(IJSRuntime js, ThongTinQuan shop)
     {
         _js = js;
-        _config = config;
+        _shop = shop;
     }
-
-    /// <summary>Thông tin quán in ở đầu báo cáo (cùng mục "Receipt" của hóa đơn trong appsettings.json).</summary>
-    public sealed record ThongTinQuan(string Ten, string? DiaChi, string? DienThoai);
 
     /// <summary>Dựng file .xlsx rồi tải về máy (một lần gọi JS, gửi thẳng mảng byte).</summary>
     public async Task ExportExcelAsync(BaoCaoXuat data)
     {
-        var shop = new ThongTinQuan(
-            _config["Receipt:ShopName"] is { Length: > 0 } name ? name : "COFFEE SHOP",
-            _config["Receipt:Address"],
-            _config["Receipt:Phone"]);
-
-        byte[] bytes = Build(data, shop);
+        byte[] bytes = Build(data, _shop);
         await _js.InvokeVoidAsync(DownloadFileFunction, FileName(data), bytes, XlsxMime);
     }
 

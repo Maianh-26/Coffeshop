@@ -16,10 +16,10 @@
                 {
                     <RedirectToLogin />
                 }
-                else if (IsHomePage)
+                else if (TrangQuanTri.DangMo(Navigation) == "")
                 {
                     @* Nhân viên mở trang chủ (Tổng quan — chỉ dành cho chủ quán) → về trang Đơn hàng *@
-                    <RedirectTo Url="orders" />
+                    <RedirectTo Url="@TrangQuanTri.DonHang" />
                 }
                 else
                 {
@@ -56,9 +56,3 @@
         </AuthorizeView>
     </NotFound>
 </Router>
-
-@code {
-    private bool IsHomePage =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/').Length == 0;
-
-}

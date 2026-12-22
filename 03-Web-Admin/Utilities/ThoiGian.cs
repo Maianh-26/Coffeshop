@@ -19,6 +19,17 @@ public static class GioViet
 
     /// <summary>Đổi một mốc UTC (ví dụ giờ hết hạn của token) sang giờ Việt Nam để hiển thị.</summary>
     public static DateTime TuUtc(DateTime utc) => DateTime.SpecifyKind(utc + LechUtc, DateTimeKind.Unspecified);
+
+    /// <summary>
+    /// Mốc "đến" ngay trước <paramref name="moc"/>: lùi 3 mili giây (bước nhỏ nhất của kiểu SQL DATETIME), vì backend lọc bằng &lt;=.
+    /// </summary>
+    public static DateTime LienTruoc(DateTime moc) => moc.AddMilliseconds(-3);
+
+    /// <summary>Hết ngày cho bộ lọc "đến ngày": 23:59:59.997, gồm cả đơn tạo trong giây cuối cùng.</summary>
+    public static DateTime? HetNgay(DateTime? ngay) => ngay is { } d ? LienTruoc(d.Date.AddDays(1)) : null;
+
+    /// <summary>Hết ngày tròn giây (23:59:59) — ngày kết thúc của khuyến mãi lưu trong CSDL.</summary>
+    public static DateTime HetNgayTronGiay(DateTime ngay) => ngay.Date.AddDays(1).AddSeconds(-1);
 }
 
 /// <summary>
