@@ -85,7 +85,8 @@ public abstract class CrudPage : ComponentBase, IDisposable
     /// <summary>Nội dung đang sửa của hộp đang mở; hộp chỉ xem / xác nhận Xóa → null (đóng không hỏi).</summary>
     protected abstract object? FormState { get; }
 
-    protected bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
+    // FormState null (hộp Xóa) → không so với ảnh chụp còn lại của form mở trước đó
+    protected bool FormChanged => FormState is { } form && FormSnapshot.Changed(formSnapshot, form);
 
     /// <summary>Chụp form lúc vừa mở / vừa tải xong: từ đây mới tính là "đã sửa".</summary>
     protected void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);

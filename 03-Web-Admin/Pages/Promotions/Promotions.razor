@@ -371,6 +371,7 @@
         productsLoading = true;
         products = [];
         stoppedProductIds = [];
+        TakeSnapshot();   // sửa trong lúc chờ danh sách món vẫn được hỏi khi đóng
 
         try
         {
@@ -382,10 +383,13 @@
                 .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToList();
+            bool untouched = !FormChanged;
             form.MaTenMons = products
                 .Where(m => chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToHashSet();
+            // Món đã chọn nằm trong form nên chụp lại — trừ khi người dùng đã sửa trong lúc chờ (giữ để còn hỏi khi đóng)
+            if (untouched) TakeSnapshot();
             productsReady = true;
         }
         catch (ApiException ex)
@@ -397,12 +401,7 @@
         }
         finally
         {
-            if (Current())
-            {
-                productsLoading = false;
-                // Món đã chọn nằm trong form: nạp xong mới chụp, từ đây mới tính là "đã sửa"
-                if (dialog == "form") TakeSnapshot();
-            }
+            if (Current()) productsLoading = false;
         }
     }
 
@@ -428,7 +427,6 @@
         dateError = null;
         message = null;
         model = new KhuyenMaiForm { NgayBatDau = GioViet.Today, NgayKetThuc = GioViet.Today.AddDays(7) };
-        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
         dialog = "form";
         await LoadProducts([]);
     }
@@ -449,7 +447,6 @@
             NgayBatDau = source.NgayBatDau.Date,
             NgayKetThuc = source.NgayKetThuc.Date
         };
-        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
         dialog = "form";
 
         await LoadProducts(source.MaTenMons);
