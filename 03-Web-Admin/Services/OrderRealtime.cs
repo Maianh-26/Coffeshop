@@ -10,7 +10,7 @@ namespace CoffeeShop.Admin.Services;
 /// <remarks>
 /// Trang Đơn hàng tạo một bản khi mở và hủy khi rời trang; Components/NewOrderNotice giữ một bản khi đang ở các trang
 /// khác (hủy khi vào trang Đơn hàng) — mỗi lúc chỉ một kết nối (không đăng ký DI: container WASM giữ mọi bản có Dispose
-/// tới hết phiên, mỗi lần mở trang sẽ sót một kết nối). Xem docs/ke-hoach-dong-bo-thoi-gian-thuc.md mục 6.0.1.
+/// tới hết phiên, mỗi lần mở trang sẽ sót một kết nối).
 /// </remarks>
 public sealed class OrderRealtime : IAsyncDisposable
 {
