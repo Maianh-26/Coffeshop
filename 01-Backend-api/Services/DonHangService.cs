@@ -29,11 +29,15 @@ public class DonHangService(AppDbContext db)
     ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ lúc bắt đầu pha bằng sp_BatDauPhaVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
+    /// Có MaDonCu (khách đổi giỏ sau khi đã đặt trên tablet): hủy đơn cũ và tạo đơn mới trong CÙNG transaction — không còn đơn
+    /// treo giữ nguyên liệu; món mới lỗi (404 / 422) thì đơn cũ giữ nguyên.
     /// </summary>
-    public async Task<DonHang> DatMon(DatMonRequest req, int? maNhanVien)
+    public async Task<DonHang> DatMon(DatMonMoiRequest req, int? maNhanVien)
     {
         var now = GioViet.Now;
-        var chiTiets = await DungChiTiet(req, now);
+        var maDonCu = await DonCuCanHuy(req.MaDonCu);
+        // Tồn kho: không tính phần đơn cũ đang giữ, vì đơn đó sắp hủy
+        var chiTiets = await DungChiTiet(req, now, maDonSua: maDonCu);
         var donHang = new DonHang
         {
             MaNguoiDung = maNhanVien,
@@ -43,9 +47,46 @@ public class DonHangService(AppDbContext db)
             ChiTiets = chiTiets,
             TongTien = TinhTongTien(chiTiets),
         };
+        await using var tx = await db.Database.BeginTransactionAsync();
+        // Có điều kiện: nhân viên vừa thu tiền / bắt đầu pha đơn cũ → 409, tx tự rollback, không tạo đơn mới
+        if (maDonCu is { } cu)
+        {
+            try
+            {
+                await CapNhatCoDieuKien(cu,
+                    d => d.TrangThaiThanhToan == TrangThais.Pending && d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting,
+                    s => s.SetProperty(d => d.TrangThaiThanhToan, TrangThais.Cancelled).SetProperty(d => d.LyDoHuy, "Khách đổi món trên Tablet"),
+                    DonVuaDoi);
+            }
+            catch (ApiException)
+            {
+                await DonCuCanHuy(cu); // đọc lại để trả đúng mã DON_CU_DA_THU / DON_CU_DANG_PHA
+                throw;
+            }
+        }
         db.DonHangs.Add(donHang);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return await Tim(donHang.MaDonHang);
+    }
+
+    /// <summary>
+    /// Kiểm tra đơn cũ mà khách muốn thay: trả mã đơn cần hủy, null = không có gì để hủy (không gửi, không còn đơn đó, đã hủy).
+    ///  - đã thu tiền → 409 DON_CU_DA_THU: tablet báo khách đã trả, không tính tiền lại món đã trả,
+    ///  - đang pha / đã phục vụ → 409 DON_CU_DANG_PHA: nguyên liệu đã dùng, để nhân viên xử lý,
+    ///  - đơn nhân viên đặt hộ → 409: chỉ đơn khách tự đặt mới thay được (API công khai).
+    /// </summary>
+    private async Task<int?> DonCuCanHuy(int? maDonCu)
+    {
+        if (maDonCu is null) return null;
+        var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == maDonCu);
+        if (don is null || don.TrangThaiThanhToan == TrangThais.Cancelled) return null;
+        if (don.MaNguoiDung is not null) throw ApiException.Conflict($"Đơn DH{maDonCu} không phải đơn đặt trên Tablet");
+        if (don.TrangThaiThanhToan == TrangThais.Paid)
+            throw new ApiException(409, "DON_CU_DA_THU", $"Đơn DH{maDonCu} đã thanh toán");
+        if (don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
+            throw new ApiException(409, "DON_CU_DANG_PHA", $"Đơn DH{maDonCu} đang được pha. Vui lòng gọi nhân viên để đổi món.");
+        return maDonCu;
     }
 
     private static decimal TinhTongTien(IEnumerable<ChiTietDonHang> chiTiets) =>

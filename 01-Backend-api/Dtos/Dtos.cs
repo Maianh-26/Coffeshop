@@ -319,6 +319,13 @@ public class DatMonRequest
     [Required, MinLength(1), MaxLength(50)] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
 }
 
+/// <summary>Body của POST /don-hang = DatMonRequest + đơn cũ cần thay (sửa món PUT không nhận trường này)</summary>
+public class DatMonMoiRequest : DatMonRequest
+{
+    /// <summary>Khách đổi giỏ sau khi đã đặt trên tablet: mã đơn cũ chưa thu tiền → hủy cùng lúc tạo đơn mới</summary>
+    [Range(1, int.MaxValue)] public int? MaDonCu { get; set; }
+}
+
 public record ToppingDaChonDto(int MaTopping, string TenToppingLuu, decimal DonGiaTopping);
 
 public record ChiTietDonDto(
