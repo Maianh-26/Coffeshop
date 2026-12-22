@@ -1,5 +1,5 @@
 using CoffeeShop.Admin.Models;
-using CoffeeShop.Admin.Services;
+using CoffeeShop.Admin.Services.Auth;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -26,7 +26,7 @@ public partial class Login
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
 
-    private LoginRequest model = new();
+    private LoginForm model = new();
 
     private bool showPassword;
     private bool loading;

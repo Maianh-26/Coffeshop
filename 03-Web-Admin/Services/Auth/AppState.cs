@@ -1,4 +1,4 @@
-namespace CoffeeShop.Admin.Services;
+namespace CoffeeShop.Admin.Services.Auth;
 
 /// <summary>
 /// Quản lý trạng thái đăng nhập của ứng dụng.

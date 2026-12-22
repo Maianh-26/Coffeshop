@@ -11,12 +11,13 @@ namespace CoffeeShop.Admin.Services;
 /// </summary>
 public sealed class ApiException : Exception
 {
-    public ApiException(int status, string? code, string message, JsonElement? details = null)
+    public ApiException(int status, string? code, string message, JsonElement? details = null, string? serverMessage = null)
         : base(message)
     {
         Status = status;
         Code = code;
         Details = details;
+        ServerMessage = serverMessage;
     }
 
     /// <summary>Mã HTTP (0 = không kết nối được máy chủ).</summary>
@@ -27,6 +28,9 @@ public sealed class ApiException : Exception
 
     /// <summary>error.details của backend (nếu có).</summary>
     public JsonElement? Details { get; }
+
+    /// <summary>error.message nguyên văn của backend; chỉ trang Đăng nhập cần (ở đó 401 là sai mật khẩu, không phải hết phiên).</summary>
+    public string? ServerMessage { get; }
 }
 
 /// <summary>
@@ -177,14 +181,14 @@ public class ApiClient
                 method, url, status, error?.Code, error?.Message);
         }
 
-        return new ApiException(status, error?.Code, message, error?.Details);
+        return new ApiException(status, error?.Code, message, error?.Details, error?.Message);
     }
 
     /// <summary>
     /// Chọn câu thông báo theo mã trạng thái. Backend cam kết error.message tiếng Việt cho lỗi nghiệp vụ
     /// (4xx) nên dùng luôn; lỗi máy chủ (5xx) và lỗi không có nội dung dùng câu cố định.
     /// </summary>
-    public static string MessageFor(int status, string? serverMessage)
+    private static string MessageFor(int status, string? serverMessage)
     {
         bool hasMessage = !string.IsNullOrWhiteSpace(serverMessage);
 

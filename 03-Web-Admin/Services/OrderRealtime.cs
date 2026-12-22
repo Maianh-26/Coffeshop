@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CoffeeShop.Admin.Services.Auth;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace CoffeeShop.Admin.Services;
