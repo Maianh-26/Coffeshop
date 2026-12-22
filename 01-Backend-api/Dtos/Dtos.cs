@@ -85,13 +85,19 @@ public class NguoiDungCapNhatRequest
 }
 
 // ================================================================== DANH MỤC, KÍCH THƯỚC
-public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon);
+/// MucDa / MucDuong: mức đá / đường khách chọn trên tablet; rỗng = tablet ẩn mục đó
+public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon,
+    IReadOnlyList<string> MucDa, IReadOnlyList<string> MucDuong);
 
 public class DanhMucRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenDanhMuc { get; set; } = "";
     /// <summary>THEO_SIZE · CONG_THUC_CO_DINH · BAN_SAN (KieuMons)</summary>
     [Required, AllowedValues(KieuMons.TheoSize, KieuMons.CongThucCoDinh, KieuMons.BanSan)] public string? KieuMon { get; set; }
+    /// <summary>Mức đá cho khách chọn (vd ["50%","100%"]); rỗng = không cho chọn đá; null = giữ nguyên.</summary>
+    [MaxLength(MucTuyChons.ToiDa)] public List<string>? MucDa { get; set; }
+    /// <summary>Mức đường cho khách chọn; rỗng = không cho chọn đường; null = giữ nguyên.</summary>
+    [MaxLength(MucTuyChons.ToiDa)] public List<string>? MucDuong { get; set; }
 }
 
 public record KichThuocDto(string MaKichThuoc, string TenKichThuoc);
@@ -135,7 +141,9 @@ public record MonDto(
     bool ConHang, bool NgungBan,
     /// Tính tự động: đang bán + còn hàng + có ít nhất 1 size đủ nguyên liệu
     bool CoTheBan,
-    KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc);
+    KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc,
+    /// Mức đá / đường của danh mục (web admin cấu hình); rỗng = tablet ẩn mục đó
+    IReadOnlyList<string> MucDa, IReadOnlyList<string> MucDuong);
 
 /// Kết quả POST /mon/anh: đường dẫn ảnh vừa lưu (vd "/images/mon/3f2a….jpg") — gửi vào hinhAnh khi thêm / sửa món
 public record AnhMonDto(string HinhAnh);
@@ -309,6 +317,13 @@ public class DatMonRequest
 {
     [AllowedValues("CASH", "QR_TRANSFER", null)] public string? PhuongThucThanhToan { get; set; }
     [Required, MinLength(1), MaxLength(50)] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
+}
+
+/// <summary>Body của POST /don-hang = DatMonRequest + đơn cũ cần thay (sửa món PUT không nhận trường này)</summary>
+public class DatMonMoiRequest : DatMonRequest
+{
+    /// <summary>Khách đổi giỏ sau khi đã đặt trên tablet: mã đơn cũ chưa thu tiền → hủy cùng lúc tạo đơn mới</summary>
+    [Range(1, int.MaxValue)] public int? MaDonCu { get; set; }
 }
 
 public record ToppingDaChonDto(int MaTopping, string TenToppingLuu, decimal DonGiaTopping);

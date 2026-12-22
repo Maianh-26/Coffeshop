@@ -13,10 +13,9 @@ import '../services/order_api.dart';
 import '../theme.dart';
 import 'common.dart';
 
-/// Popup "Thanh toán đơn hàng": tạo đơn trên server theo cách khách chọn trong giỏ
-///  - QR: hiện mã VietQR có sẵn số tiền,
-///  - Tiền mặt: hiện "Mời thanh toán tại quầy" + mã đơn để nhân viên xác nhận trên web admin,
-/// rồi tự hỏi server đến khi đơn PAID.
+/// Popup "Thanh toán đơn hàng": tạo đơn trên server rồi hiện mã VietQR có sẵn số tiền + mã đơn.
+/// Khách quét QR để chuyển khoản, hoặc ra quầy trả tiền mặt (đọc mã đơn) để nhân viên
+/// xác nhận trên web admin. Popup tự hỏi server đến khi đơn PAID.
 /// Trả về đơn đã thanh toán (phuongThuc = cách quán thực sự đã thu), hoặc null nếu khách đóng popup / đơn bị hủy.
 Future<DonHang?> showPaymentDialog(BuildContext context) =>
     _showPopup<DonHang>(context, const _PaymentDialog());
@@ -66,6 +65,9 @@ class _PaymentDialog extends StatefulWidget {
 class _PaymentDialogState extends State<_PaymentDialog> {
   late Future<DonHang> _order;
 
+  /// Đơn vừa đổi tổng tiền (nhân viên sửa trên web admin) -> vẽ lại mã QR theo số mới
+  DonHang? _updated;
+
   /// Tổng tiền app hiển thị trong giỏ (để so với tổng server tính)
   late final int _cartTotal;
 
@@ -103,8 +105,21 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   }
 
   void _startPolling(DonHang order) {
+    if (!mounted) return;
     _poll?.cancel();
+    // Đơn cũ đã được thu lúc popup đóng -> báo ngay, không để khách quét QR trả lần nữa
+    if (order.trangThaiThanhToan == 'PAID') return _daThu(order);
     _poll = Timer.periodic(pollEvery, (_) => _check(order));
+  }
+
+  /// Báo cho màn hình gọi: đã thanh toán — kèm cách quán đã thu
+  /// (web admin bấm "xác nhận tiền mặt" -> CASH, kể cả khi khách đang mở QR)
+  void _daThu(DonHang order) {
+    // Khách vừa bấm đóng popup -> không pop nhầm trang chính; mở lại sẽ báo
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _poll?.cancel();
+    context.read<CartStore>().daThu(order);
+    Navigator.of(context).pop(order);
   }
 
   Future<void> _check(DonHang order) async {
@@ -114,19 +129,16 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       final status = await context.read<OrderApi>().trangThai(order.maDonHang);
       if (!mounted) return;
       if (status.trangThai == 'PAID') {
-        _poll?.cancel();
-        context.read<CartStore>().clear();
-        // Báo cho màn hình gọi: đã thanh toán — kèm cách quán đã thu
-        // (web admin bấm "xác nhận tiền mặt" -> CASH, kể cả khi khách đang mở QR)
-        Navigator.of(context).pop(
-          order.copyWith(
-            trangThaiThanhToan: 'PAID',
-            phuongThuc: status.phuongThuc,
-          ),
-        );
+        _daThu(order.capNhat(status));
       } else if (status.trangThai == 'CANCELLED') {
         _poll?.cancel();
+        context.read<CartStore>().quenDon(order.maDonHang);
         setState(() => _cancelled = true);
+      } else {
+        final now = order.capNhat(status);
+        if (now.tongTien != (_updated ?? order).tongTien) {
+          setState(() => _updated = now);
+        }
       }
     } catch (_) {
       // Mạng chập chờn: bỏ qua, lần hỏi sau thử lại
@@ -161,10 +173,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       canRetry: false,
                     );
                   }
-                  final order = snap.data!;
-                  return order.phuongThuc == PhuongThuc.cash
-                      ? _cash(order)
-                      : _qr(order);
+                  // Đã thu rồi -> popup đang đóng, không hiện mã QR nữa
+                  if (snap.data!.trangThaiThanhToan == 'PAID') {
+                    return _loading();
+                  }
+                  return _qr(_updated ?? snap.data!);
                 },
               ),
             ),
@@ -309,6 +322,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             ],
           ),
         ),
+        // Tiền mặt: không có ô / nút riêng — nhân viên bấm "Xác nhận đã thu tiền mặt" trên web admin,
+        // popup này tự nhận PAID (CASH) và chuyển sang "Đã thanh toán bằng tiền mặt".
         if (priceChanged) ...[
           const SizedBox(height: 10),
           Container(
@@ -318,7 +333,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Tổng tiền đã được cập nhật theo giá tại thời điểm tạo đơn '
+              'Tổng tiền của đơn đã được cập nhật '
               '(giỏ hàng: ${formatVnd(_cartTotal)}).',
               style: const TextStyle(fontSize: 12, color: AppColors.redText),
             ),
@@ -327,93 +342,6 @@ class _PaymentDialogState extends State<_PaymentDialog> {
         const SizedBox(height: 14),
         // Không còn nút "Tôi đã chuyển khoản": hệ thống tự phát hiện khi đơn PAID
         _waiting('Đang chờ xác nhận thanh toán...'),
-        const SizedBox(height: 12),
-        _back(),
-      ],
-    );
-  }
-
-  /// Tiền mặt: khách ra quầy trả tiền, nhân viên bấm "Xác nhận đã thanh toán tiền mặt" trên web admin
-  Widget _cash(DonHang order) {
-    final priceChanged = order.tongTien != _cartTotal;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _header(),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 18, 14, 18),
-          decoration: BoxDecoration(
-            color: AppColors.cream100,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                ),
-                child: const Icon(
-                  Icons.payments_outlined,
-                  size: 32,
-                  color: AppColors.brown700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Mời bạn thanh toán tiền mặt tại quầy',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Vui lòng đọc mã đơn cho nhân viên thu ngân',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                order.maHienThi,
-                style: serif(
-                  size: 34,
-                  weight: FontWeight.w700,
-                ).copyWith(letterSpacing: 2),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Số tiền cần trả',
-                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
-              ),
-              Text(
-                formatVnd(order.tongTien),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (priceChanged) ...[
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.redSoft,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              'Tổng tiền đã được cập nhật theo giá tại thời điểm tạo đơn '
-              '(giỏ hàng: ${formatVnd(_cartTotal)}).',
-              style: const TextStyle(fontSize: 12, color: AppColors.redText),
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        _waiting('Đang chờ nhân viên xác nhận đã thu tiền...'),
         const SizedBox(height: 12),
         _back(),
       ],

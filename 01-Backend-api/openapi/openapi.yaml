@@ -565,6 +565,7 @@ paths:
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
+        7. Khách đổi giỏ sau khi đã đặt trên tablet: gửi kèm `maDonCu` → đơn cũ (khách tự đặt, chưa thu tiền, chưa pha) bị hủy **cùng lúc** tạo đơn mới, nguyên liệu nó giữ được dùng cho đơn mới. Đơn mới lỗi thì đơn cũ giữ nguyên. Đơn cũ đã hủy / không còn → bỏ qua.
       security:
         - {}
         - bearerAuth: []
@@ -572,7 +573,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DatMonRequest' }
+            schema: { $ref: '#/components/schemas/DatMonMoiRequest' }
             example:
               phuongThucThanhToan: CASH
               chiTiet:
@@ -582,6 +583,12 @@ paths:
         '201': { description: Đã tạo đơn, content: { application/json: { schema: { $ref: '#/components/schemas/DonHang' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: DON_CU_DA_THU, message: Đơn DH15 đã thanh toán } }
         '422':
           description: Món hết hàng / ngừng bán / thiếu nguyên liệu / topping cho món không được thêm topping (TOPPING_KHONG_AP_DUNG)
           content:
@@ -1145,12 +1152,22 @@ components:
         tenDanhMuc: { type: string, example: Cà phê }
         kieuMon: { $ref: '#/components/schemas/KieuMon' }
         soMon: { type: integer, description: Số món đang kinh doanh, example: 3 }
+        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
+        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
     DanhMucRequest:
       type: object
       required: [tenDanhMuc, kieuMon]
       properties:
         tenDanhMuc: { type: string, maxLength: 100 }
         kieuMon: { $ref: '#/components/schemas/KieuMon' }
+        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
+        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
+    MucTuyChon:
+      type: array
+      maxItems: 10
+      items: { type: string, maxLength: 20 }
+      example: ['50%', '100%']
+      description: 'Mức đá / đường khách chọn trên tablet cho mọi món của danh mục (18/12/2026, patch database/MucDaDuongTheoDanhMuc_20261218.sql). Rỗng = tablet ẩn mục đó. Request: bỏ trống / trùng tự lọc; không gửi (null) khi PUT = giữ nguyên.'
     KieuMon:
       type: string
       enum: [THEO_SIZE, CONG_THUC_CO_DINH, BAN_SAN]
@@ -1198,6 +1215,8 @@ components:
           type: array
           description: 'Giá theo size. Món một giá (kieuMon khác THEO_SIZE) chỉ trả đúng 1 phần tử (size M) — không hiện ô chọn size; chỉ THEO_SIZE mới cho chọn topping'
           items: { $ref: '#/components/schemas/GiaTheoSize' }
+        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
+        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
     GiaTheoSize:
       type: object
       properties:
@@ -1318,6 +1337,12 @@ components:
               soLuong: { type: integer, minimum: 1, maximum: 50 }
               ghiChu: { type: string, maxLength: 255 }
               toppings: { type: array, items: { type: integer }, description: 'Mã topping, mỗi loại tối đa 1 phần/ly' }
+    DatMonMoiRequest:
+      allOf:
+        - $ref: '#/components/schemas/DatMonRequest'
+        - type: object
+          properties:
+            maDonCu: { type: integer, minimum: 1, nullable: true, description: 'Mã đơn cũ cần thay (khách đổi giỏ trên tablet); chỉ dùng cho POST' }
     DonHang:
       type: object
       properties:

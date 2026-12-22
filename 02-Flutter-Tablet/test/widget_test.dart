@@ -178,7 +178,7 @@ void main() {
     expect(find.text('Bạc xỉu'), findsOneWidget);
     expect(find.text('Cà phê'), findsOneWidget);
   });
-  test('Phân trang theo danh mục và trang Giới thiệu', () async {
+  test('Phân trang theo danh mục', () async {
     // Danh mục 1: 8 món, danh mục 2: 3 món (1 món hết hàng)
     final api = FakeMenuApi()
       ..mons = [
@@ -207,12 +207,144 @@ void main() {
     // Danh mục 2: 3 món -> 1 trang
     menu.selectCategory(2);
     expect(menu.pageCount, 1);
-
-    // Giới thiệu: 10 món bán được -> 2 trang (6 + 4)
-    expect(menu.aboutPageCount, 2);
-    menu.setAboutPage(1);
-    expect(menu.aboutVisible.length, 4);
   });
+
+  test('Đọc kiểu món + mức đá / đường do web admin cấu hình', () {
+    final m = Mon.fromJson({
+      ...bacXiuJson,
+      'kieuMon': 'CONG_THUC_CO_DINH',
+      'mucDa': ['100%'],
+      'mucDuong': ['30%', '50%', '100%'],
+    });
+    expect(m.choTopping, false);
+    expect(m.mucDa, ['100%']);
+    expect(Mon.mucMacDinh(m.mucDa), '100%');
+    expect(Mon.mucMacDinh(m.mucDuong), '50%');
+    expect(Mon.mucMacDinh(const []), '');
+    // API cũ chưa có trường mới -> không có mục đá / đường
+    expect(bacXiu.mucDa, isEmpty);
+  });
+
+  test('Ghi chú đá / đường chỉ gồm mục danh mục cho chọn', () {
+    CartLine line(String ice, String sugar) => CartLine(
+      product: bacXiu,
+      size: bacXiu.sizeByCode('M')!,
+      ice: ice,
+      sugar: sugar,
+      qty: 1,
+    );
+    expect(line('', '').ghiChu, null);
+    expect(line('', '').moTa, 'Cỡ M');
+    expect(line('', '30%').ghiChu, 'Đường 30%');
+    expect(line('100%', '').moTa, 'Cỡ M · 100% đá');
+    expect(line('50%', '50%').toOrderJson().containsKey('ghiChu'), true);
+  });
+
+  testWidgets('Tùy chỉnh món: chỉ hiện mục web admin cấu hình', (t) async {
+    final traSua = Mon.fromJson({
+      ...bacXiuJson,
+      'maTenMon': 20,
+      'tenMon': 'Trà sữa test',
+      'khuyenMai': null,
+      'kieuMon': 'THEO_SIZE',
+      'mucDa': ['50%', '100%'],
+      'mucDuong': ['30%', '50%', '100%'],
+    });
+    final banh = Mon.fromJson({
+      ...bacXiuJson,
+      'maTenMon': 21,
+      'tenMon': 'Bánh test',
+      'khuyenMai': null,
+      'kieuMon': 'BAN_SAN',
+      'kichThuoc': [(bacXiuJson['kichThuoc'] as List).first],
+    });
+    final api = FakeMenuApi()..mons = [traSua, banh];
+    final menu = MenuProvider(api: api);
+    api.gate.complete();
+    await menu.load();
+    t.view.physicalSize = const Size(1280, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider(create: (_) => CartStore()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.text('Trà sữa test'));
+    await t.pump();
+    expect(find.text('Kích cỡ'), findsOneWidget);
+    expect(find.text('Lượng đá'), findsOneWidget);
+    expect(find.text('Lượng đường'), findsOneWidget);
+    expect(find.text('Topping'), findsOneWidget);
+
+    // Bánh: 1 size, admin để trống đá / đường, BAN_SAN không có topping
+    await t.tap(find.text('Bánh test'));
+    await t.pump();
+    expect(find.text('Tùy chỉnh món'), findsOneWidget);
+    expect(find.text('Kích cỡ'), findsNothing);
+    expect(find.text('Lượng đá'), findsNothing);
+    expect(find.text('Lượng đường'), findsNothing);
+    expect(find.text('Topping'), findsNothing);
+  });
+
+  testWidgets('Không có topping nào đang bán -> ẩn mục Topping', (t) async {
+    final api = _NoToppingApi()
+      ..mons = [
+        Mon.fromJson({
+          ...bacXiuJson,
+          'tenMon': 'Trà sữa test',
+          'kieuMon': 'THEO_SIZE',
+        }),
+      ];
+    final menu = MenuProvider(api: api);
+    api.gate.complete();
+    await menu.load();
+    t.view.physicalSize = const Size(1280, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider(create: (_) => CartStore()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Trà sữa test'));
+    await t.pump();
+    expect(find.text('Tùy chỉnh món'), findsOneWidget);
+    expect(find.text('Topping'), findsNothing);
+  });
+}
+
+class _NoToppingApi extends FakeMenuApi {
+  @override
+  Future<List<ToppingItem>> topping() async {
+    await gate.future;
+    return const [];
+  }
 }
 
 Mon fakeMon(int id, int danhMuc, {bool coTheBan = true}) => Mon.fromJson({

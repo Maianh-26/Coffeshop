@@ -7,6 +7,7 @@ import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import 'widget_test.dart' show FakeMenuApi, bacXiu;
 
@@ -16,14 +17,21 @@ class FakeOrderApi extends OrderApi {
   PhuongThuc? createdWith;
   int polls = 0;
 
+  /// Nhân viên sửa / hủy đơn trên web admin
+  int? tongTien;
+  bool cancelled = false;
+  int created = 0;
+
   @override
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
-    PhuongThuc phuongThuc,
-  ) async {
+    PhuongThuc phuongThuc, {
+    int? maDonCu,
+  }) async {
     createdWith = phuongThuc;
+    cancelled = false;
     return DonHang(
-      maDonHang: 7,
+      maDonHang: 7 + created++,
       tongTien: 57600,
       trangThaiThanhToan: 'PENDING',
       phuongThuc: phuongThuc,
@@ -34,9 +42,11 @@ class FakeOrderApi extends OrderApi {
   Future<TrangThaiDon> trangThai(int maDonHang) async {
     polls++;
     final by = paidBy;
+    final pt = createdWith ?? PhuongThuc.qr;
+    if (cancelled) return TrangThaiDon('CANCELLED', pt, tongTien: tongTien);
     return by == null
-        ? TrangThaiDon('PENDING', createdWith ?? PhuongThuc.qr)
-        : TrangThaiDon('PAID', by);
+        ? TrangThaiDon('PENDING', pt, tongTien: tongTien)
+        : TrangThaiDon('PAID', by, tongTien: tongTien);
   }
 }
 
@@ -97,14 +107,17 @@ void main() {
     (t) async {
       final s = await _openCart(t);
 
-      // Mặc định chọn QR -> nút "Thanh toán"
-      await t.tap(find.textContaining('Thanh toán ·'));
+      // Giỏ không còn ô chọn phương thức, chỉ có nút "Thanh toán"
+      expect(find.text('Phương thức thanh toán'), findsNothing);
+      expect(find.text('Tiền mặt'), findsNothing);
+      await t.tap(find.text('Thanh toán'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
       expect(s.orderApi.createdWith, PhuongThuc.qr);
 
       // Đang hiện QR + chờ xác nhận, không còn nút "Tôi đã chuyển khoản"
-      expect(find.textContaining('DH7', findRichText: true), findsOneWidget);
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.textContaining('DH7', findRichText: true), findsWidgets);
       expect(find.text('Đang chờ xác nhận thanh toán...'), findsOneWidget);
       expect(find.text('Tôi đã chuyển khoản'), findsNothing);
 
@@ -130,31 +143,26 @@ void main() {
   );
 
   testWidgets(
-    'Tiền mặt -> chờ tại quầy -> admin xác nhận -> Đã thanh toán bằng tiền mặt',
+    'QR đang hiện, khách trả tiền mặt -> admin xác nhận -> Đã thanh toán bằng tiền mặt',
     (t) async {
       final s = await _openCart(t);
 
-      // Chọn Tiền mặt -> nút đổi thành "Đặt món"
-      await t.tap(find.text('Tiền mặt'));
-      await t.pump();
-      expect(find.textContaining('Thanh toán ·'), findsNothing);
-      await t.tap(find.textContaining('Đặt món ·'));
+      await t.tap(find.text('Thanh toán'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      expect(s.orderApi.createdWith, PhuongThuc.cash);
+      expect(s.orderApi.createdWith, PhuongThuc.qr);
 
-      // Không có QR, hiện mã đơn để đọc cho thu ngân
-      expect(find.text('Mời bạn thanh toán tiền mặt tại quầy'), findsOneWidget);
-      expect(find.text('DH7'), findsOneWidget);
+      // Luôn là QR, không còn ô "Trả tiền mặt?" (tiền mặt do web admin xác nhận)
+      expect(find.byType(QrImageView), findsOneWidget);
       expect(
-        find.text('Đang chờ nhân viên xác nhận đã thu tiền...'),
-        findsOneWidget,
+        find.textContaining('Trả tiền mặt?', findRichText: true),
+        findsNothing,
       );
 
       await t.pump(const Duration(seconds: 3));
       expect(find.text('Đã thanh toán bằng tiền mặt'), findsNothing);
 
-      // Web admin bấm "Xác nhận đã thanh toán tiền mặt"
+      // Web admin bấm "Xác nhận đã thu tiền mặt" -> server trả PAID + CASH
       s.orderApi.paidBy = PhuongThuc.cash;
       await t.pump(const Duration(seconds: 3));
       await t.pumpAndSettle();
@@ -165,6 +173,85 @@ void main() {
       await t.tap(find.byTooltip('Đóng'));
       await t.pumpAndSettle();
       expect(find.byType(MenuPage), findsOneWidget);
+    },
+  );
+
+  /// Bấm "Thanh toán" trong giỏ, chờ popup hiện xong (popup có vòng quay nên không pumpAndSettle được)
+  Future<void> thanhToan(WidgetTester t) async {
+    await t.tap(find.text('Thanh toán'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> quayLai(WidgetTester t) async {
+    await t.tap(find.text('Quay lại giỏ hàng'));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Nhân viên sửa đơn -> QR đổi theo tổng tiền mới, mở lại vẫn đúng',
+    (t) async {
+      final s = await _openCart(t);
+      await thanhToan(t);
+      expect(find.text('57.600đ'), findsWidgets);
+
+      s.orderApi.tongTien = 90000;
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(find.text('90.000đ'), findsOneWidget);
+
+      // Đóng rồi mở lại: vẫn đơn cũ, số tiền hỏi lại từ server
+      await quayLai(t);
+      s.orderApi.tongTien = 95000;
+      await thanhToan(t);
+      expect(s.orderApi.created, 1);
+      expect(find.text('95.000đ'), findsOneWidget);
+
+      s.orderApi.paidBy = PhuongThuc.qr;
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.text('Đơn DH7 · 95.000đ'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Đơn bị hủy -> đặt lại cùng giỏ thì tạo đơn mới', (t) async {
+    final s = await _openCart(t);
+    await thanhToan(t);
+
+    s.orderApi.cancelled = true;
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.textContaining('Đơn DH7 đã bị hủy'), findsOneWidget);
+
+    await quayLai(t);
+    await thanhToan(t);
+    expect(s.orderApi.created, 2);
+    expect(find.textContaining('DH8', findRichText: true), findsWidgets);
+
+    // Hủy lúc popup đang đóng: mở lại cũng tạo đơn mới
+    await quayLai(t);
+    s.orderApi.cancelled = true;
+    await thanhToan(t);
+    expect(s.orderApi.created, 3);
+    expect(find.textContaining('DH9', findRichText: true), findsWidgets);
+    await quayLai(t);
+  });
+
+  testWidgets(
+    'Đơn được thu lúc popup đang đóng -> mở lại báo thành công ngay',
+    (t) async {
+      final s = await _openCart(t);
+      await thanhToan(t);
+      await quayLai(t);
+
+      s.orderApi.paidBy = PhuongThuc.cash;
+      await thanhToan(t);
+      // Trước nhịp hỏi 3 giây
+      await t.pump(const Duration(milliseconds: 500));
+      expect(s.orderApi.created, 1);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text('Đã thanh toán bằng tiền mặt'), findsOneWidget);
+      expect(s.cart.lines, isEmpty);
     },
   );
 }

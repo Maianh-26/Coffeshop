@@ -1,15 +1,15 @@
 // Sinh nội dung mã VietQR động (chuẩn EMVCo / NAPAS 247) — có sẵn số tiền + nội dung chuyển khoản.
 // Khách quét bằng app ngân hàng bất kỳ: số tiền và nội dung được điền tự động, không sửa được số tiền.
 
-/// Tài khoản nhận tiền của quán (giải mã từ assets/images/vietqr.jpg).
+/// Tài khoản nhận tiền của quán.
 /// Đổi tài khoản khi build:
-///   --dart-define=BANK_BIN=970422 --dart-define=BANK_ACCOUNT=VQRQAFCOL7024
+///   --dart-define=BANK_BIN=970422 --dart-define=BANK_ACCOUNT=0899088807
 class BankConfig {
   /// Mã BIN ngân hàng (970422 = MB Bank)
   static const bin = String.fromEnvironment('BANK_BIN', defaultValue: '970422');
   static const account = String.fromEnvironment(
     'BANK_ACCOUNT',
-    defaultValue: 'VQRQAFCOL7024',
+    defaultValue: '0899088807',
   );
 }
 

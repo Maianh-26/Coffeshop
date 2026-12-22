@@ -203,6 +203,8 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
       "ghiChu": null, "toppings": [], "thanhTien": 29000 } ] }
 ```
 
+Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 1` → đơn cũ chưa thu tiền bị hủy cùng lúc tạo đơn mới. Đơn cũ đã thu → **409 DON_CU_DA_THU**, đang pha → **409 DON_CU_DANG_PHA** (không tạo đơn mới).
+
 ### Thanh toán — `POST /don-hang/1/thanh-toan`
 ```json
 // Vào

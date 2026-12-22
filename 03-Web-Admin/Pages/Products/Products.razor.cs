@@ -385,7 +385,11 @@ public partial class Products : CrudPage
         }
         else if (SelectedCategory is { } c)
         {
-            nameModel = new DanhMucForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon };
+            nameModel = new DanhMucForm
+            {
+                Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon,
+                MucDa = MucTuyChons.Gop(c.MucDa), MucDuong = MucTuyChons.Gop(c.MucDuong),
+            };
             dialog = "category";
             TakeSnapshot();
         }
@@ -743,9 +747,23 @@ public partial class Products : CrudPage
             KichThuoc = priceRequests
         }, pageCts.Token);
 
-    private Task SaveCategory() => Execute(async () =>
+    private Task SaveCategory()
     {
-        var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
+        if ((MucTuyChons.Loi(nameModel.MucDa, "đá") ?? MucTuyChons.Loi(nameModel.MucDuong, "đường")) is { } loi)
+        {
+            error = loi;
+            return Task.CompletedTask;
+        }
+        return SaveCategoryCore();
+    }
+
+    private Task SaveCategoryCore() => Execute(async () =>
+    {
+        var request = new DanhMucRequest
+        {
+            TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon,
+            MucDa = MucTuyChons.Tach(nameModel.MucDa), MucDuong = MucTuyChons.Tach(nameModel.MucDuong),
+        };
         var saved = editing
             ? await MenuApi.UpdateCategoryAsync(nameModel.Id, request, pageCts.Token)
             : await MenuApi.CreateCategoryAsync(request, pageCts.Token);
