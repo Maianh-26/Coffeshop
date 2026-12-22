@@ -75,10 +75,6 @@ public static class LoaiHangKho
         BanSan => "Hàng bán sẵn",
         _ => loai ?? ""
     };
-
-    /// <summary>Loại hàng mà công thức của món thuộc kiểu món <paramref name="kieuMon"/> phải dùng.</summary>
-    public static string ChoKieuMon(string? kieuMon) => kieuMon == KieuMons.BanSan ? BanSan : PhaChe;
-
 }
 
 /// <summary>

@@ -117,16 +117,12 @@ public class TrangThaiPhucVuRequest
 public class ThanhToanRequest
 {
     public string PhuongThucThanhToan { get; set; } = PhuongThucThanhToans.Cash;
-
-    /// <summary>Tiền khách đưa (tiền mặt) để tính tiền thừa.</summary>
-    public decimal? TienKhachDua { get; set; }
 }
 
 public class ThanhToanResponse
 {
     public DonHang DonHang { get; set; } = new();
-    public decimal TienThua { get; set; }
-    // API còn trả "canhBaoKho" (nguyên liệu sắp hết) — web bỏ qua theo chủ quán P19 (01/12): xem sắp hết ở trang Kho
+    // API còn trả "tienThua" (web không có ô tiền khách đưa) và "canhBaoKho" (nguyên liệu sắp hết) — web bỏ qua theo chủ quán P19 (01/12): xem sắp hết ở trang Kho
 }
 
 /// <summary>POST api/v1/don-hang/{id}/huy (chỉ QuanLy)</summary>

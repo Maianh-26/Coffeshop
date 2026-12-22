@@ -42,16 +42,10 @@ public class ApiErrorInfo
 }
 
 /// <summary>
-/// Mã lỗi máy đọc được của backend (error.code).
+/// Mã lỗi máy đọc được của backend (error.code) mà web xử lý riêng; các mã khác chỉ hiện error.message.
 /// </summary>
 public static class ApiErrorCodes
 {
-    public const string Validation = "VALIDATION_ERROR";
-    public const string BadRequest = "BAD_REQUEST";
-    public const string Unauthorized = "UNAUTHORIZED";
-    public const string Forbidden = "FORBIDDEN";
-    public const string NotFound = "NOT_FOUND";
-    public const string Conflict = "CONFLICT";
     public const string OutOfIngredients = "HET_NGUYEN_LIEU";
 
     /// <summary>422 khi công thức có nguyên liệu vừa ngừng dùng / vừa đổi loại ở trang Kho.</summary>

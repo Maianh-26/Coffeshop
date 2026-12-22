@@ -3,7 +3,6 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Radzen;
 using static CoffeeShop.Admin.Utilities.DinhDang;
 
@@ -152,7 +151,7 @@ public partial class Inventory : CrudPage
     /// <summary>Tải danh sách nguyên liệu (và lịch sử nếu đang ở tab Lịch sử kho).</summary>
     protected override Task Load() => RunLoad(async ct =>
     {
-        var list = await InventoryApi.GetIngredientsAsync(ct: ct);
+        var list = await InventoryApi.GetIngredientsAsync(ct);
         ct.ThrowIfCancellationRequested();
         ingredients = list;
 
@@ -466,7 +465,7 @@ public partial class Inventory : CrudPage
         if (dialog != "transaction" || error is null || !transactionModel.XuatHuy) return;
         try
         {
-            ingredients = await InventoryApi.GetIngredientsAsync(ct: pageCts.Token);
+            ingredients = await InventoryApi.GetIngredientsAsync(pageCts.Token);
         }
         catch (ApiException)
         {

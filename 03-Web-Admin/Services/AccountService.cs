@@ -3,8 +3,9 @@ using CoffeeShop.Admin.Models;
 namespace CoffeeShop.Admin.Services;
 
 /// <summary>
-/// Quản lý tài khoản (chỉ Quản lý) — api/v1/nguoi-dung. Web không dùng "khóa / mở khóa": chỉ có Xóa
-/// (xem <see cref="DeleteAsync"/>). Tài khoản đã xóa backend không trả về; tài khoản bị khóa (TrangThai = false) hiện nhãn "Bị khóa", Sửa để mở khóa.
+/// Quản lý tài khoản (chỉ Quản lý) — api/v1/nguoi-dung. Web không có nút khóa, chỉ có Xóa
+/// (xem <see cref="DeleteAsync"/>); tài khoản đã bị khóa từ trước (TrangThai = false) hiện nhãn "Bị khóa", mở khóa trong form Sửa.
+/// Tài khoản đã xóa backend không trả về.
 /// </summary>
 public class AccountService
 {

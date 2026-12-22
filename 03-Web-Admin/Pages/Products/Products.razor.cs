@@ -6,7 +6,6 @@ using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using static CoffeeShop.Admin.Utilities.DinhDang;
 
@@ -501,7 +500,7 @@ public partial class Products : CrudPage
     }
 
     private async Task LoadIngredients() =>
-        ingredients = (await InventoryApi.GetIngredientsAsync(ct: pageCts.Token)).OrderBy(i => i.TenNguyenLieu).ToList();
+        ingredients = (await InventoryApi.GetIngredientsAsync(pageCts.Token)).OrderBy(i => i.TenNguyenLieu).ToList();
 
     /// <summary>Tải lại nguyên liệu sau lỗi 422 — lỗi ở bước này bỏ qua (câu báo 422 đã nêu tên nguyên liệu).</summary>
     private async Task TryReloadIngredients()

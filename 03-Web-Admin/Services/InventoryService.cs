@@ -16,8 +16,8 @@ public class InventoryService
     }
 
     /// <summary>Danh sách nguyên liệu. Tình trạng hiển thị tính ở web (TinhTrangKho), không dùng dự báo của backend.</summary>
-    public Task<List<NguyenLieu>> GetIngredientsAsync(bool? sapHet = null, bool? dangSuDung = null, CancellationToken ct = default) =>
-        _api.GetAsync<List<NguyenLieu>>(Query.Build("api/v1/nguyen-lieu", ("sapHet", sapHet), ("dangSuDung", dangSuDung)), ct);
+    public Task<List<NguyenLieu>> GetIngredientsAsync(CancellationToken ct = default) =>
+        _api.GetAsync<List<NguyenLieu>>("api/v1/nguyen-lieu", ct);
 
     public Task<NguyenLieu> CreateAsync(NguyenLieuRequest request, CancellationToken ct = default) =>
         _api.PostAsync<NguyenLieu>("api/v1/nguyen-lieu", request, ct);

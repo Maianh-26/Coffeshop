@@ -68,12 +68,6 @@ public class KichThuoc
     public string TenKichThuoc { get; set; } = "";
 }
 
-public class KichThuocRequest
-{
-    public string MaKichThuoc { get; set; } = "";
-    public string TenKichThuoc { get; set; } = "";
-}
-
 /// <summary>Món (MonDto) kèm giá theo từng size.</summary>
 public class Mon
 {
