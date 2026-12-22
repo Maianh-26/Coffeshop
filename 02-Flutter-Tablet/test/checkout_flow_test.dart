@@ -17,14 +17,21 @@ class FakeOrderApi extends OrderApi {
   PhuongThuc? createdWith;
   int polls = 0;
 
+  /// Nhân viên sửa / hủy đơn trên web admin
+  int? tongTien;
+  bool cancelled = false;
+  int created = 0;
+
   @override
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
-    PhuongThuc phuongThuc,
-  ) async {
+    PhuongThuc phuongThuc, {
+    int? maDonCu,
+  }) async {
     createdWith = phuongThuc;
+    cancelled = false;
     return DonHang(
-      maDonHang: 7,
+      maDonHang: 7 + created++,
       tongTien: 57600,
       trangThaiThanhToan: 'PENDING',
       phuongThuc: phuongThuc,
@@ -35,9 +42,11 @@ class FakeOrderApi extends OrderApi {
   Future<TrangThaiDon> trangThai(int maDonHang) async {
     polls++;
     final by = paidBy;
+    final pt = createdWith ?? PhuongThuc.qr;
+    if (cancelled) return TrangThaiDon('CANCELLED', pt, tongTien: tongTien);
     return by == null
-        ? TrangThaiDon('PENDING', createdWith ?? PhuongThuc.qr)
-        : TrangThaiDon('PAID', by);
+        ? TrangThaiDon('PENDING', pt, tongTien: tongTien)
+        : TrangThaiDon('PAID', by, tongTien: tongTien);
   }
 }
 
@@ -164,6 +173,85 @@ void main() {
       await t.tap(find.byTooltip('Đóng'));
       await t.pumpAndSettle();
       expect(find.byType(MenuPage), findsOneWidget);
+    },
+  );
+
+  /// Bấm "Thanh toán" trong giỏ, chờ popup hiện xong (popup có vòng quay nên không pumpAndSettle được)
+  Future<void> thanhToan(WidgetTester t) async {
+    await t.tap(find.text('Thanh toán'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> quayLai(WidgetTester t) async {
+    await t.tap(find.text('Quay lại giỏ hàng'));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'Nhân viên sửa đơn -> QR đổi theo tổng tiền mới, mở lại vẫn đúng',
+    (t) async {
+      final s = await _openCart(t);
+      await thanhToan(t);
+      expect(find.text('57.600đ'), findsWidgets);
+
+      s.orderApi.tongTien = 90000;
+      await t.pump(const Duration(seconds: 3));
+      await t.pump();
+      expect(find.text('90.000đ'), findsOneWidget);
+
+      // Đóng rồi mở lại: vẫn đơn cũ, số tiền hỏi lại từ server
+      await quayLai(t);
+      s.orderApi.tongTien = 95000;
+      await thanhToan(t);
+      expect(s.orderApi.created, 1);
+      expect(find.text('95.000đ'), findsOneWidget);
+
+      s.orderApi.paidBy = PhuongThuc.qr;
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.text('Đơn DH7 · 95.000đ'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Đơn bị hủy -> đặt lại cùng giỏ thì tạo đơn mới', (t) async {
+    final s = await _openCart(t);
+    await thanhToan(t);
+
+    s.orderApi.cancelled = true;
+    await t.pump(const Duration(seconds: 3));
+    await t.pump();
+    expect(find.textContaining('Đơn DH7 đã bị hủy'), findsOneWidget);
+
+    await quayLai(t);
+    await thanhToan(t);
+    expect(s.orderApi.created, 2);
+    expect(find.textContaining('DH8', findRichText: true), findsWidgets);
+
+    // Hủy lúc popup đang đóng: mở lại cũng tạo đơn mới
+    await quayLai(t);
+    s.orderApi.cancelled = true;
+    await thanhToan(t);
+    expect(s.orderApi.created, 3);
+    expect(find.textContaining('DH9', findRichText: true), findsWidgets);
+    await quayLai(t);
+  });
+
+  testWidgets(
+    'Đơn được thu lúc popup đang đóng -> mở lại báo thành công ngay',
+    (t) async {
+      final s = await _openCart(t);
+      await thanhToan(t);
+      await quayLai(t);
+
+      s.orderApi.paidBy = PhuongThuc.cash;
+      await thanhToan(t);
+      // Trước nhịp hỏi 3 giây
+      await t.pump(const Duration(milliseconds: 500));
+      expect(s.orderApi.created, 1);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text('Đã thanh toán bằng tiền mặt'), findsOneWidget);
+      expect(s.cart.lines, isEmpty);
     },
   );
 }

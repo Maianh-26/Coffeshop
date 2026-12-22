@@ -22,11 +22,13 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
     /// POST /don-hang — đặt món.
     /// Khách tự order trên tablet: không cần token → MaNguoiDung = NULL.
     /// Nhân viên order hộ tại quầy: gửi token → MaNguoiDung = nhân viên.
+    /// Khách đổi giỏ sau khi đã đặt: gửi kèm maDonCu → đơn cũ chưa thu tiền bị hủy cùng lúc.
     /// </summary>
     [HttpPost, AllowAnonymous]
-    public async Task<IActionResult> DatMon(DatMonRequest req)
+    public async Task<IActionResult> DatMon(DatMonMoiRequest req)
     {
         var don = await service.DatMon(req, User.MaNguoiDung());
+        if (req.MaDonCu is { } maDonCu) await notifier.DaDoi(maDonCu);
         await notifier.DonMoi(don);
         return StatusCode(201, don.ToDto());
     }

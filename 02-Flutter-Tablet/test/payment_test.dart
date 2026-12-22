@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/payment/vietqr.dart';
+import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,12 +12,28 @@ class FakeOrderApi extends OrderApi {
   int calls = 0;
   List<Map<String, dynamic>>? lastBody;
   PhuongThuc? lastMethod;
+  int? lastMaDonCu;
+
+  /// Khác null -> datMon báo lỗi này
+  ApiException? loi;
+
+  /// Khác null -> datMon chờ test cho đi tiếp (giả mạng chậm)
+  Completer<void>? choDat;
+  TrangThaiDon trangThaiDon = const TrangThaiDon(
+    'PENDING',
+    PhuongThuc.qr,
+    tongTien: 57600,
+  );
 
   @override
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
-    PhuongThuc phuongThuc,
-  ) async {
+    PhuongThuc phuongThuc, {
+    int? maDonCu,
+  }) async {
+    lastMaDonCu = maDonCu;
+    if (choDat case final c?) await c.future;
+    if (loi case final e?) throw e;
     calls++;
     lastBody = chiTiet;
     lastMethod = phuongThuc;
@@ -25,6 +44,13 @@ class FakeOrderApi extends OrderApi {
       phuongThuc: phuongThuc,
     );
   }
+
+  /// Khác null -> trangThai chờ test trả lời (giả mạng chậm)
+  Completer<TrangThaiDon>? cho;
+
+  @override
+  Future<TrangThaiDon> trangThai(int maDonHang) =>
+      cho?.future ?? Future.value(trangThaiDon);
 }
 
 CartStore _cart() => CartStore()
@@ -78,5 +104,146 @@ void main() {
     final order = await _cart().checkout(api);
     expect(api.lastMethod, PhuongThuc.qr);
     expect(order.phuongThuc, PhuongThuc.qr);
+  });
+
+  test(
+    'Mở lại đang chờ mạng thì khách sửa giỏ: đặt sau, thay đúng đơn cũ',
+    () async {
+      final api = FakeOrderApi();
+      final cart = _cart();
+      final a = await cart.checkout(api);
+      expect(api.lastMaDonCu, isNull);
+
+      final cham = api.cho = Completer();
+      final moLai = cart.checkout(api);
+      cart.setQty(cart.lines.first.key, 3);
+      final datMoi = cart.checkout(api);
+      cham.complete(const TrangThaiDon('PENDING', PhuongThuc.qr));
+
+      expect((await moLai).maDonHang, a.maDonHang);
+      final b = await datMoi;
+      expect(b.maDonHang, isNot(a.maDonHang));
+      expect(api.lastMaDonCu, a.maDonHang);
+      expect(cart.pendingOrder?.maDonHang, b.maDonHang);
+    },
+  );
+
+  test(
+    'Đổi giỏ khi đơn cũ đã thu: báo đơn cũ đã trả, chỉ giữ món thêm',
+    () async {
+      final api = FakeOrderApi();
+      final cart = _cart();
+      final a = await cart.checkout(api);
+
+      cart.setQty(cart.lines.first.key, 3); // đã trả 2, thêm 1
+      api.loi = const ApiException('DON_CU_DA_THU', 'Đơn đã thanh toán');
+      api.trangThaiDon = const TrangThaiDon(
+        'PAID',
+        PhuongThuc.cash,
+        tongTien: 57600,
+      );
+      final kq = await cart.checkout(api);
+      expect(kq.maDonHang, a.maDonHang);
+      expect(kq.trangThaiThanhToan, 'PAID');
+      expect(kq.phuongThuc, PhuongThuc.cash);
+
+      cart.daThu(kq);
+      expect(cart.lines.single.qty, 1);
+
+      // Đặt tiếp món còn lại: đơn mới hẳn, không thay đơn đã trả
+      api.loi = null;
+      await cart.checkout(api);
+      expect(api.lastMaDonCu, isNull);
+      expect(api.calls, 2);
+    },
+  );
+
+  test('Đổi giỏ lúc đơn đầu đang gửi: vẫn thay đúng đơn đó', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    final cham = api.choDat = Completer();
+    final dau = cart.checkout(api);
+    cart.setQty(cart.lines.first.key, 3);
+    final sau = cart.checkout(api);
+    cham.complete();
+
+    final a = await dau;
+    await sau;
+    expect(api.calls, 2);
+    expect(api.lastMaDonCu, a.maDonHang);
+  });
+
+  test('Đã trả rồi mà chỉ đổi đá / đường: không tính tiền lại', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    final a = await cart.checkout(api);
+    final l = cart.lines.first;
+    cart.replace(
+      l.key,
+      CartLine(
+        product: l.product,
+        size: l.size,
+        ice: '100%',
+        sugar: '50%',
+        qty: 3,
+      ),
+    );
+    cart.daThu(a);
+    expect(cart.lines.single.qty, 1);
+  });
+
+  test('Xóa tất cả = khách mới: không hủy đơn đã đặt trước đó', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    await cart.checkout(api);
+    final l = cart.lines.first;
+    cart.clear();
+    cart.add(l);
+    await cart.checkout(api);
+    expect(api.calls, 2);
+    expect(api.lastMaDonCu, isNull);
+  });
+
+  test('Đơn cũ đang pha: báo lỗi, giữ đơn cũ và giỏ', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    final a = await cart.checkout(api);
+
+    cart.setQty(cart.lines.first.key, 3);
+    api.loi = const ApiException('DON_CU_DANG_PHA', 'Đơn đang được pha');
+    await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+    expect(cart.lines.single.qty, 3);
+
+    api.loi = null;
+    await cart.checkout(api);
+    expect(api.lastMaDonCu, a.maDonHang);
+  });
+
+  test('Mở lại hai lần khi đơn cũ đã hủy: chỉ tạo một đơn mới', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    await cart.checkout(api);
+
+    final cham = api.cho = Completer();
+    final lan1 = cart.checkout(api);
+    final lan2 = cart.checkout(api);
+    cham.complete(const TrangThaiDon('CANCELLED', PhuongThuc.qr));
+
+    expect((await lan1).maDonHang, (await lan2).maDonHang);
+    expect(api.calls, 2);
+  });
+
+  test('Đơn cũ đã hủy mà khách đang sửa giỏ: không đặt ngầm', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    await cart.checkout(api);
+
+    final cham = api.cho = Completer();
+    final moLai = cart.checkout(api);
+    cart.setQty(cart.lines.first.key, 3);
+    cham.complete(const TrangThaiDon('CANCELLED', PhuongThuc.qr));
+
+    await expectLater(moLai, throwsA(isA<ApiException>()));
+    expect(api.calls, 1);
   });
 }
