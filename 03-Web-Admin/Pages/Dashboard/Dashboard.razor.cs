@@ -10,7 +10,7 @@ namespace CoffeeShop.Admin.Pages.Dashboard;
 /// <summary>
 /// Tổng quan cho chủ quán: doanh thu thuần (api/v1/bao-cao/doanh-thu), món bán chạy (mon-ban-chay),
 /// doanh thu theo giờ (gio-cao-diem — khi xem hôm nay, 24 giờ qua hoặc một ngày).
-/// Bộ lọc thời gian: Utilities/DatePresets.Options, mặc định "Hôm nay" (dùng chung với Đơn hàng, Lịch sử kho).
+/// Bộ lọc thời gian: DatePresets.Options, mặc định "Hôm nay" (dùng chung với Đơn hàng, Lịch sử kho).
 /// </summary>
 public partial class Dashboard : IDisposable
 {

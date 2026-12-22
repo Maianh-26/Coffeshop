@@ -365,7 +365,7 @@ public partial class Inventory : CrudPage
             DonViTinh = source.DonViTinh,
             LoaiHang = source.LoaiHang,
             KhoaDonVi = source.SoLuongTon > 0,
-            MucCanhBaoToiThieu = SoGon.Gon(source.MucCanhBaoToiThieu),
+            MucCanhBaoToiThieu = DinhDang.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung,
             CoHang = source.SoLuongTon > 0,
             HanCu = source.HanSuDung,

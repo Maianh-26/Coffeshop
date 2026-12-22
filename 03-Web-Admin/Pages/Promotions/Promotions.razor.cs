@@ -195,7 +195,7 @@ public partial class Promotions : CrudPage
         {
             MaKhuyenMai = source.MaKhuyenMai,
             Code = source.Code,
-            PhanTramGiam = SoGon.Gon(source.PhanTramGiam),   // 15.00 → 15 trong ô số
+            PhanTramGiam = DinhDang.Gon(source.PhanTramGiam),   // 15.00 → 15 trong ô số
             NgayBatDau = source.NgayBatDau.Date,
             NgayKetThuc = source.NgayKetThuc.Date
         };

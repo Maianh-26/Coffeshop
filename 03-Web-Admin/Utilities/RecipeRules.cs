@@ -61,7 +61,7 @@ public static class RecipeRules
         rows.Select(r => new CongThucDongRequest { MaNguyenLieu = r.MaNguyenLieu, LuongSuDung = r.LuongSuDung }).ToList();
 
     public static List<RecipeRow> FromLines(IEnumerable<CongThucDong> lines) =>
-        lines.Select(l => new RecipeRow { MaNguyenLieu = l.MaNguyenLieu, LuongSuDung = SoGon.Gon(l.LuongSuDung) }).ToList();
+        lines.Select(l => new RecipeRow { MaNguyenLieu = l.MaNguyenLieu, LuongSuDung = DinhDang.Gon(l.LuongSuDung) }).ToList();
 
     private static List<string> Names(IEnumerable<RecipeRow> rows, IReadOnlyCollection<NguyenLieu> ingredients) =>
         rows.Select(r => ingredients.First(i => i.MaNguyenLieu == r.MaNguyenLieu).TenNguyenLieu)
