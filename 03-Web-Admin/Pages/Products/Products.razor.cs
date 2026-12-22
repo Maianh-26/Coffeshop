@@ -493,14 +493,14 @@ public partial class Products : CrudPage
         var form = productModel;
         formLoading = true;
         formLoadFailed = false;
-        TakeSnapshot();
-        bool untouched = true;   // người dùng chưa sửa gì trong lúc chờ → chụp lại sau khi nạp xong
+        TakeSnapshot();   // sửa trong lúc chờ tải vẫn được hỏi khi đóng, kể cả khi tải lỗi
         // Hộp món vẫn mở đúng form này (form topping dùng chung cờ đang tải / lỗi)
         bool Current() => ReferenceEquals(form, productModel) && dialog == "product";
 
         try
         {
             await LoadIngredients();
+            bool untouched = !FormChanged;
 
             if (product is not null)
             {
@@ -519,6 +519,9 @@ public partial class Products : CrudPage
 
             // Size đang bán mà chưa có công thức (món cũ): mở sẵn một dòng trống để nhập
             foreach (var price in form.Prices.Where(p => p.Ban && p.Recipe.Count == 0)) price.Recipe.Add(new());
+
+            // Công thức vừa nạp nằm trong form nên chụp lại — trừ khi người dùng đã sửa trong lúc chờ (giữ để còn hỏi khi đóng)
+            if (untouched && Current()) TakeSnapshot();
         }
         catch (ApiException ex) when (Current())
         {
@@ -533,12 +536,7 @@ public partial class Products : CrudPage
         }
         finally
         {
-            if (Current())
-            {
-                formLoading = false;
-                // giá + công thức đã nạp đủ: từ đây mới tính là "đã sửa" — trừ khi người dùng đã sửa trong lúc chờ (giữ để còn hỏi khi đóng)
-                if (untouched) TakeSnapshot();
-            }
+            if (Current()) formLoading = false;
         }
     }
 
@@ -549,12 +547,12 @@ public partial class Products : CrudPage
         formLoading = true;
         formLoadFailed = false;
         TakeSnapshot();
-        bool untouched = true;
         bool Current() => ReferenceEquals(form, toppingModel) && dialog == "topping";
 
         try
         {
             await LoadIngredients();
+            bool untouched = !FormChanged;
 
             if (topping is not null)
             {
@@ -563,6 +561,8 @@ public partial class Products : CrudPage
                 form.Recipe = RecipeRules.FromLines(lines);
             }
             if (form.Recipe.Count == 0) form.Recipe.Add(new());
+
+            if (untouched && Current()) TakeSnapshot();
         }
         catch (ApiException ex) when (Current())
         {
@@ -577,11 +577,7 @@ public partial class Products : CrudPage
         }
         finally
         {
-            if (Current())
-            {
-                formLoading = false;
-                if (untouched) TakeSnapshot();
-            }
+            if (Current()) formLoading = false;
         }
     }
 
