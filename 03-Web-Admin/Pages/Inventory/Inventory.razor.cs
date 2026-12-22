@@ -11,7 +11,7 @@ namespace CoffeeShop.Admin.Pages.Inventory;
 /// <summary>
 /// Kho nguyên liệu: danh sách nguyên liệu (thêm / sửa / ngừng sử dụng, lọc, sắp xếp), phiếu nhập kho / xuất hủy
 /// và tab lịch sử kho (lọc theo nguyên liệu, loại giao dịch, mốc thời gian).
-/// Không quản lý theo lô (chủ quán 10/12/2026, docs/quy-trinh-kho-nguyen-lieu.md Q5): mỗi nguyên liệu một số Trong kho,
+/// Không quản lý theo lô (chủ quán 10/12/2026): mỗi nguyên liệu một số Trong kho,
 /// một ngày hết hạn, một giá 1 đơn vị. Nhập kho có "Hết hạn ngày" + "Giá nhập" (tùy chọn); xuất hủy có lý do;
 /// form Sửa có ô "Hết hạn ngày" khi còn hàng.
 /// API: api/v1/nguyen-lieu, nguyen-lieu/{id}/nhap-kho | xuat-huy, lich-su-kho.

@@ -3,7 +3,7 @@ namespace CoffeeShop.Admin.Models;
 // ==========================================================
 // Đơn hàng — api/v1/don-hang
 // Hai loại trạng thái độc lập: THANH TOÁN (PENDING → PAID, hoặc CANCELLED)
-// và PHỤC VỤ (WAITING → PREPARING → SERVED). Hợp đồng: docs/hop-dong-api-bo-sung.md.
+// và PHỤC VỤ (WAITING → PREPARING → SERVED).
 // Backend còn trả maNguoiThu / tenNguoiThu nhưng web KHÔNG dùng (chủ quán: không hiện tên người).
 // ==========================================================
 
