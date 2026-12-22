@@ -358,9 +358,14 @@
     /// <summary>
     /// Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form), đánh dấu sẵn các món <paramref name="chosen"/>
     /// của khuyến mãi đang sửa. Một món nằm được trong nhiều khuyến mãi khác ngày nên không cần biết khuyến mãi khác của món.
+    /// Kết quả chỉ vào đúng form đang mở lúc bắt đầu tải: đóng hộp rồi mở khuyến mãi khác trong lúc chờ thì bỏ kết quả của
+    /// lượt cũ, không để món của khuyến mãi này lẫn sang khuyến mãi kia.
     /// </summary>
     private async Task LoadProducts(IReadOnlyCollection<int> chosen)
     {
+        var form = model;
+        bool Current() => ReferenceEquals(form, model);
+
         productsError = null;
         productsReady = false;
         productsLoading = true;
@@ -370,13 +375,14 @@
         try
         {
             var all = await ProductApi.GetAllAsync(pageCts.Token);
+            if (!Current()) return;
 
             products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
             stoppedProductIds = all
                 .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToList();
-            model.MaTenMons = products
+            form.MaTenMons = products
                 .Where(m => chosen.Contains(m.MaTenMon))
                 .Select(m => m.MaTenMon)
                 .ToHashSet();
@@ -384,14 +390,19 @@
         }
         catch (ApiException ex)
         {
-            productsError = ex.Message;
+            if (Current()) productsError = ex.Message;
         }
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
         }
         finally
         {
-            productsLoading = false;
+            if (Current())
+            {
+                productsLoading = false;
+                // Món đã chọn nằm trong form: nạp xong mới chụp, từ đây mới tính là "đã sửa"
+                if (dialog == "form") TakeSnapshot();
+            }
         }
     }
 
@@ -420,7 +431,6 @@
         formSnapshot = null;   // chụp sau khi nạp xong danh sách món
         dialog = "form";
         await LoadProducts([]);
-        SnapshotAfterLoad(model);
     }
 
     private async Task Edit()
@@ -443,13 +453,6 @@
         dialog = "form";
 
         await LoadProducts(source.MaTenMons);
-        SnapshotAfterLoad(model);
-    }
-
-    /// <summary>Chụp form sau khi danh sách món đã nạp (món đã chọn nằm trong model) — chỉ khi form đó còn đang mở.</summary>
-    private void SnapshotAfterLoad(KhuyenMaiForm form)
-    {
-        if (dialog == "form" && ReferenceEquals(form, model)) TakeSnapshot();
     }
 
     /// <summary>Tách mã khuyến mãi sau mỗi dấu _ / - để chèn chỗ xuống dòng (giữ nguyên dấu).</summary>
