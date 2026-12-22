@@ -22,8 +22,7 @@ namespace CoffeeShop.Admin.Pages.Orders;
 public partial class Orders : IAsyncDisposable
 {
     [Inject] private OrderService OrderApi { get; set; } = default!;
-    [Inject] private ProductService ProductApi { get; set; } = default!;
-    [Inject] private ToppingService ToppingApi { get; set; } = default!;
+    [Inject] private MenuService MenuApi { get; set; } = default!;
     [Inject] private IConfiguration Configuration { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ILogger<Orders> Logger { get; set; } = default!;
@@ -1138,8 +1137,8 @@ public partial class Orders : IAsyncDisposable
 
         try
         {
-            var menuTask = ProductApi.GetSellableAsync(pageCts.Token);
-            var toppingTask = ToppingApi.GetAllAsync(ct: pageCts.Token);
+            var menuTask = MenuApi.GetSellableProductsAsync(pageCts.Token);
+            var toppingTask = MenuApi.GetToppingsAsync(ct: pageCts.Token);
 
             form.Menu = (await menuTask).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
             form.AvailableToppings = (await toppingTask).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();

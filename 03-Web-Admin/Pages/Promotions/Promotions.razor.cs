@@ -15,7 +15,7 @@ namespace CoffeeShop.Admin.Pages.Promotions;
 public partial class Promotions : CrudPage
 {
     [Inject] private PromotionService PromotionApi { get; set; } = default!;
-    [Inject] private ProductService ProductApi { get; set; } = default!;
+    [Inject] private MenuService MenuApi { get; set; } = default!;
 
     private List<KhuyenMai> promotions = [];
     private List<Mon> products = [];
@@ -127,7 +127,7 @@ public partial class Promotions : CrudPage
 
         try
         {
-            var all = await ProductApi.GetAllAsync(pageCts.Token);
+            var all = await MenuApi.GetProductsAsync(pageCts.Token);
             if (!Current()) return;
 
             products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();

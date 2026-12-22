@@ -49,9 +49,7 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
 builder.Services.AddSingleton<AppState>();
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<AuthenticationService>();
-builder.Services.AddScoped<ProductService>();
-builder.Services.AddScoped<CategoryService>();
-builder.Services.AddScoped<ToppingService>();
+builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PromotionService>();

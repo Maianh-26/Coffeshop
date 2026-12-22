@@ -20,9 +20,7 @@ namespace CoffeeShop.Admin.Pages.Products;
 /// </summary>
 public partial class Products : CrudPage
 {
-    [Inject] private ProductService ProductApi { get; set; } = default!;
-    [Inject] private CategoryService CategoryApi { get; set; } = default!;
-    [Inject] private ToppingService ToppingApi { get; set; } = default!;
+    [Inject] private MenuService MenuApi { get; set; } = default!;
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
     [Inject] private ILogger<Products> Logger { get; set; } = default!;
 
@@ -226,10 +224,10 @@ public partial class Products : CrudPage
 
     protected override Task Load() => LoadSafely(async () =>
     {
-        var productTask = ProductApi.GetAllAsync(pageCts.Token);
-        var categoryTask = CategoryApi.GetAllAsync(pageCts.Token);
-        var toppingTask = ToppingApi.GetAllAsync(includeStopped: true, pageCts.Token);
-        var sizeTask = CategoryApi.GetSizesAsync(pageCts.Token);
+        var productTask = MenuApi.GetProductsAsync(pageCts.Token);
+        var categoryTask = MenuApi.GetCategoriesAsync(pageCts.Token);
+        var toppingTask = MenuApi.GetToppingsAsync(includeStopped: true, pageCts.Token);
+        var sizeTask = MenuApi.GetSizesAsync(pageCts.Token);
 
         products = await productTask;
         categories = await categoryTask;
@@ -426,7 +424,7 @@ public partial class Products : CrudPage
             if (product is not null)
             {
                 var loads = product.KichThuoc
-                    .Select(async s => (s.MaKichThuoc, Lines: await ProductApi.GetRecipeAsync(s.MaChiTietMon, pageCts.Token)))
+                    .Select(async s => (s.MaKichThuoc, Lines: await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
                     .ToList();
 
                 var loaded = await Task.WhenAll(loads);
@@ -477,7 +475,7 @@ public partial class Products : CrudPage
 
             if (topping is not null)
             {
-                var lines = await ToppingApi.GetRecipeAsync(topping.MaTopping, pageCts.Token);
+                var lines = await MenuApi.GetToppingRecipeAsync(topping.MaTopping, pageCts.Token);
                 untouched = !FormChanged;
                 form.Recipe = RecipeRules.FromLines(lines);
             }
@@ -548,7 +546,7 @@ public partial class Products : CrudPage
         try
         {
             await using var stream = file.OpenReadStream(AnhMon.KichThuocToiDa, pageCts.Token);
-            string path = await ProductApi.UploadImageAsync(stream, file.Name, file.ContentType, pageCts.Token);
+            string path = await MenuApi.UploadImageAsync(stream, file.Name, file.ContentType, pageCts.Token);
             if (!ReferenceEquals(form, productModel)) return;
 
             form.HinhAnh = path;
@@ -716,7 +714,7 @@ public partial class Products : CrudPage
     {
         var original = products.First(p => p.MaTenMon == productModel.MaTenMon);
 
-        return ProductApi.UpdateAsync(productModel.MaTenMon, new MonCapNhatRequest
+        return MenuApi.UpdateProductAsync(productModel.MaTenMon, new MonCapNhatRequest
         {
             MaDanhMuc = productModel.MaDanhMuc,
             TenMon = productModel.TenMon.Trim(),
@@ -738,7 +736,7 @@ public partial class Products : CrudPage
 
     /// <summary>Thêm món: luôn ở trạng thái Đang bán (backend mặc định còn hàng, chưa ngừng bán).</summary>
     private Task<Mon> CreateProduct(List<GiaSizeRequest> priceRequests, string? image) =>
-        ProductApi.CreateAsync(new MonTaoRequest
+        MenuApi.CreateProductAsync(new MonTaoRequest
         {
             MaDanhMuc = productModel.MaDanhMuc,
             TenMon = productModel.TenMon.Trim(),
@@ -750,8 +748,8 @@ public partial class Products : CrudPage
     {
         var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
         var saved = editing
-            ? await CategoryApi.UpdateAsync(nameModel.Id, request, pageCts.Token)
-            : await CategoryApi.CreateAsync(request, pageCts.Token);
+            ? await MenuApi.UpdateCategoryAsync(nameModel.Id, request, pageCts.Token)
+            : await MenuApi.CreateCategoryAsync(request, pageCts.Token);
 
         selected = saved.MaDanhMuc.ToString();
         return editing ? $"Đã cập nhật danh mục {saved.TenDanhMuc}." : $"Đã thêm danh mục {saved.TenDanhMuc}.";
@@ -806,8 +804,8 @@ public partial class Products : CrudPage
         };
 
         var saved = editing
-            ? await ToppingApi.UpdateAsync(toppingModel.MaTopping, request, pageCts.Token)
-            : await ToppingApi.CreateAsync(request, pageCts.Token);
+            ? await MenuApi.UpdateToppingAsync(toppingModel.MaTopping, request, pageCts.Token)
+            : await MenuApi.CreateToppingAsync(request, pageCts.Token);
 
         selected = saved.MaTopping.ToString();
         return editing ? $"Đã cập nhật topping {saved.TenTopping}." : $"Đã thêm topping {saved.TenTopping}.";
@@ -829,9 +827,9 @@ public partial class Products : CrudPage
     {
         string name = SelectedName;
 
-        if (SelectedProduct is { } p) await ProductApi.DeleteAsync(p.MaTenMon, pageCts.Token);
-        else if (SelectedTopping is { } t) await ToppingApi.DeleteAsync(t.MaTopping, pageCts.Token);
-        else if (SelectedCategory is { } c) await CategoryApi.DeleteAsync(c.MaDanhMuc, pageCts.Token);
+        if (SelectedProduct is { } p) await MenuApi.DeleteProductAsync(p.MaTenMon, pageCts.Token);
+        else if (SelectedTopping is { } t) await MenuApi.DeleteToppingAsync(t.MaTopping, pageCts.Token);
+        else if (SelectedCategory is { } c) await MenuApi.DeleteCategoryAsync(c.MaDanhMuc, pageCts.Token);
 
         selected = null;
         return $"Đã xóa {TabNoun} {name}.";
@@ -865,13 +863,13 @@ public partial class Products : CrudPage
                 bool motGia = KieuMons.MotGia(product.KieuMon);
                 var loads = ActiveSizes(product)
                     .Select(async s => ((string?)$"{(motGia ? "Giá bán" : s.TenKichThuoc)} · {Money(s.GiaBan)}",
-                                        await ProductApi.GetRecipeAsync(s.MaChiTietMon, pageCts.Token)))
+                                        await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
                     .ToList();
                 view = (await Task.WhenAll(loads)).ToList();
             }
             else
             {
-                view = [(null, await ToppingApi.GetRecipeAsync(topping!.MaTopping, pageCts.Token))];
+                view = [(null, await MenuApi.GetToppingRecipeAsync(topping!.MaTopping, pageCts.Token))];
             }
 
             if (Current()) recipeView = view;

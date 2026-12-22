@@ -169,7 +169,7 @@
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
                     <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
                         <Template Context="item">
-                            @if (ProductApi.ImageUrl(item.HinhAnh) is { } src)
+                            @if (MenuApi.ImageUrl(item.HinhAnh) is { } src)
                             {
                                 <img class="product-image rounded" src="@src" alt="@item.TenMon" width="48" height="48" loading="lazy" />
                             }
@@ -270,7 +270,7 @@
                         @* Vùng đọc tự động luôn có mặt (chỉ đổi chữ) để trình đọc màn hình đọc được "Đang tải…" / "Đã tải…" *@
                         <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
 
-                        @if (ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
+                        @if (MenuApi.ImageUrl(productModel.HinhAnh) is { } preview)
                         {
                             <div class="d-flex align-items-center gap-3 mt-2">
                                 @if (imageBroken)
