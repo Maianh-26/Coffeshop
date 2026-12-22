@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/payment/vietqr.dart';
+import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -25,6 +28,16 @@ class FakeOrderApi extends OrderApi {
       phuongThuc: phuongThuc,
     );
   }
+
+  /// Khác null -> trangThai chờ test trả lời (giả mạng chậm)
+  Completer<TrangThaiDon>? cho;
+
+  @override
+  Future<TrangThaiDon> trangThai(int maDonHang) =>
+      cho?.future ??
+      Future.value(
+        const TrangThaiDon('PENDING', PhuongThuc.qr, tongTien: 57600),
+      );
 }
 
 CartStore _cart() => CartStore()
@@ -78,5 +91,48 @@ void main() {
     final order = await _cart().checkout(api);
     expect(api.lastMethod, PhuongThuc.qr);
     expect(order.phuongThuc, PhuongThuc.qr);
+  });
+
+  test('Trạng thái đơn cũ về muộn không ghi đè đơn của giỏ mới', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    final a = await cart.checkout(api);
+
+    final cham = api.cho = Completer();
+    final moLai = cart.checkout(api);
+    cart.setQty(cart.lines.first.key, 3);
+    final b = await cart.checkout(api);
+    cham.complete(const TrangThaiDon('PENDING', PhuongThuc.qr));
+
+    expect((await moLai).maDonHang, a.maDonHang);
+    expect(cart.pendingOrder?.maDonHang, b.maDonHang);
+  });
+
+  test('Mở lại hai lần khi đơn cũ đã hủy: chỉ tạo một đơn mới', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    await cart.checkout(api);
+
+    final cham = api.cho = Completer();
+    final lan1 = cart.checkout(api);
+    final lan2 = cart.checkout(api);
+    cham.complete(const TrangThaiDon('CANCELLED', PhuongThuc.qr));
+
+    expect((await lan1).maDonHang, (await lan2).maDonHang);
+    expect(api.calls, 2);
+  });
+
+  test('Đơn cũ đã hủy mà khách đang sửa giỏ: không đặt ngầm', () async {
+    final api = FakeOrderApi();
+    final cart = _cart();
+    await cart.checkout(api);
+
+    final cham = api.cho = Completer();
+    final moLai = cart.checkout(api);
+    cart.setQty(cart.lines.first.key, 3);
+    cham.complete(const TrangThaiDon('CANCELLED', PhuongThuc.qr));
+
+    await expectLater(moLai, throwsA(isA<ApiException>()));
+    expect(api.calls, 1);
   });
 }

@@ -38,14 +38,24 @@ class DonHang {
     thoiGianTao: DateTime.tryParse('${j['thoiGianTao']}'),
   );
 
-  DonHang copyWith({String? trangThaiThanhToan, PhuongThuc? phuongThuc}) =>
-      DonHang(
-        maDonHang: maDonHang,
-        tongTien: tongTien,
-        trangThaiThanhToan: trangThaiThanhToan ?? this.trangThaiThanhToan,
-        phuongThuc: phuongThuc ?? this.phuongThuc,
-        thoiGianTao: thoiGianTao,
-      );
+  DonHang copyWith({
+    int? tongTien,
+    String? trangThaiThanhToan,
+    PhuongThuc? phuongThuc,
+  }) => DonHang(
+    maDonHang: maDonHang,
+    tongTien: tongTien ?? this.tongTien,
+    trangThaiThanhToan: trangThaiThanhToan ?? this.trangThaiThanhToan,
+    phuongThuc: phuongThuc ?? this.phuongThuc,
+    thoiGianTao: thoiGianTao,
+  );
+
+  /// Đơn này theo trạng thái server vừa trả (nhân viên có thể sửa món trên web admin -> tổng tiền đổi)
+  DonHang capNhat(TrangThaiDon st) => copyWith(
+    tongTien: st.tongTien,
+    trangThaiThanhToan: st.trangThai,
+    phuongThuc: st.phuongThuc,
+  );
 
   /// Mã đơn hiển thị + nội dung chuyển khoản (đối soát với DonHang.MaDonHang)
   String get maHienThi => 'DH$maDonHang';
@@ -59,11 +69,15 @@ class TrangThaiDon {
   /// Cách quán thực sự đã thu (admin xác nhận tiền mặt -> CASH, webhook ngân hàng -> QR_TRANSFER)
   final PhuongThuc phuongThuc;
 
-  const TrangThaiDon(this.trangThai, this.phuongThuc);
+  /// Tổng tiền hiện tại của đơn trên server (null = server không trả)
+  final int? tongTien;
+
+  const TrangThaiDon(this.trangThai, this.phuongThuc, {this.tongTien});
 
   factory TrangThaiDon.fromJson(Map<String, dynamic> j) => TrangThaiDon(
     j['trangThaiThanhToan'] as String,
     PhuongThuc.parse(j['phuongThucThanhToan'] as String?),
+    tongTien: (j['tongTien'] as num?)?.round(),
   );
 }
 

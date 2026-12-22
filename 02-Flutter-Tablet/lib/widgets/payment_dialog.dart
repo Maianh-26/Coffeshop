@@ -65,6 +65,9 @@ class _PaymentDialog extends StatefulWidget {
 class _PaymentDialogState extends State<_PaymentDialog> {
   late Future<DonHang> _order;
 
+  /// Đơn vừa đổi tổng tiền (nhân viên sửa trên web admin) -> vẽ lại mã QR theo số mới
+  DonHang? _updated;
+
   /// Tổng tiền app hiển thị trong giỏ (để so với tổng server tính)
   late final int _cartTotal;
 
@@ -102,8 +105,21 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   }
 
   void _startPolling(DonHang order) {
+    if (!mounted) return;
     _poll?.cancel();
+    // Đơn cũ đã được thu lúc popup đóng -> báo ngay, không để khách quét QR trả lần nữa
+    if (order.trangThaiThanhToan == 'PAID') return _daThu(order);
     _poll = Timer.periodic(pollEvery, (_) => _check(order));
+  }
+
+  /// Báo cho màn hình gọi: đã thanh toán — kèm cách quán đã thu
+  /// (web admin bấm "xác nhận tiền mặt" -> CASH, kể cả khi khách đang mở QR)
+  void _daThu(DonHang order) {
+    // Khách vừa bấm đóng popup -> không pop nhầm trang chính; mở lại sẽ báo
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _poll?.cancel();
+    context.read<CartStore>().clear();
+    Navigator.of(context).pop(order);
   }
 
   Future<void> _check(DonHang order) async {
@@ -113,19 +129,16 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       final status = await context.read<OrderApi>().trangThai(order.maDonHang);
       if (!mounted) return;
       if (status.trangThai == 'PAID') {
-        _poll?.cancel();
-        context.read<CartStore>().clear();
-        // Báo cho màn hình gọi: đã thanh toán — kèm cách quán đã thu
-        // (web admin bấm "xác nhận tiền mặt" -> CASH, kể cả khi khách đang mở QR)
-        Navigator.of(context).pop(
-          order.copyWith(
-            trangThaiThanhToan: 'PAID',
-            phuongThuc: status.phuongThuc,
-          ),
-        );
+        _daThu(order.capNhat(status));
       } else if (status.trangThai == 'CANCELLED') {
         _poll?.cancel();
+        context.read<CartStore>().quenDon(order.maDonHang);
         setState(() => _cancelled = true);
+      } else {
+        final now = order.capNhat(status);
+        if (now.tongTien != (_updated ?? order).tongTien) {
+          setState(() => _updated = now);
+        }
       }
     } catch (_) {
       // Mạng chập chờn: bỏ qua, lần hỏi sau thử lại
@@ -160,7 +173,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       canRetry: false,
                     );
                   }
-                  return _qr(snap.data!);
+                  // Đã thu rồi -> popup đang đóng, không hiện mã QR nữa
+                  if (snap.data!.trangThaiThanhToan == 'PAID') {
+                    return _loading();
+                  }
+                  return _qr(_updated ?? snap.data!);
                 },
               ),
             ),
@@ -316,7 +333,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              'Tổng tiền đã được cập nhật theo giá tại thời điểm tạo đơn '
+              'Tổng tiền của đơn đã được cập nhật '
               '(giỏ hàng: ${formatVnd(_cartTotal)}).',
               style: const TextStyle(fontSize: 12, color: AppColors.redText),
             ),
