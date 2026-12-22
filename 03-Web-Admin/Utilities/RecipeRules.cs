@@ -4,7 +4,7 @@ namespace CoffeeShop.Admin.Utilities;
 
 /// <summary>
 /// Luật kiểm tra một công thức đang nhập (món-size hoặc topping) — khớp luật của backend
-/// (MenuService.KiemTraCongThuc): định lượng là số nguyên &gt; 0, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng.
+/// (01-Backend-api/Services/MenuService.KiemTraCongThuc): định lượng là số nguyên &gt; 0, không trùng nguyên liệu, không dùng nguyên liệu đã ngừng sử dụng.
 /// Món bắt buộc có ít nhất một dòng; topping thì không (chủ quán chốt 28/11).
 /// </summary>
 public static class RecipeRules
