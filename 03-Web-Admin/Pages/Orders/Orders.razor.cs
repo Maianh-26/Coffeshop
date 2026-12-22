@@ -586,24 +586,28 @@ public partial class Orders : IAsyncDisposable
 
     /// <summary>
     /// Gán đơn cho khung chi tiết (mọi chỗ đổi <see cref="selectedOrder"/> đều qua đây). Mở đơn khác → khối phục vụ và
-    /// hình thức thu tiền về theo đơn đó; bản mới hơn của cùng đơn → chỉ đồng bộ ô số nhận món.
+    /// hình thức thu tiền về theo đơn đó; bản mới hơn của cùng đơn → chỉ đồng bộ ô số nhận món và hình thức vừa đổi.
     /// </summary>
     private void ShowOrder(DonHang? order)
     {
         bool sameOrder = order is not null && order.MaDonHang == selectedOrder?.MaDonHang;
         bool newCopy = !ReferenceEquals(order, selectedOrder);
+        bool methodChanged = order?.PhuongThucThanhToan != selectedOrder?.PhuongThucThanhToan;
         selectedOrder = order;
         if (order is null) return;
 
         if (!sameOrder)
         {
             serving = new ServingState { PickupInput = order.SoNhanMon, PickupServerValue = order.SoNhanMon };
-            payMethod = order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;   // khách chưa chọn → gợi ý tiền mặt
         }
         else if (newCopy)
         {
             SyncPickupInput(order);
         }
+
+        // Hình thức của đơn vừa đổi lúc đang mở (khách đổi trên Tablet, sửa ở máy khác) → nút chọn đổi theo. Không đổi thì giữ
+        // lựa chọn của nhân viên (tự làm mới không được bật lại hình thức cũ). Khách chưa chọn → gợi ý tiền mặt
+        if (!sameOrder || methodChanged) payMethod = order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
 
         // Đang hỏi thu tiền mà đơn đã được thu / hủy ở máy khác → đóng hẳn hộp. Chỉ ẩn hộp thì trang vẫn coi như đang thao tác:
         // ngừng tự làm mới (không nhận đơn mới) và hộp tự bật lên ở đơn chưa thu mở sau đó
