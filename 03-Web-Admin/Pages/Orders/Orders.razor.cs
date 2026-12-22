@@ -1623,11 +1623,11 @@ public partial class Orders : IAsyncDisposable
         public bool Changed => FormSnapshot.Changed(snapshot, Content);
 
         /// <summary>
-        /// Sửa đơn khách chưa chọn hình thức mà người dùng để nguyên lựa chọn gợi ý (Tiền mặt) → gửi null (backend giữ nguyên),
-        /// không biến đơn "chưa chọn" thành tiền mặt (5C.10). Tạo đơn tại quầy luôn gửi hình thức đang chọn.
+        /// Sửa đơn mà để nguyên hình thức → gửi null (backend giữ hình thức đang có của đơn): không ghi đè hình thức khách vừa đổi
+        /// trên Tablet lúc hộp đang mở, không biến đơn "chưa chọn" thành tiền mặt (5C.10). Tạo đơn tại quầy luôn gửi hình thức đang chọn.
         /// </summary>
         private string? HinhThucGuiDi =>
-            EditOrder is not null && hinhThucBanDau is null && PaymentMethod == PhuongThucThanhToans.Cash ? null : PaymentMethod;
+            EditOrder is not null && PaymentMethod == (hinhThucBanDau ?? PhuongThucThanhToans.Cash) ? null : PaymentMethod;
 
         public DatMonRequest ToRequest() => new()
         {
