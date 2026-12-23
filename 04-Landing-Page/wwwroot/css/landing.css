@@ -337,6 +337,7 @@ h1, h2, h3,
 .xem-het { margin-top: 40px; }
 
 .the-nen-thu {
+    container-type: inline-size;
     flex: 0 1 300px;
     min-width: 0;
     padding: 12px 12px 24px;
@@ -348,8 +349,11 @@ h1, h2, h3,
 
 .anh-nen-thu { --chan: 22px; aspect-ratio: 4 / 5; }
 
-.the-nen-thu h3 { margin-top: 18px; padding: 0 6px; font-size: 22px; line-height: 1.25; }
-.the-nen-thu .gia-tu { margin-top: 10px; font-weight: 600; color: var(--nau); }
+/* Tên món một dòng: cỡ chữ co theo bề ngang thẻ (cqi), đủ cho tên dài nhất đang bán (27 chữ, rộng 14,2 lần cỡ chữ,
+   tính theo phông dự phòng Georgia vì rộng hơn Fraunces).
+   Tên dài hơn nữa thì xuống dòng chứ không bị cắt. */
+.the-nen-thu h3 { margin-top: 18px; font-size: 16px; font-size: max(13px, 6.9cqi); line-height: 1.25; }
+.the-nen-thu .gia-tu { margin-top: 10px; font-size: clamp(13px, 6.9cqi, 16px); font-weight: 600; color: var(--nau); }   /* không to hơn tên */
 
 /* Điện thoại: thẻ vuốt ngang thay vì xếp lưới (đặt sau luật gốc để thắng) */
 @media (max-width: 759px) {
@@ -358,12 +362,13 @@ h1, h2, h3,
         justify-content: start;
         grid-template-columns: none;
         grid-auto-flow: column;
-        grid-auto-columns: 72%;
+        grid-auto-columns: min(84%, 300px);
         gap: 14px;
         margin: 28px -20px 0;
         padding: 4px 20px 28px;
         overflow-x: auto;
         scroll-snap-type: x mandatory;
+        scroll-padding: 0 20px;
         scrollbar-width: none;
     }
     .ds-nen-thu::-webkit-scrollbar { display: none; }
@@ -451,12 +456,10 @@ h1, h2, h3,
     white-space: nowrap;
 }
 
-.luoi-mon {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-}
-@media (min-width: 720px) { .luoi-mon { grid-template-columns: repeat(3, 1fr); gap: 20px; } }
+/* Điện thoại: 1 cột ảnh lớn (2 cột thì tên dài phải nhỏ còn 9 px mới vừa một dòng) */
+.luoi-mon { display: grid; gap: 14px; }
+@media (min-width: 560px) { .luoi-mon { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 720px) { .luoi-mon { grid-template-columns: repeat(3, 1fr); gap: 16px; } }
 @media (min-width: 1040px) { .luoi-mon { grid-template-columns: repeat(4, 1fr); gap: 24px; } }
 
 .the-mon {
@@ -471,16 +474,18 @@ h1, h2, h3,
 .anh-mon { aspect-ratio: 1; border-radius: 20px; }
 
 .the-mon-chu {
+    container-type: inline-size;
     display: flex;
     flex: 1;
     flex-direction: column;
     justify-content: space-between;
     gap: 8px;
-    padding: 12px 8px 0;
+    padding: 14px 4px 0;
 }
-@media (min-width: 720px) { .the-mon-chu { padding: 14px 10px 0; } }
 
-.the-mon h3 { font-family: var(--font); font-variation-settings: normal; letter-spacing: 0; font-size: 16px; font-weight: 600; line-height: 1.35; color: var(--espresso); }
+/* Tên món một dòng, cách tính như .the-nen-thu h3 (tên dài nhất rộng 14,2 lần cỡ chữ) */
+.the-mon h3, .the-mon .gia { font-size: 14px; font-size: clamp(13px, 6.9cqi, 16px); }
+.the-mon h3 { font-family: var(--font); font-variation-settings: normal; letter-spacing: 0; font-weight: 600; line-height: 1.35; color: var(--espresso); }
 
 .gia {
     font-weight: 600;

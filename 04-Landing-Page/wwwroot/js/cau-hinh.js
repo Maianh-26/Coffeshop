@@ -13,7 +13,7 @@ const QUAN = {
   gioiThieu: "Cà phê pha phin, trà sữa, trà trái cây và bánh ngọt làm mỗi ngày.",
   gioMoCua: "7:00 – 23:00",        // ví dụ: "7:00 – 22:00 mỗi ngày"
   diaChi: "Số 123, An Đào A, Gia Lâm, Hà Nội",          // ví dụ: "Số nhà, đường, phường, quận"
-  dienThoai: "0358 885 556",       // ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
+  dienThoai: "",       // đang ẩn; muốn hiện thì ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
   banDo: "",           // link Google Maps
   facebook: "",        // link trang Facebook
   anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Giới thiệu" (để trống thì dùng hình vẽ)
