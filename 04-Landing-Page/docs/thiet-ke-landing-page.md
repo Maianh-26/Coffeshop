@@ -5,8 +5,8 @@
 > **Bản lần 6 (15/12/2026, chủ quán chốt — bản chuẩn hiện tại; tham khảo bố cục mẫu "CozyCup" trên Etsy, giữ màu kem):**
 > - **Hai trang:** `index.html` (trang chủ) và `menu.html` (menu đầy đủ). Menu không còn nằm trên trang chủ.
 > - **Thanh trên (cả 2 trang):** Giới thiệu (`index.html#gioi-thieu`) · Menu (`menu.html`, tô đậm khi đang ở trang Menu) · Ghé quán (`#lien-he`, chân trang có ở cả 2 trang). Điện thoại ≤ 560 px: ẩn tên quán, giữ logo + 3 mục.
-> - **Trang chủ:** Đầu trang (nút "Xem menu" → `menu.html`, "Ghé quán") → Giới thiệu (khối "Về quán" cũ) → **Món best seller của quán** (3 món chủ quán chọn trong `GIOI_THIEU.noiBat`, chỉ ảnh + tên + giá; nút "Xem toàn bộ menu" → `menu.html`) → Ghé quán. Không làm best seller theo số bán thật (API báo cáo chỉ Quản lý gọi được).
-> - **Trang Menu:** tiêu đề Menu + tab danh mục + thẻ món (ảnh, tên, giá; món theo size ghi M / L). **Không hiện topping, không chữ ghi chú** (bỏ câu "Món … có size M và L", "Giá có thể thay đổi…"). Trang không gọi API topping nữa.
+> - **Trang chủ:** Đầu trang (nút "Xem menu" → `menu.html`, "Ghé quán"; từ 22/12/2026 có một dòng khuyến mãi lấy từ `GET khuyen-mai?dangApDung=true`, không có khuyến mãi thì ẩn) → Giới thiệu (khối "Về quán" cũ) → **Món best seller của quán** (3 món chủ quán chọn trong `GIOI_THIEU.noiBat`, từ 22/12/2026 ghi theo mã món, món không còn bán thì bù bằng món bán chạy, chỉ ảnh + tên + giá; nút "Xem toàn bộ menu" → `menu.html`) → Ghé quán. Không làm best seller theo số bán thật (chủ quán tự chọn).
+> - **Trang Menu:** tiêu đề Menu + tab danh mục + thẻ món (ảnh, tên, một giá — từ 22/12/2026 món có size cũng chỉ hiện giá size M, không ghi tên size; không báo "Tạm hết", không gạch giá cũ). **Không hiện topping, không chữ ghi chú** (bỏ câu "Món … có size M và L", "Giá có thể thay đổi…"). Trang không gọi API topping; từ 22/12/2026 cũng không gọi API danh mục (lấy từ dữ liệu món).
 > - Bỏ các mục của mẫu không hợp với quán: Đội ngũ, Thư viện ảnh, Đánh giá, Hỏi đáp, Tích điểm, Giảm giá, nút Đặt hàng.
 > - Một file `js/landing.js` dùng chung, trang nào có khối nào thì dựng khối đó. API lỗi: trang Menu báo "Chưa tải được menu…" và ẩn tab; trang chủ ẩn khối best seller.
 >
@@ -37,7 +37,7 @@
 > - **Màu:** kem `#fbf6ef`, sữa `#efe2d1`, hồng đào `#f6e1d5` (bánh), xanh lá nhạt `#e5eadb` (trà), espresso `#4a2c1f`, nâu `#6e412c` (nút, giá), chữ phụ `#6f5f55`. Mỗi danh mục một màu nền cho minh họa.
 > - **Khối:** Đầu trang → Món nên thử (3 thẻ vòm; điện thoại vuốt ngang) → Menu (thẻ trắng theo danh mục, giá dạng chip "M 29.000đ", topping dạng chip) → Về quán (vòm + 3 điểm: gọi món tại bàn, pha theo ý, trả tiền nhanh) → Ghé quán (nền espresso).
 > - Dữ liệu thêm trường tùy chọn: `moTa` cho món, `hinh` cho danh mục (`cafe` | `tra` | `banh`), `diemNoiBat` cho quán. Câu mô tả món là gợi ý — chủ quán sửa lại.
-> - Các mục 2–5 bên dưới là bản vẽ ban đầu, giữ để đối chiếu; **bản mẫu là chuẩn** (mục 4 "Ảnh" và mục 5 "Dữ liệu" đã cũ: ảnh món nay đã có, dữ liệu nay tải từ API — xem bản lần 4).
+> - Các mục 2–5 bên dưới là bản vẽ ban đầu, giữ để đối chiếu; **bản mẫu là chuẩn** (mục 4 "Ảnh" đã cũ: ảnh món nay đã có, lấy từ API).
 
 ## 1. Phạm vi đã chốt
 
@@ -173,40 +173,15 @@ Khoảng cách giữa các khối: 80 px (máy tính) / 56 px (điện thoại).
 
 ## 5. Dữ liệu menu
 
-Toàn bộ menu nằm **một chỗ** trong `js/menu-data.js`, trang tự dựng thẻ từ đó. Đổi món / giá = sửa file này, không đụng HTML.
+Menu (món, giá, size, ảnh, khuyến mãi, tạm hết) tải từ API mỗi lần mở trang — xem bản lần 4 ở đầu file. Trong project không có dữ liệu món nào viết sẵn; `js/cau-hinh.js` chỉ giữ địa chỉ API, thông tin quán và tên các món giới thiệu.
 
-```js
-// Cập nhật lần cuối: 03/12/2026 — lấy từ menu đang bán trong QuanCaPheDB
-const MENU = {
-  danhMuc: ["Cà phê", "Trà", "Bánh ngọt"],
-  noiBat: ["Cà phê sữa đá", "Trà đào cam sả", "Tiramisu"],
-  mon: [
-    { ten: "Cà phê đen",     danhMuc: "Cà phê",    anh: "images/mon/ca-phe-den.webp",     gia: { M: 25000, L: 30000 } },
-    { ten: "Cà phê sữa đá",  danhMuc: "Cà phê",    anh: "images/mon/ca-phe-sua-da.webp",  gia: { S: 25000, M: 29000, L: 35000 } },
-    { ten: "Bạc xỉu",        danhMuc: "Cà phê",    anh: "images/mon/bac-xiu.webp",        gia: { M: 32000, L: 38000 } },
-    { ten: "Trà sữa",        danhMuc: "Trà",       anh: "images/mon/tra-sua.webp",        gia: { M: 39000, L: 45000 } },
-    { ten: "Trà đào cam sả", danhMuc: "Trà",       anh: "images/mon/tra-dao-cam-sa.webp", gia: { M: 45000, L: 52000 } },
-    { ten: "Tiramisu",       danhMuc: "Bánh ngọt", anh: "images/mon/tiramisu.webp",       gia: { M: 45000 } },
-  ],
-  topping: [
-    { ten: "Trân châu đen",     gia: 5000 },
-    { ten: "Kem cheese",        gia: 10000 },
-    { ten: "Thêm shot espresso", gia: 10000 },
-  ],
-};
-```
-
-- Số liệu trên lấy từ DB thật ngày 03/12/2026 (món `NgungBan = 0`, size `DangApDung = 1`, topping đang bán). **Chủ quán kiểm lại trước khi đăng.**
-- Món nổi bật trong `noiBat` là gợi ý — chủ quán chọn lại.
-- Giá hiển thị dạng `29.000đ` (`toLocaleString("vi-VN")`).
-- Khi đổi menu trên web admin, **phải sửa tay file này** — ghi lại ngày ở dòng đầu.
-- Trang tĩnh nên **không có** mô tả từng món (DB không có cột mô tả). Nếu chủ quán muốn, thêm trường `moTa` vào từng món.
+Giá hiển thị dạng `29.000đ` (`toLocaleString("vi-VN")`).
 
 ---
 
 ## 6. Hành vi & khả năng truy cập
 
-- JS chỉ để: dựng thẻ từ `MENU` và đổi tab. Tắt JS vẫn thấy đầu trang, Về quán, Liên hệ; khối Menu hiện dòng "Bật JavaScript để xem menu".
+- JS chỉ để: dựng thẻ từ dữ liệu API và đổi tab. Tắt JS vẫn thấy đầu trang, Về quán, Liên hệ; khối Menu hiện dòng "Bật JavaScript để xem menu".
 - Tab là `<button>` trong nhóm có `role="tablist"`, dùng được bằng bàn phím; tab đang chọn có `aria-selected="true"`.
 - Mọi nút / liên kết cao ≥ 44 px, có vòng `:focus-visible` khi dùng phím Tab.
 - Ảnh món có `alt` = tên món; ảnh trang trí `alt=""`.

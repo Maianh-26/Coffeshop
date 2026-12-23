@@ -28,11 +28,21 @@ const QUAN = {
   ],
 };
 
-// Món được giới thiệu — ghi đúng TÊN MÓN như trên web admin. Tên nào không còn trong menu thì bị bỏ qua;
-// không khớp tên nào thì trang tự lấy món đầu tiên của mỗi danh mục.
+// Món được giới thiệu — ghi MÃ MÓN (maTenMon, xem ở API_URL + "api/v1/mon?limit=100"), nên đổi tên món trên web admin không ảnh hưởng.
+// Món đã ngừng bán / xóa thì trang tự thay bằng món bán chạy.
 const GIOI_THIEU = {
-  dauTrang: ["Cappuccino", "Trà đào cam sả", "Bánh Tiramisu"],   // 3 ảnh ghép ở đầu trang
-  noiBat: ["Cà phê muối", "Trà sữa trân châu đường đen", "Bánh Cheesecake dâu tây"],   // khối "Món best seller của quán" (3 món)
+  // 3 ảnh ghép ở đầu trang
+  dauTrang: [
+    9,    // Cappuccino
+    21,   // Trà đào cam sả
+    31,   // Bánh Tiramisu
+  ],
+  // Khối "Món best seller của quán" (3 món)
+  noiBat: [
+    4,    // Cà phê muối
+    12,   // Trà sữa trân châu đường đen
+    35,   // Bánh Cheesecake dâu tây
+  ],
 };
 
 // Trang trí Tết kiểu cắt giấy (cành đào treo đèn lồng, lì xì; ruy băng đỏ; đèn lồng chân trang). Qua Tết đổi thành false để tắt.

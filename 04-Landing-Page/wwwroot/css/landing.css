@@ -256,6 +256,9 @@ h1, h2, h3,
     margin-top: 32px;
 }
 
+.hero-khuyen-mai { margin-top: 24px; }
+.hero-khuyen-mai strong { color: var(--nau); }
+
 .hero-gio {
     display: inline-flex;
     gap: 8px;
@@ -454,38 +457,6 @@ h1, h2, h3,
     color: var(--nau);
     font-variant-numeric: tabular-nums;
 }
-.gia-size { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 15px; }
-.gia-size li { display: inline-flex; align-items: center; gap: 6px; }
-
-.size {
-    display: grid;
-    place-items: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    background: var(--sua);
-    font-size: 12px;
-    color: var(--espresso);
-}
-
-/* Giá khuyến mãi: giá cũ gạch ngang, nhạt hơn */
-.gia-cu { font-weight: 500; font-size: 0.9em; color: var(--mo); }
-
-/* Món tạm hết (backend báo coTheBan = false): ảnh nhạt đi + nhãn trên ảnh */
-.anh-mon, .anh-nen-thu { position: relative; }
-.het .anh-mon img, .het .anh-nen-thu img { opacity: 0.55; filter: grayscale(0.4); }
-.tam-het {
-    position: absolute;
-    left: 10px;
-    bottom: 10px;
-    padding: 4px 12px;
-    border-radius: 999px;
-    background: var(--espresso);
-    color: var(--kem);
-    font-size: 13px;
-    font-weight: 600;
-}
-.anh-nen-thu .tam-het { left: 50%; bottom: 14px; transform: translateX(-50%); }
 
 /* Dòng "Đang tải menu…" / không tải được */
 .trang-thai-menu {
