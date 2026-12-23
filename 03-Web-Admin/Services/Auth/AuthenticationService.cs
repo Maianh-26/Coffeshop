@@ -65,6 +65,9 @@ public class AuthenticationService
 
     public Task LogoutAsync() => _authState.SignOutAsync();
 
+    /// <summary>Đổi tên hiển thị của tài khoản đang đăng nhập (sau khi máy chủ đã lưu tên mới).</summary>
+    public Task UpdateNameAsync(string fullName) => _authState.UpdateNameAsync(fullName);
+
     private static LoginResult Failure(string message) => new(false, null, message);
 
     private static string ServerMessageOr(ApiException ex, string fallback) =>

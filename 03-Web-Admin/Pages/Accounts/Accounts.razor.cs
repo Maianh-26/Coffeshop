@@ -225,6 +225,9 @@ public partial class Accounts : CrudPage
                 return null;
             }
 
+            // Tên ở đầu trang lấy từ phiên đăng nhập → đổi theo ngay, không chờ đăng nhập lại
+            if (editingSelf) await AuthService.UpdateNameAsync(saved.HoTen);
+
             selected = saved.MaNguoiDung;
             return $"Đã cập nhật tài khoản {saved.HoTen}.";
         });
