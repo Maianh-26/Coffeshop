@@ -16,25 +16,13 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     private async Task<DanhMuc> Tim(int id) => await db.DanhMucs.FindAsync(id) ?? throw ApiException.NotFound("Danh mục");
 
     private async Task<DanhMucDto> Dto(DanhMuc d) =>
-        new(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, await db.Mons.CountAsync(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan),
-            MucTuyChons.Tach(d.MucDa), MucTuyChons.Tach(d.MucDuong));
+        new(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, await db.Mons.CountAsync(m => m.MaDanhMuc == d.MaDanhMuc && !m.NgungBan));
 
     [HttpGet("danh-muc"), AllowAnonymous]
     public async Task<List<DanhMucDto>> DanhSach() =>
-        (await db.DanhMucs.OrderBy(d => d.TenDanhMuc)
-            .Select(d => new { d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, d.MucDa, d.MucDuong, SoMon = d.Mons.Count(m => !m.NgungBan) })
-            .ToListAsync())
-        .Select(d => new DanhMucDto(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, d.SoMon, MucTuyChons.Tach(d.MucDa), MucTuyChons.Tach(d.MucDuong)))
-        .ToList();
-
-    /// <summary>Mức đá / đường gửi lên: bỏ trống, bỏ trùng; mỗi mức tối đa 20 ký tự.</summary>
-    private static string ChuanHoaMuc(List<string>? muc, string ten)
-    {
-        var gop = MucTuyChons.Gop(muc);
-        if (MucTuyChons.Tach(gop).Any(x => x.Length > 20))
-            throw ApiException.BadRequest($"Mỗi mức {ten} tối đa 20 ký tự");
-        return gop;
-    }
+        await db.DanhMucs.OrderBy(d => d.TenDanhMuc)
+            .Select(d => new DanhMucDto(d.MaDanhMuc, d.TenDanhMuc, d.KieuMon, d.Mons.Count(m => !m.NgungBan)))
+            .ToListAsync();
 
     [HttpGet("danh-muc/{id:int}"), AllowAnonymous]
     public async Task<DanhMucDto> ChiTiet(int id) => await Dto(await Tim(id));
@@ -42,11 +30,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     [HttpPost("danh-muc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(DanhMucRequest req)
     {
-        var d = new DanhMuc
-        {
-            TenDanhMuc = req.TenDanhMuc, KieuMon = req.KieuMon!,
-            MucDa = ChuanHoaMuc(req.MucDa, "đá"), MucDuong = ChuanHoaMuc(req.MucDuong, "đường"),
-        };
+        var d = new DanhMuc { TenDanhMuc = req.TenDanhMuc, KieuMon = req.KieuMon! };
         db.DanhMucs.Add(d);
         await db.SaveChangesAsync();
         return StatusCode(201, await Dto(d));
@@ -61,8 +45,6 @@ public class DanhMucController(AppDbContext db) : ControllerBase
         if (d.KieuMon != req.KieuMon && await db.Mons.CountAsync(m => m.MaDanhMuc == id) is > 0 and var n)
             throw ApiException.Conflict($"Danh mục đang có {n} món — chuyển các món sang danh mục khác hoặc xóa món trước khi đổi kiểu món");
         d.KieuMon = req.KieuMon!;
-        if (req.MucDa is not null) d.MucDa = ChuanHoaMuc(req.MucDa, "đá");
-        if (req.MucDuong is not null) d.MucDuong = ChuanHoaMuc(req.MucDuong, "đường");
         await db.SaveChangesAsync();
         return await Dto(d);
     }

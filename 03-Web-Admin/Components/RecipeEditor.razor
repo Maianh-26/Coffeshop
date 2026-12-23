@@ -16,7 +16,7 @@
             @foreach (var row in Rows)
             {
                 bool stopped = RecipeRules.IsStopped(row, Ingredients);
-                bool wrongKind = !stopped && RecipeRules.IsWrongKind(row, Ingredients, LoaiHangKho.PhaChe);
+                bool wrongKind = !stopped && RecipeRules.IsWrongKind(row, Ingredients);
                 bool invalid = stopped || wrongKind;
 
                 <tr @key="row">

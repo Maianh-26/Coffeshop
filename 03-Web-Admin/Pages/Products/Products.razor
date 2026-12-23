@@ -1,4 +1,5 @@
 ﻿@page "/products"
+@inherits CrudPage
 @* Nhân viên được vào để xem món / công thức (chỉ xem, không Thêm · Sửa · Xóa); API ghi vẫn chỉ cho QuanLy *@
 @attribute [Authorize(Roles = $"{Roles.Admin},{Roles.Staff}")]
 
@@ -133,17 +134,17 @@
                        IsLoading="loading" Selected="SelectedTopping" SelectedChanged="t => Select(t?.MaTopping)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")" />
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
+                    <DataColumn Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")" />
+                    <DataColumn Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
+                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
                         <Template Context="item">+@Money(item.GiaThem)</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    </DataColumn>
+                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -153,15 +154,9 @@
                        IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Tùy chọn trên tablet" Sortable="false" Visible="@(!Narrow)">
-                        <Template Context="item">
-                            <div>Đá: @(item.MucDa.Count > 0 ? MucTuyChons.Gop(item.MucDa) : "không chọn")</div>
-                            <div>Đường: @(item.MucDuong.Count > 0 ? MucTuyChons.Gop(item.MucDuong) : "không chọn")</div>
-                        </Template>
-                    </RadzenDataGridColumn>
+                    <DataColumn Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
+                    <DataColumn Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
+                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
                 </Columns>
             </DataTable>
         }
@@ -171,10 +166,10 @@
                        IsLoading="loading" Selected="SelectedProduct" SelectedChanged="m => Select(m?.MaTenMon)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
+                    <DataColumn Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
+                    <DataColumn Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
                         <Template Context="item">
-                            @if (ProductApi.ImageUrl(item.HinhAnh) is { } src)
+                            @if (MenuApi.ImageUrl(item.HinhAnh) is { } src)
                             {
                                 <img class="product-image rounded" src="@src" alt="@item.TenMon" width="48" height="48" loading="lazy" />
                             }
@@ -183,11 +178,11 @@
                                 <span class="text-muted" title="Chưa có ảnh">—</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
+                    </DataColumn>
+                    <DataColumn Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
+                    <DataColumn Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
                     @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
+                    <DataColumn Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
                         <Template Context="item">
                             @foreach (var size in ActiveSizes(item))
                             {
@@ -199,13 +194,13 @@
                                 <span class="text-muted small">Chưa có giá</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    </DataColumn>
+                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -275,7 +270,7 @@
                         @* Vùng đọc tự động luôn có mặt (chỉ đổi chữ) để trình đọc màn hình đọc được "Đang tải…" / "Đã tải…" *@
                         <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
 
-                        @if (ProductApi.ImageUrl(productModel.HinhAnh) is { } preview)
+                        @if (MenuApi.ImageUrl(productModel.HinhAnh) is { } preview)
                         {
                             <div class="d-flex align-items-center gap-3 mt-2">
                                 @if (imageBroken)
@@ -407,17 +402,11 @@
                     </div>
                 }
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed || ChuaCoBangGia)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -450,39 +439,13 @@
                         </InputSelect>
                         <ValidationMessage For="@(() => nameModel.KieuMon)" />
                     </div>
-
-                    @* Tùy chỉnh món trên tablet (18/12/2026): đá / đường theo danh mục, trống = tablet ẩn mục đó *@
-                    <div class="field">
-                        <label class="form-label" for="c-ice">Mức đá khách được chọn</label>
-                        <InputText class="form-control" id="c-ice" @bind-Value="nameModel.MucDa"
-                                   placeholder="vd: 50%, 100%" aria-describedby="c-ice-hint" />
-                        <div class="form-text" id="c-ice-hint">Cách nhau dấu phẩy. Để trống: tablet không hiện "Lượng đá".</div>
-                    </div>
-
-                    <div class="field">
-                        <label class="form-label" for="c-sugar">Mức đường khách được chọn</label>
-                        <InputText class="form-control" id="c-sugar" @bind-Value="nameModel.MucDuong"
-                                   placeholder="vd: 30%, 50%, 100%" aria-describedby="c-sugar-hint" />
-                        <div class="form-text" id="c-sugar-hint">Cách nhau dấu phẩy. Để trống: tablet không hiện "Lượng đường".</div>
-                    </div>
-
-                    <p class="form-text mb-0">
-                        Topping chỉ hiện trên tablet với danh mục kiểu "@KieuMons.Label(KieuMons.TheoSize)" và khi tab Topping có topping đang bán.
-                        Kích cỡ lấy theo bảng giá từng món.
-                    </p>
                 </div>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm danh mục")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -546,17 +509,11 @@
                     </div>
                 }
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || formLoading || formLoadFailed)">
                         @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm topping")
                     </button>
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -565,17 +522,11 @@
         {
             <p>Xóa @TabNoun <strong>@SelectedName</strong>?</p>
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">Hủy</button>
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
-            </div>
+            </DialogFooter>
         }
 
         @if (dialog == "recipe")
@@ -627,14 +578,7 @@
                 }
             }
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" @onclick="CancelDialog">Đóng</button>
-            </div>
+            <DialogFooter Error="@error" OnCancel="CancelDialog" CancelLabel="Đóng" />
         }
 
     </Modal>

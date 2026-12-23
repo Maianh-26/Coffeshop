@@ -1,8 +1,6 @@
 ﻿@page "/promotions"
 @attribute [Authorize(Roles = Roles.Admin)]
-@implements IDisposable
-@inject PromotionService PromotionApi
-@inject ProductService ProductApi
+@inherits CrudPage
 
 <PageTitle>Khuyến mãi - Coffee Shop</PageTitle>
 
@@ -87,28 +85,28 @@
                    Selected="Selected" SelectedChanged="p => selected = p?.MaKhuyenMai"
                    SortedChanged="v => sorted = v">
             <Columns>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
+                <DataColumn Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
                     <Template Context="item">
                         @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
                         <span class="text-break">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</span>
                     </Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
+                </DataColumn>
+                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
                     <Template Context="item">@item.PhanTramGiam.ToString("0.##", Vi)%</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
+                </DataColumn>
+                <DataColumn Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
                     <Template Context="item">@item.NgayBatDau.ToString("dd/MM/yyyy")</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
+                </DataColumn>
+                <DataColumn Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
                     <Template Context="item">@item.NgayKetThuc.ToString(Narrow ? "dd/MM/yy" : "dd/MM/yyyy")</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("160px")">
+                </DataColumn>
+                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Title="Trạng thái" Sortable="false" Width="@W("160px")">
                     <Template Context="item">
                         @{ string status = TrangThaiKhuyenMai.Of(item, now); }
                         <StatusBadge Text="@status" Tone="@TrangThaiKhuyenMai.Color(status)" />
                     </Template>
-                </RadzenDataGridColumn>
+                </DataColumn>
             </Columns>
         </DataTable>
 
@@ -231,26 +229,13 @@
                     }
                 </fieldset>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-
-                    <button type="button" class="btn btn-outline-secondary"
-                            disabled="@saving"
-                            @onclick="CancelDialog">
-                        Hủy
-                    </button>
-
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || productsLoading)">
                         @(saving ? "Đang lưu…"
                             : editing ? "Lưu thay đổi"
                             : "Thêm khuyến mãi")
                     </button>
-
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }
@@ -267,406 +252,12 @@
                 </p>
             }
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-
-                <button type="button" class="btn btn-outline-secondary" disabled="@saving" @onclick="CancelDialog">
-                    Hủy
-                </button>
-
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
                     @(saving ? "Đang xóa…" : "Xóa")
                 </button>
-
-            </div>
+            </DialogFooter>
         }
 
     </Modal>
-}
-
-@code {
-    private static readonly System.Globalization.CultureInfo Vi = new("vi-VN");
-
-    private readonly CancellationTokenSource pageCts = new();
-
-    private List<KhuyenMai> promotions = [];
-    private List<Mon> products = [];
-    private string? productsError;
-
-    // Danh sách món chưa tải xong → KHÔNG được gửi maTenMons (backend sẽ coi là "gỡ hết món")
-    private bool productsLoading;
-    private bool productsReady;
-
-    // Món đã ngừng bán đang gắn khuyến mãi này: không hiện trong ô chọn nhưng phải giữ khi lưu
-    private List<int> stoppedProductIds = [];
-
-    private string search = "";
-    private string statusFilter = "";
-    private bool filtersOpen;       // màn hình hẹp: khung bộ lọc đang mở
-    private bool refreshing;        // đang tải lại do bấm nút Làm mới
-
-    // Bảng (DataTable / RadzenDataGrid): tự phân trang 10 dòng và sắp xếp theo cột
-    private DataTable<KhuyenMai>? table;
-
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
-    [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
-
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
-    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
-    private readonly FilteredView<KhuyenMai> promotionView = new();
-
-    /// <summary>Mốc thời gian để tính trạng thái (đặt lại mỗi lần tải danh sách).</summary>
-    private DateTime now = GioViet.Now;
-    private int? selected;
-
-    private string dialog = "";
-    private bool editing;
-    private bool loading;
-    private bool saving;
-    private string? error;
-    private string? dateError;      // 409 trùng ngày với khuyến mãi khác → hiện ngay dưới ô ngày
-    private bool focusDateError;    // vừa có dateError → đưa focus vào ô Ngày kết thúc sau khi vẽ lại
-    private DateInput? endDateInput;
-    private string? loadError;
-    private string? message;
-
-    private KhuyenMaiForm model = new();
-
-    // Chỉ tính dòng khớp bộ lọc: khuyến mãi bị lọc không còn được "chọn" ngầm cho nút Sửa / Xóa (chuyển trang → bảng tự bỏ chọn)
-    private KhuyenMai? Selected => FilteredPromotions.Find(p => p.MaKhuyenMai == selected);
-
-    private string DialogTitle => dialog switch
-    {
-        "form" => editing ? "Sửa khuyến mãi" : "Thêm khuyến mãi",
-        "delete" => "Xóa khuyến mãi",
-        _ => ""
-    };
-
-    private int ActiveFilterCount => statusFilter != "" ? 1 : 0;
-
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý
-    private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
-
-    private string RefreshTitle => FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ khuyến mãi" : "Làm mới danh sách khuyến mãi";
-
-    private string EmptyText =>
-        loading ? "Đang tải dữ liệu…"
-        : FiltersActive ? "Không có khuyến mãi khớp bộ lọc."
-        : "Chưa có khuyến mãi.";
-
-    private List<KhuyenMai> FilteredPromotions
-    {
-        get
-        {
-            string term = SearchText.Fold(search);
-
-            return promotionView.Get((promotions, now, term, statusFilter), () => promotions.Where(p =>
-                SearchText.Contains(p.Code, term)
-                && (statusFilter == "" || TrangThaiKhuyenMai.Of(p, now) == statusFilter)));
-        }
-    }
-
-    protected override Task OnInitializedAsync() => Load();
-
-    // Nút lưu bị khóa lúc gửi nên focus rơi ra ngoài: có lỗi trùng ngày thì đưa focus về ô Ngày kết thúc
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!focusDateError || endDateInput is null) return;
-
-        focusDateError = false;
-
-        try
-        {
-            await endDateInput.FocusAsync();
-        }
-        catch (JSException)
-        {
-        }
-    }
-
-    private async Task Load()
-    {
-        loading = true;
-        loadError = null;
-
-        try
-        {
-            promotions = await PromotionApi.GetAllAsync(pageCts.Token);
-            now = GioViet.Now;
-        }
-        catch (ApiException ex)
-        {
-            loadError = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            loading = false;
-        }
-    }
-
-    /// <summary>
-    /// Danh sách món cho ô "Món áp dụng" (tải lại mỗi lần mở form), đánh dấu sẵn các món <paramref name="chosen"/>
-    /// của khuyến mãi đang sửa. Một món nằm được trong nhiều khuyến mãi khác ngày nên không cần biết khuyến mãi khác của món.
-    /// </summary>
-    private async Task LoadProducts(IReadOnlyCollection<int> chosen)
-    {
-        productsError = null;
-        productsReady = false;
-        productsLoading = true;
-        products = [];
-        stoppedProductIds = [];
-
-        try
-        {
-            var all = await ProductApi.GetAllAsync(pageCts.Token);
-
-            products = all.Where(m => !m.NgungBan).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
-            stoppedProductIds = all
-                .Where(m => m.NgungBan && chosen.Contains(m.MaTenMon))
-                .Select(m => m.MaTenMon)
-                .ToList();
-            model.MaTenMons = products
-                .Where(m => chosen.Contains(m.MaTenMon))
-                .Select(m => m.MaTenMon)
-                .ToHashSet();
-            productsReady = true;
-        }
-        catch (ApiException ex)
-        {
-            productsError = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            productsLoading = false;
-        }
-    }
-
-    /// <summary>Đổi tìm kiếm / bộ lọc: bảng về trang 1.</summary>
-    private Task Filter() => table?.FirstPageAsync() ?? Task.CompletedTask;
-
-    /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm / sắp xếp, về trang 1 và tải lại.</summary>
-    private async Task RefreshAll()
-    {
-        search = "";
-        statusFilter = "";
-        sorted = false;
-        if (table is not null) await table.ResetAsync();
-        message = null;
-
-        if (refreshing || loading) return;
-
-        refreshing = true;
-
-        try
-        {
-            await Load();
-        }
-        finally
-        {
-            refreshing = false;
-        }
-    }
-
-    private async Task Add()
-    {
-        editing = false;
-        error = null;
-        dateError = null;
-        message = null;
-        model = new KhuyenMaiForm { NgayBatDau = GioViet.Today, NgayKetThuc = GioViet.Today.AddDays(7) };
-        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
-        dialog = "form";
-        await LoadProducts([]);
-        SnapshotAfterLoad(model);
-    }
-
-    private async Task Edit()
-    {
-        if (Selected is not { } source) return;
-
-        editing = true;
-        error = null;
-        dateError = null;
-        message = null;
-        model = new KhuyenMaiForm
-        {
-            MaKhuyenMai = source.MaKhuyenMai,
-            Code = source.Code,
-            PhanTramGiam = SoGon.Gon(source.PhanTramGiam),   // 15.00 → 15 trong ô số
-            NgayBatDau = source.NgayBatDau.Date,
-            NgayKetThuc = source.NgayKetThuc.Date
-        };
-        formSnapshot = null;   // chụp sau khi nạp xong danh sách món
-        dialog = "form";
-
-        await LoadProducts(source.MaTenMons);
-        SnapshotAfterLoad(model);
-    }
-
-    /// <summary>Chụp form sau khi danh sách món đã nạp (món đã chọn nằm trong model) — chỉ khi form đó còn đang mở.</summary>
-    private void SnapshotAfterLoad(KhuyenMaiForm form)
-    {
-        if (dialog == "form" && ReferenceEquals(form, model)) TakeSnapshot();
-    }
-
-    /// <summary>Tách mã khuyến mãi sau mỗi dấu _ / - để chèn chỗ xuống dòng (giữ nguyên dấu).</summary>
-    private static IEnumerable<string> CodeParts(string code) =>
-        System.Text.RegularExpressions.Regex.Split(code, "(?<=[_-])").Where(p => p.Length > 0);
-
-    private static string GroupTitle(Mon mon) =>
-        string.IsNullOrWhiteSpace(mon.TenDanhMuc) ? "Chưa có danh mục" : mon.TenDanhMuc;
-
-    /// <summary>Giá gốc các size đang bán, ví dụ "29.000 – 42.000 đ" (giúp phân biệt món khi chọn).</summary>
-    private static string PriceRange(Mon mon)
-    {
-        var prices = mon.KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).ToList();
-        if (prices.Count == 0) return "";
-
-        decimal min = prices.Min(), max = prices.Max();
-        return min == max
-            ? $"{min.ToString("N0", Vi)} đ"
-            : $"{min.ToString("N0", Vi)} – {max.ToString("N0", Vi)} đ";
-    }
-
-    private void ToggleProduct(int id, ChangeEventArgs e)
-    {
-        if (e.Value is true) model.MaTenMons.Add(id);
-        else model.MaTenMons.Remove(id);
-    }
-
-    private void AskDelete()
-    {
-        if (Selected is null) return;
-
-        error = null;
-        message = null;
-        dialog = "delete";
-    }
-
-    // ---- Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
-    private Modal? formModal;
-    private string? formSnapshot;
-
-    private bool FormChanged => FormSnapshot.Changed(formSnapshot, FormState);
-
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước (kể cả lỗi trùng ngày), chỉ còn lỗi dưới từng ô (CN-06)
-    private void ClearError()
-    {
-        error = null;
-        dateError = null;
-    }
-
-    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
-
-    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
-    private Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
-
-    private object? FormState => dialog == "form" ? model : null;
-
-    private void Close()
-    {
-        if (saving) return;
-
-        dialog = "";
-        error = null;
-        dateError = null;
-    }
-
-    private async Task Save()
-    {
-        if (saving || productsLoading) return;
-
-        saving = true;
-        error = null;
-        dateError = null;
-
-        // Ngày chọn trên form là giờ địa phương "không múi giờ" — tránh gửi kèm +07:00
-        static DateTime Plain(DateTime d) => DateTime.SpecifyKind(d, DateTimeKind.Unspecified);
-
-        var request = new KhuyenMaiRequest
-        {
-            Code = model.Code.Trim().ToUpperInvariant(),
-            PhanTramGiam = model.PhanTramGiam,
-            NgayBatDau = Plain(model.NgayBatDau!.Value.Date),
-            NgayKetThuc = Plain(model.NgayKetThuc!.Value.Date.AddDays(1).AddSeconds(-1)),
-            // Chưa tải được danh sách món → gửi null = giữ nguyên món áp dụng (không gỡ hết).
-            // Có danh sách → món đã chọn + món ngừng bán đang gắn khuyến mãi này (không để mất).
-            MaTenMons = productsReady ? model.MaTenMons.Concat(stoppedProductIds).Distinct().ToList() : null
-        };
-
-        try
-        {
-            var saved = editing
-                ? await PromotionApi.UpdateAsync(model.MaKhuyenMai, request, pageCts.Token)
-                : await PromotionApi.CreateAsync(request, pageCts.Token);
-
-            message = editing ? $"Đã cập nhật khuyến mãi {saved.Code}." : $"Đã thêm khuyến mãi {saved.Code}.";
-            selected = saved.MaKhuyenMai;
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex) when (ex.Code == ApiErrorCodes.PromotionDateOverlap)
-        {
-            dateError = ex.Message;
-            focusDateError = true;
-        }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
-    }
-
-    private void ClearDateError() => dateError = null;
-
-    private async Task Delete()
-    {
-        if (saving || Selected is not { } target) return;
-
-        saving = true;
-        error = null;
-
-        try
-        {
-            await PromotionApi.DeleteAsync(target.MaKhuyenMai, pageCts.Token);
-            message = $"Đã xóa khuyến mãi {target.Code}.";
-            selected = null;
-            dialog = "";
-            await Load();
-        }
-        catch (ApiException ex)
-        {
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            saving = false;
-        }
-    }
-
-    public void Dispose()
-    {
-        pageCts.Cancel();
-        pageCts.Dispose();
-    }
 }

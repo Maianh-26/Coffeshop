@@ -1,8 +1,7 @@
-using System.Globalization;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Utilities;
-using Microsoft.Extensions.Configuration;
 using Microsoft.JSInterop;
+using static CoffeeShop.Admin.Utilities.DinhDang;
 
 namespace CoffeeShop.Admin.Services;
 
@@ -20,29 +19,19 @@ public class ReportExporter
 
     private const string XlsxMime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-    private static readonly CultureInfo Vi = new("vi-VN");
-
     private readonly IJSRuntime _js;
-    private readonly IConfiguration _config;
+    private readonly ThongTinQuan _shop;
 
-    public ReportExporter(IJSRuntime js, IConfiguration config)
+    public ReportExporter(IJSRuntime js, ThongTinQuan shop)
     {
         _js = js;
-        _config = config;
+        _shop = shop;
     }
-
-    /// <summary>Thông tin quán in ở đầu báo cáo (cùng mục "Receipt" của hóa đơn trong appsettings.json).</summary>
-    public sealed record ThongTinQuan(string Ten, string? DiaChi, string? DienThoai);
 
     /// <summary>Dựng file .xlsx rồi tải về máy (một lần gọi JS, gửi thẳng mảng byte).</summary>
     public async Task ExportExcelAsync(BaoCaoXuat data)
     {
-        var shop = new ThongTinQuan(
-            _config["Receipt:ShopName"] is { Length: > 0 } name ? name : "COFFEE SHOP",
-            _config["Receipt:Address"],
-            _config["Receipt:Phone"]);
-
-        byte[] bytes = Build(data, shop);
+        byte[] bytes = Build(data, _shop);
         await _js.InvokeVoidAsync(DownloadFileFunction, FileName(data), bytes, XlsxMime);
     }
 
@@ -51,7 +40,7 @@ public class ReportExporter
         ? $"BaoCaoDoanhThu_{data.TuLuc:yyyyMMdd}.xlsx"
         : $"BaoCaoDoanhThu_{data.TuLuc:yyyyMMdd}-{data.DenLuc:yyyyMMdd}.xlsx";
 
-    /// <summary>Dựng nội dung file (tách riêng để kiểm thử không cần trình duyệt).</summary>
+    /// <summary>Dựng nội dung file.</summary>
     public static byte[] Build(BaoCaoXuat data, ThongTinQuan shop)
     {
         var book = new XlsxWriter();
@@ -206,7 +195,7 @@ public class ReportExporter
         string cnt = monthly ? "B" : "C", rev = monthly ? "C" : "D";
 
         // Kỳ không có đơn nào được thu (mọi mốc 0 đơn, 0 đ — hoặc danh sách rỗng): chỉ ghi một câu thay cho các dòng 0 đ,
-        // giống trang Món bán chạy (chủ quán chốt 15/12/2026, TQ-32)
+        // giống trang Món bán chạy (chủ quán chốt 15/12/2026)
         if (data.TheoMoc.All(p => p.SoDon == 0 && p.DoanhThu == 0))
         {
             sheet.Row(XlsxCell.Str("Không có doanh thu trong kỳ báo cáo"));

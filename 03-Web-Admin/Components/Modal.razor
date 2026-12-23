@@ -76,13 +76,6 @@
     private ElementReference windowRef;
 
     /// <summary>
-    /// true (mặc định): đưa focus vào khung hộp thoại khi mở — Escape đóng được ngay, trình đọc màn hình đọc tiêu đề.
-    /// false: trang tự đưa focus vào ô nhập đầu tiên (Escape vẫn đóng được vì sự kiện nổi lên khung).
-    /// </summary>
-    [Parameter]
-    public bool FocusWindow { get; set; } = true;
-
-    /// <summary>
     /// true: bấm ra lớp nền tối KHÔNG đóng hộp ("static backdrop" của Bootstrap) — dùng cho hộp có form nhập liệu,
     /// để lỡ tay bấm ra ngoài không mất hết dữ liệu đang nhập. Vẫn đóng bằng nút ×, nút Hủy / Đóng, phím Escape.
     /// </summary>
@@ -119,7 +112,7 @@
         if (firstRender)
         {
             await CallJs("appHelpers.rememberFocus");   // thường là nút đã mở hộp — trả focus về đó khi đóng
-            if (FocusWindow) await windowRef.FocusAsync();
+            await windowRef.FocusAsync();               // Escape đóng được ngay, trình đọc màn hình đọc tiêu đề
         }
 
         if (focusKeepEditing)
@@ -155,10 +148,6 @@
         {
             return false;
         }
-        catch (JSDisconnectedException)
-        {
-            return false;
-        }
     }
 
     /// <summary>Gọi hàm focus trong app.js; lỗi JS không quan trọng (hộp vừa bị gỡ, app.js cũ) — chỉ mất bước đưa focus.</summary>
@@ -169,9 +158,6 @@
             await JS.InvokeVoidAsync(fn, args);
         }
         catch (JSException)
-        {
-        }
-        catch (JSDisconnectedException)
         {
         }
     }

@@ -209,23 +209,19 @@ void main() {
     expect(menu.pageCount, 1);
   });
 
-  test('Đọc kiểu món + mức đá / đường do web admin cấu hình', () {
-    final m = Mon.fromJson({
-      ...bacXiuJson,
-      'kieuMon': 'CONG_THUC_CO_DINH',
-      'mucDa': ['100%'],
-      'mucDuong': ['30%', '50%', '100%'],
-    });
+  test('Kiểu món quyết định topping và lượng đá / đường', () {
+    final m = Mon.fromJson({...bacXiuJson, 'kieuMon': 'CONG_THUC_CO_DINH'});
     expect(m.choTopping, false);
-    expect(m.mucDa, ['100%']);
-    expect(Mon.mucMacDinh(m.mucDa), '100%');
-    expect(Mon.mucMacDinh(m.mucDuong), '50%');
-    expect(Mon.mucMacDinh(const []), '');
-    // API cũ chưa có trường mới -> không có mục đá / đường
-    expect(bacXiu.mucDa, isEmpty);
+    expect(m.choDaDuong, true);
+    expect(bacXiu.choDaDuong, true);
+    final banh = Mon.fromJson({...bacXiuJson, 'kieuMon': 'BAN_SAN'});
+    expect(banh.choTopping, false);
+    expect(banh.choDaDuong, false);
+    expect(iceLevels, contains(mucMacDinh));
+    expect(sugarLevels, contains(mucMacDinh));
   });
 
-  test('Ghi chú đá / đường chỉ gồm mục danh mục cho chọn', () {
+  test('Ghi chú đá / đường chỉ gồm mục món có', () {
     CartLine line(String ice, String sugar) => CartLine(
       product: bacXiu,
       size: bacXiu.sizeByCode('M')!,
@@ -240,15 +236,15 @@ void main() {
     expect(line('50%', '50%').toOrderJson().containsKey('ghiChu'), true);
   });
 
-  testWidgets('Tùy chỉnh món: chỉ hiện mục web admin cấu hình', (t) async {
+  testWidgets('Tùy chỉnh món: chỉ hiện mục món có, bánh không có đá / đường', (
+    t,
+  ) async {
     final traSua = Mon.fromJson({
       ...bacXiuJson,
       'maTenMon': 20,
       'tenMon': 'Trà sữa test',
       'khuyenMai': null,
       'kieuMon': 'THEO_SIZE',
-      'mucDa': ['50%', '100%'],
-      'mucDuong': ['30%', '50%', '100%'],
     });
     final banh = Mon.fromJson({
       ...bacXiuJson,
@@ -262,6 +258,7 @@ void main() {
     final menu = MenuProvider(api: api);
     api.gate.complete();
     await menu.load();
+    final cart = CartStore();
     t.view.physicalSize = const Size(1280, 1000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -269,7 +266,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: menu),
-          ChangeNotifierProvider(create: (_) => CartStore()),
+          ChangeNotifierProvider.value(value: cart),
         ],
         child: MaterialApp(
           home: Scaffold(
@@ -290,7 +287,15 @@ void main() {
     expect(find.text('Lượng đường'), findsOneWidget);
     expect(find.text('Topping'), findsOneWidget);
 
-    // Bánh: 1 size, admin để trống đá / đường, BAN_SAN không có topping
+    // Mức khách chọn đi vào ghi chú của món
+    await t.tap(find.text('100%').first);
+    await t.tap(find.text('30%'));
+    await t.pump();
+    await t.tap(find.textContaining('Thêm vào giỏ'));
+    await t.pumpAndSettle();
+    expect(cart.lines.last.toOrderJson()['ghiChu'], 'Đá 100%, đường 30%');
+
+    // Bánh (BAN_SAN): 1 size, không có đá / đường, không có topping
     await t.tap(find.text('Bánh test'));
     await t.pump();
     expect(find.text('Tùy chỉnh món'), findsOneWidget);
@@ -298,6 +303,10 @@ void main() {
     expect(find.text('Lượng đá'), findsNothing);
     expect(find.text('Lượng đường'), findsNothing);
     expect(find.text('Topping'), findsNothing);
+    await t.tap(find.textContaining('Thêm vào giỏ'));
+    await t.pumpAndSettle();
+    expect(cart.lines, hasLength(2));
+    expect(cart.lines.last.toOrderJson().containsKey('ghiChu'), false);
   });
 
   testWidgets('Không có topping nào đang bán -> ẩn mục Topping', (t) async {

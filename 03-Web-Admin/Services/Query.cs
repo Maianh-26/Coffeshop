@@ -24,10 +24,4 @@ public static class Query
         IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString() ?? ""
     };
-
-    /// <summary>
-    /// Cuối ngày (23:59:59.997 — mốc lớn nhất của kiểu SQL DATETIME) để bộ lọc "đến ngày" (backend: &lt;=)
-    /// bao gồm cả đơn tạo trong giây cuối cùng của ngày.
-    /// </summary>
-    public static DateTime? EndOfDay(DateTime? date) => date?.Date.AddDays(1).AddMilliseconds(-3);
 }

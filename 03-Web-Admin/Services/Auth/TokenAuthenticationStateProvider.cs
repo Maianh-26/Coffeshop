@@ -66,9 +66,24 @@ public class TokenAuthenticationStateProvider : AuthenticationStateProvider
 
         // Chỉ nhận giờ hết hạn khi đồng hồ máy khách hợp lý (xem TokenClaims.ReliableExpiresUtc); lưu lại để F5 dùng tiếp
         DateTime? expiresUtc = claims?.ReliableExpiresUtc(DateTime.UtcNow);
-        _appState.Login(token, fullName, role, expiresUtc);
         _restoreTask ??= Task.CompletedTask;
         SignedOutByUser = false;
+
+        await SetSessionAsync(token, fullName, role, expiresUtc);
+    }
+
+    /// <summary>
+    /// Người đang đăng nhập vừa đổi tên của chính mình: cập nhật tên ở đầu trang và trong phiên đã lưu (F5 vẫn đúng).
+    /// </summary>
+    public Task UpdateNameAsync(string fullName) =>
+        _appState is { IsLoggedIn: true, Token: { } token, Role: { } role }
+            ? SetSessionAsync(token, fullName, role, _appState.ExpiresUtc)
+            : Task.CompletedTask;
+
+    /// <summary>Ghi phiên vào AppState và sessionStorage rồi báo giao diện vẽ lại.</summary>
+    private async Task SetSessionAsync(string token, string fullName, string role, DateTime? expiresUtc)
+    {
+        _appState.Login(token, fullName, role, expiresUtc);
 
         try
         {

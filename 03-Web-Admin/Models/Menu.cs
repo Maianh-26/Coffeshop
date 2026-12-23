@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 
 namespace CoffeeShop.Admin.Models;
@@ -16,42 +17,12 @@ public class DanhMuc
 
     /// <summary>Số món đang bán thuộc danh mục.</summary>
     public int SoMon { get; set; }
-
-    /// <summary>Mức đá khách chọn trên tablet (vd 50%, 100%); rỗng = tablet ẩn "Lượng đá".</summary>
-    public List<string> MucDa { get; set; } = [];
-
-    /// <summary>Mức đường khách chọn trên tablet; rỗng = tablet ẩn "Lượng đường".</summary>
-    public List<string> MucDuong { get; set; } = [];
 }
 
 public class DanhMucRequest
 {
     public string TenDanhMuc { get; set; } = "";
     public string KieuMon { get; set; } = "";
-    public List<string> MucDa { get; set; } = [];
-    public List<string> MucDuong { get; set; } = [];
-}
-
-/// <summary>Ô nhập mức đá / đường: "50%, 100%" ↔ ["50%", "100%"] (bỏ trống, bỏ trùng).</summary>
-public static class MucTuyChons
-{
-    public const int ToiDa = 10;
-    public const int DoDaiToiDa = 20;
-
-    public static List<string> Tach(string? text) =>
-        (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-
-    public static string Gop(IEnumerable<string>? muc) => string.Join(", ", muc ?? []);
-
-    /// <summary>Lỗi của ô nhập (null = hợp lệ).</summary>
-    public static string? Loi(string? text, string ten)
-    {
-        var muc = Tach(text);
-        if (muc.Count > ToiDa) return $"Tối đa {ToiDa} mức {ten}.";
-        if (muc.Any(m => m.Length > DoDaiToiDa)) return $"Mỗi mức {ten} tối đa {DoDaiToiDa} ký tự.";
-        return null;
-    }
 }
 
 /// <summary>
@@ -93,12 +64,6 @@ public class KichThuoc
     /// <summary>Size cố định của quán (chủ quán chốt 03/12/2026): mọi món phải có giá size M, size L thêm nếu món có — backend cũng chặn.</summary>
     public const string MacDinh = "M";
 
-    public string MaKichThuoc { get; set; } = "";
-    public string TenKichThuoc { get; set; } = "";
-}
-
-public class KichThuocRequest
-{
     public string MaKichThuoc { get; set; } = "";
     public string TenKichThuoc { get; set; } = "";
 }
@@ -269,5 +234,83 @@ public static class TrangThaiMon
         DangBan => "green",
         TamHet => "yellow",
         _ => "red"
+    };
+}
+
+/// <summary>Form thêm / sửa món.</summary>
+public class ProductForm
+{
+    public int MaTenMon { get; set; }
+
+    [Required(ErrorMessage = "Nhập tên món.")]
+    [StringLength(150, ErrorMessage = "Tên món tối đa 150 ký tự.")]
+    public string TenMon { get; set; } = "";
+
+    [Range(1, int.MaxValue, ErrorMessage = "Chọn danh mục.")]
+    public int MaDanhMuc { get; set; }
+
+    /// <summary>Đường dẫn ảnh: chỉ đặt bằng ô chọn file (máy chủ trả "/images/mon/…") hoặc giữ ảnh cũ của món.</summary>
+    public string? HinhAnh { get; set; }
+
+    /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Món mới luôn Đang bán.</summary>
+    public string TrangThai { get; set; } = TrangThaiMon.DangBan;
+
+    public List<SizePrice> Prices { get; set; } = [];
+}
+
+/// <summary>Giá + công thức của một size trong form món.</summary>
+public class SizePrice
+{
+    public string MaKichThuoc { get; set; } = "";
+    public string TenKichThuoc { get; set; } = "";
+    public bool Ban { get; set; }
+    public decimal? GiaBan { get; set; }
+
+    /// <summary>Size M: luôn bán, không bỏ tick được.</summary>
+    public bool BatBuoc => MaKichThuoc == KichThuoc.MacDinh;
+
+    /// <summary>Công thức của size (bắt buộc ≥ 1 dòng khi size được bán).</summary>
+    public List<RecipeRow> Recipe { get; set; } = [];
+}
+
+/// <summary>Form thêm / sửa danh mục.</summary>
+public class DanhMucForm
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Nhập tên danh mục.")]
+    [StringLength(100, ErrorMessage = "Tên tối đa 100 ký tự.")]
+    public string Ten { get; set; } = "";
+
+    /// <summary>Kiểu món của danh mục (KieuMons) — danh mục mới phải tự chọn.</summary>
+    [Required(ErrorMessage = "Chọn kiểu món.")]
+    public string KieuMon { get; set; } = "";
+}
+
+/// <summary>Form thêm / sửa topping.</summary>
+public class ToppingForm : IKiemTraTruong
+{
+    public int MaTopping { get; set; }
+
+    [Required(ErrorMessage = "Nhập tên topping.")]
+    [StringLength(100, ErrorMessage = "Tên tối đa 100 ký tự.")]
+    public string TenTopping { get; set; } = "";
+
+    [Required(ErrorMessage = "Nhập giá thêm.")]
+    [KiemTraTruong]
+    public decimal? GiaThem { get; set; }
+
+    /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Topping mới luôn Đang bán.</summary>
+    public string TrangThai { get; set; } = TrangThaiMon.DangBan;
+
+    /// <summary>Định lượng: đúng 1 dòng nguyên liệu pha chế + lượng cho 1 phần.</summary>
+    public List<RecipeRow> Recipe { get; set; } = [];
+
+    // Âm và quá lớn báo câu riêng (một [Range] chỉ có một câu: quá lớn cũng báo "không được âm"); giới hạn = backend
+    public string? Loi(string truong) => truong switch
+    {
+        nameof(GiaThem) when GiaThem < 0 => "Giá thêm không được âm.",
+        nameof(GiaThem) when GiaThem > 1_000_000_000 => "Giá thêm tối đa 1.000.000.000 đ.",
+        _ => null,
     };
 }

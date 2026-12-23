@@ -1,4 +1,5 @@
 using CoffeeShop.Admin.Models;
+using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Services;
 
@@ -43,7 +44,7 @@ public class OrderService
             ("trangThai", trangThai),
             ("trangThaiPhucVu", trangThaiPhucVu),
             ("tuNgay", tuNgay),
-            ("denNgay", Query.EndOfDay(denNgay)),
+            ("denNgay", GioViet.HetNgay(denNgay)),
             ("sapXep", sapXep),
             ("timKiem", string.IsNullOrEmpty(timKiem) ? null : timKiem)), ct);
 

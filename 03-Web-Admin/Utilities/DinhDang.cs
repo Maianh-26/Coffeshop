@@ -1,4 +1,21 @@
+using System.Globalization;
+
 namespace CoffeeShop.Admin.Utilities;
+
+/// <summary>Định dạng tiền / số kiểu Việt Nam dùng chung cho mọi trang (gọi thẳng <c>Money(…)</c> nhờ using static).</summary>
+public static class DinhDang
+{
+    public static readonly CultureInfo Vi = new("vi-VN");
+
+    /// <summary>"29.000 đ"</summary>
+    public static string Money(decimal value) => value.ToString("N0", Vi) + " đ";
+
+    /// <summary>
+    /// Bỏ số 0 thừa sau dấu thập phân của số lấy từ API (cột DECIMAL(12,2) trả "500.00") để ô nhập hiện "500", "12.5"
+    /// như bảng — giá trị không đổi. Chia cho 1 với 30 chữ số 0 là cách chuẩn của .NET để decimal lấy số lẻ ít nhất.
+    /// </summary>
+    public static decimal Gon(decimal so) => so / 1.000000000000000000000000000000m;
+}
 
 /// <summary>
 /// Đọc số tiền thành chữ tiếng Việt cho dòng "Bằng chữ" trên hóa đơn,

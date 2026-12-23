@@ -1,4 +1,5 @@
 ﻿using CoffeeShop.Admin;
+using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Services.Auth;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -49,15 +50,14 @@ builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
 builder.Services.AddSingleton<AppState>();
 builder.Services.AddScoped<ApiClient>();
 builder.Services.AddScoped<AuthenticationService>();
-builder.Services.AddScoped<ProductService>();
-builder.Services.AddScoped<CategoryService>();
-builder.Services.AddScoped<ToppingService>();
+builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PromotionService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<ReportExporter>();
+builder.Services.AddSingleton<ThongTinQuan>();
 
 // Log phân quyền ("Authorization failed…") chỉ hiện khi là cảnh báo, cho Console gọn
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authorization", LogLevel.Warning);

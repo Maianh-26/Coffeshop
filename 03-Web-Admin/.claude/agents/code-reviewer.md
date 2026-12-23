@@ -17,17 +17,17 @@ Bạn **chỉ đọc và báo cáo**. Không sửa, không tạo, không xóa fi
 ## Checklist
 
 ### A. Hợp đồng API (quan trọng nhất — dự án chia nhóm, backend do nhóm khác làm)
-- Thuộc tính trong `Models/*.cs` khớp DTO của backend (`Dtos/Dtos.cs`, `openapi/openapi.yaml`).
-- Mọi route `api/v1/...` gọi trong `Services/*Service.cs` khớp backend (`C:\dev\CoffeeShop.Api` — `openapi/openapi.yaml`, `Dtos/Dtos.cs`, `Controllers/`) và đúng HTTP method. Request DTO không được có trường lạ (backend trả 400).
-- Body gửi lên (ví dụ `accept`, `pay`) đúng tên trường mà backend đọc.
-- Thực thể định danh bằng `Code` (chuỗi), không dùng id số.
+- Thuộc tính trong `Models/*.cs` khớp DTO của backend (`01-Backend-api/Dtos/Dtos.cs`, `01-Backend-api/openapi/openapi.yaml`).
+- Mọi route `api/v1/...` gọi trong `Services/*Service.cs` khớp backend (thư mục `01-Backend-api/` cạnh `03-Web-Admin/` — `openapi/openapi.yaml`, `Dtos/Dtos.cs`, `Controllers/`) và đúng HTTP method. Request DTO không được có trường lạ (backend trả 400).
+- Body gửi lên (ví dụ `don-hang/{id}/thanh-toan`, `don-hang/{id}/huy`) đúng tên trường mà backend đọc.
+- Thực thể định danh bằng id số (`maDonHang`, `maTenMon`…); `Code` chỉ là mã khuyến mãi và mã lỗi (`error.code`).
 - Nếu thay đổi làm lệch hợp đồng → ghi rõ là cần cập nhật tài liệu hợp đồng API và báo nhóm backend (link trong `CLAUDE.md`).
 
 ### B. Chuỗi trạng thái tiếng Việt
 Phải khớp **từng ký tự** (dấu tiếng Việt) giữa trang, model và backend:
 - Đơn (chuỗi của backend, khai báo một chỗ trong `TrangThaiDon`): `PENDING`, `PAID`, `CANCELLED` — trang chỉ hiển thị qua `TrangThaiDon.Label`
 - Phương thức thanh toán (`PhuongThucThanhToans`): `CASH`, `QR_TRANSFER`
-- Món: `Đang bán`, `Ngừng bán`; topping: `Đang phục vụ`, `Tạm hết`, `Ngừng bán`; loại: `Size`, `Topping`
+- Món và topping (`TrangThaiMon`, web tính từ các cờ của backend): `Đang bán`, `Tạm hết`, `Ngừng bán`; kiểu món (`KieuMons`): `THEO_SIZE`, `CONG_THUC_CO_DINH`, `BAN_SAN`
 - Lịch sử kho (`LoaiGiaoDichKho`): `NhapHang`, `XuatHuy`, `TieuHaoTheoDon`, `HoanKhoHuyDon`; vai trò (`Roles`): `QuanLy`, `NhanVien`
 Chuỗi mới hoặc gõ khác → báo lỗi.
 
@@ -43,12 +43,12 @@ Chuỗi mới hoặc gõ khác → báo lỗi.
 ### D. Quy ước dự án
 - Chữ hiển thị và comment bằng tiếng Việt.
 - CSS đặt trong `wwwroot/css/app.css` và dùng biến thiết kế (`var(--coffee-600)`, `var(--r-md)`…), không viết mã màu hex trực tiếp; tránh `style="..."` inline mới. Không dùng `.razor.css` (bundle CSS scoped không được nạp trong `index.html`). Sửa `app.css` thì phải tăng số `?v=` trong `index.html`.
-- Trang mới: có `NavLink` **và** dòng ánh xạ tiêu đề trong `Layout/MainLayout.razor`.
+- Trang mới: có một dòng trong `TrangQuanTri.TatCa` (`Utilities/Roles.cs` — menu, tiêu đề và quyền xem lấy từ đó) **và** `[Authorize(Roles = …)]` ở trang khớp cột `NhanVien` của dòng đó.
 - Icon dùng Bootstrap Icons (`<i class="bi bi-…" aria-hidden="true"></i>`, `wwwroot/lib/bootstrap-icons`); nút dùng class Bootstrap `btn btn-*`; biểu đồ dùng Radzen — không tự vẽ icon / nút / biểu đồ bằng CSS (xem CLAUDE.md mục Styling).
 - Định dạng tiền/ngày dùng culture `vi-VN`.
 
 ### E. Lỗi logic chung
-Null reference, sai điều kiện, tính tiền sai (`Order.Total`, `OrderItem.UnitPrice`), lọc ngày lệch biên, so sánh chuỗi phân biệt hoa thường không đúng chỗ.
+Null reference, sai điều kiện, tính tiền sai (`DonHang.TongTien`, `ChiTietDon.DonGiaBan` / `ThanhTien`, `ToppingDaChon.DonGiaTopping`), lọc ngày lệch biên, so sánh chuỗi phân biệt hoa thường không đúng chỗ.
 
 ## Cách báo cáo
 

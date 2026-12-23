@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Models;
 
@@ -25,6 +26,19 @@ public class NguoiDung
     public bool TrangThai { get; set; } = true;
 }
 
+/// <summary>Form trang Đăng nhập.</summary>
+public class LoginForm
+{
+    [Required(ErrorMessage = "Vui lòng nhập tên đăng nhập.")]
+    public string Username { get; set; } = "";
+
+    [Required(ErrorMessage = "Vui lòng nhập mật khẩu.")]
+    public string Password { get; set; } = "";
+}
+
+/// <summary>Kết quả đăng nhập cho trang Đăng nhập: thành công kèm vai trò, hoặc câu lỗi.</summary>
+public sealed record LoginResult(bool Success, string? Role, string? Message);
+
 /// <summary>POST api/v1/auth/dang-nhap</summary>
 public class DangNhapRequest
 {
@@ -49,7 +63,7 @@ public class NguoiDungTaoRequest
     /// <summary>Không bắt buộc: web không có ô email nên luôn gửi null (backend coi null / "" là không có email).</summary>
     public string? Email { get; set; }
 
-    public string VaiTro { get; set; } = "NhanVien";
+    public string VaiTro { get; set; } = Roles.Staff;
 }
 
 /// <summary>

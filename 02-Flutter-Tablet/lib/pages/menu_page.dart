@@ -35,8 +35,8 @@ class _MenuPageState extends State<MenuPage> {
 
   /// maKichThuoc đang chọn (S / M / L ... theo bảng ChiTietMon)
   String _size = 'M';
-  String _ice = '50%';
-  String _sugar = '50%';
+  String _ice = mucMacDinh;
+  String _sugar = mucMacDinh;
   int _qty = 1;
   Set<int> _toppings = {};
 
@@ -93,8 +93,8 @@ class _MenuPageState extends State<MenuPage> {
     setState(() {
       _selectedId = m.maTenMon;
       _size = m.defaultSize?.maKichThuoc ?? '';
-      _ice = Mon.mucMacDinh(m.mucDa);
-      _sugar = Mon.mucMacDinh(m.mucDuong);
+      _ice = mucMacDinh;
+      _sugar = mucMacDinh;
       _qty = 1;
       _toppings = {};
     });
@@ -156,11 +156,8 @@ class _MenuPageState extends State<MenuPage> {
     final line = CartLine(
       product: product,
       size: size,
-      // Chỉ giữ mức admin còn cho chọn (sửa món cũ sau khi admin đổi danh mục)
-      ice: product.mucDa.contains(_ice) ? _ice : Mon.mucMacDinh(product.mucDa),
-      sugar: product.mucDuong.contains(_sugar)
-          ? _sugar
-          : Mon.mucMacDinh(product.mucDuong),
+      ice: product.choDaDuong ? _ice : '',
+      sugar: product.choDaDuong ? _sugar : '',
       toppings: _chosenToppings(product),
       qty: _qty,
     );
@@ -429,8 +426,8 @@ class _MenuPageState extends State<MenuPage> {
             size: 18,
           ),
         const SizedBox(height: 14),
-        // Mọi mục tùy chỉnh lấy từ web admin: kích cỡ = bảng giá của món, đá / đường = cấu hình
-        // danh mục, topping = danh sách topping đang bán. Mục nào không có gì để chọn thì ẩn.
+        // Kích cỡ = bảng giá của món, topping = danh sách topping đang bán (web admin); đá / đường = mức
+        // cố định trong data.dart, bánh không có. Mục nào không có gì để chọn thì ẩn.
         if (product.kichThuoc.length > 1)
           _OptionGroup(
             label: 'Kích cỡ',
@@ -454,20 +451,20 @@ class _MenuPageState extends State<MenuPage> {
             value: size?.maKichThuoc ?? '',
             onChanged: (v) => rebuild(() => _size = v),
           ),
-        if (product.mucDa.isNotEmpty)
+        if (product.choDaDuong) ...[
           _OptionGroup(
             label: 'Lượng đá',
-            options: {for (final s in product.mucDa) s: s},
+            options: {for (final s in iceLevels) s: s},
             value: _ice,
             onChanged: (v) => rebuild(() => _ice = v),
           ),
-        if (product.mucDuong.isNotEmpty)
           _OptionGroup(
             label: 'Lượng đường',
-            options: {for (final s in product.mucDuong) s: s},
+            options: {for (final s in sugarLevels) s: s},
             value: _sugar,
             onChanged: (v) => rebuild(() => _sugar = v),
           ),
+        ],
         if (product.choTopping && toppings.isNotEmpty)
           _ToppingGroup(
             toppings: toppings,

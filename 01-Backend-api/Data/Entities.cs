@@ -22,10 +22,6 @@ public class DanhMuc
     public string TenDanhMuc { get; set; } = "";
     /// <summary>Cách bán các món của danh mục — một trong <see cref="KieuMons"/> (chủ quán chốt 03/12/2026).</summary>
     public string KieuMon { get; set; } = KieuMons.TheoSize;
-    /// <summary>Mức đá khách chọn trên tablet, cách nhau dấu phẩy (vd "50%,100%"); rỗng = không cho chọn đá (18/12/2026).</summary>
-    public string MucDa { get; set; } = "";
-    /// <summary>Mức đường khách chọn trên tablet, cách nhau dấu phẩy (vd "30%,50%,100%"); rỗng = không cho chọn đường.</summary>
-    public string MucDuong { get; set; } = "";
     /// <summary>Đã xóa (08/12/2026): ẩn khỏi mọi danh sách; dòng giữ lại vì đơn cũ / lịch sử kho còn tham chiếu.</summary>
     public bool DaXoa { get; set; }
     public List<Mon> Mons { get; set; } = new();
@@ -271,18 +267,6 @@ public static class TrangThaiPhucVus
 }
 
 /// <summary>Kiểu món theo danh mục (DanhMuc.KieuMon). Món một giá vẫn lưu 1 dòng ChiTietMon size M (<see cref="KichThuocMacDinh"/>).</summary>
-/// <summary>Mức đá / đường của danh mục: CSDL lưu một chuỗi "50%,100%", API trả / nhận mảng.</summary>
-public static class MucTuyChons
-{
-    public const int ToiDa = 10;
-
-    public static List<string> Tach(string? chuoi) =>
-        (chuoi ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-
-    public static string Gop(IEnumerable<string>? muc) => string.Join(",", Tach(string.Join(",", muc ?? [])));
-}
-
 public static class KieuMons
 {
     /// <summary>Trà sữa: Size M bắt buộc + Size L tùy món, công thức theo size, được chọn topping.</summary>
