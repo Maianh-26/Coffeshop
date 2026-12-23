@@ -6,7 +6,7 @@
 > - **Hai trang:** `index.html` (trang chủ) và `menu.html` (menu đầy đủ). Menu không còn nằm trên trang chủ.
 > - **Thanh trên (cả 2 trang):** Giới thiệu (`index.html#gioi-thieu`) · Menu (`menu.html`, tô đậm khi đang ở trang Menu) · Ghé quán (`#lien-he`, chân trang có ở cả 2 trang). Điện thoại ≤ 560 px: ẩn tên quán, giữ logo + 3 mục.
 > - **Trang chủ:** Đầu trang (nút "Xem menu" → `menu.html`, "Ghé quán"; từ 22/12/2026 có một dòng khuyến mãi lấy từ `GET khuyen-mai?dangApDung=true`, không có khuyến mãi thì ẩn) → Giới thiệu (khối "Về quán" cũ) → **Món best seller của quán** (3 món chủ quán chọn trong `GIOI_THIEU.noiBat`, từ 22/12/2026 ghi theo mã món, món không còn bán thì bù bằng món bán chạy, chỉ ảnh + tên + giá; nút "Xem toàn bộ menu" → `menu.html`) → Ghé quán. Không làm best seller theo số bán thật (chủ quán tự chọn).
-> - **Trang Menu:** tiêu đề Menu + tab danh mục + thẻ món (ảnh, tên, một giá — từ 22/12/2026 món có size cũng chỉ hiện giá size M, không ghi tên size; không báo "Tạm hết", không gạch giá cũ). **Không hiện topping, không chữ ghi chú** (bỏ câu "Món … có size M và L", "Giá có thể thay đổi…"). Trang không gọi API topping; từ 22/12/2026 cũng không gọi API danh mục (lấy từ dữ liệu món).
+> - **Trang Menu:** tiêu đề Menu + tab danh mục + thẻ món (ảnh, tên, một giá — từ 22/12/2026 món có size cũng chỉ hiện giá size M, không ghi tên size; không báo "Tạm hết", không gạch giá cũ). Từ 23/12/2026: hàng tab dính dưới thanh trên khi cuộn (trừ màn thấp như điện thoại xoay ngang), bấm tab thì về món đầu danh mục, danh mục đang xem ghi trên địa chỉ (`menu.html?danh-muc=<mã>`) nên tải lại hay gửi link vẫn đúng tab. **Không hiện topping, không chữ ghi chú** (bỏ câu "Món … có size M và L", "Giá có thể thay đổi…"). Trang không gọi API topping; từ 22/12/2026 cũng không gọi API danh mục (lấy từ dữ liệu món).
 > - Bỏ các mục của mẫu không hợp với quán: Đội ngũ, Thư viện ảnh, Đánh giá, Hỏi đáp, Tích điểm, Giảm giá, nút Đặt hàng.
 > - Một file `js/landing.js` dùng chung, trang nào có khối nào thì dựng khối đó. API lỗi: trang Menu báo "Chưa tải được menu…" và ẩn tab; trang chủ ẩn khối best seller.
 >
@@ -173,9 +173,11 @@ Khoảng cách giữa các khối: 80 px (máy tính) / 56 px (điện thoại).
 
 ## 5. Dữ liệu menu
 
-Menu (món, giá, size, ảnh, khuyến mãi, tạm hết) tải từ API mỗi lần mở trang — xem bản lần 4 ở đầu file. Trong project không có dữ liệu món nào viết sẵn; `js/cau-hinh.js` chỉ giữ địa chỉ API, thông tin quán và tên các món giới thiệu.
+Menu (món, giá, ảnh) và dòng khuyến mãi tải từ API mỗi lần mở trang — xem bản lần 6 ở đầu file. Trong project không có dữ liệu món nào viết sẵn; `js/cau-hinh.js` chỉ giữ địa chỉ API, thông tin quán và mã các món giới thiệu.
 
 Giá hiển thị dạng `29.000đ` (`toLocaleString("vi-VN")`).
+
+Ảnh món là file của backend (`01-Backend-api/wwwroot/images/`), tablet và web admin dùng chung. 23/12/2026 đã thu nhỏ 12 ảnh nặng (cạnh ngắn 720 px, JPG chất lượng 80), giữ nguyên tên file nên CSDL không đổi. Ảnh thêm mới nên để cỡ đó.
 
 ---
 

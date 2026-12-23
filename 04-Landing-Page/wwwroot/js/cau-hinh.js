@@ -18,12 +18,12 @@ const QUAN = {
   facebook: "",        // link trang Facebook
   anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Giới thiệu" (để trống thì dùng hình vẽ)
   veQuan: [
-    "Một góc nhỏ để ngồi lâu, nói chuyện hay làm việc. Mỗi ly được pha theo đúng size và khẩu vị bạn chọn.",
+    "Một góc nhỏ để ngồi lâu, nói chuyện hay làm việc. Mỗi ly được pha theo khẩu vị bạn chọn.",
   ],
   // Ba điều khách nên biết về quán (icon: tên Bootstrap Icons).
   diemNoiBat: [
     { icon: "bi-tablet", tieuDe: "Gọi món tại bàn", moTa: "Chọn món trên tablet, không cần xếp hàng ở quầy." },
-    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Chọn size, bớt đá, bớt đường." },
+    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Bớt đá, bớt đường tùy khẩu vị." },
     { icon: "bi-qr-code", tieuDe: "Trả tiền nhanh", moTa: "Tiền mặt tại quầy hoặc quét mã QR chuyển khoản." },
   ],
 };

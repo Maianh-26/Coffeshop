@@ -110,7 +110,9 @@ h1, h2, h3,
 .bo-qua:focus { top: 12px; }
 
 /* Khung ảnh chung: ảnh phủ kín khung, món chưa có ảnh hiện hình vẽ nét mảnh ở giữa */
-.vom { border-radius: 999px 999px 28px 28px; }
+/* Vòm: đỉnh là nửa hình tròn, chân bo --chan. --dinh = nửa chiều rộng tính theo % chiều cao (khung 4:5 → 40%);
+   không dùng 999px vì trình duyệt co cả 4 góc theo cùng tỉ lệ, chân vòm gần như thành góc vuông. */
+.vom { --dinh: 40%; --chan: 28px; border-radius: 50% 50% var(--chan) var(--chan) / var(--dinh) var(--dinh) var(--chan) var(--chan); }
 
 .ghep, .anh-nen-thu, .anh-mon, .ve-quan-hinh {
     display: grid;
@@ -277,7 +279,7 @@ h1, h2, h3,
 
 .ghep { position: absolute; box-shadow: var(--bong); }
 
-.ghep-chinh { left: 0; top: 0; width: 64%; height: 92%; }
+.ghep-chinh { --dinh: 34.1%; left: 0; top: 0; width: 64%; height: 92%; }
 
 .ghep-tron {
     right: 0;
@@ -289,6 +291,7 @@ h1, h2, h3,
 }
 
 .ghep-vom-nho {
+    --dinh: 38.8%;
     right: 4%;
     bottom: 0;
     width: 38%;
@@ -298,7 +301,7 @@ h1, h2, h3,
 
 /* Chỉ có một ảnh: vòm lớn đứng giữa */
 .hero-hinh.chi-mot { width: min(100%, 360px); aspect-ratio: 4 / 5; }
-.chi-mot .ghep-chinh { width: 100%; height: 100%; }
+.chi-mot .ghep-chinh { --dinh: 40%; width: 100%; height: 100%; }
 
 @media (max-width: 879px) {
     .hero-hinh { width: min(100%, 400px); }
@@ -343,7 +346,7 @@ h1, h2, h3,
     text-align: center;
 }
 
-.anh-nen-thu { aspect-ratio: 4 / 5; border-radius: 999px 999px 22px 22px; }
+.anh-nen-thu { --chan: 22px; aspect-ratio: 4 / 5; }
 
 .the-nen-thu h3 { margin-top: 18px; padding: 0 6px; font-size: 22px; line-height: 1.25; }
 .the-nen-thu .gia-tu { margin-top: 10px; font-weight: 600; color: var(--nau); }
@@ -371,20 +374,42 @@ h1, h2, h3,
 /* ---------- Trang Menu (menu.html) ---------- */
 .trang-menu { padding-top: 48px; }
 
-.menu-dau { display: grid; gap: 4px; }
-
-/* Tab xuống dòng khi hẹp: mọi danh mục luôn nhìn thấy, không phải đoán có cuộn ngang */
+/* Tab dính dưới thanh trên cùng khi cuộn danh sách món, nền kem tràn hết bề ngang màn hình để che món trôi bên dưới.
+   Màn hẹp: chỉ dính hàng tab (.menu-dau là "contents" nên tab dính được suốt chiều dài danh sách); màn rộng: dính cả hàng Menu + tab.
+   Tab xuống dòng khi hẹp: mọi danh mục luôn nhìn thấy, không phải đoán có cuộn ngang. */
+.menu-dau { display: contents; }
 .tab-thanh {
+    position: sticky;
+    top: 68px;
+    z-index: 2;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 20px;
+    gap: 6px;
+    margin-top: 10px;
+    padding: 10px 0;
+    background: var(--kem);
+    box-shadow: 0 0 0 100vmax var(--kem);
+    clip-path: inset(0 -100vmax);
 }
 
 @media (min-width: 960px) {
-    .menu-dau { grid-template-columns: 1fr auto; align-items: end; gap: 24px; }
-    .tab-thanh { margin-top: 0; }
+    .menu-dau {
+        position: sticky;
+        top: 68px;
+        z-index: 2;
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 24px;
+        padding: 10px 0;
+        background: var(--kem);
+        box-shadow: 0 0 0 100vmax var(--kem);
+        clip-path: inset(0 -100vmax);
+    }
+    .tab-thanh { position: static; gap: 8px; margin-top: 0; padding: 0; box-shadow: none; clip-path: none; }
 }
+/* Màn thấp (điện thoại xoay ngang): không dính, để dành chỗ xem món */
+@media (max-height: 480px) { .menu-dau, .tab-thanh { position: static; } }
 
 .tab {
     flex: none;
@@ -401,13 +426,18 @@ h1, h2, h3,
     transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 .tab:hover { border-color: var(--nau); }
+/* Điện thoại: tab gọn lại để 4 danh mục nằm vừa một hàng (từ màn 360 px) */
+@media (max-width: 480px) {
+    .tab-thanh { gap: 4px; }
+    .tab { min-height: 44px; padding: 0 clamp(6px, 4vw - 8.5px, 14px); font-size: 14px; }
+}
 .tab[aria-selected="true"] {
     background: var(--espresso);
     border-color: var(--espresso);
     color: var(--kem);
 }
 
-.bang-menu { margin-top: 28px; border-radius: 28px; }
+.bang-menu { margin-top: 18px; border-radius: 28px; }
 .bang-menu:focus-visible { outline-offset: 6px; }
 
 .bang-menu:not(.co-tab) .nhom + .nhom { margin-top: 48px; }   /* có tab thì mỗi lúc chỉ hiện 1 nhóm */
@@ -608,7 +638,8 @@ h1, h2, h3,
 }
 
 /* Ruy băng võng ngang mép trên khối, nơ ở giữa; nội dung nằm trên */
-.co-ruy-bang { position: relative; overflow: hidden; }
+/* clip chứ không chỉ hidden: hidden biến khối thành vùng cuộn riêng, hàng tab của trang Menu không dính được */
+.co-ruy-bang { position: relative; overflow: hidden; overflow: clip; }
 .co-ruy-bang > .khung { position: relative; z-index: 1; }
 .tet-day { left: 0; right: 0; top: 0; width: 100%; height: 34px; }
 .tet-day .day, .tet-day .bong-day { fill: none; stroke-width: 4px; vector-effect: non-scaling-stroke; stroke-linecap: round; }

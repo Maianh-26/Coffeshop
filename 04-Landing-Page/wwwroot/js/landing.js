@@ -267,11 +267,12 @@
     bang.removeAttribute("aria-busy");
   }
 
-  // Tab danh mục (mẫu tablist của WAI-ARIA).
+  // Tab danh mục (mẫu tablist của WAI-ARIA). Danh mục đang xem ghi trên địa chỉ (?danh-muc=<mã>): tải lại trang hay gửi link vẫn đúng tab.
   function dungTab() {
     const thanh = co("tab-danh-muc");
     const panel = co("bang-menu");
     if (dsDanhMuc.length < 2) {
+      thanh.parentElement.style.position = "static";   // không có tab thì hàng tiêu đề không cần dính
       thanh.remove();
       return;
     }
@@ -294,20 +295,30 @@
         t.tabIndex = dangChon ? 0 : -1;
       });
       panel.setAttribute("aria-labelledby", tab.id);
+      // Chừa chỗ cho hàng đang dính (màn hẹp: hàng tab, màn rộng: cả hàng Menu + tab) khi trang cuộn tới bảng món.
+      panel.style.scrollMarginTop = Math.max(thanh.offsetHeight, thanh.parentElement.offsetHeight) + 4 + "px";
       panel.querySelectorAll(".nhom").forEach((n) => { n.hidden = n.dataset.danhMuc !== tab.dataset.loc; });
-      if (datFocus) tab.focus();
+      if (datFocus) tab.focus({ preventScroll: true });
+    }
+
+    // Khách bấm tab (hoặc phím mũi tên): đang cuộn sâu thì kéo về món đầu tiên của danh mục mới, ngay dưới hàng tab đang dính.
+    function khachChon(tab, datFocus) {
+      chon(tab, datFocus);
+      if (panel.getBoundingClientRect().top < thanh.getBoundingClientRect().bottom) panel.scrollIntoView({ block: "start", behavior: "instant" });
+      history.replaceState(null, "", "?danh-muc=" + encodeURIComponent(tab.dataset.loc));
     }
 
     tabs.forEach((tab, i) => {
-      tab.addEventListener("click", () => chon(tab, false));
+      tab.addEventListener("click", () => khachChon(tab, false));
       tab.addEventListener("keydown", (e) => {
         const dich = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
         if (dich === undefined) return;
         e.preventDefault();
-        chon(tabs[(dich + tabs.length) % tabs.length], true);
+        khachChon(tabs[(dich + tabs.length) % tabs.length], true);
       });
     });
-    chon(tabs[0], false);
+    const maTrenDiaChi = new URLSearchParams(location.search).get("danh-muc");
+    chon(tabs.find((t) => t.dataset.loc === maTrenDiaChi) || tabs[0], false);
   }
 
   // Không tải được: trang Menu báo lỗi và ẩn tab (hiện lại khi tải được); trang chủ ẩn khối best seller.
