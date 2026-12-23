@@ -157,12 +157,6 @@
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
                     <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Tùy chọn trên tablet" Sortable="false" Visible="@(!Narrow)">
-                        <Template Context="item">
-                            <div>Đá: @(item.MucDa.Count > 0 ? MucTuyChons.Gop(item.MucDa) : "không chọn")</div>
-                            <div>Đường: @(item.MucDuong.Count > 0 ? MucTuyChons.Gop(item.MucDuong) : "không chọn")</div>
-                        </Template>
-                    </RadzenDataGridColumn>
                 </Columns>
             </DataTable>
         }
@@ -444,19 +438,6 @@
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => nameModel.KieuMon)" />
-                    </div>
-
-                    @* Tùy chỉnh món trên tablet (18/12/2026): đá / đường theo danh mục, trống = tablet ẩn mục đó *@
-                    <div class="field">
-                        <label class="form-label" for="c-ice">Mức đá khách được chọn</label>
-                        <InputText class="form-control" id="c-ice" @bind-Value="nameModel.MucDa"
-                                   placeholder="vd: 50%, 100%" />
-                    </div>
-
-                    <div class="field">
-                        <label class="form-label" for="c-sugar">Mức đường khách được chọn</label>
-                        <InputText class="form-control" id="c-sugar" @bind-Value="nameModel.MucDuong"
-                                   placeholder="vd: 30%, 50%, 100%" />
                     </div>
                 </div>
 

@@ -17,42 +17,12 @@ public class DanhMuc
 
     /// <summary>Số món đang bán thuộc danh mục.</summary>
     public int SoMon { get; set; }
-
-    /// <summary>Mức đá khách chọn trên tablet (vd 50%, 100%); rỗng = tablet ẩn "Lượng đá".</summary>
-    public List<string> MucDa { get; set; } = [];
-
-    /// <summary>Mức đường khách chọn trên tablet; rỗng = tablet ẩn "Lượng đường".</summary>
-    public List<string> MucDuong { get; set; } = [];
 }
 
 public class DanhMucRequest
 {
     public string TenDanhMuc { get; set; } = "";
     public string KieuMon { get; set; } = "";
-    public List<string> MucDa { get; set; } = [];
-    public List<string> MucDuong { get; set; } = [];
-}
-
-/// <summary>Ô nhập mức đá / đường: "50%, 100%" ↔ ["50%", "100%"] (bỏ trống, bỏ trùng).</summary>
-public static class MucTuyChons
-{
-    public const int ToiDa = 10;
-    public const int DoDaiToiDa = 20;
-
-    public static List<string> Tach(string? text) =>
-        (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-
-    public static string Gop(IEnumerable<string>? muc) => string.Join(", ", muc ?? []);
-
-    /// <summary>Lỗi của ô nhập (null = hợp lệ).</summary>
-    public static string? Loi(string? text, string ten)
-    {
-        var muc = Tach(text);
-        if (muc.Count > ToiDa) return $"Tối đa {ToiDa} mức {ten}.";
-        if (muc.Any(m => m.Length > DoDaiToiDa)) return $"Mỗi mức {ten} tối đa {DoDaiToiDa} ký tự.";
-        return null;
-    }
 }
 
 /// <summary>
@@ -315,12 +285,6 @@ public class DanhMucForm
     /// <summary>Kiểu món của danh mục (KieuMons) — danh mục mới phải tự chọn.</summary>
     [Required(ErrorMessage = "Chọn kiểu món.")]
     public string KieuMon { get; set; } = "";
-
-    /// <summary>Mức đá cho khách chọn trên tablet, cách nhau dấu phẩy; trống = không cho chọn đá.</summary>
-    public string MucDa { get; set; } = "";
-
-    /// <summary>Mức đường cho khách chọn trên tablet, cách nhau dấu phẩy; trống = không cho chọn đường.</summary>
-    public string MucDuong { get; set; } = "";
 }
 
 /// <summary>Form thêm / sửa topping.</summary>

@@ -110,10 +110,6 @@ class Mon {
   /// Kiểu món của danh mục: THEO_SIZE · CONG_THUC_CO_DINH · BAN_SAN
   final String kieuMon;
 
-  /// Mức đá / đường web admin cấu hình cho danh mục; rỗng = ẩn mục đó
-  final List<String> mucDa;
-  final List<String> mucDuong;
-
   const Mon({
     required this.maTenMon,
     required this.maDanhMuc,
@@ -126,15 +122,10 @@ class Mon {
     this.khuyenMai,
     required this.kichThuoc,
     this.kieuMon = kieuMonTheoSize,
-    this.mucDa = const [],
-    this.mucDuong = const [],
   });
 
   static const kieuMonTheoSize = 'THEO_SIZE';
-
-  static List<String> _strings(Object? v) => [
-    for (final s in (v as List? ?? const [])) s.toString(),
-  ];
+  static const kieuMonBanSan = 'BAN_SAN';
 
   factory Mon.fromJson(Map<String, dynamic> j) => Mon(
     maTenMon: j['maTenMon'] as int,
@@ -153,8 +144,6 @@ class Mon {
         GiaSize.fromJson(s as Map<String, dynamic>),
     ].where((s) => s.dangApDung).toList(),
     kieuMon: (j['kieuMon'] as String?) ?? kieuMonTheoSize,
-    mucDa: _strings(j['mucDa']),
-    mucDuong: _strings(j['mucDuong']),
   );
 
   String get image => resolveImageUrl(hinhAnh);
@@ -166,9 +155,8 @@ class Mon {
   /// Chỉ danh mục THEO_SIZE được thêm topping (Backend chặn TOPPING_KHONG_AP_DUNG)
   bool get choTopping => kieuMon == kieuMonTheoSize;
 
-  /// Mức mặc định khi mở ô tùy chỉnh: 50% nếu có, không thì mức cuối (thường 100%); '' = không có mục này
-  static String mucMacDinh(List<String> muc) =>
-      muc.isEmpty ? '' : (muc.contains('50%') ? '50%' : muc.last);
+  /// Món bán sẵn (bánh) không có lượng đá / đường
+  bool get choDaDuong => kieuMon != kieuMonBanSan;
 
   /// Size mặc định: M nếu có, không thì size đầu tiên chọn được
   GiaSize? get defaultSize {

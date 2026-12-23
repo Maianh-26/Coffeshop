@@ -1152,22 +1152,12 @@ components:
         tenDanhMuc: { type: string, example: Cà phê }
         kieuMon: { $ref: '#/components/schemas/KieuMon' }
         soMon: { type: integer, description: Số món đang kinh doanh, example: 3 }
-        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
-        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
     DanhMucRequest:
       type: object
       required: [tenDanhMuc, kieuMon]
       properties:
         tenDanhMuc: { type: string, maxLength: 100 }
         kieuMon: { $ref: '#/components/schemas/KieuMon' }
-        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
-        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
-    MucTuyChon:
-      type: array
-      maxItems: 10
-      items: { type: string, maxLength: 20 }
-      example: ['50%', '100%']
-      description: 'Mức đá / đường khách chọn trên tablet cho mọi món của danh mục (18/12/2026, patch database/MucDaDuongTheoDanhMuc_20261218.sql). Rỗng = tablet ẩn mục đó. Request: bỏ trống / trùng tự lọc; không gửi (null) khi PUT = giữ nguyên.'
     KieuMon:
       type: string
       enum: [THEO_SIZE, CONG_THUC_CO_DINH, BAN_SAN]
@@ -1215,8 +1205,6 @@ components:
           type: array
           description: 'Giá theo size. Món một giá (kieuMon khác THEO_SIZE) chỉ trả đúng 1 phần tử (size M) — không hiện ô chọn size; chỉ THEO_SIZE mới cho chọn topping'
           items: { $ref: '#/components/schemas/GiaTheoSize' }
-        mucDa: { $ref: '#/components/schemas/MucTuyChon' }
-        mucDuong: { $ref: '#/components/schemas/MucTuyChon' }
     GiaTheoSize:
       type: object
       properties:

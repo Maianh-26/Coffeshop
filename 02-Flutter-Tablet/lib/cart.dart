@@ -42,7 +42,7 @@ class CartLine {
   int get oldPrice => size.giaBan + toppingTotal;
 
   /// Đá/đường không có cột riêng trong CSDL -> ghi vào GhiChu.
-  /// '' = danh mục không cho chọn mục đó (web admin để trống) -> không ghi.
+  /// '' = món không có mục đó (bánh) -> không ghi.
   String? get ghiChu {
     final parts = [
       if (ice.isNotEmpty) 'đá $ice',

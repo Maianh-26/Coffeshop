@@ -85,19 +85,13 @@ public class NguoiDungCapNhatRequest
 }
 
 // ================================================================== DANH MỤC, KÍCH THƯỚC
-/// MucDa / MucDuong: mức đá / đường khách chọn trên tablet; rỗng = tablet ẩn mục đó
-public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon,
-    IReadOnlyList<string> MucDa, IReadOnlyList<string> MucDuong);
+public record DanhMucDto(int MaDanhMuc, string TenDanhMuc, string KieuMon, int SoMon);
 
 public class DanhMucRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenDanhMuc { get; set; } = "";
     /// <summary>THEO_SIZE · CONG_THUC_CO_DINH · BAN_SAN (KieuMons)</summary>
     [Required, AllowedValues(KieuMons.TheoSize, KieuMons.CongThucCoDinh, KieuMons.BanSan)] public string? KieuMon { get; set; }
-    /// <summary>Mức đá cho khách chọn (vd ["50%","100%"]); rỗng = không cho chọn đá; null = giữ nguyên.</summary>
-    [MaxLength(MucTuyChons.ToiDa)] public List<string>? MucDa { get; set; }
-    /// <summary>Mức đường cho khách chọn; rỗng = không cho chọn đường; null = giữ nguyên.</summary>
-    [MaxLength(MucTuyChons.ToiDa)] public List<string>? MucDuong { get; set; }
 }
 
 public record KichThuocDto(string MaKichThuoc, string TenKichThuoc);
@@ -141,9 +135,7 @@ public record MonDto(
     bool ConHang, bool NgungBan,
     /// Tính tự động: đang bán + còn hàng + có ít nhất 1 size đủ nguyên liệu
     bool CoTheBan,
-    KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc,
-    /// Mức đá / đường của danh mục (web admin cấu hình); rỗng = tablet ẩn mục đó
-    IReadOnlyList<string> MucDa, IReadOnlyList<string> MucDuong);
+    KhuyenMaiNgan? KhuyenMai, IReadOnlyList<GiaTheoSizeDto> KichThuoc);
 
 /// Kết quả POST /mon/anh: đường dẫn ảnh vừa lưu (vd "/images/mon/3f2a….jpg") — gửi vào hinhAnh khi thêm / sửa món
 public record AnhMonDto(string HinhAnh);
