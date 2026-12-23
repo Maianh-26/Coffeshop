@@ -57,6 +57,8 @@ public partial class Orders : IAsyncDisposable
 
     // Mỗi lần tải danh sách có token riêng: thao tác của người dùng hủy lần tải cũ (kể cả lượt làm mới nền)
     private CancellationTokenSource? loadCts;
+    // Số lần đơn được thay bằng bản máy chủ vừa ghi (Replace): lượt tải gửi đi trước đó có thể mang về bản cũ của đơn
+    private int orderWrites;
     private Timer? autoRefreshTimer;
     private bool isAdmin;
 
@@ -336,15 +338,29 @@ public partial class Orders : IAsyncDisposable
 
             // Lọc, tìm kiếm, sắp xếp và phân trang đều do máy chủ làm trên TOÀN BỘ dữ liệu:
             // web chỉ nhận đúng 1 trang (20 đơn), dù trong DB có bao nhiêu đơn.
-            Task<PagedResult<DonHang>> FetchPage(int p) => OrderApi.GetPageAsync(
-                p, PageSize,
-                trangThai: trangThai,
-                trangThaiPhucVu: trangThaiPhucVu,
-                tuNgay: tuNgay,
-                denNgay: denNgay,
-                sapXep: requestedSort,
-                timKiem: timKiem,
-                ct: cts.Token);
+            async Task<PagedResult<DonHang>> FetchPage(int p)
+            {
+                PagedResult<DonHang> fetched;
+                int writes;
+
+                // Vừa thu tiền / đổi bước / hủy… trong lúc chờ → trang này có thể còn bản cũ của đơn đó: hỏi lại
+                do
+                {
+                    writes = orderWrites;
+                    fetched = await OrderApi.GetPageAsync(
+                        p, PageSize,
+                        trangThai: trangThai,
+                        trangThaiPhucVu: trangThaiPhucVu,
+                        tuNgay: tuNgay,
+                        denNgay: denNgay,
+                        sapXep: requestedSort,
+                        timKiem: timKiem,
+                        ct: cts.Token);
+                }
+                while (writes != orderWrites && !cts.IsCancellationRequested);
+
+                return fetched;
+            }
 
             var result = await FetchPage(page);
 
@@ -420,14 +436,12 @@ public partial class Orders : IAsyncDisposable
 
         try
         {
+            int writes = orderWrites;
             var fresh = await OrderApi.GetAsync(id, ct);
-            if (selectedId != id) return;   // đã chuyển sang xem đơn khác trong lúc chờ
+            // Đã chuyển sang xem đơn khác, hoặc đơn vừa được ghi trong lúc chờ (khung chi tiết đang có bản mới hơn)
+            if (selectedId != id || writes != orderWrites) return;
 
             ShowOrder(fresh);
-
-            // Cập nhật luôn bản trong danh sách (không xếp lại; lần tải đầy đủ sau sẽ xếp đúng chỗ)
-            int i = orders.FindIndex(o => o.MaDonHang == id);
-            if (i >= 0) orders[i] = fresh;
         }
         catch (ApiException)
         {
@@ -622,8 +636,13 @@ public partial class Orders : IAsyncDisposable
     /// <summary>Thay bản của đơn trong danh sách và khung chi tiết bằng bản máy chủ vừa trả về.</summary>
     private void Replace(DonHang updated)
     {
+        orderWrites++;
         int index = orders.FindIndex(o => o.MaDonHang == updated.MaDonHang);
-        if (index >= 0) orders[index] = updated;
+        if (index >= 0)
+        {
+            orders = [.. orders];   // danh sách mới: bảng chỉ vẽ lại dòng khi nhận danh sách khác, không thấy sửa tại chỗ
+            orders[index] = updated;
+        }
 
         if (selectedId == updated.MaDonHang) ShowOrder(updated);
     }
@@ -817,11 +836,14 @@ public partial class Orders : IAsyncDisposable
 
         try
         {
+            int writes = orderWrites;
             var result = await OrderApi.GetPageAsync(1, 1,
                 trangThai: TrangThaiDon.Pending,
                 denNgay: GioViet.Today.AddDays(-1),
                 sapXep: OrderSortKeys.Id,   // cũ nhất trước
                 ct: ct);
+
+            if (writes != orderWrites) return;   // vừa thu tiền / hủy trong lúc chờ: số đếm đã cũ, lượt tải sau đếm lại
 
             stalePendingCount = result.Meta.Total;
             stalePendingOldest = result.Data.FirstOrDefault()?.ThoiGianTao;
