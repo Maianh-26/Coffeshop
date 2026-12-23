@@ -11,28 +11,38 @@ const API_URL = "http://localhost:3000/";
 const QUAN = {
   ten: "Coffee Shop",
   gioiThieu: "Cà phê pha phin, trà sữa, trà trái cây và bánh ngọt làm mỗi ngày.",
-  gioMoCua: "",        // ví dụ: "7:00 – 22:00 mỗi ngày"
-  diaChi: "",          // ví dụ: "Số nhà, đường, phường, quận"
-  dienThoai: "",       // ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
+  gioMoCua: "7:00 – 23:00",        // ví dụ: "7:00 – 22:00 mỗi ngày"
+  diaChi: "Số 123, An Đào A, Gia Lâm, Hà Nội",          // ví dụ: "Số nhà, đường, phường, quận"
+  dienThoai: "",       // đang ẩn; muốn hiện thì ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
   banDo: "",           // link Google Maps
   facebook: "",        // link trang Facebook
   anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Giới thiệu" (để trống thì dùng hình vẽ)
   veQuan: [
-    "Một góc nhỏ để ngồi lâu, nói chuyện hay làm việc. Mỗi ly được pha theo đúng size và khẩu vị bạn chọn.",
+    "Một góc nhỏ để ngồi lâu, nói chuyện hay làm việc. Mỗi ly được pha theo khẩu vị bạn chọn.",
   ],
   // Ba điều khách nên biết về quán (icon: tên Bootstrap Icons).
   diemNoiBat: [
     { icon: "bi-tablet", tieuDe: "Gọi món tại bàn", moTa: "Chọn món trên tablet, không cần xếp hàng ở quầy." },
-    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Chọn size, bớt đá, bớt đường." },
+    { icon: "bi-sliders", tieuDe: "Pha theo ý bạn", moTa: "Bớt đá, bớt đường tùy khẩu vị." },
     { icon: "bi-qr-code", tieuDe: "Trả tiền nhanh", moTa: "Tiền mặt tại quầy hoặc quét mã QR chuyển khoản." },
   ],
 };
 
-// Món được giới thiệu — ghi đúng TÊN MÓN như trên web admin. Tên nào không còn trong menu thì bị bỏ qua;
-// không khớp tên nào thì trang tự lấy món đầu tiên của mỗi danh mục.
+// Món được giới thiệu — ghi MÃ MÓN (maTenMon, xem ở API_URL + "api/v1/mon?limit=100"), nên đổi tên món trên web admin không ảnh hưởng.
+// Món đã ngừng bán / xóa thì trang tự thay bằng món bán chạy.
 const GIOI_THIEU = {
-  dauTrang: ["Cappuccino", "Trà đào cam sả", "Bánh Tiramisu"],   // 3 ảnh ghép ở đầu trang
-  noiBat: ["Cà phê muối", "Trà sữa trân châu đường đen", "Bánh Cheesecake dâu tây"],   // khối "Món best seller của quán" (3 món)
+  // 3 ảnh ghép ở đầu trang
+  dauTrang: [
+    9,    // Cappuccino
+    21,   // Trà đào cam sả
+    31,   // Bánh Tiramisu
+  ],
+  // Khối "Món best seller của quán" (3 món)
+  noiBat: [
+    4,    // Cà phê muối
+    12,   // Trà sữa trân châu đường đen
+    35,   // Bánh Cheesecake dâu tây
+  ],
 };
 
 // Trang trí Tết kiểu cắt giấy (cành đào treo đèn lồng, lì xì; ruy băng đỏ; đèn lồng chân trang). Qua Tết đổi thành false để tắt.
