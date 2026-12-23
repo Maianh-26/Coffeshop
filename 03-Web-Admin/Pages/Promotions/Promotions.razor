@@ -85,28 +85,28 @@
                    Selected="Selected" SelectedChanged="p => selected = p?.MaKhuyenMai"
                    SortedChanged="v => sorted = v">
             <Columns>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
+                <DataColumn Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
                     <Template Context="item">
                         @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
                         <span class="text-break">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</span>
                     </Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
+                </DataColumn>
+                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
                     <Template Context="item">@item.PhanTramGiam.ToString("0.##", Vi)%</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
+                </DataColumn>
+                <DataColumn Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
                     <Template Context="item">@item.NgayBatDau.ToString("dd/MM/yyyy")</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
+                </DataColumn>
+                <DataColumn Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
                     <Template Context="item">@item.NgayKetThuc.ToString(Narrow ? "dd/MM/yy" : "dd/MM/yyyy")</Template>
-                </RadzenDataGridColumn>
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
-                <RadzenDataGridColumn TItem="KhuyenMai" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("160px")">
+                </DataColumn>
+                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Title="Trạng thái" Sortable="false" Width="@W("160px")">
                     <Template Context="item">
                         @{ string status = TrangThaiKhuyenMai.Of(item, now); }
                         <StatusBadge Text="@status" Tone="@TrangThaiKhuyenMai.Color(status)" />
                     </Template>
-                </RadzenDataGridColumn>
+                </DataColumn>
             </Columns>
         </DataTable>
 

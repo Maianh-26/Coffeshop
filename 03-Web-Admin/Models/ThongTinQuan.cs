@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Configuration;
-
 namespace CoffeeShop.Admin.Models;
 
 /// <summary>

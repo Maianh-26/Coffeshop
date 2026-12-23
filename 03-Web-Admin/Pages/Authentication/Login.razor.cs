@@ -32,7 +32,7 @@ public partial class Login
     private bool loading;
     private string? error;
 
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi đăng nhập lần trước, chỉ còn lỗi dưới từng ô (CN-06)
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi đăng nhập lần trước, chỉ còn lỗi dưới từng ô
     private void ClearError() => error = null;
 
     protected override async Task OnInitializedAsync()
@@ -96,7 +96,7 @@ public partial class Login
         string raw = ReturnUrl ?? "";
 
         // "//evil.com", "/\evil.com": trình duyệt hiểu là trang của máy khác — coi như không có returnUrl, về trang chủ.
-        // Chỉ bỏ MỘT dấu '/' đầu, không TrimStart: cắt hết thì "//evil.com" thành "evil.com" hợp lệ và mở trang lạ (DN-30).
+        // Chỉ bỏ MỘT dấu '/' đầu, không TrimStart: cắt hết thì "//evil.com" thành "evil.com" hợp lệ và mở trang lạ.
         if (raw.StartsWith("//", StringComparison.Ordinal) || raw.StartsWith("/\\", StringComparison.Ordinal))
         {
             return "";

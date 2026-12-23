@@ -195,7 +195,7 @@ public partial class Products : CrudPage
     /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
     private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
 
-    /// <summary>Món một giá mà chưa tải được bảng size (không có size M): báo lỗi trong form và khóa nút lưu (MON-62).</summary>
+    /// <summary>Món một giá mà chưa tải được bảng size (không có size M): báo lỗi trong form và khóa nút lưu.</summary>
     private bool ChuaCoBangGia => ProductKind is not null && KieuMons.MotGia(ProductKind) && SinglePrice is null;
 
     /// <summary>
@@ -622,7 +622,7 @@ public partial class Products : CrudPage
     /// <summary>Nhân viên chỉ xem: chặn mọi lệnh ghi tại một chỗ (backend cũng trả 403).</summary>
     protected override bool CanWrite => canManage;
 
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06).
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô.
     // Giữ lỗi "không tải được form" vì nó hướng dẫn đóng / mở lại.
     protected override void ClearError()
     {
@@ -658,7 +658,7 @@ public partial class Products : CrudPage
         }
 
         // Ảnh đang chọn (mới hay ảnh cũ của món) không mở được thì không lưu: phải chọn file khác hoặc Xóa ảnh
-        // (chủ quán chốt 15/12/2026, MON-49 — kể cả ảnh cũ hỏng, không để món lưu kèm ảnh hỏng)
+        // (chủ quán chốt 15/12/2026 — kể cả ảnh cũ hỏng, không để món lưu kèm ảnh hỏng)
         if (imageBroken)
         {
             error = LoiAnhHong;
@@ -671,7 +671,7 @@ public partial class Products : CrudPage
         {
             foreach (var price in prices)
             {
-                if (RecipeRules.Validate(price.Recipe, ingredients, required: true, LoaiHangKho.PhaChe) is { } recipeError)
+                if (RecipeRules.Validate(price.Recipe, ingredients) is { } recipeError)
                 {
                     error = motGia ? $"Công thức: {recipeError}" : $"Công thức {price.TenKichThuoc}: {recipeError}";
                     return;
@@ -762,7 +762,7 @@ public partial class Products : CrudPage
             error = toppingModel.Recipe.Count > 1 ? "Topping chỉ gắn 1 nguyên liệu pha chế — xóa bớt dòng." : "Chọn nguyên liệu pha chế của topping.";
             return;
         }
-        if (RecipeRules.Validate(toppingModel.Recipe, ingredients, required: true, LoaiHangKho.PhaChe) is { } recipeError)
+        if (RecipeRules.Validate(toppingModel.Recipe, ingredients) is { } recipeError)
         {
             error = recipeError;
             return;

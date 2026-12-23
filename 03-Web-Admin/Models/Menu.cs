@@ -306,7 +306,7 @@ public class ToppingForm : IKiemTraTruong
     /// <summary>Định lượng: đúng 1 dòng nguyên liệu pha chế + lượng cho 1 phần.</summary>
     public List<RecipeRow> Recipe { get; set; } = [];
 
-    // Âm và quá lớn báo câu riêng (một [Range] chỉ có một câu: quá lớn cũng báo "không được âm" — TP-07); giới hạn = backend
+    // Âm và quá lớn báo câu riêng (một [Range] chỉ có một câu: quá lớn cũng báo "không được âm"); giới hạn = backend
     public string? Loi(string truong) => truong switch
     {
         nameof(GiaThem) when GiaThem < 0 => "Giá thêm không được âm.",

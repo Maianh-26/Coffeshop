@@ -191,29 +191,29 @@
             <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage"
                        IsLoading="loading" ItemName="giao dịch" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll" Selectable="false">
                 <Columns>
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")" />
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thời gian" Sortable="false" Width="@W("150px")">
+                    <DataColumn Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")" />
+                    <DataColumn Title="Thời gian" Sortable="false" Width="@W("150px")">
                         <Template Context="item">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(LichSuKho.TenNguyenLieu)" Title="Nguyên liệu" Sortable="false" />
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Loại" Sortable="false" Width="@W("170px")">
+                    </DataColumn>
+                    <DataColumn Property="@nameof(LichSuKho.TenNguyenLieu)" Title="Nguyên liệu" Sortable="false" />
+                    <DataColumn Title="Loại" Sortable="false" Width="@W("170px")">
                         <Template Context="item">
                             <StatusBadge Text="@LoaiGiaoDichKho.Label(item.LoaiGiaoDich)" Tone="@LoaiGiaoDichKho.Color(item.LoaiGiaoDich)" />
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Title="Thay đổi" Sortable="false" Width="@W("130px")">
+                    </DataColumn>
+                    <DataColumn TextAlign="TextAlign.Right" Title="Thay đổi" Sortable="false" Width="@W("130px")">
                         <Template Context="item">
                             @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false" Width="@W("100px")">
+                    </DataColumn>
+                    <DataColumn Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false" Width="@W("100px")">
                         <Template Context="item">@(item.MaDonHang is { } don ? $"#{don}" : "—")</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="LichSuKho" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
+                    </DataColumn>
+                    <DataColumn Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">
                             @(item.GhiChu ?? "—")
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -224,24 +224,24 @@
                        Selected="Selected" SelectedChanged="i => selected = i?.MaNguyenLieu"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" Width="@W("72px")" />
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
+                    <DataColumn Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" Width="@W("72px")" />
+                    <DataColumn Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
                         @* Loại hàng ghi dưới tên (không thêm cột — bảng khổ máy tính bảng đã chật) *@
                         <Template Context="item">
                             @item.TenNguyenLieu
                             <span class="d-block small text-muted">@LoaiHangKho.Label(item.LoaiHang)</span>
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
+                    </DataColumn>
+                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)" Width="@W("120px")">
+                    </DataColumn>
+                    <DataColumn Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)" Width="@W("120px")">
                         <Template Context="item"><span class="text-nowrap">@TinhTrangHan.Ngay(item.HanSuDung)</span></Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
+                    </DataColumn>
+                    <DataColumn TextAlign="TextAlign.Right" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">@Number(item.MucCanhBaoToiThieu) @item.DonViTinh</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="NguyenLieu" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Tình trạng" Sortable="false">
+                    </DataColumn>
+                    <DataColumn Title="Tình trạng" Sortable="false">
                         <Template Context="item">
                             <StatusBadge Text="@TinhTrangKho.Label(item.TinhTrang)" Tone="@TinhTrangKho.Color(item.TinhTrang)" />
                             @if (TinhTrangHan.LabelNguyenLieu(item.TinhTrangHan) is { } han)
@@ -249,7 +249,7 @@
                                 <StatusBadge Text="@han" Tone="@TinhTrangHan.Color(item.TinhTrangHan)" />
                             }
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -440,24 +440,11 @@
 
                 </div>
 
-                @if (error is not null)
-                {
-                    <p class="alert alert-danger mt-3" role="alert">@error</p>
-                }
-
-                <div class="modal-footer">
-
-                    <button type="button" class="btn btn-outline-secondary"
-                            disabled="@saving"
-                            @onclick="CancelDialog">
-                        Hủy
-                    </button>
-
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@saving">
                         @(saving ? "Đang lưu…" : "Lưu phiếu")
                     </button>
-
-                </div>
+                </DialogFooter>
 
             </EditForm>
         }

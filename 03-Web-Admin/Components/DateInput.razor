@@ -41,14 +41,11 @@
     [Parameter] public DateTime? Max { get; set; }
     [Parameter] public bool Invalid { get; set; }
     [Parameter] public string? DescribedBy { get; set; }
-    [Parameter] public string? AriaLabel { get; set; }
-    /// <summary>Ô nhỏ (trong bảng)</summary>
-    [Parameter] public bool Small { get; set; }
 
     private bool HasFieldError => EditContext is not null && ValueExpression is not null
                                   && EditContext.GetValidationMessages(FieldIdentifier.Create(ValueExpression)).Any();
 
-    private string CssClass => (Small ? "date-input date-input-sm" : "date-input") + (Invalid ? " is-invalid" : "");
+    private string CssClass => Invalid ? "date-input is-invalid" : "date-input";
 
     protected override void OnParametersSet()
     {
@@ -73,7 +70,6 @@
             if (Id is not null) attrs["id"] = Id;
             if (Invalid || HasFieldError) attrs["aria-invalid"] = "true";
             if (DescribedBy is not null) attrs["aria-describedby"] = DescribedBy;
-            if (AriaLabel is not null) attrs["aria-label"] = AriaLabel;
             return attrs;
         }
     }
@@ -86,8 +82,8 @@
 
     // Min / Max chỉ làm mờ ngày trong lịch, không truyền cho Radzen. Radzen bỏ (xóa / giữ ngày cũ) ngày GÕ TAY nằm ngoài Min / Max
     // hoặc bị DateRender khóa, trước khi form kiểm tra — người dùng không biết vì sao. Nên ngày vừa gõ tay được cho qua (một lần)
-    // để form nhận đúng ngày đã gõ và báo câu lỗi của nó (TQ-21, TQ-22, DH-35, LSK-09, KHO-48); lịch vẫn khóa ngày ngoài khoảng.
-    // Dựa vào thứ tự Radzen 11.5 gọi: ParseInput rồi DateRender cho ngày vừa gõ — nâng bản Radzen thì thử lại 5 case trên.
+    // để form nhận đúng ngày đã gõ và báo câu lỗi của nó; lịch vẫn khóa ngày ngoài khoảng.
+    // Dựa vào thứ tự Radzen 11.5 gọi: ParseInput rồi DateRender cho ngày vừa gõ — nâng bản Radzen thì thử lại việc gõ tay ngày ngoài khoảng.
     private void LamMoNgayNgoaiKhoang(DateRenderEventArgs e)
     {
         if (e.Date.Date == ngayGoTay)

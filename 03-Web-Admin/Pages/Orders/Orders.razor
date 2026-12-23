@@ -237,7 +237,7 @@
                        ClearSelectionOnPage="false">
                 <Columns>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
+                    <DataColumn Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
                         <Template Context="order">
                             <strong>DH@(order.MaDonHang)</strong>
                             @if (newOrderIds.Contains(order.MaDonHang))
@@ -245,9 +245,9 @@
                                 <StatusBadge Text="Mới" Tone="yellow" Title="Đơn mới từ Tablet, chưa mở xem" />
                             }
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "14%")" Sortable="false">
+                    <DataColumn Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "14%")" Sortable="false">
                         <Template Context="order">
                             @if (order.SoNhanMon is { } so)
                             {
@@ -259,21 +259,21 @@
                                 <span class="text-muted small text-nowrap" title="Chưa nhập số nhận món">@if (Narrow) { <span aria-hidden="true">—</span><span class="visually-hidden">Chưa nhập</span> } else { @("Chưa nhập") }</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Width="@(Narrow ? "116px" : "20%")" Sortable="false">
+                    <DataColumn Title="Trạng thái" Width="@(Narrow ? "116px" : "20%")" Sortable="false">
                         <Template Context="order">
                             <StatusBadge Text="@TrangThaiPhucVus.Label(order)" Tone="@TrangThaiPhucVus.Tone(order)" />
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("16%")" TextAlign="TextAlign.Right">
+                    <DataColumn Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("16%")" TextAlign="TextAlign.Right">
                         <Template Context="order">
                             <strong class="text-nowrap">@Money(order.TongTien)</strong>
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thanh toán" Width="@W("20%")" Sortable="false">
+                    <DataColumn Title="Thanh toán" Width="@W("20%")" Sortable="false">
                         <Template Context="order">
                             <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(order)" Tone="@PhuongThucThanhToans.Tone(order)" />
                             @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn); điện thoại: chỉ nhãn *@
@@ -282,13 +282,13 @@
                                 <span class="text-muted small d-block">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
-                    <RadzenDataGridColumn TItem="DonHang" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Thời gian tạo" Visible="@(!Narrow)" Width="@W("19%")" Sortable="false">
+                    <DataColumn Title="Thời gian tạo" Visible="@(!Narrow)" Width="@W("19%")" Sortable="false">
                         <Template Context="order">
                             <span class="text-muted small">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span>
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
 
                 </Columns>
             </DataTable>
@@ -401,7 +401,7 @@
                                    value="@serving.PickupInput"
                                    @oninput="OnPickupInput"
                                    @onkeydown="PickupKeyDown"
-                                   readonly="@servingBusy" />   @* readonly (không disabled) lúc đang lưu → ô giữ con trỏ, gõ tiếp được ngay (DH-50) *@
+                                   readonly="@servingBusy" />   @* readonly (không disabled) lúc đang lưu → ô giữ con trỏ, gõ tiếp được ngay *@
 
                             <button type="button"
                                     class="btn btn-outline-secondary"
@@ -804,17 +804,11 @@
             }
         </p>
 
-        @if (pay.Error is not null)
-        {
-            <p class="alert alert-danger" role="alert">@pay.Error</p>
-        }
-
-        <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" disabled="@pay.Saving" @onclick="ClosePayConfirm">Đóng</button>
+        <DialogFooter Error="@pay.Error" Saving="pay.Saving" OnCancel="ClosePayConfirm" CancelLabel="Đóng">
             <button type="button" class="btn btn-success" disabled="@pay.Saving" @onclick="ConfirmPay">
                 @(pay.Saving ? "Đang xác nhận…" : pay.TienMat ? "Đã thu tiền mặt" : "Đã nhận chuyển khoản")
             </button>
-        </div>
+        </DialogFooter>
     </Modal>
 }
 
@@ -844,17 +838,11 @@
                       placeholder="Ví dụ: Khách đổi ý, hết món…"></textarea>
         </div>
 
-        @if (cancel.Error is not null)
-        {
-            <p class="alert alert-danger" role="alert">@cancel.Error</p>
-        }
-
-        <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" disabled="@cancel.Saving" @onclick="() => cancel.Dialog!.RequestCloseAsync()">Đóng</button>
+        <DialogFooter Error="@cancel.Error" Saving="cancel.Saving" OnCancel="() => cancel.Dialog!.RequestCloseAsync()" CancelLabel="Đóng">
             <button type="button" class="btn btn-danger" disabled="@(cancel.Saving || string.IsNullOrWhiteSpace(cancel.Reason))" @onclick="ConfirmCancel">
                 @(cancel.Saving ? "Đang hủy…" : "Xác nhận hủy đơn")
             </button>
-        </div>
+        </DialogFooter>
     </Modal>
 }
 

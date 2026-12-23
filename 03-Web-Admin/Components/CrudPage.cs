@@ -102,7 +102,7 @@ public abstract class CrudPage : ComponentBase, IDisposable
         error = null;
     }
 
-    /// <summary>Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô (CN-06).</summary>
+    /// <summary>Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô.</summary>
     protected virtual void ClearError() => error = null;
 
     // ---------------------------------------------------------------- Lưu / xóa

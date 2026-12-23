@@ -3,7 +3,6 @@
 
 <RadzenBadge BadgeStyle="@Style"
              Shade="Shade.Lighter"
-             Variant="@(Note ? Variant.Outlined : Variant.Filled)"
              Text="@Text"
              class="status-badge"
              title="@Title" />
@@ -13,12 +12,9 @@
 
     [Parameter] public string? Tone { get; set; }
 
-    /// <summary>Nhãn ghi chú (không phải trạng thái): viền, không nền — "Chưa có công thức".</summary>
-    [Parameter] public bool Note { get; set; }
-
     [Parameter] public string? Title { get; set; }
 
-    private BadgeStyle Style => Note ? BadgeStyle.Warning : Tone switch
+    private BadgeStyle Style => Tone switch
     {
         "green" or "paid" or "served" => BadgeStyle.Success,
         "yellow" or "due" or "waiting" => BadgeStyle.Warning,

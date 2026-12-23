@@ -134,17 +134,17 @@
                        IsLoading="loading" Selected="SelectedTopping" SelectedChanged="t => Select(t?.MaTopping)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")" />
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
+                    <DataColumn Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")" />
+                    <DataColumn Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
+                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
                         <Template Context="item">+@Money(item.GiaThem)</Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Topping" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    </DataColumn>
+                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -154,9 +154,9 @@
                        IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <RadzenDataGridColumn TItem="DanhMuc" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
+                    <DataColumn Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
+                    <DataColumn Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
+                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
                 </Columns>
             </DataTable>
         }
@@ -166,8 +166,8 @@
                        IsLoading="loading" Selected="SelectedProduct" SelectedChanged="m => Select(m?.MaTenMon)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
+                    <DataColumn Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
+                    <DataColumn Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
                         <Template Context="item">
                             @if (MenuApi.ImageUrl(item.HinhAnh) is { } src)
                             {
@@ -178,11 +178,11 @@
                                 <span class="text-muted" title="Chưa có ảnh">—</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
+                    </DataColumn>
+                    <DataColumn Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
+                    <DataColumn Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
                     @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
+                    <DataColumn Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
                         <Template Context="item">
                             @foreach (var size in ActiveSizes(item))
                             {
@@ -194,13 +194,13 @@
                                 <span class="text-muted small">Chưa có giá</span>
                             }
                         </Template>
-                    </RadzenDataGridColumn>
-                    <RadzenDataGridColumn TItem="Mon" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    </DataColumn>
+                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
                         </Template>
-                    </RadzenDataGridColumn>
+                    </DataColumn>
                 </Columns>
             </DataTable>
         }
@@ -578,14 +578,7 @@
                 }
             }
 
-            @if (error is not null)
-            {
-                <p class="alert alert-danger" role="alert">@error</p>
-            }
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" @onclick="CancelDialog">Đóng</button>
-            </div>
+            <DialogFooter Error="@error" OnCancel="CancelDialog" CancelLabel="Đóng" />
         }
 
     </Modal>

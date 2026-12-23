@@ -238,7 +238,7 @@ public partial class Promotions : CrudPage
         dialog = "delete";
     }
 
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước (kể cả lỗi trùng ngày), chỉ còn lỗi dưới từng ô (CN-06)
+    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước (kể cả lỗi trùng ngày), chỉ còn lỗi dưới từng ô
     protected override void ClearError()
     {
         base.ClearError();

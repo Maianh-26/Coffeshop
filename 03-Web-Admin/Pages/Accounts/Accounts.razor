@@ -83,10 +83,10 @@
                    Selected="Selected" SelectedChanged="a => selected = a?.MaNguoiDung"
                    SortedChanged="v => sorted = v">
             <Columns>
-                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" Width="@W("100px")" />
-                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
-                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
-                <RadzenDataGridColumn TItem="NguoiDung" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Vai trò" Sortable="false" Width="@W("200px")">
+                <DataColumn Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" Width="@W("100px")" />
+                <DataColumn Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
+                <DataColumn Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Title="Vai trò" Sortable="false" Width="@W("200px")">
                     <Template Context="item">
                         <span>@Roles.Label(item.VaiTro)</span>
                         @if (!item.TrangThai)
@@ -96,7 +96,7 @@
                             <StatusBadge Text="Bị khóa" Tone="gray" />
                         }
                     </Template>
-                </RadzenDataGridColumn>
+                </DataColumn>
             </Columns>
         </DataTable>
 

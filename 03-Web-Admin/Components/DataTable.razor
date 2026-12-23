@@ -1,6 +1,7 @@
 @typeparam TItem where TItem : notnull
+@attribute [CascadingTypeParameter(nameof(TItem))]
 @* Bảng danh sách dùng chung mọi trang (RadzenDataGrid): chọn một dòng, sắp xếp theo cột, phân trang, chữ tiếng Việt.
-   Trang chỉ khai báo cột (RadzenDataGridColumn) và giữ dòng đang chọn; mọi bảng cùng một kiểu.
+   Trang chỉ khai báo cột (DataColumn) và giữ dòng đang chọn; mọi bảng cùng một kiểu.
    Màn hình hẹp: trang ẩn cột phụ bằng Visible="@(!Narrow)" (Narrow = RadzenMediaQuery ở MainLayout); bảng vẫn rộng hơn
    màn hình thì cuộn ngang trong khung bảng. *@
 
@@ -13,7 +14,6 @@
                 AllowRowSelectOnRowClick="@Selectable"
                 Value="@selectedList"
                 ValueChanged="@OnValueChanged"
-                RowRender="@RowRender"
                 AllowSorting="true"
                 Sort="@OnSort"
                 AllowPaging="@AllowPaging"
@@ -138,9 +138,6 @@
             showingSelected = false;
         }
     }
-
-    /// <summary>Thêm thuộc tính cho dòng (ví dụ lớp "is-new" cho đơn mới).</summary>
-    [Parameter] public Action<RowRenderEventArgs<TItem>>? RowRender { get; set; }
 
     protected override void OnParametersSet()
     {

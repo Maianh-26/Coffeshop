@@ -34,8 +34,6 @@
     --danger-bg: #fde8e5;
     --info: #1f5c99;
     --info-bg: #e1edf9;
-    --orange: #b2470f;
-    --orange-bg: #fde9d6;
     --neutral: #5e5962;
     --neutral-bg: #efedef;
 
@@ -46,10 +44,8 @@
     --r-sm: 6px;
     --r-md: 8px;
     --r-lg: 12px;
-    --r-pill: 999px;
 
     /* Đổ bóng */
-    --shadow-md: 0 6px 20px rgba(43, 33, 28, 0.08);
     --shadow-lg: 0 24px 64px rgba(43, 33, 28, 0.22);
 
     /* Viền ô nhập khi đang gõ: xám đậm, không quầng màu */
@@ -60,7 +56,6 @@
     --fs-xs: 12px;
     --fs-sm: 13px;
     --fs-md: 14px;
-    --fs-lg: 16px;
 
     /* Chuyển động */
     --ease: 150ms ease;
@@ -207,7 +202,7 @@ a {
     }
 
 /* Chủ quán 04/12/2026: không vẽ quầng / viền quanh nút khi bấm hay khi dùng phím Tab — bỏ hết quầng focus của
-   Bootstrap 5.1: nút, nút ×, nhãn của nhóm nút chọn (.btn-check: Tiền mặt / Chuyển khoản…), tab, phân trang.
+   Bootstrap 5.1: nút, nút ×, nhãn của nhóm nút chọn (.btn-check: Tiền mặt / Chuyển khoản…), tab.
    Nút của Radzen (phân trang bảng) bỏ bằng biến --rz-*-focus-outline ở khối GIAO DIỆN RADZEN. */
 .btn:focus,
 .btn:focus-visible,
@@ -220,8 +215,7 @@ a {
 .btn-check:checked + .btn:focus,
 .btn-check:active + .btn:focus,
 .nav-link:focus,
-.nav-link:focus-visible,
-.page-link:focus {
+.nav-link:focus-visible {
     outline: none;
     box-shadow: none;
 }
@@ -438,13 +432,6 @@ a {
     width: 100%;
 }
 
-    .date-input.date-input-sm {
-        --rz-input-padding-block: .25rem;
-        --rz-input-padding-inline: .5rem;
-        --rz-input-font-size: .875rem;
-        --rz-input-border-radius: .2rem;
-    }
-
     .date-input.is-invalid,
     .date-input.invalid {
         --rz-input-border: 1px solid var(--danger);
@@ -476,7 +463,7 @@ textarea.form-control {
 }
 
 /* Một mục trong dòng cảnh báo kho: cả mục xuống dòng cùng nhau; mục dài hơn cả dòng (điện thoại) mới ngắt bên trong,
-   không tràn ra ngoài khung như text-nowrap (GD-05) */
+   không tràn ra ngoài khung như text-nowrap */
 .alert-item {
     display: inline-block;
     max-width: 100%;
@@ -623,13 +610,21 @@ textarea.form-control {
         font-size: var(--fs-sm);
     }
 
+/* Nút Lưu / Hủy luôn ở đáy hộp thoại: chân hộp nằm cuối vùng cuộn .modal-body nên dính đáy bằng sticky —
+   form dài không phải cuộn mới thấy nút, và dòng lỗi hiện thêm phía trên không đẩy nút đi giữa lúc bấm.
+   Lề âm và bottom âm bù đệm 1rem của .modal-body (sticky tính từ mép trong phần đệm) để chân hộp sát đáy khung,
+   nền trắng phủ kín tới mép, nội dung cuộn chui dưới không lộ ra. */
 .modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
-    margin-top: 30px;
-    padding: 0;         /* bỏ đệm và đường kẻ của .modal-footer Bootstrap */
-    border-top: 0;
+    position: sticky;
+    bottom: -1rem;
+    z-index: 5;   /* trên tiêu đề nhóm sticky của form Khuyến mãi (3) và ô nhập đang focus trong input-group (3) */
+    margin: 20px -1rem -1rem;
+    padding: 12px 1rem 1rem;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
 }
 
     .modal-footer > * {
@@ -639,20 +634,6 @@ textarea.form-control {
     .modal-footer .btn {
         min-width: 110px;
     }
-
-/* Nút Lưu / Hủy luôn ở đáy hộp thoại (GD-02, GD-22): chân hộp nằm cuối vùng cuộn .modal-body nên dính đáy bằng sticky —
-   form dài không phải cuộn mới thấy nút, và dòng lỗi hiện thêm phía trên không đẩy nút đi giữa lúc bấm.
-   Lề âm và bottom âm bù đệm 1rem của .modal-body (sticky tính từ mép trong phần đệm) để chân hộp sát đáy khung,
-   nền trắng phủ kín tới mép, nội dung cuộn chui dưới không lộ ra. */
-.modal-body .modal-footer {
-    position: sticky;
-    bottom: -1rem;
-    z-index: 5;   /* trên tiêu đề nhóm sticky của form Khuyến mãi (3) và ô nhập đang focus trong input-group (3) */
-    margin: 20px -1rem -1rem;
-    padding: 12px 1rem 1rem;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-}
 
 /* Ô đang focus (Tab tới) tự cuộn lên trên chân hộp, không bị chân hộp che (WCAG 2.4.11) */
 .modal-body {
@@ -1055,8 +1036,7 @@ h4 {
 }
 
 
-/* Khung chính — nút menu chỉ hiện trên màn hình nhỏ
-   (trước đây .icon-button khai báo sau đè lên nên nút hiện cả trên máy tính) */
+/* Khung chính — nút menu chỉ hiện trên màn hình nhỏ */
 .header .mobile-toggle {
     display: none;
 }

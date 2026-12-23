@@ -173,7 +173,7 @@
                 <RadzenAxisTitle Text="Thời gian" />
                 <RadzenTicks>
                     <Template>
-                        @* Như nhãn mặc định của Radzen (dưới vạch trục 6px), thêm dòng ngày dưới cột 00:00 khi biểu đồ theo giờ qua nửa đêm (TQ-10) *@
+                        @* Như nhãn mặc định của Radzen (dưới vạch trục 6px), thêm dòng ngày dưới cột 00:00 khi biểu đồ theo giờ qua nửa đêm *@
                         <text class="rz-tick-text" text-anchor="middle" x="@SvgSo(context.X)" y="@SvgSo(context.Y + 6)" dy="1em">
                             @context.Text
                             @if (MocPhu(context.Value) is { } ngay)
@@ -202,15 +202,14 @@
     <DataTable TItem="MonBanChay" Data="bestSellers" ItemName="món" AllowPaging="false" Selectable="false"
                EmptyText="Chưa có món nào được bán trong khoảng thời gian này.">
         <Columns>
-            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="#" Sortable="false" Visible="@(!Narrow)" Width="@W("10%")">
+            <DataColumn Title="#" Sortable="false" Visible="@(!Narrow)" Width="@W("10%")">
                 <Template Context="item">@(bestSellers.IndexOf(item) + 1)</Template>
-            </RadzenDataGridColumn>
-            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
-            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false"
-                                  TextAlign="TextAlign.Right" Width="@W("22%")" />
-            <RadzenDataGridColumn TItem="MonBanChay" WhiteSpace="WhiteSpace.Wrap" HeaderWhiteSpace="WhiteSpace.Wrap" Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="@W("28%")">
+            </DataColumn>
+            <DataColumn Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
+            <DataColumn Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false" TextAlign="TextAlign.Right" Width="@W("22%")" />
+            <DataColumn Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="@W("28%")">
                 <Template Context="item">@Money(item.TongDoanhThu)</Template>
-            </RadzenDataGridColumn>
+            </DataColumn>
         </Columns>
     </DataTable>
 
