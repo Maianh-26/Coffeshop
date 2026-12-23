@@ -11,9 +11,9 @@ const API_URL = "http://localhost:3000/";
 const QUAN = {
   ten: "Coffee Shop",
   gioiThieu: "Cà phê pha phin, trà sữa, trà trái cây và bánh ngọt làm mỗi ngày.",
-  gioMoCua: "",        // ví dụ: "7:00 – 22:00 mỗi ngày"
-  diaChi: "",          // ví dụ: "Số nhà, đường, phường, quận"
-  dienThoai: "",       // ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
+  gioMoCua: "7:00 – 23:00",        // ví dụ: "7:00 – 22:00 mỗi ngày"
+  diaChi: "Số 123, An Đào A, Gia Lâm, Hà Nội",          // ví dụ: "Số nhà, đường, phường, quận"
+  dienThoai: "035885665",       // ghi trong ngoặc kép để giữ số 0 đầu, ví dụ: "0901 234 567"
   banDo: "",           // link Google Maps
   facebook: "",        // link trang Facebook
   anhVeQuan: "images/ve-quan.webp",   // ảnh ở khối "Giới thiệu" (để trống thì dùng hình vẽ)
