@@ -1,16 +1,12 @@
-﻿@inject NavigationManager Navigation
+﻿@using System.Security.Claims
+@inject NavigationManager Navigation
 
 <Router AppAssembly="@typeof(App).Assembly">
     <Found Context="routeData">
-
-        <!-- Trang có [Authorize] mà chưa đăng nhập → chuyển về /login -->
-        <AuthorizeRouteView RouteData="@routeData"
-                            DefaultLayout="@typeof(MainLayout)">
-
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)">
             <Authorizing>
                 <p class="auth-checking">Đang kiểm tra đăng nhập…</p>
             </Authorizing>
-
             <NotAuthorized>
                 @if (context.User.Identity?.IsAuthenticated != true)
                 {
@@ -18,36 +14,24 @@
                 }
                 else if (TrangQuanTri.DangMo(Navigation) == "")
                 {
-                    @* Nhân viên mở trang chủ (Tổng quan — chỉ dành cho chủ quán) → về trang Đơn hàng *@
+                    @* Nhân viên mở trang chủ (Tổng quan, chỉ dành cho Quản lý) → trang Đơn hàng *@
                     <RedirectTo Url="@TrangQuanTri.DonHang" />
                 }
                 else
                 {
-                    <PageTitle>Không có quyền truy cập - Coffee Shop</PageTitle>
-                    <section class="panel placeholder-page">
-                        <i class="bi bi-lock" aria-hidden="true"></i>
-                        <h2>Không có quyền truy cập</h2>
-                        <a class="btn btn-primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
-                    </section>
+                    @Notice("Không có quyền truy cập", "bi-lock", context.User)
                 }
             </NotAuthorized>
-
         </AuthorizeRouteView>
 
         <FocusOnNavigate RouteData="@routeData" Selector="h1" />
     </Found>
 
     <NotFound>
-        @* Chưa đăng nhập thì không hiện khung quản trị — chuyển về trang Đăng nhập *@
         <AuthorizeView>
             <Authorized>
                 <LayoutView Layout="@typeof(MainLayout)">
-                    <PageTitle>Không tìm thấy trang - Coffee Shop</PageTitle>
-                    <section class="panel placeholder-page">
-                        <i class="bi bi-search" aria-hidden="true"></i>
-                        <h2>Không tìm thấy trang</h2>
-                        <a class="btn btn-primary" href="@Roles.HomeUrl(context.User)">Về trang chính</a>
-                    </section>
+                    @Notice("Không tìm thấy trang", "bi-search", context.User)
                 </LayoutView>
             </Authorized>
             <NotAuthorized>
@@ -56,3 +40,16 @@
         </AuthorizeView>
     </NotFound>
 </Router>
+
+@code {
+    /// <summary>Trang chỉ có một câu báo và nút về trang chính.</summary>
+    private static RenderFragment Notice(string title, string icon, ClaimsPrincipal user) =>
+        @<text>
+            <PageTitle>@title - Coffee Shop</PageTitle>
+            <section class="panel placeholder-page">
+                <i class="bi @icon" aria-hidden="true"></i>
+                <h2>@title</h2>
+                <a class="btn btn-primary" href="@Roles.HomeUrl(user)">Về trang chính</a>
+            </section>
+        </text>;
+}

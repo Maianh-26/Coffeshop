@@ -1,14 +1,11 @@
 @using Microsoft.Extensions.DependencyInjection
-@using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject UnseenTabletOrders Unseen
-@inject ILogger<NewOrderNotice> Logger
 
-@* Báo đơn mới từ Tablet khi đang ở trang khác trang Đơn hàng (trang Đơn hàng có kết nối và thông báo riêng).
-   Không tự ẩn: chỉ mất khi bấm Xem (mở đơn ở trang Đơn hàng) hoặc ×; bấm × thì đơn vẫn là "mới" ở trang Đơn hàng. *@
+@* Báo đơn mới từ Tablet khi đang ở trang khác trang Đơn hàng (trang Đơn hàng tự báo). Không tự ẩn. *@
 <div aria-live="polite">
     @if (!hidden && Unseen.Ids.Count > 0 && !OnOrdersPage)
     {
@@ -19,9 +16,8 @@
                 <span>
                     @(Unseen.Ids.Count == 1 ? $"Đơn mới DH{first} từ Tablet" : $"{Unseen.Ids.Count} đơn mới từ Tablet")
                 </span>
-                <button type="button" class="btn btn-outline-secondary btn-sm ms-auto"
-                        aria-label="@($"Xem đơn mới DH{first}")"
-                        @onclick="() => Open(first)">
+                <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" aria-label="@($"Xem đơn mới DH{first}")"
+                        @onclick="@(() => Navigation.NavigateTo($"{TrangQuanTri.DonHang}?don={first}"))">
                     Xem
                 </button>
                 <button type="button" class="btn-close" aria-label="Ẩn thông báo đơn mới" @onclick="() => hidden = true"></button>
@@ -32,7 +28,7 @@
 
 @code {
     private OrderRealtime? realtime;
-    private bool hidden;   // bấm × (hiện lại khi có đơn mới nữa)
+    private bool hidden;   // đã bấm ×, có đơn mới nữa thì hiện lại
 
     private bool OnOrdersPage => TrangQuanTri.DangMo(Navigation) == TrangQuanTri.DonHang;
 
@@ -42,19 +38,12 @@
         await SyncConnection();
     }
 
-    /// <summary>
-    /// Chỉ nối khi đang ở trang khác trang Đơn hàng: ở trang Đơn hàng, trang tự nối và tự báo — tránh mỗi tab 2 kết nối.
-    /// Tạo riêng (không qua DI), xem ghi chú ở Services/OrderRealtime.
-    /// </summary>
+    /// <summary>Trang Đơn hàng có kết nối riêng, nên chỉ nối khi đang ở trang khác.</summary>
     private async Task SyncConnection()
     {
         if (OnOrdersPage)
         {
-            if (realtime is null) return;
-            var old = realtime;
-            realtime = null;
-            old.TabletOrder -= OnTabletOrder;
-            await old.DisposeAsync();
+            await DisconnectAsync();
         }
         else if (realtime is null)
         {
@@ -64,43 +53,30 @@
         }
     }
 
+    private async Task DisconnectAsync()
+    {
+        if (realtime is not { } old) return;
+
+        realtime = null;
+        await old.DisposeAsync();
+    }
+
     private Task OnTabletOrder(int maDonHang) => InvokeAsync(async () =>
     {
-        if (OnOrdersPage) return;   // vừa chuyển sang trang Đơn hàng: trang đó tự báo
+        if (OnOrdersPage) return;
+
         Unseen.Add(maDonHang);
         hidden = false;
         StateHasChanged();
-        await PlaySound();
+        if (!await JS.IsNewOrderSoundMutedAsync()) await JS.PlayNewOrderSoundAsync();
     });
-
-    /// <summary>Âm báo như trang Đơn hàng; đã tắt tiếng ở trang Đơn hàng thì không kêu.</summary>
-    private async Task PlaySound()
-    {
-        try
-        {
-            if (!await JS.IsNewOrderSoundMutedAsync())
-            {
-                await JS.PlayNewOrderSoundAsync();
-            }
-        }
-        catch (JSException ex)
-        {
-            // Âm báo chỉ là tiện ích: trình duyệt chặn / còn app.js cũ thì bỏ qua
-            Logger.LogDebug("Không phát được âm báo đơn mới: {Message}", ex.Message);
-        }
-    }
-
-    private void Open(int maDonHang) => Navigation.NavigateTo($"{TrangQuanTri.DonHang}?don={maDonHang}");
 
     private async void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         try
         {
-            await InvokeAsync(async () =>
-            {
-                await SyncConnection();
-                StateHasChanged();
-            });
+            await SyncConnection();
+            StateHasChanged();
         }
         catch (Exception ex)
         {
@@ -111,11 +87,6 @@
     public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= OnLocationChanged;
-        if (realtime is not null)
-        {
-            realtime.TabletOrder -= OnTabletOrder;
-            await realtime.DisposeAsync();
-            realtime = null;
-        }
+        await DisconnectAsync();
     }
 }

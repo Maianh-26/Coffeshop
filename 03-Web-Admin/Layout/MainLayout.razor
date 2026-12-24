@@ -1,165 +1,126 @@
-﻿@inherits LayoutComponentBase
+﻿@using System.Security.Claims
+@inherits LayoutComponentBase
 @implements IDisposable
-
 @inject NavigationManager Navigation
 @inject AuthenticationService AuthService
 
-
-@* Chỉ vẽ khung quản trị khi đã đăng nhập — tránh chớp menu/tiêu đề trước khi chuyển về trang Đăng nhập *@
+@* Khung quản trị: menu bên trái, đầu trang, nội dung. Chỉ vẽ khi đã đăng nhập. *@
 <AuthorizeView Context="auth">
-<NotAuthorized>
-    @Body
-</NotAuthorized>
-<Authorized>
-<div class="admin-shell" @onkeydown="OnShellKeyDown">
+    <NotAuthorized>
+        @Body
+    </NotAuthorized>
+    <Authorized>
+        @{
+            string? userName = auth.User.Identity?.Name;
+            string role = Roles.Label(auth.User);
+        }
+        <div class="admin-shell" @onkeydown="CloseMenuOnEscape">
 
-    <aside class="sidebar @(menuOpen ? "open" : "")">
+            <aside class="sidebar @(menuOpen ? "open" : "")">
+                <a href="@Roles.HomeUrl(auth.User)" aria-label="Coffee Shop – về trang chính">
+                    <Brand />
+                </a>
 
-        <a href="@Roles.HomeUrl(auth.User)" aria-label="Coffee Shop – về trang chính">
-            <Brand />
-        </a>
+                <nav aria-label="Điều hướng chính" @onclick="() => menuOpen = false">
+                    @foreach (var trang in TrangQuanTri.TatCa.Where(t => t.ChoPhep(auth.User)))
+                    {
+                        <NavLink @key="trang.Url" class="side-link" href="@trang.Url"
+                                 Match="@(trang.Url == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
+                            <i class="bi @trang.Icon" aria-hidden="true"></i>
+                            @trang.Ten
+                        </NavLink>
+                    }
+                </nav>
 
-        <nav aria-label="Điều hướng chính"
-             @onclick="() => menuOpen = false">
-
-            @foreach (var trang in TrangQuanTri.TatCa.Where(t => t.ChoPhep(auth.User)))
-            {
-                <NavLink @key="trang.Url" class="side-link" href="@trang.Url"
-                         Match="@(trang.Url == "" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
-                    <i class="bi @trang.Icon" aria-hidden="true"></i>
-                    @trang.Ten
-                </NavLink>
-            }
-
-        </nav>
-
-        @* Điện thoại: header chỉ còn icon → hiện rõ ai đang đăng nhập ở cuối menu trượt (chỉ để xem) *@
-        <div class="sidebar-user">
-            <i class="bi bi-person" aria-hidden="true"></i>
-            <span>
-                <strong>@auth.User.Identity?.Name</strong>
-                <small>@Roles.Label(auth.User)</small>
-            </span>
-        </div>
-
-    </aside>
-
-    @if (menuOpen)
-    {
-        <button type="button" class="sidebar-overlay"
-                aria-label="Đóng menu"
-                @onclick="() => menuOpen = false">
-        </button>
-    }
-
-    <div class="main-area">
-
-        <header class="header">
-
-            <button type="button" class="btn btn-outline-secondary mobile-toggle"
-                    aria-label="Mở menu"
-                    aria-expanded="@(menuOpen ? "true" : "false")"
-                    @onclick="() => menuOpen = !menuOpen">
-
-                <i class="bi bi-list" aria-hidden="true"></i>
-
-            </button>
-
-            <h1>@TitleFor(auth.User)</h1>
-
-            <div class="user-menu">
-
-                @* Chỉ hiển thị người đang đăng nhập và vai trò; quản lý tài khoản ở trang Tài khoản (chủ quán) *@
-                <div class="user-chip"
-                     title="@($"{auth.User.Identity?.Name} ({Roles.Label(auth.User)})")">
+                @* Chỉ hiện trên điện thoại, nơi đầu trang không đủ chỗ ghi tên *@
+                <div class="sidebar-user">
                     <i class="bi bi-person" aria-hidden="true"></i>
-                    <span class="user-text">
-                        <strong>@auth.User.Identity?.Name</strong>
-                        <small>@Roles.Label(auth.User)</small>
+                    <span>
+                        <strong>@userName</strong>
+                        <small>@role</small>
                     </span>
                 </div>
+            </aside>
 
-                <button type="button"
-                        class="btn btn-outline-secondary btn-sm logout-button"
-                        title="Đăng xuất"
-                        disabled="@loggingOut"
-                        @onclick="Logout">
-                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-                    <span class="logout-text">Đăng xuất</span>
-                </button>
+            @if (menuOpen)
+            {
+                <button type="button" class="sidebar-overlay" aria-label="Đóng menu" @onclick="() => menuOpen = false"></button>
+            }
 
+            <div class="main-area">
+                <header class="header">
+                    <button type="button" class="btn btn-outline-secondary mobile-toggle" aria-label="Mở menu"
+                            aria-expanded="@(menuOpen ? "true" : "false")" @onclick="() => menuOpen = !menuOpen">
+                        <i class="bi bi-list" aria-hidden="true"></i>
+                    </button>
+
+                    <h1>@TitleFor(auth.User)</h1>
+
+                    <div class="user-menu">
+                        <div class="user-chip" title="@($"{userName} ({role})")">
+                            <i class="bi bi-person" aria-hidden="true"></i>
+                            <span class="user-text">
+                                <strong>@userName</strong>
+                                <small>@role</small>
+                            </span>
+                        </div>
+
+                        <button type="button" class="btn btn-outline-secondary btn-sm logout-button" title="Đăng xuất"
+                                disabled="@loggingOut" @onclick="Logout">
+                            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                            <span class="logout-text">Đăng xuất</span>
+                        </button>
+                    </div>
+                </header>
+
+                <main class="page-content">
+                    <SessionExpiryNotice />
+                    <NewOrderNotice />
+                    <CascadingValue Name="Narrow" Value="narrow">
+                        @Body
+                    </CascadingValue>
+                </main>
             </div>
 
-        </header>
+        </div>
 
-        <main class="page-content">
-            <SessionExpiryNotice />
-            <NewOrderNotice />
-            @* Narrow: màn hình ≤ 700px (điện thoại) — các bảng ẩn cột phụ *@
-            <CascadingValue Name="Narrow" Value="narrow">
-                @Body
-            </CascadingValue>
-        </main>
-
-    </div>
-
-</div>
-
-@* Khung chú thích khi rê chuột lên biểu đồ Radzen (bắt buộc theo hướng dẫn của Radzen.Blazor) *@
-<RadzenChartTooltip />
-<RadzenMediaQuery Query="(max-width: 700px)" Change="v => narrow = v" />
-</Authorized>
+        @* Radzen: khung chú thích của biểu đồ, và nhận biết màn hình điện thoại *@
+        <RadzenChartTooltip />
+        <RadzenMediaQuery Query="(max-width: 700px)" Change="v => narrow = v" />
+    </Authorized>
 </AuthorizeView>
 
 @code {
-    private bool menuOpen;
-    private bool narrow;   // màn hình điện thoại (RadzenMediaQuery) — truyền xuống các trang để ẩn cột phụ của bảng
+    private bool menuOpen;     // menu trượt trên điện thoại
+    private bool narrow;       // màn hình điện thoại: các bảng ẩn cột phụ
+    private bool loggingOut;
 
-    /// <summary>
-    /// Tiêu đề header; nhân viên đứng ở trang của chủ quán thì ghi "Không có quyền truy cập"
-    /// thay vì tên trang (tránh nhầm "Tài khoản" quản lý với "Tài khoản" của mình).
-    /// </summary>
-    private string TitleFor(System.Security.Claims.ClaimsPrincipal user)
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        menuOpen = false;
+        StateHasChanged();
+    }
+
+    private void CloseMenuOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") menuOpen = false;
+    }
+
+    private string TitleFor(ClaimsPrincipal user)
     {
         string url = TrangQuanTri.DangMo(Navigation);
+        var trang = Array.Find(TrangQuanTri.TatCa, t => t.Url == url);
 
-        return TrangQuanTri.TatCa.FirstOrDefault(t => t.Url == url) is not { } trang ? "Không tìm thấy trang"
+        return trang is null ? "Không tìm thấy trang"
             : trang.ChoPhep(user) ? trang.Ten
             : "Không có quyền truy cập";
     }
 
-    protected override void OnInitialized()
-    {
-        Navigation.LocationChanged += Changed;
-    }
-
-    private void Changed(
-        object? sender,
-        LocationChangedEventArgs e
-    )
-    {
-        menuOpen = false;
-
-        _ = InvokeAsync(StateHasChanged);
-    }
-
-    private bool loggingOut;
-
-    /// <summary>
-    /// Phím Escape đóng menu trượt trên điện thoại.
-    /// </summary>
-    private void OnShellKeyDown(KeyboardEventArgs e)
-    {
-        if (menuOpen && e.Key == "Escape")
-        {
-            menuOpen = false;
-        }
-    }
-
-    /// <summary>
-    /// Đăng xuất: xóa phiên; AuthorizeRouteView → RedirectToLogin tự chuyển về trang Đăng nhập
-    /// (chỉ một cơ chế điều hướng, không gọi NavigateTo ở đây để tránh hai lần chuyển trang chồng nhau).
-    /// </summary>
+    // Chỉ xóa phiên: App.razor (RedirectToLogin) tự chuyển về trang Đăng nhập
     private async Task Logout()
     {
         if (loggingOut) return;
@@ -167,11 +128,5 @@
         loggingOut = true;
         await AuthService.LogoutAsync();
         loggingOut = false;
-    }
-
-    public void Dispose()
-    {
-        // Hủy đăng ký để không rò rỉ handler khi layout bị thay (ví dụ chuyển sang trang Đăng nhập)
-        Navigation.LocationChanged -= Changed;
     }
 }

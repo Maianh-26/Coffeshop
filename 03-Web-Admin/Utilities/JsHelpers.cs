@@ -30,20 +30,25 @@ public static class JsHelpers
         }
     }
 
-    public static Task PlayNewOrderSoundAsync(this IJSRuntime js) => js.TryInvokeAsync("appHelpers.playNewOrderSound");
-
-    public static Task SetNewOrderSoundMutedAsync(this IJSRuntime js, bool muted) =>
-        js.TryInvokeAsync("appHelpers.setNewOrderSoundMuted", muted);
-
-    public static async Task<bool> IsNewOrderSoundMutedAsync(this IJSRuntime js)
+    /// <summary>Hỏi một hàm trả true / false; lỗi thì coi là false.</summary>
+    public static async Task<bool> TryAskAsync(this IJSRuntime js, string function)
     {
         try
         {
-            return await js.InvokeAsync<bool>("appHelpers.isNewOrderSoundMuted");
+            return await js.InvokeAsync<bool>(function);
         }
         catch (JSException)
         {
             return false;
         }
     }
+
+    // ---- Âm báo đơn mới (trang Đơn hàng và Components/NewOrderNotice) ----
+
+    public static Task PlayNewOrderSoundAsync(this IJSRuntime js) => js.TryInvokeAsync("appHelpers.playNewOrderSound");
+
+    public static Task SetNewOrderSoundMutedAsync(this IJSRuntime js, bool muted) =>
+        js.TryInvokeAsync("appHelpers.setNewOrderSoundMuted", muted);
+
+    public static Task<bool> IsNewOrderSoundMutedAsync(this IJSRuntime js) => js.TryAskAsync("appHelpers.isNewOrderSoundMuted");
 }

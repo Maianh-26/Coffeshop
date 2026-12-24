@@ -1,7 +1,5 @@
-﻿@* Bảng nhập công thức (định mức nguyên liệu) — dùng trong form Thêm / Sửa món (mỗi size một bảng)
-   và form Thêm / Sửa topping. Chỉ liệt kê nguyên liệu pha chế (LoaiHangKho.PhaChe) — hàng bán sẵn (bánh) không vào công thức.
-   Sửa trực tiếp danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
-
+﻿@* Bảng nhập công thức của món (mỗi size một bảng) và định lượng của topping.
+   Sửa thẳng danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
 <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
         <thead>
@@ -15,43 +13,35 @@
         <tbody>
             @foreach (var row in Rows)
             {
-                bool stopped = RecipeRules.IsStopped(row, Ingredients);
-                bool wrongKind = !stopped && RecipeRules.IsWrongKind(row, Ingredients);
-                bool invalid = stopped || wrongKind;
+                string? problem = ProblemOf(row);
+                string? problemId = problem is null ? null : $"{idPrefix}-{Rows.IndexOf(row)}";
 
                 <tr @key="row">
                     <td>
-                        <select class="@(invalid ? "form-select form-select-sm is-invalid" : "form-select form-select-sm")" aria-label="@($"Nguyên liệu {Label}")"
-                                aria-invalid="@(invalid ? "true" : null)"
-                                aria-describedby="@(invalid ? ErrorId(row) : null)"
+                        <select class="form-select form-select-sm @(problem is null ? null : "is-invalid")"
+                                aria-label="@($"Nguyên liệu {Label}")"
+                                aria-invalid="@(problem is null ? null : "true")"
+                                aria-describedby="@problemId"
                                 disabled="@Disabled"
-                                @bind="row.MaNguyenLieu" @bind:after="NotifyChanged">
+                                @bind="row.MaNguyenLieu" @bind:after="RowsChanged.InvokeAsync">
                             <option value="0">Chọn nguyên liệu</option>
-                            @* Nguyên liệu ngừng dùng / hàng bán sẵn chỉ hiện ở dòng đang chọn nó (dữ liệu cũ — để thấy và thay).
-                               @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
-                            @foreach (var ingredient in Ingredients.Where(i => (i.DangSuDung && i.LoaiHang == LoaiHangKho.PhaChe) || i.MaNguyenLieu == row.MaNguyenLieu))
+                            @* Nguyên liệu ngừng dùng / hàng bán sẵn chỉ hiện ở dòng đang chọn nó, để thấy và thay *@
+                            @foreach (var item in Ingredients.Where(i => (i.DangSuDung && i.LoaiHang == LoaiHangKho.PhaChe) || i.MaNguyenLieu == row.MaNguyenLieu))
                             {
-                                <option @key="ingredient.MaNguyenLieu" value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
+                                <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu@(item.DangSuDung ? "" : " (ngừng sử dụng)")</option>
                             }
                         </select>
-                        @if (stopped)
+                        @if (problem is not null)
                         {
-                            <div class="invalid-feedback d-block" id="@ErrorId(row)">Đã ngừng sử dụng — chọn nguyên liệu khác</div>
-                        }
-                        else if (wrongKind)
-                        {
-                            <div class="invalid-feedback d-block" id="@ErrorId(row)">Hàng bán sẵn — chọn nguyên liệu pha chế</div>
+                            <div class="invalid-feedback d-block" id="@problemId">@problem</div>
                         }
                     </td>
                     <td>
-                        <input class="form-control form-control-sm" type="number"
-                               aria-label="@($"{AmountHeader} {Label}")"
-                               disabled="@Disabled"
-                               @bind="row.LuongSuDung" @bind:after="NotifyChanged"
-                               min="1"
-                               step="1" />
+                        <input class="form-control form-control-sm" type="number" min="1" step="1"
+                               aria-label="@($"{AmountHeader} {Label}")" disabled="@Disabled"
+                               @bind="row.LuongSuDung" @bind:after="RowsChanged.InvokeAsync" />
                     </td>
-                    <td>@UnitOf(row.MaNguyenLieu)</td>
+                    <td>@Ingredients.FirstOrDefault(i => i.MaNguyenLieu == row.MaNguyenLieu)?.DonViCongThuc</td>
                     <td class="text-end">
                         <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
                             <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -79,41 +69,30 @@
 }
 
 @code {
-    /// <summary>Các dòng đang nhập — component thêm / xóa dòng trực tiếp trên danh sách này.</summary>
-    [Parameter, EditorRequired]
-    public List<RecipeRow> Rows { get; set; } = [];
+    [Parameter, EditorRequired] public List<RecipeRow> Rows { get; set; } = [];
 
-    /// <summary>Danh sách nguyên liệu (cả đang dùng và đã ngừng, để hiện đúng dòng cũ).</summary>
-    [Parameter, EditorRequired]
-    public IReadOnlyList<NguyenLieu> Ingredients { get; set; } = [];
+    /// <summary>Mọi nguyên liệu, cả đã ngừng dùng (để hiện đúng công thức cũ).</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<NguyenLieu> Ingredients { get; set; } = [];
 
-    /// <summary>Tiêu đề cột lượng dùng — topping: lượng cho 1 phần khách thêm.</summary>
-    [Parameter]
-    public string AmountHeader { get; set; } = "Định lượng";
+    /// <summary>Có dòng vừa thêm / xóa / sửa → trang cha vẽ lại và biết form đã đổi.</summary>
+    [Parameter] public EventCallback RowsChanged { get; set; }
 
-    /// <summary>Phần đuôi nhãn đọc màn hình, ví dụ "size M".</summary>
-    [Parameter]
-    public string Label { get; set; } = "";
+    [Parameter] public string AmountHeader { get; set; } = "Định lượng";
 
-    [Parameter]
-    public bool Disabled { get; set; }
+    /// <summary>Phần đuôi nhãn cho trình đọc màn hình: "size M", "topping".</summary>
+    [Parameter] public string Label { get; set; } = "";
 
-    /// <summary>Số dòng tối đa (topping gắn đúng 1 nguyên liệu kho) — đủ thì ẩn nút Thêm nguyên liệu.</summary>
-    [Parameter]
-    public int MaxRows { get; set; } = int.MaxValue;
+    /// <summary>Đủ số dòng thì ẩn nút Thêm nguyên liệu (topping: 1).</summary>
+    [Parameter] public int MaxRows { get; set; } = int.MaxValue;
 
-    /// <summary>
-    /// Báo trang cha vẽ lại sau khi thêm / xóa / sửa dòng (thông báo phụ thuộc số dòng, và hộp thoại cần biết form
-    /// đã đổi để hỏi lại trước khi đóng — Modal.HasChanges).
-    /// </summary>
-    [Parameter]
-    public EventCallback RowsChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
 
-    // Mã phần tử của câu báo lỗi dòng (cho aria-describedby) — duy nhất theo bảng và theo dòng
     private readonly string idPrefix = "recipe-" + Guid.NewGuid().ToString("N")[..8];
-    private string ErrorId(RecipeRow row) => $"{idPrefix}-{Rows.IndexOf(row)}";
 
-    private Task NotifyChanged() => RowsChanged.InvokeAsync();
+    private string? ProblemOf(RecipeRow row) =>
+        RecipeRules.IsStopped(row, Ingredients) ? "Đã ngừng sử dụng — chọn nguyên liệu khác"
+        : RecipeRules.IsWrongKind(row, Ingredients) ? "Hàng bán sẵn — chọn nguyên liệu pha chế"
+        : null;
 
     private Task AddRow()
     {
@@ -126,8 +105,4 @@
         Rows.Remove(row);
         return RowsChanged.InvokeAsync();
     }
-
-    /// <summary>Đơn vị của định lượng = đơn vị công thức (kg → gam, lít → ml) — quy trình kho 3.10.</summary>
-    private string UnitOf(int maNguyenLieu) =>
-        Ingredients.FirstOrDefault(i => i.MaNguyenLieu == maNguyenLieu)?.DonViCongThuc ?? "";
 }
