@@ -21,7 +21,7 @@
 
         @* Bộ lọc đồng bộ với trang Đơn hàng: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc (n)".
            Nút Làm mới (biểu tượng) bỏ mọi bộ lọc của tab đang xem, về trang 1 và tải lại; đang lọc thì đổi chữ gợi ý. *@
-        <div class="filter-row">
+        <div class="filter-row @(transactionTab ? "" : "ingredient-filters")">
 
             @if (!transactionTab)
             {
@@ -77,9 +77,6 @@
                 }
                 else
                 {
-                    @* Màn hình hẹp: xuống hàng sau nút Bộ lọc + Làm mới, 2 ô lọc chia đôi hàng dưới (như trang Đơn hàng) *@
-                    <span class="filter-break" aria-hidden="true"></span>
-
                     <select class="form-select filter-half" aria-label="Lọc loại hàng" @bind="kindFilter" @bind:after="ResetPage">
                         <option value="">Tất cả loại hàng</option>
                         @foreach (var loai in LoaiHangKho.All)
@@ -128,25 +125,25 @@
             <p class="small text-muted mt-2 mb-0">@rangeText</p>
         }
 
-    </section>
+        @* Thanh thao tác chung Thêm · Sửa · Xóa + nút riêng Nhập / xuất hủy.
+           Lịch sử kho chỉ để xem (phiếu nhập / xuất hủy tạo ở tab Nguyên liệu) nên không có thanh thao tác. *@
+        @if (!transactionTab)
+        {
+            <CrudActions AddLabel="Thêm nguyên liệu"
+                         ItemName="nguyên liệu"
+                         HasSelection="@(Selected is not null)"
+                         DeleteBlockedReason="@DeleteBlockedReason"
+                         OnAdd="Add"
+                         OnEdit="Edit"
+                         OnDelete="AskDelete">
+                <button type="button" class="btn btn-outline-secondary" @onclick="Transact">
+                    <i class="bi bi-box-seam" aria-hidden="true"></i>
+                    Nhập / xuất hủy
+                </button>
+            </CrudActions>
+        }
 
-    @* Thanh thao tác chung Thêm · Sửa · Xóa + nút riêng Nhập / xuất hủy.
-       Lịch sử kho chỉ để xem (phiếu nhập / xuất hủy tạo ở tab Nguyên liệu) nên không có thanh thao tác. *@
-    @if (!transactionTab)
-    {
-        <CrudActions AddLabel="Thêm nguyên liệu"
-                     ItemName="nguyên liệu"
-                     HasSelection="@(Selected is not null)"
-                     DeleteBlockedReason="@DeleteBlockedReason"
-                     OnAdd="Add"
-                     OnEdit="Edit"
-                     OnDelete="AskDelete">
-            <button type="button" class="btn btn-outline-secondary" @onclick="Transact">
-                <i class="bi bi-box-seam" aria-hidden="true"></i>
-                Nhập / xuất hủy
-            </button>
-        </CrudActions>
-    }
+    </section>
 
     @if (message is not null)
     {
@@ -157,7 +154,7 @@
 
     @if (loadError is not null)
     {
-        <p class="alert alert-danger" role="alert">
+        <p class="alert alert-danger page-alert" role="alert">
             @loadError
             <button type="button" class="btn btn-link" @onclick="() => Load()">Thử lại</button>
         </p>
@@ -167,7 +164,7 @@
        Ẩn khi đang xem nguyên liệu ngừng sử dụng. *@
     @if (!transactionTab && usageFilter != LocSuDung.NgungSuDung && Warnings.Count > 0)
     {
-        <div class="alert alert-warning mb-3" role="status">
+        <div class="alert alert-warning page-alert" role="status">
             @foreach (var (label, items) in Warnings)
             {
                 <p class="mb-0">
@@ -207,7 +204,7 @@
                         </Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false">
-                        <Template Context="item">@(item.MaDonHang is { } don ? $"#{don}" : "—")</Template>
+                        <Template Context="item">@(item.MaDonHang is { } don ? $"DH{don}" : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Note" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">

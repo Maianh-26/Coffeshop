@@ -61,9 +61,6 @@
             {
                 <div id="product-filters" class="filter-extra @(filtersOpen ? "open" : "")">
 
-                    @* Màn hình hẹp: xuống hàng sau nút Bộ lọc + Làm mới, các ô lọc chia đôi hàng dưới (như trang Kho) *@
-                    <span class="filter-break" aria-hidden="true"></span>
-
                     @if (ProductTab)
                     {
                         <select class="form-select filter-half" aria-label="Lọc danh mục" @bind="categoryFilter" @bind:after="Filter">
@@ -88,28 +85,28 @@
 
         </div>
 
-    </section>
+        @if (canManage)
+        {
+            @* Thanh thao tác chung: Thêm · Sửa · Xóa, sau đó nút riêng của trang (Công thức) *@
+            <CrudActions AddLabel="@(ToppingTab ? "Thêm topping" : CategoryTab ? "Thêm danh mục" : "Thêm món")"
+                         ItemName="@TabNoun"
+                         HasSelection="HasSelection"
+                         DeleteBlockedReason="@DeleteBlockedReason"
+                         OnAdd="Add"
+                         OnEdit="Edit"
+                         OnDelete="AskDelete">
+                @RecipeButton
+            </CrudActions>
+        }
+        else if (ProductTab || ToppingTab)
+        {
+            @* Nhân viên: chỉ xem công thức, không có Thêm · Sửa · Xóa *@
+            <div class="action-bar toolbar-actions crud-actions">
+                @RecipeButton
+            </div>
+        }
 
-    @if (canManage)
-    {
-        @* Thanh thao tác chung: Thêm · Sửa · Xóa, sau đó nút riêng của trang (Công thức) *@
-        <CrudActions AddLabel="@(ToppingTab ? "Thêm topping" : CategoryTab ? "Thêm danh mục" : "Thêm món")"
-                     ItemName="@TabNoun"
-                     HasSelection="HasSelection"
-                     DeleteBlockedReason="@DeleteBlockedReason"
-                     OnAdd="Add"
-                     OnEdit="Edit"
-                     OnDelete="AskDelete">
-            @RecipeButton
-        </CrudActions>
-    }
-    else if (ProductTab || ToppingTab)
-    {
-        @* Nhân viên: chỉ xem công thức, không có Thêm · Sửa · Xóa *@
-        <section class="panel action-bar crud-actions">
-            @RecipeButton
-        </section>
-    }
+    </section>
 
     @if (message is not null)
     {
@@ -120,7 +117,7 @@
 
     @if (loadError is not null)
     {
-        <p class="alert alert-danger" role="alert">
+        <p class="alert alert-danger page-alert" role="alert">
             @loadError
             <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
@@ -213,6 +210,7 @@
 {
     @* Hộp có form (món, danh mục, topping): bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           Large="@(dialog == "product")"
            StaticBackdrop="@(dialog is "product" or "category" or "topping")"
            OnClose="Close"
            HasChanges="@FormChanged"
@@ -466,7 +464,7 @@
                         <label class="form-label" for="t-name">Tên topping *</label>
                         <InputText class="form-control" id="t-name"
                                    @bind-Value="toppingModel.TenTopping"
-                                   placeholder="VD: Trân châu đen, Kem cheese…" />
+                                   placeholder="VD: Trân châu đen" />
                         <ValidationMessage For="@(() => toppingModel.TenTopping)" />
                     </div>
 
@@ -558,8 +556,8 @@
                                     <thead>
                                         <tr>
                                             <th>Nguyên liệu</th>
-                                            <th>@(ToppingTab ? "Lượng cho 1 phần" : "Định lượng")</th>
-                                            <th>Đơn vị</th>
+                                            <th class="text-nowrap">@(ToppingTab ? "Lượng cho 1 phần" : "Định lượng")</th>
+                                            <th class="text-nowrap">Đơn vị</th>
                                         </tr>
                                     </thead>
                                     <tbody>

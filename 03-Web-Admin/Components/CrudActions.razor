@@ -1,8 +1,8 @@
 ﻿@* Thanh thao tác chung của mọi trang quản lý: Thêm · Sửa · Xóa (cùng thứ tự, cùng kiểu nút),
    sau đó là các nút riêng của từng trang (ChildContent: Công thức, Nhập / xuất hủy…).
-   Sửa / Xóa chỉ bật khi đã chọn một dòng trong bảng. *@
+   Sửa / Xóa chỉ bật khi đã chọn một dòng trong bảng. Đặt trong khung bộ lọc, ngay dưới hàng lọc (như trang Đơn hàng). *@
 
-<section class="panel action-bar crud-actions">
+<div class="action-bar toolbar-actions crud-actions">
 
     <button type="button" class="btn btn-primary" @onclick="OnAdd">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
@@ -36,7 +36,7 @@
         <p id="@reasonId" class="crud-reason text-muted small mb-0">Không xóa được: @DeleteBlockedReason</p>
     }
 
-</section>
+</div>
 
 @code {
     /// <summary>Chữ nút Thêm, ví dụ "Thêm món".</summary>

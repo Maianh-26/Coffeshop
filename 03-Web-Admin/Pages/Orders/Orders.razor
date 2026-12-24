@@ -14,7 +14,7 @@
             @if (!newBannerHidden && UnseenNewOrders is { Count: > 0 } unseen)
             {
                 var first = unseen[0];
-                <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-3">
+                <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 page-alert">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-receipt" aria-hidden="true"></i>
                         @if (unseen.Count == 1)
@@ -32,9 +32,9 @@
                     <div class="ms-auto d-flex align-items-center gap-2">
                         <button type="button"
                                 class="btn btn-outline-secondary btn-sm"
-                                aria-label="@(unseen.Count == 1 ? $"Xem đơn mới #{first.MaDonHang}" : $"Xem đơn đầu tiên (#{first.MaDonHang})")"
+                                aria-label="@(unseen.Count == 1 ? $"Xem đơn mới DH{first.MaDonHang}" : $"Xem đơn đầu tiên (DH{first.MaDonHang})")"
                                 @onclick="() => OpenFromBanner(first.MaDonHang)">
-                            @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (#{first.MaDonHang})")
+                            @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (DH{first.MaDonHang})")
                         </button>
 
                         <button type="button" class="btn-close" aria-label="Ẩn thông báo đơn mới" @onclick="HideNewBanner"></button>
@@ -48,7 +48,7 @@
         @if (stalePendingCount > 0 && stalePendingOldest is { } oldest && !filters.ViewingStalePending
              && filters.PaymentFilter != TrangThaiDon.Paid)
         {
-            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status">
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 page-alert" role="status">
                 <span>
                     <strong>Còn @stalePendingCount đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @oldest.ToString("dd/MM/yyyy")).
                     Hãy thu tiền hoặc @(isAdmin ? "hủy" : "báo quản lý hủy") các đơn này.
@@ -213,7 +213,7 @@
 
         @if (loadError is not null)
         {
-            <p class="alert alert-danger" role="alert">
+            <p class="alert alert-danger page-alert" role="alert">
                 @loadError
                 <button type="button" class="btn btn-link" @onclick="() => LoadOrders()">Thử lại</button>
             </p>
@@ -437,13 +437,13 @@
                 {
                     @* Bắt đầu chuẩn bị khi chưa có số: người mang món ra sẽ không biết đưa tới bàn nào → hỏi lại *@
                     <div role="alertdialog" aria-labelledby="no-pickup-msg" @onkeydown="CloseConfirmOnEscape">
-                        <p id="no-pickup-msg" class="mb-2">Đơn #@detail.MaDonHang chưa có số nhận món.</p>
+                        <p id="no-pickup-msg" class="mb-2">Đơn DH@(detail.MaDonHang) chưa có số nhận món.</p>
                         <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-outline-secondary" disabled="@servingBusy" @onclick="FocusPickupInput"
+                            <button type="button" class="btn btn-outline-secondary flex-fill" disabled="@servingBusy" @onclick="FocusPickupInput"
                                     @ref="confirmFirstButton">
                                 Nhập số nhận món
                             </button>
-                            <button type="button" class="btn btn-outline-secondary" disabled="@servingBusy"
+                            <button type="button" class="btn btn-outline-secondary flex-fill" disabled="@servingBusy"
                                     @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing, confirmed: true)">
                                 Vẫn bắt đầu (khách mang đi)
                             </button>
@@ -454,30 +454,28 @@
                 {
                     @* Mỗi lúc chỉ có MỘT nút cho bước kế tiếp: Chờ phục vụ → Đang chuẩn bị → Đã phục vụ (trạng thái hiện ở đầu khung). *@
 
-                    <div class="d-flex flex-wrap gap-2">
-                        @if (detail.PhucVu == TrangThaiPhucVus.Waiting)
-                        {
-                            <button type="button"
-                                    class="btn btn-outline-secondary"
-                                    disabled="@servingBusy"
-                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing)">
-                                <i class="bi bi-cup-hot" aria-hidden="true"></i>
-                                Bắt đầu chuẩn bị
-                            </button>
-                        }
-                        else
-                        {
-                            @* Chủ quán Q5: bắt buộc thu tiền trước khi phục vụ → khóa nút và nói lý do (backend cũng chặn, 409) *@
-                            <button type="button"
-                                    class="btn btn-outline-secondary"
-                                    disabled="@(servingBusy || ChuaThu)"
-                                    aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
-                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Served)">
-                                <i class="bi bi-check-lg" aria-hidden="true"></i>
-                                Xác nhận đã phục vụ
-                            </button>
-                        }
-                    </div>
+                    @if (detail.PhucVu == TrangThaiPhucVus.Waiting)
+                    {
+                        <button type="button"
+                                class="btn btn-outline-secondary w-100"
+                                disabled="@servingBusy"
+                                @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing)">
+                            <i class="bi bi-cup-hot" aria-hidden="true"></i>
+                            Bắt đầu chuẩn bị
+                        </button>
+                    }
+                    else
+                    {
+                        @* Chủ quán Q5: bắt buộc thu tiền trước khi phục vụ → khóa nút và nói lý do (backend cũng chặn, 409) *@
+                        <button type="button"
+                                class="btn btn-outline-secondary w-100"
+                                disabled="@(servingBusy || ChuaThu)"
+                                aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
+                                @onclick="() => SetServing(detail, TrangThaiPhucVus.Served)">
+                            <i class="bi bi-check-lg" aria-hidden="true"></i>
+                            Xác nhận đã phục vụ
+                        </button>
+                    }
 
                     @if (serving.StepError is not null)
                     {
@@ -491,7 +489,7 @@
 
                     @* Thứ tự thao tác (Q3, Q5): thu tiền và bắt đầu chuẩn bị làm trước sau đều được; phải thu xong mới xác nhận đã phục vụ.
                        Lý do nút Đã phục vụ đang khóa: một dòng ngắn (luật 08/12/2026 — không câu giải thích) *@
-                    @if (ChuaThu)
+                    @if (ChuaThu && detail.PhucVu != TrangThaiPhucVus.Waiting)
                     {
                         <p id="serve-needs-pay" class="text-muted small mb-0">Chưa thu tiền</p>
                     }
@@ -559,7 +557,8 @@
    Bấm ra ngoài không đóng hộp: lỡ tay thì mất cả đơn đang lên *@
 @if (orderForm is { } f)
 {
-    <Modal Title="@(f.EditOrder is { } editing ? $"Sửa đơn hàng #{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
+    <Modal Title="@(f.EditOrder is { } editing ? $"Sửa đơn hàng DH{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
+           Large="true"
            StaticBackdrop="true"
            OnClose="CloseOrderForm"
            HasChanges="@f.Changed"
@@ -585,7 +584,7 @@
 
             <!-- Bộ công cụ thêm món vào đơn -->
             <section class="detail-section">
-                <h4 class="h6 mb-0">Thêm món & topping vào đơn</h4>
+                <h4 class="h6 mb-0">Thêm món và topping vào đơn</h4>
 
                 <div class="form-grid">
                     <div class="field">
@@ -686,7 +685,7 @@
                     <table class="table table-sm align-middle mb-0 draft-table">
                         <thead>
                             <tr>
-                                <th>Món & size</th>
+                                <th>Món và size</th>
                                 <th class="draft-topping-col">Topping</th>
                                 <th class="text-end draft-price-col">Đơn giá</th>
                                 <th class="text-center draft-qty-col">SL</th>
@@ -708,7 +707,7 @@
                                     <td>
                                         @line.TenMon
                                         @* Món một giá không có size: chỉ hiện ghi chú (nếu có) *@
-                                        @{ var sub = string.Join(" · ", new[] { line.TenKichThuoc, line.GhiChu ?? "" }.Where(x => !string.IsNullOrWhiteSpace(x))); }
+                                        @{ var sub = string.Join(", ", new[] { line.TenKichThuoc, line.GhiChu ?? "" }.Where(x => !string.IsNullOrWhiteSpace(x))); }
                                         @if (sub != "")
                                         {
                                             <div class="text-muted small">@sub</div>
@@ -744,9 +743,10 @@
                             @if (f.Lines.Count == 0)
                             {
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted small">
-                                        Chưa có món nào.
-                                    </td>
+                                    @* 4 cột luôn hiện + 2 cột ẩn ở màn hẹp (như dòng tổng bên dưới) *@
+                                    <td colspan="4" class="text-muted small">Chưa có món nào.</td>
+                                    <td class="draft-topping-col"></td>
+                                    <td class="draft-price-col"></td>
                                 </tr>
                             }
                         </tbody>
@@ -796,11 +796,11 @@
         <p>
             @if (pay.TienMat)
             {
-                <span>Xác nhận đã thu <strong>@Money(pay.TongTien)</strong> tiền mặt cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Xác nhận đã thu <strong>@Money(pay.TongTien)</strong> tiền mặt cho đơn <strong>DH@(toPay.MaDonHang)</strong>?</span>
             }
             else
             {
-                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(pay.TongTien)</strong> cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(pay.TongTien)</strong> cho đơn <strong>DH@(toPay.MaDonHang)</strong>?</span>
             }
         </p>
 
@@ -818,7 +818,7 @@
     <Modal Title="Hủy đơn hàng" OnClose="CloseCancelOrder" Busy="@cancel.Saving" StaticBackdrop="true"
            HasChanges="@(!string.IsNullOrWhiteSpace(cancel.Reason))" @ref="cancel.Dialog">
         <p>
-            Hủy đơn hàng <strong>#@toCancel.MaDonHang</strong> (tổng tiền @Money(toCancel.TongTien))?
+            Hủy đơn hàng <strong>DH@(toCancel.MaDonHang)</strong> (tổng tiền @Money(toCancel.TongTien))?
         </p>
 
         @* Ảnh hưởng tới tiền và kho theo luật hiện hành (chủ quán Q3, Q4, Q5): kho trừ lúc bắt đầu pha; đơn chưa pha mà
@@ -859,7 +859,7 @@
        Bố cục (cỡ chữ, cột, khổ giấy) nằm trong appHelpers.buildReceiptFrame. *@
     @if (ReceiptOpen)
     {
-        <Modal Title="@($"Hóa đơn đơn #{receipt.MaDonHang}")" OnClose="() => receiptOrderId = null">
+        <Modal Title="@($"Hóa đơn DH{receipt.MaDonHang}")" OnClose="() => receiptOrderId = null">
             @if (receiptFailed)
             {
                 <div class="alert alert-danger mb-0" role="alert">Không hiển thị được hóa đơn. Hãy tải lại trang rồi thử lại.</div>

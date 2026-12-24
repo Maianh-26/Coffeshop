@@ -10,7 +10,7 @@
        Escape vẫn đóng được vì focus luôn ở trong khung) *@
     <span class="visually-hidden" tabindex="0" @onfocus="KeepFocusInside"></span>
 
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable @(Large ? "modal-lg" : "")">
 
         <section class="modal-content"
                  role="dialog"
@@ -63,6 +63,10 @@
 
     [Parameter]
     public bool Busy { get; set; }
+
+    /// <summary>true: hộp rộng 800px cho form hai cột (món, khuyến mãi, tạo / sửa đơn); mặc định 500px.</summary>
+    [Parameter]
+    public bool Large { get; set; }
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

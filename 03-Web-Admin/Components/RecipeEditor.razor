@@ -6,9 +6,9 @@
     <table class="table table-sm align-middle mb-0">
         <thead>
             <tr>
-                <th>Nguyên liệu</th>
+                <th class="recipe-ingredient-col">Nguyên liệu</th>
                 <th>@AmountHeader</th>
-                <th>Đơn vị</th>
+                <th class="text-nowrap">Đơn vị</th>
                 <th><span class="visually-hidden">Xóa dòng</span></th>
             </tr>
         </thead>
@@ -46,14 +46,13 @@
                     <td>
                         <input class="form-control form-control-sm" type="number"
                                aria-label="@($"{AmountHeader} {Label}")"
-                               placeholder="@AmountHeader"
                                disabled="@Disabled"
                                @bind="row.LuongSuDung" @bind:after="NotifyChanged"
                                min="1"
                                step="1" />
                     </td>
                     <td>@UnitOf(row.MaNguyenLieu)</td>
-                    <td>
+                    <td class="text-end">
                         <button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Xóa dòng" disabled="@Disabled" @onclick="() => RemoveRow(row)">
                             <i class="bi bi-x-lg" aria-hidden="true"></i>
                         </button>

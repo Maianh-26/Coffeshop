@@ -40,8 +40,6 @@
 
             <div id="promotion-filters" class="filter-extra @(filtersOpen ? "open" : "")">
 
-                <span class="filter-break" aria-hidden="true"></span>
-
                 <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
                     <option value="">Tất cả trạng thái</option>
                     @foreach (var status in TrangThaiKhuyenMai.Options)
@@ -54,14 +52,14 @@
 
         </div>
 
-    </section>
+        <CrudActions AddLabel="Thêm khuyến mãi"
+                     ItemName="khuyến mãi"
+                     HasSelection="@(Selected is not null)"
+                     OnAdd="Add"
+                     OnEdit="Edit"
+                     OnDelete="AskDelete" />
 
-    <CrudActions AddLabel="Thêm khuyến mãi"
-                 ItemName="khuyến mãi"
-                 HasSelection="@(Selected is not null)"
-                 OnAdd="Add"
-                 OnEdit="Edit"
-                 OnDelete="AskDelete" />
+    </section>
 
     @if (message is not null)
     {
@@ -72,7 +70,7 @@
 
     @if (loadError is not null)
     {
-        <p class="alert alert-danger" role="alert">
+        <p class="alert alert-danger page-alert" role="alert">
             @loadError
             <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
         </p>
@@ -118,6 +116,7 @@
 {
     @* Form khuyến mãi: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
+           Large="@(dialog != "delete")"
            StaticBackdrop="@(dialog != "delete")"
            OnClose="Close"
            HasChanges="@FormChanged"

@@ -881,7 +881,7 @@ public partial class Products : CrudPage
             {
                 bool motGia = KieuMons.MotGia(product.KieuMon);
                 var loads = ActiveSizes(product)
-                    .Select(async s => ((string?)$"{(motGia ? "Giá bán" : s.TenKichThuoc)} · {Money(s.GiaBan)}",
+                    .Select(async s => ((string?)$"{(motGia ? "Giá bán" : s.TenKichThuoc)}: {Money(s.GiaBan)}",
                                         await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
                     .ToList();
                 view.AddRange(await Task.WhenAll(loads));

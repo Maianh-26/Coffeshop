@@ -480,7 +480,7 @@ public partial class Orders : IAsyncDisposable
     }
 
     private void ShowConflict(int maDonHang) =>
-        ShowAlert(maDonHang, $"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
+        ShowAlert(maDonHang, $"Đơn DH{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
 
     // =========================================================================
     // LỌC, SẮP XẾP, PHÂN TRANG
@@ -748,7 +748,7 @@ public partial class Orders : IAsyncDisposable
         if (pageCts.IsCancellationRequested) return;   // vừa rời trang trong lúc dò: không báo, không kêu
 
         toastText = arrived.Count == 1
-            ? $"Đơn mới #{arrived[0].MaDonHang} từ Tablet"
+            ? $"Đơn mới DH{arrived[0].MaDonHang} từ Tablet"
             : $"{arrived.Count} đơn mới từ Tablet";
         _ = HideToastLater();
 
@@ -954,8 +954,8 @@ public partial class Orders : IAsyncDisposable
             state.PickupDirty = false;
             Replace(updated);
             ShowAlert(updated.MaDonHang, updated.SoNhanMon is { } so
-                ? $"Đã gán số nhận món {so} cho đơn #{updated.MaDonHang}."
-                : $"Đã bỏ số nhận món của đơn #{updated.MaDonHang}.", "success");
+                ? $"Đã gán số nhận món {so} cho đơn DH{updated.MaDonHang}."
+                : $"Đã bỏ số nhận món của đơn DH{updated.MaDonHang}.", "success");
             return updated;
         }
         catch (ApiException ex) when (ex.Status == 409 && ex.Code != ApiErrorCodes.PickupNumberInUse)
@@ -1024,10 +1024,10 @@ public partial class Orders : IAsyncDisposable
             var updated = await OrderApi.SetServingStatusAsync(order.MaDonHang, status, ct);
             Replace(updated);
             ShowAlert(updated.MaDonHang, status == TrangThaiPhucVus.Served
-                ? $"Đơn #{updated.MaDonHang} đã phục vụ.{(updated.SoNhanMon is { } so ? $" Số {so} đã được giải phóng." : "")}"
+                ? $"Đơn DH{updated.MaDonHang} đã phục vụ.{(updated.SoNhanMon is { } so ? $" Số {so} đã được giải phóng." : "")}"
                 : savedNumber is { } no
-                    ? $"Đã gán số {no} và bắt đầu chuẩn bị đơn #{updated.MaDonHang}."
-                    : $"Đơn #{updated.MaDonHang} đang được chuẩn bị.", "success");
+                    ? $"Đã gán số {no} và bắt đầu chuẩn bị đơn DH{updated.MaDonHang}."
+                    : $"Đơn DH{updated.MaDonHang} đang được chuẩn bị.", "success");
 
             // Nút vừa bấm bị thay bằng nút bước kế tiếp (hoặc biến mất) → đưa focus về tiêu đề khung chi tiết
             if (selectedId == updated.MaDonHang) focusDetailHeading = true;
@@ -1129,7 +1129,7 @@ public partial class Orders : IAsyncDisposable
 
         // Chủ quán P19: không hiện khung "Cảnh báo kho" sau thu tiền (thu tiền không trừ kho; xem sắp hết ở trang Kho)
         ShowAlert(paid.MaDonHang,
-            $"Đơn #{paid.MaDonHang} đã thanh toán {Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).",
+            $"Đơn DH{paid.MaDonHang} đã thanh toán {Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).",
             "success");
 
         // Khối thanh toán vừa biến mất → đưa tiêu điểm về tiêu đề chi tiết (không rơi về <body>);
@@ -1246,11 +1246,11 @@ public partial class Orders : IAsyncDisposable
         {
             Replace(saved);
             if (selectedId == saved.MaDonHang) payMethod = saved.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
-            ShowAlert(saved.MaDonHang, $"Đã cập nhật đơn #{saved.MaDonHang} — tổng mới {Money(saved.TongTien)}.", "success");
+            ShowAlert(saved.MaDonHang, $"Đã cập nhật đơn DH{saved.MaDonHang} — tổng mới {Money(saved.TongTien)}.", "success");
             return;
         }
 
-        ShowAlert(saved.MaDonHang, $"Đã tạo đơn #{saved.MaDonHang} — tổng {Money(saved.TongTien)}.", "success");
+        ShowAlert(saved.MaDonHang, $"Đã tạo đơn DH{saved.MaDonHang} — tổng {Money(saved.TongTien)}.", "success");
 
         page = 1;
         StateHasChanged();   // đóng hộp và báo ngay: đơn đã tạo rồi, không để nhân viên tưởng chưa xong mà tạo lại
@@ -1304,12 +1304,12 @@ public partial class Orders : IAsyncDisposable
         get
         {
             if (selectedOrder is not { } order) return null;
-            if (order.DaHuy) return $"Đơn #{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
+            if (order.DaHuy) return $"Đơn DH{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
 
             var reasons = new List<string>(2);
             if (!order.CoTheSua) reasons.Add("chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị");
             if (isAdmin && !CoTheHuy) reasons.Add("đơn đã phục vụ thì không hủy được");
-            return reasons.Count == 0 ? null : $"Đơn #{order.MaDonHang}: {string.Join("; ", reasons)}.";
+            return reasons.Count == 0 ? null : $"Đơn DH{order.MaDonHang}: {string.Join("; ", reasons)}.";
         }
     }
 
@@ -1372,8 +1372,8 @@ public partial class Orders : IAsyncDisposable
         if (selectedId == updated.MaDonHang) focusDetailHeading = true;   // nút Hủy đơn vừa bị khóa → focus về tiêu đề chi tiết
         staleCheckedAt = DateTime.MinValue;
         ShowAlert(updated.MaDonHang, updated.DaHoanTien
-            ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {Money(updated.TongTien)} cho khách."
-            : $"Đã hủy đơn #{updated.MaDonHang}.", "success");
+            ? $"Đã hủy đơn DH{updated.MaDonHang} và đánh dấu hoàn tiền {Money(updated.TongTien)} cho khách."
+            : $"Đã hủy đơn DH{updated.MaDonHang}.", "success");
     }
 
     // =========================================================================

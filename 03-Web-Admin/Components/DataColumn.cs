@@ -40,7 +40,8 @@ public class DataColumn<TItem> : RadzenDataGridColumn<TItem> where TItem : notnu
 
     protected override void OnParametersSet()
     {
-        Width = $"var(--col-{Kind.ToString().ToLowerInvariant()})";
+        // --col-extra: phần rộng thêm của cột đầu và cột cuối (app.css)
+        Width = $"calc(var(--col-{Kind.ToString().ToLowerInvariant()}) + var(--col-extra, 0px))";
 
         if (Kind is ColumnKind.Number or ColumnKind.Money)
         {

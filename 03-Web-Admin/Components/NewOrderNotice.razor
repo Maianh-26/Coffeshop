@@ -17,10 +17,10 @@
             <div class="toast-body d-flex align-items-center gap-2">
                 <i class="bi bi-receipt" aria-hidden="true"></i>
                 <span>
-                    @(Unseen.Ids.Count == 1 ? $"Đơn mới #{first} từ Tablet" : $"{Unseen.Ids.Count} đơn mới từ Tablet")
+                    @(Unseen.Ids.Count == 1 ? $"Đơn mới DH{first} từ Tablet" : $"{Unseen.Ids.Count} đơn mới từ Tablet")
                 </span>
                 <button type="button" class="btn btn-outline-secondary btn-sm ms-auto"
-                        aria-label="@($"Xem đơn mới #{first}")"
+                        aria-label="@($"Xem đơn mới DH{first}")"
                         @onclick="() => Open(first)">
                     Xem
                 </button>

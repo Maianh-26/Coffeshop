@@ -38,12 +38,11 @@
     --ink: #2b211c;
     --ink-soft: #4a3d35;
     --muted: #6f655e;
-    --page: #faf7f3;
+    --page: #f4f4f3;
     --surface: #ffffff;
-    --surface-warm: #fbf8f4;
-    --surface-muted: #f1eeea;
-    --line: #ece5de;
-    --line-strong: #dcd3cb;
+    --surface-muted: #f1f0ee;
+    --line: #e5e2df;
+    --line-strong: #d5d0cb;
     --input-border: #948880;   /* viền ô nhập: tương phản 3,4:1 trên nền trắng (WCAG 1.4.11) */
 
     /* Màu trạng thái (chữ / nền) */
@@ -56,15 +55,19 @@
     --info: #1f5c99;
     --info-bg: #e1edf9;
     --neutral: #5e5962;
-    --neutral-bg: #efedef;
+    --neutral-bg: #e2dfe1;
 
     /* Lớp nền tối sau hộp thoại / menu điện thoại */
     --overlay: rgba(43, 33, 28, 0.48);
 
-    /* Bo góc */
-    --r-sm: 6px;
-    --r-md: 8px;
-    --r-lg: 12px;
+    /* Bo góc: 4px như nút và ô nhập của Bootstrap; khung nội dung và hộp thoại 8px */
+    --r-sm: 4px;
+    --r-lg: 8px;
+
+    /* Kích thước: chiều cao chung của nút và ô nhập, lề trong của khung nội dung */
+    --control-h: 40px;
+    --control-h-sm: 32px;
+    --panel-pad: 18px;
 
     /* Đổ bóng */
     --shadow-lg: 0 24px 64px rgba(43, 33, 28, 0.22);
@@ -80,6 +83,20 @@
 
     /* Chuyển động */
     --ease: 150ms ease;
+}
+
+/* Máy tính bảng và điện thoại: vùng bấm tối thiểu 44px */
+@media (max-width: 1000px) {
+    :root {
+        --control-h: 44px;
+        --control-h-sm: 44px;
+    }
+}
+
+@media (max-width: 650px) {
+    :root {
+        --panel-pad: 14px;
+    }
 }
 
 /* ==========================================================
@@ -135,12 +152,18 @@
     --rz-grid-selected-color: var(--ink);
     --rz-grid-cell-focus-background-color: var(--surface-muted);
     --rz-grid-cell-focus-color: var(--ink);
+    --rz-grid-data-border-shadow: none;
+    --rz-grid-loading-indicator-background-color: var(--surface);
+    --rz-grid-loading-indicator-color: var(--muted);
     --rz-pager-summary-font-size: var(--fs-sm);
     --rz-pager-numeric-button-selected-background-color: var(--surface-muted);
     --rz-pager-numeric-button-selected-color: var(--ink);
     --rz-pager-numeric-button-background-color: transparent;
     --rz-pager-back-button-background-color: transparent;
     --rz-pager-next-button-background-color: transparent;
+
+    /* Biểu đồ (RadzenChart) */
+    --rz-chart-axis-font-size: var(--fs-xs);
 }
 
 /* ==========================================================
@@ -151,9 +174,9 @@
     box-sizing: border-box;
 }
 
-/* Header không nhảy ngang giữa trang có và không có thanh cuộn */
+/* Header không nhảy ngang giữa trang dài và trang ngắn: luôn chừa chỗ thanh cuộn */
 html {
-    scrollbar-gutter: stable;
+    overflow-y: scroll;
 }
 
 body {
@@ -214,14 +237,6 @@ input:-webkit-autofill:focus {
     transition: background-color 600000s 0s, color 600000s 0s;
 }
 
-/* Máy tính bảng và điện thoại: vùng bấm tối thiểu 44px */
-@media (max-width: 1000px) {
-    input:not([type="checkbox"]):not([type="radio"]),
-    select {
-        min-height: 44px;
-    }
-}
-
 /* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     *,
@@ -248,16 +263,19 @@ input:-webkit-autofill:focus {
     font-size: var(--fs-md);
     font-weight: 500;
     white-space: nowrap;
-    min-height: 40px;   /* cao bằng ô nhập để nút và ô lọc thẳng hàng */
+    min-height: var(--control-h);   /* cao bằng ô nhập để nút và ô lọc thẳng hàng */
+    min-width: var(--control-h);    /* nút chỉ có biểu tượng thì vuông */
 }
 
 .btn-sm {
-    min-height: 32px;
+    min-height: var(--control-h-sm);
+    min-width: var(--control-h-sm);
 }
 
 /* Nút dạng liên kết nằm trong câu ("Thử lại", "Lọc danh sách"): không đệm */
 .btn-link {
     min-height: 0;
+    min-width: 0;
     padding: 0;
     vertical-align: baseline;
     color: var(--ink-soft);
@@ -320,13 +338,105 @@ input:-webkit-autofill:focus {
     background-color: transparent;
 }
 
+/* Nút đang chọn trong nhóm (Tiền mặt / Chuyển khoản), nút loa đang tắt tiếng */
+.btn-outline-secondary.active:not(:disabled),
+.btn-check:checked + .btn-outline-secondary {
+    color: var(--surface);
+    background-color: var(--ink-soft);
+    border-color: var(--ink-soft);
+}
+
+/* Nhóm nút chọn: các nút rộng bằng nhau; nhãn đầu đứng sau ô radio ẩn nên bỏ lề âm của Bootstrap */
+.btn-group > .btn {
+    flex: 1 1 0;
+}
+
+.btn-group > .btn-check:first-child + .btn {
+    margin-left: 0;
+}
+
+/* Nút × (hộp thoại, chi tiết đơn, thông báo): màn cảm ứng đủ 44px để bấm, chỗ đứng của dấu × không đổi */
+@media (max-width: 1000px) {
+    .btn-close,
+    .modal-header .btn-close {
+        padding: 15px;
+        margin: -14px -14px -14px auto;   /* không quá lề khung trên điện thoại (--panel-pad 14px) */
+    }
+}
+
+.btn-success,
+.btn-success:focus,
+.btn-success:hover,
+.btn-success:disabled {
+    background-color: var(--success);
+    border-color: var(--success);
+}
+
+.btn-success:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+    filter: brightness(0.9);
+}
+
+.btn-danger,
+.btn-danger:focus,
+.btn-danger:hover,
+.btn-danger:disabled,
+.btn-outline-danger:hover:not(:disabled),
+.btn-outline-danger:active:not(:disabled) {
+    color: var(--surface);
+    background-color: var(--danger);
+    border-color: var(--danger);
+}
+
+.btn-outline-danger,
+.btn-outline-danger:disabled {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
 /* ---- Ô nhập: viền tương phản 3:1, focus chỉ đậm viền (không quầng xanh) ---- */
 
 .form-control,
 .form-select {
+    min-height: var(--control-h);
     border-color: var(--input-border);
     color: var(--ink);
     font-size: var(--fs-md);   /* cỡ chữ ô nhập bằng chữ trang (Bootstrap mặc định 16px) */
+}
+
+.form-control-sm,
+.form-select-sm {
+    min-height: var(--control-h-sm);
+}
+
+/* Nút "Chọn tệp" trong ô chọn ảnh: cao kín ô, cùng màu nền phụ của trang */
+.form-control::file-selector-button,
+.form-control:hover:not(:disabled):not([readonly])::file-selector-button {
+    height: calc(var(--control-h) - 2px);
+    color: var(--ink-soft);
+    background-color: var(--surface-muted);
+    border-color: var(--input-border);
+}
+
+/* Biểu tượng kính lúp liền với ô tìm kiếm; nút trong nhóm (con mắt, Lưu số) cùng viền với ô nhập */
+.input-group-text {
+    padding-right: 0;
+    color: var(--muted);
+    background-color: var(--surface);
+    border-color: var(--input-border);
+    border-right: 0;
+}
+
+.input-group-text + .form-control {
+    border-left: 0;
+}
+
+.input-group:focus-within > .input-group-text {
+    border-color: var(--input-focus);
+}
+
+.input-group > .btn-outline-secondary {
+    border-color: var(--input-border);
 }
 
 .form-check-input {
@@ -363,7 +473,7 @@ textarea.form-control {
 /* Ô chọn ngày (Components/DateInput = RadzenDatePicker): cùng cỡ, viền, góc, chữ với .form-control.
    Chỉ đặt biến --rz-input-* trên lớp riêng .date-input, không ghi đè lớp .rz-* */
 .date-input {
-    --rz-input-height: auto;   /* cao theo chữ + đệm + viền như .form-control */
+    --rz-input-height: var(--control-h);
     --rz-input-line-height: 1.5;
     --rz-datepicker-line-height: 1.5;
     --rz-input-padding-block: .375rem;
@@ -439,7 +549,14 @@ textarea.form-control {
     margin-top: 0;
 }
 
+.nav-tabs {
+    border-bottom-color: var(--line-strong);
+}
+
 .nav-tabs .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h);
     color: var(--muted);
     font-weight: 500;
 }
@@ -451,11 +568,67 @@ textarea.form-control {
 
 .nav-tabs .nav-link.active {
     font-weight: 600;
+    border-color: var(--line-strong) var(--line-strong) var(--surface);
 }
 
 /* Khoảng cách quanh thông báo do bố cục trang lo */
 .alert {
     margin-bottom: 0;
+    border-color: transparent;
+}
+
+/* Thông báo nằm giữa các khung của trang: lề, bo góc, khoảng cách như một khung (.panel) */
+.page-alert {
+    margin-bottom: 14px;
+    padding-inline: var(--panel-pad);
+    border-radius: var(--r-lg);
+}
+
+.alert-warning {
+    color: var(--ink);
+    background-color: var(--warning-bg);
+}
+
+.alert-danger {
+    color: var(--danger);
+    background-color: var(--danger-bg);
+}
+
+/* ---- Bảng trong form / chi tiết đơn, danh sách chọn ---- */
+
+.table {
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+/* Bootstrap kẻ màu chữ giữa đầu bảng / thân / dòng tổng → đường xám mảnh */
+.table > :not(:last-child) > :last-child > * {
+    border-bottom-color: var(--line-strong);
+}
+
+/* Chữ cột đầu và cột cuối thẳng mép với tiêu đề, ô nhập quanh bảng */
+.table > * > * > :first-child {
+    padding-left: 0;
+}
+
+.table > * > * > :last-child {
+    padding-right: 0;
+}
+
+/* Tiêu đề cột giống bảng danh sách */
+.table > thead {
+    font-size: var(--fs-sm);
+    color: var(--muted);
+}
+
+.table > thead th {
+    font-weight: 600;
+}
+
+.list-group-item {
+    min-height: var(--control-h);
+    color: var(--ink);
+    border-color: var(--line);
 }
 
 /* ==========================================================
@@ -491,7 +664,7 @@ textarea.form-control {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 42px;
+    margin-bottom: 32px;   /* mục menu đầu tiên ngang mép trên của nội dung trang */
     color: var(--coffee-600);
 }
 
@@ -512,10 +685,11 @@ textarea.form-control {
 .side-link {
     display: flex;
     align-items: center;
-    gap: 13px;
+    gap: 12px;
     min-height: 44px;
-    padding: 11px 14px;
-    border-radius: var(--r-md);
+    padding: 11px 12px;
+    white-space: nowrap;
+    border-radius: var(--r-sm);
     color: var(--ink-soft);
     font-weight: 500;
     transition: background-color var(--ease), color var(--ease);
@@ -627,8 +801,8 @@ textarea.form-control {
     align-items: center;
     justify-content: space-between;
     gap: 15px;
-    padding: 0 30px;
-    background: var(--surface-warm);
+    padding: 0 24px;
+    background: var(--surface);
     position: sticky;
     top: 0;
     z-index: 20;
@@ -690,7 +864,7 @@ textarea.form-control {
 
 @media (max-width: 900px) {
     .header {
-        padding: 0 18px;
+        padding: 0 16px;
     }
 
     .header h1 {
@@ -826,7 +1000,7 @@ textarea.form-control {
 /* ---- Khung nội dung ---- */
 
 .panel {
-    padding: 18px;
+    padding: var(--panel-pad);
     margin-bottom: 14px;
     border: 1px solid var(--line);
     border-radius: var(--r-lg);
@@ -839,9 +1013,15 @@ textarea.form-control {
     font-weight: 700;
 }
 
-/* Khung chứa bảng: chân bảng (phân trang) sát đáy khung */
+/* Khung chứa bảng: bảng nằm sát khung (không khung lồng khung), chữ cột đầu thẳng với nội dung các khung khác */
 .list-panel {
-    padding-bottom: 0;
+    padding: 0;
+    overflow: hidden;
+}
+
+.list-panel > h2 {
+    margin: 0;
+    padding: 16px var(--panel-pad) 8px;
 }
 
 /* ---- Bảng danh sách (Components/DataTable): độ rộng cột theo loại dữ liệu (ColumnKind trong DataColumn.cs) ----
@@ -850,8 +1030,11 @@ textarea.form-control {
 
 .data-table {
     container-type: inline-size;
+    --rz-grid-cell-border: none;                                 /* bỏ khung quanh bảng, chỉ giữ đường kẻ giữa các dòng */
+    --rz-pager-padding: 8px var(--panel-pad);
+    --rz-pager-border: 1px solid var(--line);
 
-    --col-id: 76px;
+    --col-id: 80px;
     --col-short: 82px;
     --col-image: 64px;
     --col-name: 140px;
@@ -864,51 +1047,85 @@ textarea.form-control {
     --col-money: 112px;
 
     --col-pad: 12px;                                             /* lề hai bên của ô */
-    --col-number-end: calc(32px + (100cqi - 900px) * 0.1);       /* lề phải cột số: rộng hơn để không dính cột chữ bên cạnh */
+    --col-pad-y: 10px;                                           /* lề trên dưới của ô */
+    --col-edge: var(--panel-pad);                                /* lề ngoài của cột đầu và cột cuối */
+    --col-sort: 20px;                                            /* mũi tên sắp xếp của Radzen */
+    --col-number-end: calc(32px + (100cqi - 936px) * 0.1);       /* lề phải cột số: rộng hơn để không dính cột chữ bên cạnh */
 }
 
 .data-table > * {
-    --rz-grid-cell-padding: 10px var(--col-pad);
-    --rz-grid-header-title-padding-inline: var(--col-pad);
+    --rz-grid-cell-border: 1px solid var(--line);
+}
+
+/* Đường kẻ của dòng cuối trùng đường kẻ chân bảng; bảng không có chân (Món bán chạy) thì trùng viền khung */
+.data-table > :first-child {
+    margin-bottom: -1px;
+}
+
+/* Màn cảm ứng: mỗi dòng cao từ 44px */
+@media (max-width: 1000px) {
+    .data-table {
+        --col-pad-y: 12px;
+    }
+}
+
+.data-table :is(th, td) {
+    --cell-start: var(--col-pad);
+    --cell-end: var(--col-pad);
+    --rz-grid-cell-padding: var(--col-pad-y) var(--cell-end) var(--col-pad-y) var(--cell-start);
+    --rz-grid-header-title-padding-inline: var(--cell-start) var(--cell-end);
+}
+
+.data-table :is(th, td):first-child {
+    --cell-start: var(--col-edge);
+}
+
+.data-table :is(th, td):last-child {
+    --cell-end: var(--col-edge);
+}
+
+/* Cột đầu và cột cuối rộng thêm đúng phần lề ngoài (DataColumn cộng --col-extra vào độ rộng) */
+.data-table col:is(:first-child, :last-child) {
+    --col-extra: calc(var(--col-edge) - var(--col-pad));
 }
 
 /* Cột số căn phải, tiêu đề thẳng với số bên dưới */
-.col-number {
-    --rz-grid-cell-padding: 10px var(--col-number-end) 10px var(--col-pad);
-    --rz-grid-header-title-padding-inline: var(--col-pad) var(--col-number-end);
+.data-table .col-number {
+    --cell-end: var(--col-number-end);
 }
 
-/* Tiêu đề bấm sắp xếp được: mũi tên của Radzen đã chiếm 20px bên phải */
-.col-number-sort {
-    --rz-grid-header-title-padding-inline: var(--col-pad) calc(var(--col-number-end) - 20px);
+/* Tiêu đề bấm sắp xếp được: mũi tên đã chiếm chỗ bên phải */
+.data-table .col-number-sort {
+    --cell-end: calc(var(--col-number-end) - var(--col-sort));
 }
 
-@container (max-width: 900px) {
+@container (max-width: 936px) {
     .data-table > * {
         --col-pad: 8px;
         --col-number-end: 20px;
     }
 }
 
-/* Điện thoại (đã ẩn cột phụ): cột mã, số nhận món, ngày giờ vừa đủ chữ, các cột còn lại chia đều */
-@container (max-width: 400px) {
+/* Điện thoại (đã ẩn cột phụ): cột tên và cột chữ chia nhau phần còn lại, các cột khác vừa đủ chữ */
+@container (max-width: 440px) {
     .data-table > * {
         --col-pad: 6px;
         --col-number-end: 4px;
         --col-id: 74px;
         --col-short: 42px;
-        --col-datetime: 92px;
+        --col-datetime: 96px;
         --col-name: auto;
         --col-text: auto;
         --col-date: auto;
-        --col-status: auto;
-        --col-number: auto;
-        --col-money: auto;
+        --col-status: 90px;
+        --col-number: 78px;
+        --col-money: 104px;
     }
 
-    /* Chưa sắp xếp thì không chừa chỗ mũi tên */
-    .col-number-sort:not([aria-sort]) {
+    /* Chưa sắp xếp thì không chừa chỗ mũi tên, chỉ còn khe 4px giữa chữ và mũi tên của Radzen */
+    .data-table th:not([aria-sort]) {
         --rz-grid-sort-icon-width: 0px;
+        --col-sort: 4px;
     }
 }
 
@@ -935,7 +1152,7 @@ textarea.form-control {
 
 /* ---- Thanh lọc: ô tìm kiếm · nút Bộ lọc (màn hẹp) · nút Làm mới · các ô lọc ----
    Màn rộng hiện đủ trên một hàng, nút Làm mới ở cuối. Từ 1000px trở xuống các ô lọc gom vào nút "Bộ lọc":
-   nút Bộ lọc + Làm mới một hàng, các ô lọc xuống hàng dưới */
+   tìm kiếm + nút Bộ lọc + Làm mới một hàng (điện thoại hai hàng), các ô lọc xuống hàng dưới */
 
 .filters-panel > .nav-tabs {
     margin-bottom: 16px;
@@ -950,12 +1167,11 @@ textarea.form-control {
 
 .search-field {
     position: relative;
-    flex: 1;
-    min-width: 240px;
+    flex: 1 1 200px;
 }
 
 .filter-row .form-select {
-    flex: 0 1 210px;
+    flex: 0 1 200px;
     width: auto;
 }
 
@@ -965,11 +1181,6 @@ textarea.form-control {
 
 .filter-extra {
     display: contents;
-}
-
-/* Ngắt hàng trước các ô lọc: chỉ dùng ở màn hẹp */
-.filter-break {
-    display: none;
 }
 
 /* Chọn khoảng ngày (Components/DateRangeFilter): một dòng riêng dưới các ô lọc */
@@ -987,19 +1198,16 @@ textarea.form-control {
     }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
     .filter-row .form-select {
         flex: 1 1 150px;
+        min-width: 0;
     }
 }
 
 @media (max-width: 1000px) {
     .filters-toggle {
         display: inline-flex;
-    }
-
-    .filter-row > .btn.filters-toggle {
-        flex: 1 1 auto;
     }
 
     .filter-extra {
@@ -1010,26 +1218,28 @@ textarea.form-control {
         display: contents;
     }
 
-    .filter-row .filter-break {
-        display: block;
-        flex-basis: 100%;
-        height: 0;
-    }
-
     .filter-row .form-select.date-preset {
         flex-basis: 100%;
     }
 
-    /* Hai ô một hàng; ô lẻ cuối chiếm cả hàng */
+    /* Hai ô một hàng; ô lẻ cuối, hoặc nửa hàng hẹp dưới 210px (cắt chữ), thì chiếm cả hàng */
     .filter-row .form-select.filter-half {
-        flex: 1 1 calc(50% - 6px);
-        min-width: 0;
+        flex: 1 1 max(50% - 6px, 210px);
+    }
+
+    /* Lịch sử kho không có ô tìm kiếm: nút Bộ lọc giãn cho hết hàng */
+    .filter-row > .btn.filters-toggle:first-child {
+        flex: 1;
     }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 720px) {
     .search-field {
         flex-basis: 100%;
+    }
+
+    .filter-row > .btn.filters-toggle {
+        flex: 1;
     }
 }
 
@@ -1044,18 +1254,26 @@ textarea.form-control {
     }
 }
 
-/* Nút Làm mới giữ kích thước ở mọi cỡ màn hình */
+/* Nút Làm mới luôn vuông, kể cả lúc biểu tượng đổi thành vòng xoay (rộng hơn 2px) */
 .filter-row > .btn.refresh-button {
-    flex: 0 0 auto;
+    flex: 0 0 var(--control-h);
+    padding-inline: 0;
 }
 
 /* ---- Thanh nút thao tác: Thêm · Sửa · Xóa (Components/CrudActions) + nút riêng của trang ---- */
 
 .action-bar {
     display: flex;
-    gap: 12px;
+    gap: 8px;
     flex-wrap: wrap;
     align-items: center;
+}
+
+/* Nằm dưới bộ lọc, cùng một khung */
+.toolbar-actions {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
 }
 
 /* Lý do khóa nút Xóa: máy tính = cùng hàng với các nút (bảng không bị đẩy xuống khi chọn dòng);
@@ -1065,6 +1283,12 @@ textarea.form-control {
     grid-column: 1 / -1;
 }
 
+@media (min-width: 651px) and (max-width: 1000px) {
+    .crud-actions .btn {
+        padding-inline: 10px;
+    }
+}
+
 @media (max-width: 650px) {
     .action-bar .btn {
         flex: 1;
@@ -1072,7 +1296,7 @@ textarea.form-control {
 }
 
 @media (max-width: 480px) {
-    /* Nút Thêm chiếm cả hàng đầu, các nút còn lại chia đều 2 cột; chữ nút không xuống dòng */
+    /* Nút Thêm một hàng, Sửa và Xóa chia đôi, nút riêng của trang một hàng; chữ nút không xuống dòng */
     .action-bar.crud-actions {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1083,7 +1307,9 @@ textarea.form-control {
         min-width: 0;
     }
 
-    .action-bar.crud-actions .btn-primary {
+    .action-bar.crud-actions .btn-primary,
+    .action-bar.crud-actions .btn-outline-danger ~ .btn,
+    .action-bar.crud-actions .btn:only-child {
         grid-column: 1 / -1;
     }
 }
@@ -1129,7 +1355,7 @@ textarea.form-control {
 
 /* Nhóm ô trong form (giá theo size, công thức, món áp dụng, topping) */
 fieldset.field {
-    margin: 0 0 12px;
+    margin: 0 0 20px;
     padding: 0;
     border: 0;
 }
@@ -1145,6 +1371,11 @@ fieldset.field > legend.form-label {
     color: var(--ink);
 }
 
+/* Ô lẻ cuối cùng chiếm cả hàng, không để trống nửa bên */
+.form-grid > .field:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
 @media (max-width: 650px) {
     .form-grid {
         grid-template-columns: 1fr;
@@ -1158,8 +1389,17 @@ fieldset.field > legend.form-label {
     background: var(--overlay);
 }
 
+.modal-content {
+    border: 0;
+    border-radius: var(--r-lg);
+}
+
+.modal-header {
+    border-bottom-color: var(--line);
+}
+
 .modal-title {
-    font-size: 20px;
+    font-size: 18px;
     font-weight: 700;
 }
 
@@ -1208,7 +1448,7 @@ fieldset.field > legend.form-label {
 .auth-shell {
     display: grid;
     min-height: 100dvh;
-    background: var(--surface-warm);
+    background: var(--surface);
     grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
 }
 
@@ -1248,45 +1488,26 @@ fieldset.field > legend.form-label {
 }
 
 .auth-card {
-    padding: 38px 40px;
-    border: 1px solid var(--line);
-    border-radius: var(--r-lg);
-    background: var(--surface);
+    --control-h: 48px;
     width: 100%;
-    max-width: 500px;
+    max-width: 380px;
 }
 
 .auth-card h1 {
-    font-size: 32px;
+    font-size: 26px;
     margin: 0 0 24px;
     outline: none;
     font-weight: 700;
 }
 
-.auth-card .field label {
-    font-size: var(--fs-md);
-}
-
-.auth-card .field input,
-.auth-card .input-group .btn {
-    min-height: 48px;
-    font-size: var(--fs-md);
-}
-
 .auth-submit {
     width: 100%;
-    min-height: 48px;
-    margin-top: 25px;
-    font-size: 15px;
+    margin-top: 24px;
 }
 
 @media (max-width: 1100px) {
     .auth-main {
         padding: 24px;
-    }
-
-    .auth-card {
-        padding: 28px;
     }
 
     .brand.large .brand-mark {
@@ -1295,18 +1516,7 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Phải ghi lại 44px: 48px ở trên thắng quy tắc 44px chung của mục 2 */
-@media (max-width: 1000px) {
-    .auth-card .field input {
-        min-height: 44px;
-    }
-}
-
 @media (max-width: 900px) {
-    .auth-card h1 {
-        font-size: 27px;
-    }
-
     .brand.large .brand-mark {
         width: 180px;
         height: 180px;
@@ -1346,21 +1556,44 @@ fieldset.field > legend.form-label {
 
     .auth-main {
         align-items: start;
-        padding: 18px;
-    }
-
-    .auth-card {
-        padding: 24px;
+        padding: 28px 18px;
     }
 
     .auth-card h1 {
-        font-size: 26px;
+        font-size: 24px;
     }
 }
 
 /* ==========================================================
-   7. TỔNG QUAN (Pages/Dashboard) — thẻ số liệu là .card của Bootstrap
+   7. TỔNG QUAN (Pages/Dashboard)
    ========================================================== */
+
+/* Bốn số liệu chung một khung, chia bằng đường kẻ mảnh (khe 1px lộ nền): 4 cột, máy tính bảng 2 × 2, điện thoại 1 cột */
+.figures {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    padding: 0;
+    overflow: hidden;
+    background: var(--line);
+}
+
+.figures > div {
+    padding: var(--panel-pad);
+    background: var(--surface);
+}
+
+@media (max-width: 1200px) {
+    .figures {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .figures {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 
 /* Nút Xuất Excel ở cuối hàng lọc, sau nút Làm mới */
 .dashboard-filters > .dashboard-export {
@@ -1368,11 +1601,22 @@ fieldset.field > legend.form-label {
     margin-left: auto;
 }
 
+/* Máy tính bảng: chỉ có một ô lọc nên vẫn chung hàng với hai nút */
+@media (min-width: 651px) {
+    .dashboard-filters > .form-select.date-preset {
+        flex: 0 1 180px;
+    }
+}
+
+/* Món bán chạy: cột # chỉ có số thứ tự 1–5 */
+.best-sellers .data-table {
+    --col-id: 44px;
+}
+
 /* Biểu đồ Radzen chỉ cần chiều cao vùng vẽ và chữ trục theo chữ trang */
 .revenue-chart {
     height: 280px;
     font-family: var(--font);
-    font-size: var(--fs-xs);
 }
 
 /* ==========================================================
@@ -1402,17 +1646,46 @@ fieldset.field > legend.form-label {
 @media (max-width: 1200px) {
     .master-detail-layout.has-detail {
         grid-template-columns: 1fr;
+        gap: 0;
     }
 }
 
 /* Điện thoại: nhãn "Đang chuẩn bị" vừa một dòng */
-@container (max-width: 400px) {
+@container (max-width: 440px) {
     .orders-page .data-table > * {
         --col-status: 106px;
     }
 }
 
 /* ---- Thanh công cụ: bộ lọc, các nút trên đơn đang chọn, trạng thái kênh + nút loa ---- */
+
+.orders-toolbar {
+    container-type: inline-size;
+}
+
+/* Chi tiết đơn đang mở bên phải: khung lọc hẹp, ô lọc xuống hàng thì giãn đều cho hết hàng */
+@media (min-width: 1201px) {
+    .orders-page.has-detail .filter-row .form-select {
+        flex: 1 1 200px;
+    }
+}
+
+/* Khung lọc không đủ chỗ cho một hàng: tìm kiếm + Làm mới một hàng, ba ô lọc chia đều hàng dưới (như trang Kho) */
+@media (min-width: 1001px) {
+    @container (min-width: 560px) and (max-width: 887px) {
+        .orders-toolbar .search-field {
+            flex-basis: calc(100% - 52px);   /* chừa nút Làm mới 40px và khe 12px */
+        }
+
+        .orders-page .orders-toolbar .filter-row .form-select {
+            flex: 1 1 0;
+        }
+
+        .orders-toolbar .filter-row > .btn.refresh-button {
+            order: 0;
+        }
+    }
+}
 
 /* Gợi ý "chỉ nhập số": nằm ngay dưới ô tìm kiếm, không đẩy bố cục */
 .search-hint {
@@ -1424,16 +1697,9 @@ fieldset.field > legend.form-label {
     pointer-events: none;
 }
 
-.orders-toolbar .toolbar-actions {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-}
-
 /* Thanh nút chia hai đầu */
 .action-bar-split {
     justify-content: space-between;
-    gap: 10px;
 }
 
 .action-group {
@@ -1445,8 +1711,14 @@ fieldset.field > legend.form-label {
 
 /* Luôn căn phải, kể cả khi xuống dòng riêng */
 .live-group {
-    gap: 6px;
     margin-left: auto;
+}
+
+/* Điện thoại: nút Tạo đơn một hàng, Sửa đơn và Hủy đơn chia đôi hàng dưới */
+@media (max-width: 480px) {
+    .orders-toolbar .action-group > .btn-primary {
+        flex-basis: 100%;
+    }
 }
 
 /* Lý do nút Sửa đơn / Hủy đơn đang khóa */
@@ -1487,7 +1759,6 @@ fieldset.field > legend.form-label {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    padding: 22px;
     scroll-margin-top: 84px;
 }
 
@@ -1495,7 +1766,6 @@ fieldset.field > legend.form-label {
     .detail-panel {
         position: static;
         max-height: none;
-        margin-top: 16px;
     }
 }
 
@@ -1510,9 +1780,9 @@ fieldset.field > legend.form-label {
 }
 
 .order-detail-header h3 {
-    margin: 0 0 6px;
-    font-size: 19px;
-    color: var(--ink);
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
 }
 
 /* Nhãn được xuống dòng, nút × không bị đẩy ra ngoài */
@@ -1536,10 +1806,20 @@ fieldset.field > legend.form-label {
 .detail-section {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin-top: 14px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
+}
+
+.detail-section h4 {
+    font-weight: 600;
+}
+
+/* Hết bảng là tới đường kẻ của phần kế tiếp → dòng tổng không kẻ thêm */
+.detail-panel .table > tfoot > * > * {
+    padding-bottom: 0;
+    border-bottom: 0;
 }
 
 /* ---- Hộp tạo / sửa đơn ---- */
@@ -1548,6 +1828,10 @@ fieldset.field > legend.form-label {
     display: flex;
     flex-direction: column;
     gap: 16px;
+}
+
+.order-modal-builder .detail-section {
+    margin-top: 0;
 }
 
 /* Ô Giá (chỉ đọc) trông như mọi ô nhập khác của form, không nền xám */
@@ -1572,7 +1856,7 @@ fieldset.field > legend.form-label {
 .draft-table .draft-price-col { width: 16%; }
 .draft-table .draft-qty-col { width: 6.5rem; }
 .draft-table .draft-total-col { width: 17%; }
-.draft-table .draft-remove-col { width: 3.5rem; padding-left: 0; }
+.draft-table .draft-remove-col { width: 2.75rem; padding-left: 0; }
 
 .draft-table td:first-child,
 .draft-table .draft-topping-col {
@@ -1614,7 +1898,6 @@ fieldset.field > legend.form-label {
 
     .draft-table .draft-qty-col { width: 4.25rem; }   /* ô SL 3,5rem + đệm 2 × 4px */
     .draft-table .draft-total-col { width: 5.75rem; }
-    .draft-table .draft-remove-col { width: 2.75rem; }
 }
 
 /* ---- Hộp xem hóa đơn: tờ hóa đơn đúng khổ giấy, nằm giữa hộp (.receipt-frame do wwwroot/js/app.js tạo) ---- */
@@ -1660,6 +1943,13 @@ fieldset.field > legend.form-label {
     }
 }
 
+/* Bảng nhập công thức (Components/RecipeEditor): màn rộng thì cột nguyên liệu chiếm nửa bảng */
+@media (min-width: 651px) {
+    .recipe-ingredient-col {
+        width: 50%;
+    }
+}
+
 /* Giá theo size: mỗi size một phần (giá + công thức), cách nhau bằng đường kẻ mảnh */
 .size-block + .size-block {
     padding-top: 8px;
@@ -1676,6 +1966,27 @@ fieldset.field > legend.form-label {
    10. KHO NGUYÊN LIỆU (Pages/Inventory)
    ========================================================== */
 
+/* Bốn ô lọc không đủ chỗ cạnh ô tìm kiếm: tìm kiếm + Làm mới một hàng, bốn ô chia đều hàng dưới */
+@media (min-width: 1001px) and (max-width: 1500px) {
+    .ingredient-filters .search-field {
+        flex-basis: calc(100% - 52px);   /* chừa nút Làm mới 40px và khe 12px */
+    }
+
+    .ingredient-filters .form-select {
+        flex: 1 1 0;
+    }
+
+    .ingredient-filters > .btn.refresh-button {
+        order: 0;
+    }
+}
+
+@media (min-width: 1001px) and (max-width: 1060px) {
+    .ingredient-filters .form-select {
+        flex-basis: calc(50% - 6px);
+    }
+}
+
 /* Một mục trong dòng cảnh báo: cả mục xuống dòng cùng nhau; mục dài hơn cả dòng (điện thoại) mới ngắt bên trong */
 .alert-item {
     display: inline-block;
@@ -1687,10 +1998,27 @@ fieldset.field > legend.form-label {
    11. KHUYẾN MÃI (Pages/Promotions)
    ========================================================== */
 
+/* Điện thoại: dành chỗ cho cột Mã KM, mã dài không bị ngắt giữa chữ */
+@container (max-width: 440px) {
+    .promotions-page .data-table > * {
+        --col-number: 44px;
+        --col-date: 76px;
+    }
+}
+
 /* Ô "Món áp dụng" (list-group của Bootstrap): cuộn trong khung, tên nhóm danh mục dính trên khi cuộn */
 .promo-picker-list {
     max-height: min(320px, 40vh);
     overflow-y: auto;
+    border: 1px solid var(--line);
+}
+
+.promo-picker-list .list-group-item {
+    border-width: 0 0 1px;
+}
+
+.promo-picker-list > :last-child > :last-child {
+    border-bottom: 0;
 }
 
 .promo-picker-group-title {
