@@ -71,6 +71,12 @@ public partial class Products : CrudPage
 
     // Hộp thoại (dialog): "product" | "category" | "topping" | "delete" | "recipe"
 
+    /// <summary>
+    /// Món / danh mục / topping của hộp Xóa và hộp Công thức, chốt lúc mở hộp: bảng tải lại trong lúc hộp đang mở có thể làm
+    /// mất dòng đang chọn (mục vừa bị xóa ở máy khác, hoặc đổi trạng thái nên không còn khớp bộ lọc).
+    /// </summary>
+    private object? dialogItem;
+
     private ProductForm productModel = new();
     private DanhMucForm nameModel = new();
     private ToppingForm toppingModel = new();
@@ -161,7 +167,9 @@ public partial class Products : CrudPage
     private DanhMuc? SelectedCategory => CategoryTab ? CategoryMatches.Find(c => c.MaDanhMuc.ToString() == selected) : null;
     private Topping? SelectedTopping => ToppingTab ? ToppingMatches.Find(t => t.MaTopping.ToString() == selected) : null;
 
-    private bool HasSelection => SelectedProduct is not null || SelectedCategory is not null || SelectedTopping is not null;
+    private object? SelectedItem => (object?)SelectedProduct ?? (object?)SelectedCategory ?? SelectedTopping;
+
+    private bool HasSelection => SelectedItem is not null;
 
     /// <summary>Danh mục còn món (kể cả món ngừng bán) thì không xóa được — backend cũng chặn (409).</summary>
     private string? DeleteBlockedReason =>
@@ -173,8 +181,13 @@ public partial class Products : CrudPage
     private bool CanViewRecipe =>
         ToppingTab ? SelectedTopping is not null : SelectedProduct is { } p && KieuMons.CoCongThuc(p.KieuMon);
 
-    private string SelectedName =>
-        SelectedProduct?.TenMon ?? SelectedCategory?.TenDanhMuc ?? SelectedTopping?.TenTopping ?? "";
+    private string DialogItemName => dialogItem switch
+    {
+        Mon p => p.TenMon,
+        DanhMuc c => c.TenDanhMuc,
+        Topping t => t.TenTopping,
+        _ => ""
+    };
 
     private string DialogTitle => dialog switch
     {
@@ -182,7 +195,7 @@ public partial class Products : CrudPage
         "category" => editing ? "Sửa danh mục" : "Thêm danh mục",
         "topping" => editing ? "Sửa topping" : "Thêm topping",
         "delete" => ProductTab ? "Xóa món" : ToppingTab ? "Xóa topping" : "Xóa danh mục",
-        "recipe" => ToppingTab ? $"Định lượng topping {SelectedTopping?.TenTopping}" : $"Công thức món {SelectedProduct?.TenMon}",
+        "recipe" => ToppingTab ? $"Định lượng topping {DialogItemName}" : $"Công thức món {DialogItemName}",
         _ => ""
     };
 
@@ -366,6 +379,7 @@ public partial class Products : CrudPage
                 TenMon = p.TenMon,
                 MaDanhMuc = p.MaDanhMuc,
                 HinhAnh = p.HinhAnh,
+                HinhAnhCu = p.HinhAnh,
                 TrangThai = StatusOf(p.ConHang, p.NgungBan),
                 Prices = sizes.Select(s =>
                 {
@@ -711,7 +725,7 @@ public partial class Products : CrudPage
     /// <summary>Sửa món: thông tin, trạng thái, giá + công thức từng size — backend lưu trong một lần.</summary>
     private Task<Mon> UpdateProduct(List<GiaSizeRequest> priceRequests, string? image)
     {
-        var original = products.First(p => p.MaTenMon == productModel.MaTenMon);
+        string? oldImage = productModel.HinhAnhCu;
 
         return MenuApi.UpdateProductAsync(productModel.MaTenMon, new MonCapNhatRequest
         {
@@ -719,8 +733,8 @@ public partial class Products : CrudPage
             TenMon = productModel.TenMon.Trim(),
             // Backend giữ ảnh cũ khi gửi null: ảnh không đổi → null (ảnh cũ dạng "images/x.jpg" không qua được luật
             // đường dẫn của backend nếu gửi lại), bỏ ảnh → chuỗi rỗng, chọn ảnh mới → đường dẫn mới
-            HinhAnh = string.Equals(image, original.HinhAnh?.Trim(), StringComparison.Ordinal) ? null
-                : image ?? (string.IsNullOrWhiteSpace(original.HinhAnh) ? null : ""),
+            HinhAnh = string.Equals(image, oldImage?.Trim(), StringComparison.Ordinal) ? null
+                : image ?? (string.IsNullOrWhiteSpace(oldImage) ? null : ""),
             NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
             // Đang bán ↔ Tạm hết đổi cờ "còn hàng"; chọn Ngừng bán thì giữ nguyên cờ này (null)
             ConHang = productModel.TrangThai switch
@@ -819,19 +833,22 @@ public partial class Products : CrudPage
         if (!canManage || !HasSelection || DeleteBlockedReason is not null) return;
 
         Prepare();
+        dialogItem = SelectedItem;
         dialog = "delete";
     }
 
     private Task Delete() => Execute(async () =>
     {
-        string name = SelectedName;
-
-        if (SelectedProduct is { } p) await MenuApi.DeleteProductAsync(p.MaTenMon, pageCts.Token);
-        else if (SelectedTopping is { } t) await MenuApi.DeleteToppingAsync(t.MaTopping, pageCts.Token);
-        else if (SelectedCategory is { } c) await MenuApi.DeleteCategoryAsync(c.MaDanhMuc, pageCts.Token);
+        switch (dialogItem)
+        {
+            case Mon p: await MenuApi.DeleteProductAsync(p.MaTenMon, pageCts.Token); break;
+            case Topping t: await MenuApi.DeleteToppingAsync(t.MaTopping, pageCts.Token); break;
+            case DanhMuc c: await MenuApi.DeleteCategoryAsync(c.MaDanhMuc, pageCts.Token); break;
+            default: return null;   // chưa gọi API nào → không báo "Đã xóa"
+        }
 
         selected = null;
-        return $"Đã xóa {TabNoun} {name}.";
+        return $"Đã xóa {TabNoun} {DialogItemName}.";
     });
 
     // =====================================================================
@@ -850,6 +867,7 @@ public partial class Products : CrudPage
         bool Current() => dialog == "recipe" && ReferenceEquals(view, recipeView);
 
         recipeView = view;
+        dialogItem = SelectedItem;
         dialog = "recipe";
         // Bật cờ đang tải ngay: trong lúc chờ không hiện nhầm "chưa có nguyên liệu"
         recipeLoading = true;

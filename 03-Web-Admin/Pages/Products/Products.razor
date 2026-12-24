@@ -520,7 +520,7 @@
 
         @if (dialog == "delete")
         {
-            <p>Xóa @TabNoun <strong>@SelectedName</strong>?</p>
+            <p>Xóa @TabNoun <strong>@DialogItemName</strong>?</p>
 
             <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                 <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">

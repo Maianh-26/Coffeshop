@@ -252,6 +252,9 @@ public class ProductForm
     /// <summary>Đường dẫn ảnh: chỉ đặt bằng ô chọn file (máy chủ trả "/images/mon/…") hoặc giữ ảnh cũ của món.</summary>
     public string? HinhAnh { get; set; }
 
+    /// <summary>Ảnh đang lưu của món (form Sửa) — chỉ gửi ảnh khi đổi.</summary>
+    public string? HinhAnhCu { get; set; }
+
     /// <summary>Chỉ chọn khi sửa: Đang bán / Tạm hết / Ngừng bán. Món mới luôn Đang bán.</summary>
     public string TrangThai { get; set; } = TrangThaiMon.DangBan;
 
