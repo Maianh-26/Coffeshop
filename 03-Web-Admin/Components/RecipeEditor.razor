@@ -27,10 +27,11 @@
                                 disabled="@Disabled"
                                 @bind="row.MaNguyenLieu" @bind:after="NotifyChanged">
                             <option value="0">Chọn nguyên liệu</option>
-                            @* Nguyên liệu ngừng dùng / hàng bán sẵn chỉ hiện ở dòng đang chọn nó (dữ liệu cũ — để thấy và thay) *@
+                            @* Nguyên liệu ngừng dùng / hàng bán sẵn chỉ hiện ở dòng đang chọn nó (dữ liệu cũ — để thấy và thay).
+                               @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
                             @foreach (var ingredient in Ingredients.Where(i => (i.DangSuDung && i.LoaiHang == LoaiHangKho.PhaChe) || i.MaNguyenLieu == row.MaNguyenLieu))
                             {
-                                <option value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
+                                <option @key="ingredient.MaNguyenLieu" value="@ingredient.MaNguyenLieu">@ingredient.TenNguyenLieu@(ingredient.DangSuDung ? "" : " (ngừng sử dụng)")</option>
                             }
                         </select>
                         @if (stopped)

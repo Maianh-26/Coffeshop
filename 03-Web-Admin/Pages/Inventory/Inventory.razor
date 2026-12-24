@@ -63,7 +63,7 @@
                         <option value="0">Tất cả nguyên liệu</option>
                         @foreach (var item in ingredients)
                         {
-                            <option value="@item.MaNguyenLieu">@item.TenNguyenLieu</option>
+                            <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu</option>
                         }
                     </select>
 
@@ -389,9 +389,10 @@
                                      @bind-Value="transactionModel.MaNguyenLieu"
                                      @bind-Value:after="TransactionTargetChanged">
                             <option value="0">Chọn nguyên liệu</option>
+                            @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
                             @foreach (var item in TransactionChoices)
                             {
-                                <option value="@item.MaNguyenLieu">@item.TenNguyenLieu (trong kho @Number(item.SoLuongTon) @item.DonViTinh)</option>
+                                <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu (trong kho @Number(item.SoLuongTon) @item.DonViTinh)</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => transactionModel.MaNguyenLieu)" />

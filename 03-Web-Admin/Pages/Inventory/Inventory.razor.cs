@@ -156,13 +156,24 @@ public partial class Inventory : CrudPage
     {
         var list = await InventoryApi.GetIngredientsAsync(ct);
         ct.ThrowIfCancellationRequested();
-        ingredients = list;
+        SetIngredients(list);
 
         if (transactionTab)
         {
             await LoadHistory(ct);
         }
     });
+
+    /// <summary>
+    /// Nhận danh sách vừa tải. Ô chọn đang giữ nguyên liệu không còn trong danh sách (vừa xóa / ngừng sử dụng) thì bỏ chọn:
+    /// phiếu kho và bộ lọc lịch sử luôn dùng đúng mục đang hiện trên ô.
+    /// </summary>
+    private void SetIngredients(List<NguyenLieu> list)
+    {
+        ingredients = list;
+        TransactionTargetChanged();
+        if (!list.Exists(i => i.MaNguyenLieu == historyIngredient)) historyIngredient = 0;
+    }
 
     /// <summary>Lịch sử kho phân trang ở máy chủ (có thể rất nhiều dòng).</summary>
     private async Task LoadHistory(CancellationToken ct)
@@ -343,12 +354,10 @@ public partial class Inventory : CrudPage
         TakeSnapshot();
     }
 
-    /// <summary>Đổi loại phiếu: sang Nhập hàng mà đang chọn nguyên liệu ngừng sử dụng thì bỏ chọn (ngừng sử dụng không nhập được).</summary>
+    /// <summary>Nguyên liệu đang chọn không có trong ô chọn của phiếu thì bỏ chọn (vd. đổi sang Nhập hàng: ngừng sử dụng không nhập được).</summary>
     private void TransactionTargetChanged()
     {
-        if (transactionModel.MaNguyenLieu > 0
-            && ingredients.Find(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu) is { } chon
-            && !CoTheChon(chon, transactionModel.XuatHuy))
+        if (!TransactionChoices.Any(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu))
             transactionModel.MaNguyenLieu = 0;
     }
 
@@ -469,7 +478,7 @@ public partial class Inventory : CrudPage
         if (dialog != "transaction" || error is null || !transactionModel.XuatHuy) return;
         try
         {
-            ingredients = await InventoryApi.GetIngredientsAsync(pageCts.Token);
+            SetIngredients(await InventoryApi.GetIngredientsAsync(pageCts.Token));
         }
         catch (ApiException)
         {

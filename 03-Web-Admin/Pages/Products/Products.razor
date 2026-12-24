@@ -70,7 +70,7 @@
                             <option value="">Tất cả danh mục</option>
                             @foreach (var item in categories)
                             {
-                                <option value="@item.MaDanhMuc">@item.TenDanhMuc</option>
+                                <option @key="item.MaDanhMuc" value="@item.MaDanhMuc">@item.TenDanhMuc</option>
                             }
                         </select>
                     }
@@ -242,9 +242,10 @@
                         <label class="form-label" for="p-category">Danh mục *</label>
                         <InputSelect class="form-select" id="p-category" @bind-Value="productModel.MaDanhMuc">
                             <option value="0">Chọn danh mục</option>
+                            @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng danh mục đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
                             @foreach (var item in ProductCategoryOptions)
                             {
-                                <option value="@item.MaDanhMuc">@item.TenDanhMuc</option>
+                                <option @key="item.MaDanhMuc" value="@item.MaDanhMuc">@item.TenDanhMuc</option>
                             }
                         </InputSelect>
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
