@@ -190,9 +190,6 @@ public class LichSuKho
 
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
-
-    /// <summary>null = chưa có giá.</summary>
-    public decimal? ThanhTien { get; set; }
 }
 
 /// <summary>Loại giao dịch kho: chữ và màu.</summary>
@@ -233,8 +230,6 @@ public class NguyenLieuForm : IKiemTraTruong
     [Required(ErrorMessage = "Chọn đơn vị tính.")]
     [KiemTraTruong]
     public string DonViTinh { get; set; } = "";
-
-    public string LoaiHang { get; set; } = LoaiHangKho.PhaChe;
 
     [KiemTraTruong]
     public decimal MucCanhBaoToiThieu { get; set; }

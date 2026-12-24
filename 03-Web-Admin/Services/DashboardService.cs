@@ -8,7 +8,7 @@ public class DashboardService(ApiClient api)
     public Task<BaoCaoDoanhThu> GetRevenueAsync(DashboardFilter filter, CancellationToken ct = default) =>
         api.GetAsync<BaoCaoDoanhThu>(Url("doanh-thu", filter), ct);
 
-    public Task<List<MonBanChay>> GetBestSellersAsync(DashboardFilter filter, int top = 5, CancellationToken ct = default) =>
+    public Task<List<MonBanChay>> GetBestSellersAsync(DashboardFilter filter, int top, CancellationToken ct = default) =>
         api.GetAsync<List<MonBanChay>>(Url("mon-ban-chay", filter, top), ct);
 
     public Task<List<GioCaoDiem>> GetPeakHoursAsync(DashboardFilter filter, CancellationToken ct = default) =>

@@ -1,3 +1,4 @@
+@using System.Globalization
 @using System.Linq.Expressions
 @implements IDisposable
 
@@ -84,15 +85,17 @@
     {
         if (ReferenceEquals(EditContext, watchedContext)) return;
 
-        Dispose();
+        StopWatching();
         watchedContext = EditContext;
         if (watchedContext is not null) watchedContext.OnValidationStateChanged += OnValidationStateChanged;
     }
 
     private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
 
-    public void Dispose()
+    private void StopWatching()
     {
         if (watchedContext is not null) watchedContext.OnValidationStateChanged -= OnValidationStateChanged;
     }
+
+    public void Dispose() => StopWatching();
 }

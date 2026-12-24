@@ -8,19 +8,19 @@
 
     <section class="panel filters-panel">
         <ul class="nav nav-tabs">
-            @foreach (var (history, title) in new[] { (false, "Nguyên liệu"), (true, "Lịch sử kho") })
+            @foreach (var (isHistory, title) in new[] { (false, "Nguyên liệu"), (true, "Lịch sử kho") })
             {
-                bool active = history == historyTab;
+                bool active = isHistory == historyTab;
                 <li class="nav-item">
                     <button type="button" class="nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)"
-                            @onclick="() => SwitchTab(history)">@title</button>
+                            @onclick="() => SwitchTab(isHistory)">@title</button>
                 </li>
             }
         </ul>
 
         @if (historyTab)
         {
-            <FilterBar @key="historyTab" Id="inventory-filters" FilterCount="ActiveFilterCount"
+            <FilterBar Id="inventory-filters" FilterCount="ActiveFilterCount"
                        Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
                 <DateRangeFilter Range="historyDates" Label="Lọc theo thời gian giao dịch" Loading="loading" OnApply="FilterHistory" />
 
@@ -48,7 +48,7 @@
         }
         else
         {
-            <FilterBar @key="historyTab" Id="inventory-filters" Class="ingredient-filters"
+            <FilterBar Id="inventory-filters" Class="ingredient-filters"
                        @bind-Search="search" @bind-Search:after="Filter"
                        Placeholder="Tìm theo tên hoặc mã nguyên liệu…" SearchLabel="Tìm nguyên liệu theo tên hoặc mã"
                        FilterCount="ActiveFilterCount" Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">

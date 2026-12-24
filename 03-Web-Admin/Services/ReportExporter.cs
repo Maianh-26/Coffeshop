@@ -121,10 +121,10 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
 
     private void TimelineSheet(XlsxSheet sheet, BaoCaoXuat data)
     {
-        // Báo cáo theo tháng không có cột thứ hai (khung giờ / thứ), nên cột số đơn (n) và cột tiền (m) lùi một cột
+        // Báo cáo theo tháng không có cột thứ hai (khung giờ / thứ), nên cột số đơn và cột tiền lùi một cột
         bool monthly = data.DonVi == DonViMoc.Thang;
         bool hourly = data.DonVi == DonViMoc.Gio;
-        var (n, m) = monthly ? ("B", "C") : ("C", "D");
+        var (countCol, moneyCol) = monthly ? ("B", "C") : ("C", "D");
 
         sheet.Widths(monthly ? [14, 10, 20, 18] : [14, 15, 10, 20, 18]);
         Heading(sheet, $"DOANH THU THEO {UnitName(data.DonVi).ToUpper(Vi)}", data, monthly ? 4 : 5);
@@ -153,7 +153,7 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
                 .. monthly ? Array.Empty<XlsxCell>() : [Str(second)],
                 Num(p.SoDon),
                 Num(p.DoanhThu, XlsxStyle.Money),
-                Calc($"IF({n}{row}=0,0,ROUND({m}{row}/{n}{row},0))", PerOrder(p.DoanhThu, p.SoDon), XlsxStyle.Money)
+                Calc($"IF({countCol}{row}=0,0,ROUND({moneyCol}{row}/{countCol}{row},0))", PerOrder(p.DoanhThu, p.SoDon), XlsxStyle.Money)
             ]);
         }
 
@@ -164,9 +164,9 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
         sheet.Row([
             Str("Tổng", XlsxStyle.TotalText),
             .. monthly ? Array.Empty<XlsxCell>() : [Empty(XlsxStyle.TotalText)],
-            Sum($"{n}{first}:{n}{last}", orders, XlsxStyle.TotalInteger),
-            Sum($"{m}{first}:{m}{last}", revenue, XlsxStyle.TotalMoney),
-            Calc($"IF({n}{total}=0,0,ROUND({m}{total}/{n}{total},0))", PerOrder(revenue, orders), XlsxStyle.TotalMoney)
+            Sum($"{countCol}{first}:{countCol}{last}", orders, XlsxStyle.TotalInteger),
+            Sum($"{moneyCol}{first}:{moneyCol}{last}", revenue, XlsxStyle.TotalMoney),
+            Calc($"IF({countCol}{total}=0,0,ROUND({moneyCol}{total}/{countCol}{total},0))", PerOrder(revenue, orders), XlsxStyle.TotalMoney)
         ]);
     }
 
@@ -189,11 +189,12 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
         decimal ShareOf(MonBanChay m) => Share(m.TongDoanhThu, data.TongQuan.TienDaThu);
 
         int first = sheet.RowCount + 1;
+        int rank = 0;
 
         foreach (var m in data.Mon)
         {
             sheet.Row(
-                Num(sheet.RowCount + 2 - first),
+                Num(++rank),
                 Str(m.TenMon),
                 Num(m.SoLuong),
                 Num(m.DoanhThu, XlsxStyle.Money),

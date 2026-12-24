@@ -126,8 +126,11 @@ public partial class Orders : IAsyncDisposable
     });
 
     /// <summary>Đang nối kênh trực tiếp thì chỉ tải khi có tin báo, hoặc sau mỗi 30 giây phòng khi rơi tin.</summary>
-    private Task OnRefreshTick() =>
-        liveConnected && !bellPending && DateTime.UtcNow - lastRefresh < LiveRefreshEvery ? Task.CompletedTask : AutoRefresh();
+    private Task OnRefreshTick()
+    {
+        bool upToDate = liveConnected && !bellPending && DateTime.UtcNow - lastRefresh < LiveRefreshEvery;
+        return upToDate ? Task.CompletedTask : AutoRefresh();
+    }
 
     private async Task AutoRefresh()
     {
@@ -224,7 +227,11 @@ public partial class Orders : IAsyncDisposable
 
         // Cả trang đều mới hơn mốc đã thấy → có thể còn đơn mới ở trang sau, phải hỏi riêng
         bool pageCoversNew = orders.Count < PageSize || orders.Min(o => o.MaDonHang) <= lastSeenOrderId;
-        await CheckNewOrders(scan is not null ? await scan : pageCoversNew ? orders : await ScanNewest(ct));
+        var newest = orders;
+        if (scan is not null) newest = await scan;
+        else if (!pageCoversNew) newest = await ScanNewest(ct);
+
+        await CheckNewOrders(newest);
         await CheckStalePending(ct);
     }
 
@@ -600,6 +607,8 @@ public partial class Orders : IAsyncDisposable
     /// <paramref name="onError"/>. Rời trang thì lệnh bị hủy và Blazor tự bỏ qua.
     /// </summary>
     /// <param name="maDonHang">Đơn đang sửa, null khi tạo đơn mới.</param>
+    /// <param name="setBusy">Bật / tắt cờ khóa nút của khối đang gửi.</param>
+    /// <param name="action">Lệnh gọi API và việc làm tiếp khi thành công.</param>
     private async Task Send(int? maDonHang, Action<bool> setBusy, Func<CancellationToken, Task> action, Action<ApiException> onError)
     {
         setBusy(true);

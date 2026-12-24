@@ -99,7 +99,6 @@ public class GiaTheoSize
     public decimal GiaSauGiam { get; set; }
     public bool DangApDung { get; set; } = true;
     public bool DuNguyenLieu { get; set; } = true;
-    public bool CoCongThuc { get; set; } = true;
 }
 
 /// <summary>Giá + công thức của một size.</summary>
@@ -145,7 +144,6 @@ public class Topping
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
     public bool DuNguyenLieu { get; set; } = true;
-    public bool CoCongThuc { get; set; } = true;
 }
 
 /// <summary>POST / PUT api/v1/topping. CongThuc: đúng một dòng định lượng.</summary>

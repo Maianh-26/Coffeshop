@@ -65,7 +65,7 @@ public partial class Dashboard : IDisposable
         var ct = loadCts.Token;
 
         string preset = dates.Applied;
-        var filter = SelectedRange();
+        var filter = ApplySelectedRange();
 
         loading = true;
         error = exportError = null;
@@ -122,12 +122,13 @@ public partial class Dashboard : IDisposable
     // =========================================================================
 
     /// <summary>Khoảng đang chọn. Mốc nhanh tính lại theo lúc này và điền sẵn vào hai ô ngày của "Chọn khoảng ngày…".</summary>
-    private DashboardFilter SelectedRange()
+    private DashboardFilter ApplySelectedRange()
     {
         if (dates.IsCustom) return new(dates.From, GioViet.HetNgay(dates.To));
 
         var filter = PresetRange(dates.Applied, GioViet.Now);
-        (dates.From, dates.To) = filter;
+        dates.From = filter.From;
+        dates.To = filter.To;
         return filter;
     }
 

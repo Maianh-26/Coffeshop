@@ -54,7 +54,6 @@ public class GioCaoDiem
 
 public class MonBanChay
 {
-    public int MaTenMon { get; set; }
     public string TenMon { get; set; } = "";
     public int SoLuong { get; set; }
 

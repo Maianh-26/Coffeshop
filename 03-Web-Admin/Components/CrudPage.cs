@@ -133,6 +133,7 @@ public abstract class CrudPage : ComponentBase, IDisposable
     protected void OpenDialog(string name)
     {
         HideDialog();
+        dialogCts.Dispose();
         dialogCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
         dialogLoading = false;
         message = null;
@@ -166,7 +167,7 @@ public abstract class CrudPage : ComponentBase, IDisposable
         if (untouched) TakeSnapshot();
     }
 
-    /// <summary>Tải dữ liệu cho hộp đang mở, trả câu lỗi (null = xong). Đóng hộp thì lệnh tải bị hủy.</summary>
+    /// <summary>Tải dữ liệu cho hộp đang mở, trả câu lỗi; null = xong, hoặc hộp đã đóng nên lệnh tải bị hủy.</summary>
     protected async Task<string?> LoadDialog(Func<CancellationToken, Task> action)
     {
         var ct = dialogCts.Token;
@@ -259,6 +260,7 @@ public abstract class CrudPage : ComponentBase, IDisposable
     public void Dispose()
     {
         pageCts.Cancel();
+        dialogCts.Dispose();
         pageCts.Dispose();
     }
 }

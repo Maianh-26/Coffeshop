@@ -7,7 +7,7 @@
 @if (Error is not null)
 {
     <p class="alert alert-danger page-alert" role="alert">
-        @Error
+        @Error@(" ")   @* Razor bỏ khoảng trắng trước @if nên phải viết rõ dấu cách *@
         @if (OnRetry.HasDelegate)
         {
             <button type="button" class="btn btn-link" @onclick="OnRetry">Thử lại</button>

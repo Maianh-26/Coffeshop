@@ -362,11 +362,14 @@ public partial class Products : CrudPage
         OpenDialog("form");
 
         // Tải cả công thức của size đang tắt, để bật lại thì công thức cũ hiện sẵn
-        return LoadForm(ct => Task.WhenAll(productModel.Prices.Select(async price =>
-        {
-            var lines = PriceOf(price.MaKichThuoc) is { } size ? await MenuApi.GetProductRecipeAsync(size.MaChiTietMon, ct) : [];
-            FillForm(() => price.Recipe = price.Ban || lines.Count > 0 ? RecipeRows(lines) : []);
-        })));
+        return LoadForm(ct => Task.WhenAll(productModel.Prices.Select(p => LoadPriceRecipe(p, PriceOf(p.MaKichThuoc), ct))));
+    }
+
+    /// <summary>Điền công thức của một size vào form, <paramref name="saved"/> = null khi món chưa có size này.</summary>
+    private async Task LoadPriceRecipe(SizePrice price, GiaTheoSize? saved, CancellationToken ct)
+    {
+        var lines = saved is null ? [] : await MenuApi.GetProductRecipeAsync(saved.MaChiTietMon, ct);
+        FillForm(() => price.Recipe = price.Ban || lines.Count > 0 ? RecipeRows(lines) : []);
     }
 
     /// <summary>Tick bán một size chưa có công thức: mở sẵn một dòng trống.</summary>
@@ -574,9 +577,11 @@ public partial class Products : CrudPage
         recipes = [];
         OpenDialog("recipe");
 
-        error = await LoadDialog(async ct => recipes = product is null
-            ? [(null, await MenuApi.GetToppingRecipeAsync(item.Id, ct))]
-            : [.. await Task.WhenAll(product.SizeDangBan.Select(size => SizeRecipe(product, size, ct)))]);
+        error = await LoadDialog(async ct =>
+        {
+            if (product is null) recipes = [(null, await MenuApi.GetToppingRecipeAsync(item.Id, ct))];
+            else recipes = [.. await Task.WhenAll(product.SizeDangBan.Select(size => SizeRecipe(product, size, ct)))];
+        });
     }
 
     private async Task<(string? Title, List<CongThucDong> Lines)> SizeRecipe(Mon product, GiaTheoSize size, CancellationToken ct) =>

@@ -58,7 +58,6 @@ public class ChiTietDon
     public int SoLuong { get; set; }
     public string? GhiChu { get; set; }
     public List<ToppingDaChon> Toppings { get; set; } = [];
-    public decimal ThanhTien { get; set; }
 }
 
 public class ToppingDaChon

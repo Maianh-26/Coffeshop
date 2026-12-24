@@ -221,7 +221,6 @@ public partial class Inventory : CrudPage
             MaNguyenLieu = item.MaNguyenLieu,
             TenNguyenLieu = item.TenNguyenLieu,
             DonViTinh = item.DonViTinh,
-            LoaiHang = item.LoaiHang,
             MucCanhBaoToiThieu = Gon(item.MucCanhBaoToiThieu),
             DangSuDung = item.DangSuDung,
             CoHang = item.SoLuongTon > 0,

@@ -5,7 +5,7 @@ namespace CoffeeShop.Admin.Utilities;
 
 /// <summary>
 /// Tìm kiếm không phân biệt dấu và hoa thường: "ca phe" khớp "Cà phê".
-/// Tự đổi chữ có dấu bằng bảng vì string.Normalize phụ thuộc bộ ICU của trình duyệt.
+/// Tự đổi chữ có dấu bằng bảng vì string.Normalize phụ thuộc bộ dữ liệu ngôn ngữ (ICU) mà WebAssembly nạp.
 /// </summary>
 public static class SearchText
 {

@@ -42,7 +42,7 @@ public class ApiClient(HttpClient http, ILogger<ApiClient> logger)
     public async Task DeleteAsync(string url, CancellationToken ct = default) =>
         (await SendAsync(HttpMethod.Delete, url, null, ct)).Dispose();
 
-    /// <summary>Đọc hết mọi trang của một danh sách phân trang.</summary>
+    /// <summary>Đọc hết mọi trang của một danh sách phân trang; <paramref name="url"/> phải có sẵn chuỗi truy vấn ("?…").</summary>
     public async Task<List<T>> GetAllPagesAsync<T>(string url, CancellationToken ct = default)
     {
         var all = new List<T>();
