@@ -241,10 +241,9 @@ public partial class Accounts : CrudPage
             return;
         }
 
-        // Không gửi email nên lỗi trùng khi thêm chỉ có thể là trùng tên đăng nhập. Tài khoản xóa bằng DELETE đã được
-        // giải phóng tên; còn tài khoản "xóa" kiểu cũ (PATCH trangThai=false, bảng ẩn) nếu chưa được script backend
-        // DongBoWebAdmin_20261118.sql chuyển sang đã xóa thì vẫn giữ tên → gợi ý để người dùng hiểu vì sao trùng.
-        error = "Tên đăng nhập đã được dùng (có thể bởi một tài khoản đã xóa trước đây) — hãy chọn tên đăng nhập khác.";
+        // Không gửi email nên lỗi trùng khi thêm chỉ có thể là trùng tên với tài khoản đang có trong bảng
+        // (tài khoản đã xóa không giữ tên: backend đổi tên của nó lúc xóa)
+        error = "Tên đăng nhập đã được dùng — hãy chọn tên đăng nhập khác.";
     }
 
     private async Task Delete()

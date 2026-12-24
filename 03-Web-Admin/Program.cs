@@ -36,7 +36,7 @@ builder.Services.AddScoped(sp =>
 // Đơn Tablet đã báo ở trang khác, chờ trang Đơn hàng nhận (Components/NewOrderNotice)
 builder.Services.AddScoped<UnseenTabletOrders>();
 
-// Thư viện component Radzen.Blazor (biểu đồ doanh thu trang Tổng quan)
+// Thư viện component Radzen.Blazor (bảng, ô chọn ngày, nhãn trạng thái, biểu đồ, nhận biết màn hình điện thoại)
 builder.Services.AddRadzenComponents();
 
 // Đăng nhập & phân quyền ([Authorize], AuthorizeView, AuthorizeRouteView)

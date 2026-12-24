@@ -844,19 +844,21 @@ public partial class Products : CrudPage
         if (!CanViewRecipe) return;
 
         Prepare();
-        recipeView = [];
+        // Mỗi lần mở hộp một danh sách riêng, kết quả ghi vào đúng danh sách đó: hộp đã đóng / đã mở cho dòng khác trong lúc chờ
+        // thì lượt cũ chỉ ghi vào danh sách đã bỏ. Không so món đang chọn: bảng vừa tải lại thì vẫn món đó nhưng là đối tượng mới
+        List<(string? Title, List<CongThucDong> Lines)> view = [];
+        bool Current() => dialog == "recipe" && ReferenceEquals(view, recipeView);
+
+        recipeView = view;
         dialog = "recipe";
         // Bật cờ đang tải ngay: trong lúc chờ không hiện nhầm "chưa có nguyên liệu"
         recipeLoading = true;
 
         var product = SelectedProduct;
         var topping = SelectedTopping;
-        // Hộp đã đóng / đã mở cho dòng khác trong lúc chờ → bỏ kết quả của lượt cũ
-        bool Current() => dialog == "recipe" && SelectedProduct == product && SelectedTopping == topping;
 
         try
         {
-            List<(string?, List<CongThucDong>)> view;
             if (product is not null)
             {
                 bool motGia = KieuMons.MotGia(product.KieuMon);
@@ -864,14 +866,12 @@ public partial class Products : CrudPage
                     .Select(async s => ((string?)$"{(motGia ? "Giá bán" : s.TenKichThuoc)} · {Money(s.GiaBan)}",
                                         await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
                     .ToList();
-                view = (await Task.WhenAll(loads)).ToList();
+                view.AddRange(await Task.WhenAll(loads));
             }
             else
             {
-                view = [(null, await MenuApi.GetToppingRecipeAsync(topping!.MaTopping, pageCts.Token))];
+                view.Add((null, await MenuApi.GetToppingRecipeAsync(topping!.MaTopping, pageCts.Token)));
             }
-
-            if (Current()) recipeView = view;
         }
         catch (ApiException ex) when (Current())
         {

@@ -26,7 +26,7 @@ public partial class Dashboard : IDisposable
     private readonly CancellationTokenSource pageCts = new();
     private CancellationTokenSource? loadCts;   // lượt tải đang chạy; đổi bộ lọc giữa chừng thì hủy lượt cũ
 
-    /// <summary>Số món / topping lấy cho file Excel (tối đa backend cho phép); trang chỉ hiện top 5 món.</summary>
+    /// <summary>Số món bán chạy lấy cho file Excel (tối đa backend cho phép); trang chỉ hiện top 5.</summary>
     private const int ExportTop = 50;
 
     /// <summary>Khoảng dài hơn số ngày này thì biểu đồ gom theo tháng.</summary>
@@ -266,7 +266,7 @@ public partial class Dashboard : IDisposable
 
     /// <summary>
     /// Xuất file Excel (.xlsx) đúng khoảng đang xem. Lúc bấm, tải lại TOÀN BỘ số liệu của khoảng đó (tổng quan,
-    /// theo giờ nếu cần, top 50 món, top 50 topping) để mọi trang tính trong file tính tới cùng một thời điểm.
+    /// theo giờ nếu cần, top 50 món) để mọi trang tính trong file tính tới cùng một thời điểm.
     /// Khoảng và lựa chọn được chốt trước lần chờ mạng đầu tiên → đổi bộ lọc giữa chừng không làm lệch file.
     /// </summary>
     private async Task ExportExcel()

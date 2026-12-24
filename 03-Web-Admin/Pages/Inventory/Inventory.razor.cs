@@ -307,7 +307,7 @@ public partial class Inventory : CrudPage
         error = null;
         message = null;
         editingIngredient = false;
-        ingredientModel = new NguyenLieuForm { IsNew = true };
+        ingredientModel = new NguyenLieuForm();
         dialog = "ingredient";
         TakeSnapshot();
     }

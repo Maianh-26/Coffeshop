@@ -303,9 +303,6 @@ public class NguyenLieuForm : IKiemTraTruong
 
     public bool DangSuDung { get; set; } = true;
 
-    /// <summary>Đang thêm mới (hàng vào kho chỉ bằng phiếu Nhập hàng — form không có ô tồn / hạn).</summary>
-    public bool IsNew { get; set; }
-
     /// <summary>
     /// Form Sửa: khóa ô Đơn vị tính khi còn hàng trong kho (quy trình kho N6). Đã hết hàng nhưng có lịch sử kho thì web
     /// không biết — backend trả 409 khi lưu.

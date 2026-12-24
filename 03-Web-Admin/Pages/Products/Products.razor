@@ -211,7 +211,7 @@
 
 @if (dialog != "")
 {
-    @* Hộp có form (món, danh mục, topping, định lượng topping): bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
+    @* Hộp có form (món, danh mục, topping): bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
     <Modal Title="@DialogTitle"
            StaticBackdrop="@(dialog is "product" or "category" or "topping")"
            OnClose="Close"
