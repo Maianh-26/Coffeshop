@@ -15,17 +15,16 @@
      11. Khuyến mãi
      12. Tài khoản
 
-   Cách viết: mỗi lớp khai báo một chỗ, ngay dưới là phần cho màn hình hẹp của chính nó (rộng → hẹp).
+   Mỗi lớp khai báo một chỗ, ngay dưới là phần cho màn hình hẹp của chính nó (rộng → hẹp).
    Lớp chỉ một trang dùng thì nằm ở mục của trang đó.
    ========================================================== */
 
 /* ==========================================================
-   1a. BIẾN THIẾT KẾ (design tokens)
-   Mọi màu, bo góc, bóng, cỡ chữ dùng biến dưới đây — không viết mã màu trực tiếp.
+   1a. BIẾN THIẾT KẾ: mọi màu, bo góc, bóng, cỡ chữ của trang lấy từ đây
    ========================================================== */
 
 :root {
-    /* Tông nâu cà phê (thương hiệu) */
+    /* Nâu cà phê (màu thương hiệu) */
     --coffee-50: #f7f0e8;
     --coffee-100: #f2e3d4;
     --coffee-200: #ead6c3;
@@ -43,7 +42,7 @@
     --surface-muted: #f1f0ee;
     --line: #e5e2df;
     --line-strong: #d5d0cb;
-    --input-border: #948880;   /* viền ô nhập: tương phản 3,4:1 trên nền trắng (WCAG 1.4.11) */
+    --input-border: #948880;   /* tương phản 3,4:1 trên nền trắng */
 
     /* Màu trạng thái (chữ / nền) */
     --success: #2f6b35;
@@ -60,7 +59,7 @@
     /* Lớp nền tối sau hộp thoại / menu điện thoại */
     --overlay: rgba(43, 33, 28, 0.48);
 
-    /* Bo góc: 4px như nút và ô nhập của Bootstrap; khung nội dung và hộp thoại 8px */
+    /* Bo góc: nút và ô nhập 4px như Bootstrap; khung nội dung và hộp thoại 8px */
     --r-sm: 4px;
     --r-lg: 8px;
 
@@ -69,11 +68,11 @@
     --control-h-sm: 32px;
     --panel-pad: 18px;
 
-    /* Đổ bóng */
+    /* Bóng của menu trượt trên điện thoại */
     --shadow-lg: 0 24px 64px rgba(43, 33, 28, 0.22);
 
-    /* Viền ô nhập khi đang gõ: xám đậm, không quầng màu */
-    --input-focus: var(--ink-soft);   /* đậm hơn --input-border để thấy rõ ô đang nhập */
+    /* Viền của ô đang gõ */
+    --input-focus: var(--ink-soft);
 
     /* Chữ */
     --font: "Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -100,8 +99,7 @@
 }
 
 /* ==========================================================
-   1b. GIAO DIỆN RADZEN (bảng, nhãn trạng thái, biểu đồ): đặt biến của Radzen theo các biến ở trên —
-   cách đổi giao diện chính thức của Radzen (CSS variables), không viết đè lớp .rz-*
+   1b. GIAO DIỆN RADZEN (bảng, nhãn trạng thái, biểu đồ): đặt biến CSS của Radzen, không viết đè lớp .rz-*
    ========================================================== */
 
 :root {
@@ -119,10 +117,10 @@
     --rz-primary-lighter: var(--coffee-50);
     --rz-on-primary-lighter: var(--coffee-800);
     --rz-outline-color: var(--ink-soft);
-    --rz-outline-focus: none;            /* chủ quán 04/12/2026: không viền quanh nút / ô phân trang khi focus */
+    --rz-outline-focus: none;            /* không viền quanh nút, ô phân trang khi focus */
     --rz-button-focus-outline: none;
 
-    /* Nhãn trạng thái (RadzenBadge Shade.Lighter): màu chữ / nền theo quy ước màu của chủ quán */
+    /* Nhãn trạng thái (RadzenBadge) */
     --rz-badge-text-transform: none;
     --rz-badge-letter-spacing: 0;
     --rz-badge-font-size: var(--fs-xs);
@@ -140,7 +138,7 @@
     --rz-base-lighter: var(--neutral-bg);
     --rz-on-base-lighter: var(--neutral);
 
-    /* Bảng (RadzenDataGrid): nền trắng, kẻ ngang mảnh, dòng chọn nền xám nhạt — không tô màu đậm */
+    /* Bảng (RadzenDataGrid): nền trắng, kẻ ngang mảnh, dòng chọn nền xám nhạt */
     --rz-grid-header-background-color: var(--surface);
     --rz-grid-header-color: var(--muted);
     --rz-grid-header-font-size: var(--fs-sm);
@@ -170,17 +168,12 @@
    2. NỀN CHUNG: chữ, liên kết, icon, ô nhập của trình duyệt
    ========================================================== */
 
-* {
-    box-sizing: border-box;
-}
-
-/* Header không nhảy ngang giữa trang dài và trang ngắn: luôn chừa chỗ thanh cuộn */
+/* Luôn chừa chỗ thanh cuộn để trang không nhảy ngang giữa trang dài và trang ngắn */
 html {
     overflow-y: scroll;
 }
 
 body {
-    margin: 0;
     font: 14px/1.5 var(--font);
     -webkit-font-smoothing: antialiased;
     color: var(--ink);
@@ -210,25 +203,24 @@ h4 {
     letter-spacing: -0.01em;
 }
 
-/* Icon: Bootstrap Icons (wwwroot/lib/bootstrap-icons), cỡ theo chữ của phần tử chứa */
+/* Bootstrap Icons, cỡ theo chữ của phần tử chứa */
 .bi {
     flex-shrink: 0;
     line-height: 1;
 }
 
-/* Tiêu đề, khung hộp thoại, câu lỗi nhận focus bằng code (cho trình đọc màn hình) — không vẽ viền */
+/* Tiêu đề, khung hộp thoại, câu lỗi nhận focus bằng code: không vẽ viền */
 [tabindex="-1"]:focus {
     outline: none;
 }
 
-/* Edge tự chèn nút "hiện mật khẩu" và nút xóa vào ô nhập → ẩn, mỗi ô mật khẩu chỉ còn nút mắt của app */
+/* Ẩn nút "hiện mật khẩu" và nút xóa mà Edge tự chèn vào ô nhập */
 input::-ms-reveal,
 input::-ms-clear {
     display: none;
 }
 
-/* Trình duyệt tự điền (Chrome / Edge) tô nền xanh nhạt cho ô nhập → giữ nền và màu chữ của giao diện.
-   Dùng transition thay vì box-shadow inset để không làm mất viền focus */
+/* Chrome / Edge tô nền xanh cho ô tự điền: hoãn đổi màu thật lâu để giữ nền và chữ của trang */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus {
@@ -237,7 +229,7 @@ input:-webkit-autofill:focus {
     transition: background-color 600000s 0s, color 600000s 0s;
 }
 
-/* Tôn trọng cài đặt "giảm chuyển động" của hệ điều hành */
+/* Theo cài đặt "giảm chuyển động" của hệ điều hành */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -249,8 +241,7 @@ input:-webkit-autofill:focus {
 }
 
 /* ==========================================================
-   3. BOOTSTRAP 5.1 THEO MÀU CỦA TRANG
-   Nút, ô nhập, tab, thông báo dùng nguyên lớp của Bootstrap (wwwroot/css/bootstrap); ở đây chỉ chỉnh màu, cỡ chữ, viền.
+   3. BOOTSTRAP 5.1 THEO MÀU CỦA TRANG: dùng nguyên lớp của Bootstrap, chỉ chỉnh màu, cỡ chữ, viền
    ========================================================== */
 
 /* ---- Nút ---- */
@@ -272,7 +263,7 @@ input:-webkit-autofill:focus {
     min-width: var(--control-h-sm);
 }
 
-/* Nút dạng liên kết nằm trong câu ("Thử lại", "Lọc danh sách"): không đệm */
+/* Nút dạng liên kết nằm trong câu ("Thử lại") */
 .btn-link {
     min-height: 0;
     min-width: 0;
@@ -281,26 +272,21 @@ input:-webkit-autofill:focus {
     color: var(--ink-soft);
 }
 
-/* Bootstrap chặn chuột trên nút bị khóa → giữ lại để thấy chú thích (title) lý do bị khóa */
+/* Nút bị khóa vẫn nhận chuột để hiện title nêu lý do */
 .btn:disabled {
     pointer-events: auto;
     cursor: not-allowed;
 }
 
-/* Không vẽ quầng / viền quanh nút khi bấm hay khi dùng phím Tab (chủ quán 04/12/2026): nút, nút ×, nhãn của nhóm nút chọn
-   (.btn-check: Tiền mặt / Chuyển khoản), tab. Nút của Radzen bỏ bằng biến --rz-outline-focus, --rz-button-focus-outline ở khối 1b */
+/* Nút, nút ×, nhóm nút chọn và tab không có viền focus (nút của Radzen: --rz-outline-focus ở mục 1b) */
 .btn:focus,
-.btn:focus-visible,
 .btn:active:focus,
 .btn.active:focus,
 .btn-close:focus,
-.btn-close:focus-visible,
 .btn-check:focus + .btn,
-.btn-check:focus-visible + .btn,
 .btn-check:checked + .btn:focus,
 .btn-check:active + .btn:focus,
-.nav-link:focus,
-.nav-link:focus-visible {
+.nav-link:focus {
     outline: none;
     box-shadow: none;
 }
@@ -320,7 +306,7 @@ input:-webkit-autofill:focus {
     border-color: var(--coffee-700);
 }
 
-/* Nút viền xám: chữ đậm hơn màu xám mặc định của Bootstrap (trông như nút bị khóa) */
+/* Chữ xám mặc định của Bootstrap trông như nút bị khóa nên dùng màu đậm hơn */
 .btn-outline-secondary {
     color: var(--ink-soft);
     border-color: var(--line-strong);
@@ -346,7 +332,7 @@ input:-webkit-autofill:focus {
     border-color: var(--ink-soft);
 }
 
-/* Nhóm nút chọn: các nút rộng bằng nhau; nhãn đầu đứng sau ô radio ẩn nên bỏ lề âm của Bootstrap */
+/* Nhóm nút chọn: các nút rộng bằng nhau; nút đầu đứng sau ô radio ẩn nên bỏ lề âm của Bootstrap */
 .btn-group > .btn {
     flex: 1 1 0;
 }
@@ -355,12 +341,12 @@ input:-webkit-autofill:focus {
     margin-left: 0;
 }
 
-/* Nút × (hộp thoại, chi tiết đơn, thông báo): màn cảm ứng đủ 44px để bấm, chỗ đứng của dấu × không đổi */
+/* Nút × trên màn cảm ứng: vùng bấm đủ 44px, dấu × đứng nguyên chỗ */
 @media (max-width: 1000px) {
     .btn-close,
     .modal-header .btn-close {
         padding: 15px;
-        margin: -14px -14px -14px auto;   /* không quá lề khung trên điện thoại (--panel-pad 14px) */
+        margin: -14px -14px -14px auto;
     }
 }
 
@@ -394,14 +380,14 @@ input:-webkit-autofill:focus {
     border-color: var(--danger);
 }
 
-/* ---- Ô nhập: viền tương phản 3:1, focus chỉ đậm viền (không quầng xanh) ---- */
+/* ---- Ô nhập: focus thì viền đậm hơn, không quầng xanh ---- */
 
 .form-control,
 .form-select {
     min-height: var(--control-h);
     border-color: var(--input-border);
     color: var(--ink);
-    font-size: var(--fs-md);   /* cỡ chữ ô nhập bằng chữ trang (Bootstrap mặc định 16px) */
+    font-size: var(--fs-md);
 }
 
 .form-control-sm,
@@ -409,7 +395,7 @@ input:-webkit-autofill:focus {
     min-height: var(--control-h-sm);
 }
 
-/* Nút "Chọn tệp" trong ô chọn ảnh: cao kín ô, cùng màu nền phụ của trang */
+/* Nút "Chọn tệp" trong ô chọn ảnh: cao kín ô */
 .form-control::file-selector-button,
 .form-control:hover:not(:disabled):not([readonly])::file-selector-button {
     height: calc(var(--control-h) - 2px);
@@ -470,8 +456,7 @@ textarea.form-control {
     outline-offset: 2px;
 }
 
-/* Ô chọn ngày (Components/DateInput = RadzenDatePicker): cùng cỡ, viền, góc, chữ với .form-control.
-   Chỉ đặt biến --rz-input-* trên lớp riêng .date-input, không ghi đè lớp .rz-* */
+/* Ô chọn ngày (Components/DateInput, RadzenDatePicker): cùng cỡ, viền, chữ với .form-control */
 .date-input {
     --rz-input-height: var(--control-h);
     --rz-input-line-height: 1.5;
@@ -500,9 +485,8 @@ textarea.form-control {
     --rz-input-focus-border: 1px solid var(--danger);
 }
 
-/* ---- Ô lỗi và câu lỗi: cùng màu đỏ của trang ---- */
+/* ---- Ô lỗi (chỉ đổi viền đỏ, không quầng của Bootstrap) và câu lỗi ---- */
 
-/* Chỉ đổi viền đỏ — không quầng của Bootstrap, kể cả khi đang có con trỏ (vd. ô chọn ảnh) */
 .form-control.is-invalid,
 .form-select.is-invalid,
 .form-control.is-invalid:focus,
@@ -511,13 +495,13 @@ textarea.form-control {
     box-shadow: none;
 }
 
-/* Bỏ biểu tượng "!" của ô nhập — ô sổ xuống không bỏ vì mũi tên của nó cũng là ảnh nền */
+/* Bỏ biểu tượng "!" của ô nhập; ô sổ xuống thì giữ vì mũi tên của nó cũng là ảnh nền */
 .form-control.is-invalid {
     background-image: none;
     padding-right: .75rem;
 }
 
-/* .invalid, .validation-message: lớp do EditForm của Blazor gắn */
+/* .invalid, .validation-message do EditForm của Blazor gắn */
 .invalid,
 .invalid:hover {
     border-color: var(--danger) !important;
@@ -544,7 +528,7 @@ textarea.form-control {
     color: var(--muted) !important;
 }
 
-/* Dòng trạng thái luôn có mặt cho trình đọc màn hình — rỗng thì không chiếm chỗ */
+/* Dòng trạng thái rỗng (luôn có mặt cho trình đọc màn hình) không chiếm chỗ */
 .form-text:empty {
     margin-top: 0;
 }
@@ -577,7 +561,7 @@ textarea.form-control {
     border-color: transparent;
 }
 
-/* Thông báo nằm giữa các khung của trang: lề, bo góc, khoảng cách như một khung (.panel) */
+/* Thông báo nằm giữa các khung của trang: lề và bo góc như .panel */
 .page-alert {
     margin-bottom: 14px;
     padding-inline: var(--panel-pad);
@@ -606,7 +590,7 @@ textarea.form-control {
     border-bottom-color: var(--line-strong);
 }
 
-/* Chữ cột đầu và cột cuối thẳng mép với tiêu đề, ô nhập quanh bảng */
+/* Cột đầu và cột cuối thẳng mép với tiêu đề, ô nhập quanh bảng */
 .table > * > * > :first-child {
     padding-left: 0;
 }
@@ -941,14 +925,14 @@ textarea.form-control {
     margin-top: 3px;
 }
 
-/* Đơn mới (toast của Bootstrap): giữa thanh tiêu đề — không che nút thu tiền hay phân trang; nằm dưới hộp thoại.
-   Trang Đơn hàng: chỉ để nhìn, không bắt chuột. Trang khác (Components/NewOrderNotice): có nút Xem / × nên bấm được */
+/* Đơn mới (toast của Bootstrap), giữa thanh tiêu đề. Trang Đơn hàng: chỉ để nhìn, không bắt chuột;
+   trang khác (Components/NewOrderNotice): có nút Xem / × nên bấm được */
 .order-toast {
     position: fixed;
     top: 14px;
     left: 50%;
     translate: -50% 0;
-    z-index: 1040;   /* dưới hộp thoại (Bootstrap: nền tối 1050, hộp 1055) */
+    z-index: 1040;   /* dưới hộp thoại (1050) */
     pointer-events: none;
 }
 
@@ -981,7 +965,7 @@ textarea.form-control {
     box-shadow: 0 -4px 16px rgba(43, 33, 28, 0.12);
 }
 
-/* Màn chờ kiểm tra đăng nhập (App.razor): phủ toàn màn hình để không lộ khung quản trị */
+/* Màn chờ kiểm tra đăng nhập (App.razor), phủ kín để không lộ khung quản trị */
 .auth-checking {
     position: fixed;
     inset: 0;
@@ -1013,7 +997,7 @@ textarea.form-control {
     font-weight: 700;
 }
 
-/* Khung chứa bảng: bảng nằm sát khung (không khung lồng khung), chữ cột đầu thẳng với nội dung các khung khác */
+/* Khung chứa bảng: bảng nằm sát khung */
 .list-panel {
     padding: 0;
     overflow: hidden;
@@ -1025,12 +1009,12 @@ textarea.form-control {
 }
 
 /* ---- Bảng danh sách (Components/DataTable): độ rộng cột theo loại dữ liệu (ColumnKind trong DataColumn.cs) ----
-   Bảng rộng hơn tổng các cột thì phần thừa chia theo tỉ lệ; hẹp hơn thì bảng cuộn ngang, không cắt chữ.
-   Mốc đổi tính theo bề ngang của chính bảng (@container): mở chi tiết đơn thì bảng hẹp lại dù màn hình vẫn rộng. */
+   Bảng rộng hơn tổng các cột thì phần thừa chia theo tỉ lệ, hẹp hơn thì cuộn ngang.
+   Mốc đổi tính theo bề ngang của bảng (@container), vì mở chi tiết đơn thì bảng hẹp lại dù màn hình vẫn rộng. */
 
 .data-table {
     container-type: inline-size;
-    --rz-grid-cell-border: none;                                 /* bỏ khung quanh bảng, chỉ giữ đường kẻ giữa các dòng */
+    --rz-grid-cell-border: none;                                 /* bỏ khung quanh bảng, giữ đường kẻ giữa các dòng */
     --rz-pager-padding: 8px var(--panel-pad);
     --rz-pager-border: 1px solid var(--line);
 
@@ -1050,14 +1034,14 @@ textarea.form-control {
     --col-pad-y: 10px;                                           /* lề trên dưới của ô */
     --col-edge: var(--panel-pad);                                /* lề ngoài của cột đầu và cột cuối */
     --col-sort: 20px;                                            /* mũi tên sắp xếp của Radzen */
-    --col-number-end: calc(32px + (100cqi - 936px) * 0.1);       /* lề phải cột số: rộng hơn để không dính cột chữ bên cạnh */
+    --col-number-end: calc(32px + (100cqi - 936px) * 0.1);       /* lề phải cột số, rộng hơn để không dính cột chữ bên cạnh */
 }
 
 .data-table > * {
     --rz-grid-cell-border: 1px solid var(--line);
 }
 
-/* Đường kẻ của dòng cuối trùng đường kẻ chân bảng; bảng không có chân (Món bán chạy) thì trùng viền khung */
+/* Đường kẻ của dòng cuối trùng đường kẻ chân bảng / viền khung */
 .data-table > :first-child {
     margin-bottom: -1px;
 }
@@ -1150,9 +1134,8 @@ textarea.form-control {
     font-size: 22px;
 }
 
-/* ---- Thanh lọc: ô tìm kiếm · nút Bộ lọc (màn hẹp) · nút Làm mới · các ô lọc ----
-   Màn rộng hiện đủ trên một hàng, nút Làm mới ở cuối. Từ 1000px trở xuống các ô lọc gom vào nút "Bộ lọc":
-   tìm kiếm + nút Bộ lọc + Làm mới một hàng (điện thoại hai hàng), các ô lọc xuống hàng dưới */
+/* ---- Thanh lọc (Components/FilterBar): ô tìm kiếm · nút Bộ lọc · nút Làm mới · các ô lọc ----
+   Màn rộng hiện đủ trên một hàng, nút Làm mới ở cuối. Từ 1000px trở xuống các ô lọc ẩn sau nút "Bộ lọc". */
 
 .filters-panel > .nav-tabs {
     margin-bottom: 16px;
@@ -1183,16 +1166,14 @@ textarea.form-control {
     display: contents;
 }
 
-/* Chọn khoảng ngày (Components/DateRangeFilter): một dòng riêng dưới các ô lọc */
-.filter-row .custom-range,
-.filter-extra .custom-range {
+/* Khoảng ngày tự chọn (Components/DateRangeFilter): một dòng riêng dưới các ô lọc */
+.filter-row .custom-range {
     flex-basis: 100%;
     order: 10;
     margin: 0;
 }
 
 @media (min-width: 1001px) {
-    /* Trong markup nút Làm mới đứng cạnh nút "Bộ lọc" */
     .filter-row > .btn.refresh-button {
         order: 5;
     }
@@ -1222,7 +1203,7 @@ textarea.form-control {
         flex-basis: 100%;
     }
 
-    /* Hai ô một hàng; ô lẻ cuối, hoặc nửa hàng hẹp dưới 210px (cắt chữ), thì chiếm cả hàng */
+    /* Hai ô một hàng; nửa hàng hẹp dưới 210px thì mỗi ô một hàng */
     .filter-row .form-select.filter-half {
         flex: 1 1 max(50% - 6px, 210px);
     }
@@ -1254,7 +1235,7 @@ textarea.form-control {
     }
 }
 
-/* Nút Làm mới luôn vuông, kể cả lúc biểu tượng đổi thành vòng xoay (rộng hơn 2px) */
+/* Nút Làm mới luôn vuông, kể cả lúc đổi thành vòng xoay */
 .filter-row > .btn.refresh-button {
     flex: 0 0 var(--control-h);
     padding-inline: 0;
@@ -1276,8 +1257,7 @@ textarea.form-control {
     border-top: 1px solid var(--line);
 }
 
-/* Lý do khóa nút Xóa: máy tính = cùng hàng với các nút (bảng không bị đẩy xuống khi chọn dòng);
-   điện thoại (lưới 2 cột) = hàng riêng dưới các nút */
+/* Lý do khóa nút Xóa: cùng hàng với các nút, điện thoại thì một hàng riêng bên dưới */
 .crud-actions .crud-reason {
     align-self: center;
     grid-column: 1 / -1;
@@ -1296,7 +1276,7 @@ textarea.form-control {
 }
 
 @media (max-width: 480px) {
-    /* Nút Thêm một hàng, Sửa và Xóa chia đôi, nút riêng của trang một hàng; chữ nút không xuống dòng */
+    /* Nút Thêm một hàng, Sửa và Xóa chia đôi, nút riêng của trang một hàng */
     .action-bar.crud-actions {
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1364,7 +1344,6 @@ fieldset.field {
     margin-top: 20px;
 }
 
-/* Tiêu đề nhóm: cùng màu nhãn, cách ô con 6px */
 fieldset.field > legend.form-label {
     margin-bottom: 6px;
     padding: 0;
@@ -1404,29 +1383,27 @@ fieldset.field > legend.form-label {
 }
 
 .modal-body {
-    scroll-padding-bottom: 96px;   /* ô đang focus tự cuộn lên trên chân hộp, không bị che (WCAG 2.4.11) */
+    scroll-padding-bottom: 96px;   /* ô đang focus cuộn lên trên chân hộp, không bị che */
 }
 
 .modal-body .field {
     gap: 8px;
 }
 
-/* Hỏi "Bỏ dữ liệu đang nhập?": ngay dưới tiêu đề hộp, không cuộn theo nội dung form */
+/* Câu hỏi "Bỏ dữ liệu đang nhập?", ngay dưới tiêu đề hộp */
 .modal-discard {
     margin: 12px 16px 0;
 }
 
-/* Nút Lưu / Hủy luôn ở đáy hộp thoại: chân hộp nằm cuối vùng cuộn .modal-body nên dính đáy bằng sticky —
-   form dài không phải cuộn mới thấy nút, và dòng lỗi hiện thêm phía trên không đẩy nút đi giữa lúc bấm.
-   Lề âm và bottom âm bù đệm 1rem của .modal-body (sticky tính từ mép trong phần đệm) để chân hộp sát đáy khung,
-   nền trắng phủ kín tới mép, nội dung cuộn chui dưới không lộ ra. */
+/* Nút Lưu / Hủy dính đáy hộp thoại, form dài không phải cuộn mới thấy.
+   Lề âm và bottom âm bù đệm 1rem của .modal-body để chân hộp sát đáy khung. */
 .modal-footer {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     position: sticky;
     bottom: -1rem;
-    z-index: 5;   /* trên tiêu đề nhóm sticky của form Khuyến mãi (3) và ô nhập đang focus trong input-group (3) */
+    z-index: 5;   /* trên tiêu đề nhóm dính của form Khuyến mãi và ô đang focus trong input-group (3) */
     margin: 20px -1rem -1rem;
     padding: 12px 1rem 1rem;
     background: var(--surface);
@@ -1523,8 +1500,7 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Điện thoại: dải logo nằm ngang chỉ cao vừa nội dung, form ngay bên dưới
-   (không căn giữa dọc — tránh khoảng trống và bị bàn phím ảo đẩy) */
+/* Điện thoại: dải logo nằm ngang, form ngay bên dưới */
 @media (max-width: 650px) {
     .auth-shell {
         grid-template-columns: minmax(0, 1fr);
@@ -1568,7 +1544,7 @@ fieldset.field > legend.form-label {
    7. TỔNG QUAN (Pages/Dashboard)
    ========================================================== */
 
-/* Bốn số liệu chung một khung, chia bằng đường kẻ mảnh (khe 1px lộ nền): 4 cột, máy tính bảng 2 × 2, điện thoại 1 cột */
+/* Bốn số liệu chung một khung, chia bằng khe 1px lộ nền: 4 cột, máy tính bảng 2 × 2, điện thoại 1 cột */
 .figures {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1613,7 +1589,6 @@ fieldset.field > legend.form-label {
     --col-id: 44px;
 }
 
-/* Biểu đồ Radzen chỉ cần chiều cao vùng vẽ và chữ trục theo chữ trang */
 .revenue-chart {
     height: 280px;
     font-family: var(--font);
@@ -1663,14 +1638,14 @@ fieldset.field > legend.form-label {
     container-type: inline-size;
 }
 
-/* Chi tiết đơn đang mở bên phải: khung lọc hẹp, ô lọc xuống hàng thì giãn đều cho hết hàng */
+/* Đang mở chi tiết đơn: khung lọc hẹp, ô lọc xuống hàng thì giãn đều cho hết hàng */
 @media (min-width: 1201px) {
     .orders-page.has-detail .filter-row .form-select {
         flex: 1 1 200px;
     }
 }
 
-/* Khung lọc không đủ chỗ cho một hàng: tìm kiếm + Làm mới một hàng, ba ô lọc chia đều hàng dưới (như trang Kho) */
+/* Khung lọc không đủ chỗ cho một hàng: tìm kiếm + Làm mới một hàng, ba ô lọc chia đều hàng dưới */
 @media (min-width: 1001px) {
     @container (min-width: 560px) and (max-width: 887px) {
         .orders-toolbar .search-field {
@@ -1727,7 +1702,7 @@ fieldset.field > legend.form-label {
     font-size: var(--fs-sm);
 }
 
-/* Kết quả thao tác: dưới nhóm nút. Bản sao ở đầu khung chi tiết chỉ dùng khi khung chi tiết nằm dưới danh sách */
+/* Kết quả thao tác: dưới nhóm nút; khi khung chi tiết nằm dưới danh sách thì hiện ở đầu khung chi tiết */
 .action-result > * {
     margin: 12px 0 0;
 }
@@ -1750,7 +1725,7 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* ---- Khung chi tiết đơn (.panel): các phần cách nhau bằng một đường kẻ mảnh, không khung, không nền riêng ---- */
+/* ---- Khung chi tiết đơn: các phần cách nhau bằng một đường kẻ mảnh ---- */
 
 .detail-panel {
     position: sticky;
@@ -1834,7 +1809,7 @@ fieldset.field > legend.form-label {
     margin-top: 0;
 }
 
-/* Ô Giá (chỉ đọc) trông như mọi ô nhập khác của form, không nền xám */
+/* Ô Giá (chỉ đọc) không nền xám */
 .order-modal-builder .form-control[readonly] {
     background-color: var(--surface);
 }
@@ -1843,7 +1818,7 @@ fieldset.field > legend.form-label {
     margin: 16px 0 0;
 }
 
-/* Bảng món: cột rộng cố định, chữ cách đều — Đơn giá và SL không dính nhau, số tiền thẳng cột */
+/* Bảng món: cột rộng cố định */
 .draft-table {
     table-layout: fixed;
 }
@@ -1872,8 +1847,7 @@ fieldset.field > legend.form-label {
     margin-inline: auto;
 }
 
-/* Topping của dòng món: cột riêng khi hộp rộng 800px (màn ≥ 992px); hộp hẹp hơn (máy tính bảng, điện thoại — Bootstrap
-   thu modal-lg còn 500px) thì thành dòng phụ dưới tên món và bỏ cột Đơn giá (còn Thành tiền) — bảng không tràn ngang */
+/* Dưới 992px Bootstrap thu hộp còn 500px: topping thành dòng phụ dưới tên món, bỏ cột Đơn giá */
 .draft-topping-inline {
     display: none;
 }
@@ -1900,7 +1874,7 @@ fieldset.field > legend.form-label {
     .draft-table .draft-total-col { width: 5.75rem; }
 }
 
-/* ---- Hộp xem hóa đơn: tờ hóa đơn đúng khổ giấy, nằm giữa hộp (.receipt-frame do wwwroot/js/app.js tạo) ---- */
+/* ---- Hộp xem hóa đơn (.receipt-frame do wwwroot/js/app.js tạo) ---- */
 
 .receipt-preview {
     display: flex;
@@ -1909,7 +1883,7 @@ fieldset.field > legend.form-label {
 
 .receipt-frame {
     display: block;
-    box-sizing: content-box;   /* viền nằm ngoài khổ giấy, không ăn vào nội dung hóa đơn */
+    box-sizing: content-box;   /* viền nằm ngoài khổ giấy */
     max-width: 100%;
     border: 1px solid var(--line-strong);
     background: var(--surface);
@@ -1927,12 +1901,12 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Ảnh món (cỡ đặt bằng width / height trên thẻ img): cắt vừa khung, không méo */
+/* Ảnh món: cắt vừa khung, không méo */
 .product-image {
     object-fit: cover;
 }
 
-/* Form món, ô chiếm cả hàng: luôn luôn (.field-wide) / chỉ khi màn hẹp, tránh cắt chữ (.field-wide-md) */
+/* Ô chiếm cả hàng: luôn luôn (.field-wide), chỉ khi màn hẹp (.field-wide-md) */
 .form-grid > .field-wide {
     grid-column: 1 / -1;
 }
@@ -1950,13 +1924,13 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Giá theo size: mỗi size một phần (giá + công thức), cách nhau bằng đường kẻ mảnh */
+/* Giá theo size: mỗi size một phần, cách nhau bằng đường kẻ mảnh */
 .size-block + .size-block {
     padding-top: 8px;
     border-top: 1px solid var(--line);
 }
 
-/* Size M bắt buộc: ô tick khóa nhưng không làm mờ như ô "không dùng được" của Bootstrap */
+/* Size M bắt buộc: ô tick khóa nhưng không làm mờ */
 .size-required .form-check-input:disabled,
 .size-required .form-check-input:disabled ~ .form-check-label {
     opacity: 1;
@@ -1987,7 +1961,7 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Một mục trong dòng cảnh báo: cả mục xuống dòng cùng nhau; mục dài hơn cả dòng (điện thoại) mới ngắt bên trong */
+/* Một mục trong dòng cảnh báo: cả mục xuống dòng cùng nhau */
 .alert-item {
     display: inline-block;
     max-width: 100%;
@@ -2006,7 +1980,7 @@ fieldset.field > legend.form-label {
     }
 }
 
-/* Ô "Món áp dụng" (list-group của Bootstrap): cuộn trong khung, tên nhóm danh mục dính trên khi cuộn */
+/* Ô "Món áp dụng": cuộn trong khung, tên danh mục dính trên khi cuộn */
 .promo-picker-list {
     max-height: min(320px, 40vh);
     overflow-y: auto;
@@ -2028,7 +2002,7 @@ fieldset.field > legend.form-label {
     background: var(--surface);
 }
 
-/* Điện thoại: chỉ một thanh cuộn (của hộp thoại) để thấy được nút Lưu */
+/* Điện thoại: chỉ cuộn cả hộp thoại, không cuộn riêng khung này */
 @media (max-width: 480px) {
     .promo-picker-list {
         max-height: none;
@@ -2040,7 +2014,7 @@ fieldset.field > legend.form-label {
    12. TÀI KHOẢN (Pages/Accounts)
    ========================================================== */
 
-/* Nút con mắt hiện mật khẩu: đủ 44px để bấm trên màn cảm ứng */
+/* Nút con mắt hiện mật khẩu: vùng bấm đủ 44px */
 .pw-toggle {
     min-width: 44px;
 }

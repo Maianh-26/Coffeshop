@@ -1,271 +1,239 @@
-// CoffeeShop.Admin JavaScript Helper Utilities
+// Các hàm JavaScript được gọi từ C# (Utilities/JsHelpers.cs, Components/Modal.razor, trang Đơn hàng, xuất Excel)
+
+// Khổ giấy in nhiệt K80 / K58, đơn vị mm: vùng in được, cỡ chữ (px), độ rộng 3 cột số và khe giữa tên hàng với cột số
+const receiptPapers = {
+    80: { content: 72, font: 12, quantity: 7, price: 15, total: 16, gap: 2 },
+    58: { content: 48, font: 11, quantity: 5, price: 13, total: 15, gap: 1 }
+};
+
+function receiptCss(width) {
+    const paper = receiptPapers[width];
+    const small = paper.font - 1;
+    const narrow = width === 58;
+
+    return `
+        @page { margin: 0; }
+        * { box-sizing: border-box; }
+        html { margin: 0; padding: 0; }
+        body {
+            width: ${width}mm;
+            margin: 0;
+            padding: 2mm ${(width - paper.content) / 2}mm 8mm;
+            font: ${paper.font}px/1.5 Arial, 'Segoe UI', sans-serif;
+            color: #000;
+            overflow-wrap: anywhere;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+        td, th { padding: 1px 0; vertical-align: top; }
+
+        .r-center { text-align: center; }
+        .r-right { text-align: right; }
+        .r-small { font-size: ${small}px; }
+
+        .r-head { margin-bottom: 8px; }
+        .r-shop { margin-bottom: 2px; font-size: ${paper.font + 4}px; font-weight: 700; text-transform: uppercase; }
+        .r-title { margin-top: 6px; font-size: ${paper.font + 3}px; font-weight: 700; }
+
+        .r-info { margin: 2px 0 6px; }
+        .r-info td { padding-bottom: 2px; white-space: ${narrow ? "normal" : "nowrap"}; }
+
+        .c-qty { width: ${paper.quantity}mm; }
+        .c-price { width: ${paper.price}mm; }
+        .c-total { width: ${paper.total}mm; }
+        .r-items thead th { padding: 3px 0; border-block: 1px dashed #000; font-weight: 700; text-align: left; }
+        .r-items :is(td, th):first-child { padding-right: ${paper.gap}mm; }
+        .r-items .r-num {
+            padding-left: 2px;
+            ${narrow ? `font-size: ${small}px;` : ""}
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            white-space: nowrap;
+        }
+        .r-items .r-num:nth-child(2) { padding-left: 0; text-align: center; }
+
+        .r-line td { padding-top: 6px; }
+        .r-topping td { padding-top: 2px; font-size: ${small}px; }
+        .r-topping td:first-child { padding-left: 8px; }
+        .r-note td { padding: 2px 0 2px 8px; font-size: ${small}px; font-style: italic; }
+        .r-line, .r-topping, .r-note { break-inside: avoid; }
+        .r-sum td { padding: 6px 0 4px; border-top: 1px dashed #000; font-weight: 700; }
+
+        .r-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+        .r-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .r-total { margin-top: 6px; font-size: ${paper.font + 4}px; font-weight: 700; }
+        .r-words { margin: 2px 0 6px; font-size: ${small}px; font-style: italic; }
+        .r-paid { font-weight: 700; }
+        .r-thanks { margin-top: 10px; padding-top: 6px; border-top: 1px dashed #000; font-style: italic; }`;
+}
+
+const newOrderSoundKey = "coffeeshop.newOrderSoundMuted";
+
+let audio = null;              // AudioContext dùng chung cho mọi lần kêu
+let focusBeforeDialog = null;  // nút đã mở hộp thoại
+let heldField = null;          // ô đang gõ lúc hiện câu hỏi "Bỏ dữ liệu đang nhập?"
+
+function audioContext() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) audio ??= new AudioContext();
+    if (audio?.state === "suspended") audio.resume();
+    return audio;
+}
+
+// Trình duyệt chỉ cho phát tiếng sau lần bấm đầu tiên trên trang
+document.addEventListener("pointerdown", () => {
+    try {
+        audioContext();
+    } catch {
+        // Máy không có âm thanh
+    }
+}, { once: true, capture: true });
 
 window.appHelpers = {
-    /**
-     * Tải một file (ví dụ báo cáo Excel .xlsx) về máy người dùng.
-     * @param {string} fileName Tên file
-     * @param {Uint8Array} bytes Nội dung (Blazor gửi byte[] dưới dạng Uint8Array)
-     * @param {string} mimeType Kiểu file
-     */
-    downloadFile: function (fileName, bytes, mimeType) {
-        var blob = new Blob([bytes], { type: mimeType });
-        var url = URL.createObjectURL(blob);
-        var link = document.createElement("a");
-        link.href = url;
+    // ---- Tải file ----
+
+    downloadFile(fileName, bytes, mimeType) {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([bytes], { type: mimeType }));
         link.download = fileName;
-        link.style.display = "none";
-        document.body.appendChild(link);
         link.click();
-        document.body.removeChild(link);
-        // Thu hồi sau một nhịp để trình duyệt kịp bắt đầu tải
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);   // chờ trình duyệt kịp bắt đầu tải
     },
 
-    /**
-     * Dựng hóa đơn trong một iframe đúng khổ giấy, hiện trong hộp xem hóa đơn ở trang Đơn hàng
-     * (chủ quán 04/12/2026: bấm "In hóa đơn" chỉ hiện thiết kế + nội dung hóa đơn, không mở hộp thoại máy in).
-     *
-     * CHUẨN KHỔ GIẤY — giấy in nhiệt dạng cuộn của máy in hóa đơn:
-     *  - K80 (mặc định): rộng 80mm, vùng in được 72mm (~48 ký tự/dòng font chuẩn). K58: rộng 58mm, vùng in 48mm.
-     *  - Rộng cố định theo máy; DÀI không cố định (cuộn liên tục, in xong máy tự cắt) → đo chiều cao thật của
-     *    hóa đơn rồi đặt @page đúng "rộng × cao" → mỗi hóa đơn là MỘT trang liền, đơn nhiều món thì dài ra.
-     *    ("size: 80mm auto" là cú pháp không hợp lệ — trình duyệt bỏ qua cả dòng và in ra A4.)
-     *
-     * KHÔNG IN DỮ LIỆU THỪA: Chrome tự in header/footer (ngày giờ, tiêu đề trang, đường dẫn https) vào vùng LỀ trang.
-     * Đặt @page margin: 0 thì không còn chỗ cho header/footer; lề thật của hóa đơn chuyển vào padding của <body>.
-     * Tài liệu in cũng không có <title>.
-     *
-     * @param {string} selector CSS selector của phần tử chứa mẫu hóa đơn
-     * @param {number} paperWidthMm 80 (K80) hoặc 58 (K58)
-     * @param {HTMLElement} parent khung chứa để hiện hóa đơn
-     */
-    buildReceiptFrame: function (selector, paperWidthMm, parent) {
-        var source = document.querySelector(selector);
+    // ---- Hóa đơn ----
+
+    // Chép mẫu hóa đơn vào một iframe đúng khổ giấy: rộng cố định, cao theo nội dung như giấy cuộn
+    buildReceiptFrame(selector, paperWidth, parent) {
+        const source = document.querySelector(selector);
         if (!source) throw new Error("Không tìm thấy mẫu hóa đơn: " + selector);
 
-        var paper = paperWidthMm === 58 ? 58 : 80;
-        var content = paper === 58 ? 48 : 72;       // vùng in được của máy in nhiệt
-        var side = (paper - content) / 2;           // lề trái/phải → nội dung nằm giữa vùng in
-        var top = 2, bottom = 8;                     // lề trên; lề dưới chừa chỗ cho dao cắt giấy
-        var base = paper === 58 ? 11 : 12;           // cỡ chữ (px) — K58 hẹp hơn nên nhỏ hơn 1px
-        // Cột số của bảng món (mm): SL | Đ.GIÁ | T.TIỀN; cột TÊN HÀNG lấy phần còn lại
-        var colQty = paper === 58 ? 5 : 7, colPrice = paper === 58 ? 13 : 15, colTotal = paper === 58 ? 15 : 16;
-
-        var css =
-            "@page { margin: 0; }" +
-            "* { box-sizing: border-box; }" +
-            "html { margin: 0; padding: 0; }" +
-            "body { margin: 0; width: " + paper + "mm; padding: " + top + "mm " + side + "mm " + bottom + "mm;" +
-            " font: " + base + "px/1.5 Arial, 'Segoe UI', sans-serif; color: #000; overflow-wrap: anywhere;" +
-            " -webkit-print-color-adjust: exact; print-color-adjust: exact; }" +
-            ".r-center { text-align: center; }" +
-            ".r-right { text-align: right; }" +
-            ".r-head { margin-bottom: 8px; }" +
-            ".r-shop { font-size: " + (base + 4) + "px; font-weight: 700; text-transform: uppercase; margin-bottom: 2px; }" +
-            ".r-small { font-size: " + (base - 1) + "px; }" +
-            ".r-title { font-size: " + (base + 3) + "px; font-weight: 700; margin-top: 6px; }" +
-            "table { width: 100%; border-collapse: collapse; table-layout: fixed; }" +
-            "td, th { padding: 1px 0; vertical-align: top; }" +
-            ".r-info { margin: 2px 0 6px; }" +
-            ".r-info td { padding-bottom: 2px; }" +
-            (paper === 58 ? ".r-info td { white-space: normal; }" : ".r-info td { white-space: nowrap; }") +
-            ".r-items .c-qty { width: " + colQty + "mm; }" +
-            ".r-items .c-price { width: " + colPrice + "mm; }" +
-            ".r-items .c-total { width: " + colTotal + "mm; }" +
-            ".r-items thead th { text-align: left; font-weight: 700; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 3px 0; }" +
-            // Tên hàng cách cột số một khoảng; SL căn giữa, tiền căn phải
-            ".r-items td:first-child, .r-items th:first-child { padding-right: " + (paper === 58 ? 1 : 2) + "mm; }" +
-            ".r-items .r-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 2px; }" +
-            ".r-items thead th.r-num { text-align: right; }" +
-            ".r-items .r-num:nth-child(2) { text-align: center; padding-left: 0; }" +
-            (paper === 58 ? ".r-items .r-num { font-size: " + (base - 1) + "px; }" : "") +
-            ".r-line td { padding-top: 6px; }" +
-            ".r-topping td { padding-top: 2px; }" +
-            ".r-line, .r-topping, .r-note { break-inside: avoid; page-break-inside: avoid; }" +
-            ".r-topping td:first-child { padding-left: 8px; }" +
-            ".r-topping td { font-size: " + (base - 1) + "px; }" +
-            ".r-note td { padding: 2px 0 2px 8px; font-style: italic; font-size: " + (base - 1) + "px; }" +
-            ".r-sum td { font-weight: 700; border-top: 1px dashed #000; padding: 6px 0 4px; }" +
-            ".r-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }" +
-            ".r-money { white-space: nowrap; font-variant-numeric: tabular-nums; }" +
-            ".r-total { font-size: " + (base + 4) + "px; font-weight: 700; margin-top: 6px; }" +
-            ".r-words { font-style: italic; font-size: " + (base - 1) + "px; margin: 2px 0 6px; }" +
-            ".r-paid { font-weight: 700; }" +
-            ".r-thanks { margin-top: 10px; padding-top: 6px; border-top: 1px dashed #000; font-style: italic; }";
-
-        var frame = document.createElement("iframe");
-        frame.setAttribute("tabindex", "-1");
-        frame.title = "Hóa đơn";
+        const frame = document.createElement("iframe");
         frame.className = "receipt-frame";
-        frame.style.width = paper + "mm";   // rộng đúng khổ giấy, cao theo nội dung (đặt bên dưới)
+        frame.title = "Hóa đơn";
+        frame.tabIndex = -1;
+        frame.style.width = `${paperWidth}mm`;
         parent.replaceChildren(frame);
 
         try {
-            var doc = frame.contentWindow.document;
+            const doc = frame.contentDocument;
             doc.open();
-            doc.write("<!doctype html><html lang='vi'><head><meta charset='utf-8'><title></title><style>" +
-                css + "</style></head><body>" + source.innerHTML + "</body></html>");
+            doc.write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title></title>
+                <style>${receiptCss(paperWidth)}</style></head><body>${source.innerHTML}</body></html>`);
             doc.close();
 
-            // Chiều cao hóa đơn (đã gồm lề trong body): px CSS → mm (96px = 25,4mm), làm tròn lên để không mất dòng cuối
-            var heightPx = Math.ceil(doc.body.getBoundingClientRect().height);
-            var heightMm = Math.ceil(heightPx * 25.4 / 96);
+            const height = Math.ceil(doc.body.getBoundingClientRect().height);
+            const page = doc.createElement("style");
+            page.textContent = `@page { size: ${paperWidth}mm ${Math.ceil(height * 25.4 / 96)}mm; margin: 0; }`;   // 96px = 25,4mm
+            doc.head.append(page);
 
-            var page = doc.createElement("style");
-            page.textContent = "@page { size: " + paper + "mm " + heightMm + "mm; margin: 0; }";
-            doc.head.appendChild(page);
-
-            // Hiện cả tờ, không thanh cuộn: cao theo toàn bộ tài liệu (gồm lề trong body)
             doc.documentElement.style.overflow = "hidden";
-            frame.style.height = Math.max(heightPx, doc.documentElement.scrollHeight) + "px";
-        } catch (e) {
-            frame.remove();   // lỗi khi dựng hóa đơn → không để lại khung trống
-            throw e;
+            frame.style.height = `${Math.max(height, doc.documentElement.scrollHeight)}px`;
+        } catch (error) {
+            frame.remove();   // không để lại khung trống
+            throw error;
         }
     },
 
-    /**
-     * Cuộn tới phần tử khi màn hình hẹp (khung chi tiết nằm dưới danh sách thay vì bên cạnh).
-     * @param {string} selector CSS selector của phần tử cần cuộn tới
-     * @param {number} maxWidth Chỉ cuộn khi độ rộng cửa sổ nhỏ hơn hoặc bằng giá trị này (px)
-     */
-    scrollIntoViewOnNarrow: function (selector, maxWidth) {
+    // ---- Cuộn và focus ----
+
+    // Màn hẹp: khung chi tiết nằm dưới danh sách nên phải cuộn tới
+    scrollIntoViewOnNarrow(selector, maxWidth) {
         if (window.innerWidth > maxWidth) return;
-        var el = document.querySelector(selector);
-        if (!el) return;
-        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.querySelector(selector)?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     },
 
-    /**
-     * Đưa focus về phần tử khi focus đã rơi ra ngoài nó (ví dụ nút vừa bấm bị khóa lúc đang lưu → focus về body).
-     * Focus còn nằm trong phần tử (người dùng đang ở một ô nhập) thì giữ nguyên.
-     * @param {HTMLElement} el Phần tử cần giữ focus bên trong
-     */
-    focusIfOutside: function (el) {
-        if (el && !el.contains(document.activeElement)) el.focus();
+    focusInside(element, selector) {
+        element?.querySelector(selector)?.focus();
     },
 
-    /**
-     * Escape trong hộp thoại khi đang mở lịch của ô chọn ngày (Radzen): chỉ đóng lịch, hộp thoại giữ nguyên.
-     * @returns {boolean} true nếu vừa đóng một lịch đang mở
-     */
-    closeOpenPopup: function () {
-        if (!window.Radzen || !Radzen.popups || Radzen.popups.length === 0) return false;
+    // Nút vừa bấm bị khóa thì focus rơi ra ngoài hộp → đưa về lại trong hộp
+    focusIfOutside(element) {
+        if (element && !element.contains(document.activeElement)) element.focus();
+    },
+
+    // ---- Hộp thoại (Components/Modal) ----
+
+    rememberFocus() {
+        focusBeforeDialog = document.activeElement;
+    },
+
+    // Hộp đã đóng: trả focus về nút đã mở hộp, trừ khi trang đã đưa focus đi chỗ khác. Chờ một nhịp cho trang vẽ xong
+    restoreFocus() {
+        const element = focusBeforeDialog;
+        focusBeforeDialog = null;
+        setTimeout(() => {
+            const lost = !document.activeElement || document.activeElement === document.body;
+            if (lost && element?.isConnected && !element.disabled) element.focus();
+        });
+    },
+
+    // Hiện câu hỏi "Bỏ dữ liệu đang nhập?": nhớ ô đang gõ
+    holdFieldFocus(dialog) {
+        const active = document.activeElement;
+        heldField = dialog?.contains(active) && active.matches("input, textarea, select") ? active : null;
+    },
+
+    // Bấm "Tiếp tục nhập": về lại ô đang gõ
+    returnFieldFocus(dialog) {
+        const field = heldField;
+        heldField = null;
+        if (field?.isConnected && dialog.contains(field) && !field.disabled) field.focus();
+        else dialog?.focus();
+    },
+
+    // Escape khi đang mở lịch của ô chọn ngày (Radzen): chỉ đóng lịch. Trả true nếu vừa đóng
+    closeOpenPopup() {
+        if (!window.Radzen?.popups?.length) return false;
         Radzen.closeAllPopups();
         return true;
     },
 
-    /**
-     * Nhấn Escape khi đang gõ dở trong một ô: ô chưa phát sự kiện "change" nên Blazor chưa nhận giá trị vừa gõ.
-     * Phát "change" cho ô đang focus (giữ nguyên focus) để form cập nhật trước khi hộp thoại quyết định có hỏi lại không.
-     */
-    commitActiveInput: function () {
-        // Chỉ ô gõ chữ / số / ngày: ô chọn (select, checkbox, radio) đã phát "change" ngay khi chọn; ô chọn file
-        // phát "change" thừa sẽ báo cho Blazor một danh sách file rỗng
-        var a = document.activeElement;
-        var skip = ['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'image', 'range', 'color'];
-        if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && skip.indexOf(a.type) < 0))) {
-            a.dispatchEvent(new Event('change', { bubbles: true }));
+    // Escape khi đang gõ dở: ô chưa phát "change" nên Blazor chưa biết giá trị mới. Chỉ phát cho ô gõ chữ / số / ngày,
+    // vì ô chọn đã tự phát khi chọn, còn ô chọn tệp phát thừa sẽ thành danh sách rỗng
+    commitActiveInput() {
+        const active = document.activeElement;
+        const typed = "textarea, input:not([type=checkbox], [type=radio], [type=file])";
+        if (active?.matches(typed)) active.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+
+    // ---- Âm báo đơn mới; lựa chọn tắt tiếng được nhớ theo trình duyệt ----
+
+    isNewOrderSoundMuted() {
+        try {
+            return localStorage.getItem(newOrderSoundKey) === "1";
+        } catch {
+            return false;
         }
     },
 
-    /**
-     * Đưa focus vào phần tử con đầu tiên khớp selector (bảng RadzenDataGrid: thẻ table là điểm dừng Tab của bảng).
-     * @param {HTMLElement} el Phần tử chứa
-     * @param {string} selector Bộ chọn CSS của phần tử nhận focus
-     */
-    focusInside: function (el, selector) {
-        var target = el && el.querySelector(selector);
-        if (target) target.focus();
+    setNewOrderSoundMuted(muted) {
+        try {
+            localStorage.setItem(newOrderSoundKey, muted ? "1" : "0");
+        } catch {
+            // Trình duyệt chặn lưu: lựa chọn chỉ có tác dụng tới khi tải lại trang
+        }
     },
 
-    /**
-     * Trước khi khung hỏi "Bỏ dữ liệu đang nhập?" lấy focus: nhớ ô nhập đang focus trong hộp (để trả về khi tiếp tục nhập).
-     */
-    holdFieldFocus: function (dialog) {
-        var a = document.activeElement;
-        window.appHelpers._heldField = dialog && dialog.contains(a) && a.matches('input, textarea, select') ? a : null;
-    },
+    // Hai nốt ngắn "tinh tinh" tạo bằng Web Audio, không cần file âm thanh
+    playNewOrderSound() {
+        const context = audioContext();
+        if (!context) return;
 
-    /**
-     * "Tiếp tục nhập" của khung hỏi "Bỏ dữ liệu đang nhập?": trả focus về ô đã nhớ bằng holdFieldFocus
-     * nếu ô vẫn còn trong hộp, nếu không thì về khung hộp (Escape / Tab vẫn dùng được).
-     */
-    returnFieldFocus: function (dialog) {
-        var el = window.appHelpers._heldField;
-        window.appHelpers._heldField = null;
-        if (el && el.isConnected && dialog.contains(el) && !el.disabled) el.focus();
-        else if (dialog) dialog.focus();
-    },
+        for (const [frequency, delay] of [[1318.5, 0], [1760, 0.18]]) {
+            const start = context.currentTime + 0.02 + delay;
+            const oscillator = context.createOscillator();
+            const volume = context.createGain();
 
-    /**
-     * Nhớ phần tử đang có focus ngay trước khi mở hộp thoại (thường là nút đã mở hộp).
-     * Chỉ nhớ MỘT phần tử: web không mở hộp lồng trong hộp — nếu sau này có thì đổi sang ngăn xếp.
-     */
-    rememberFocus: function () {
-        window.appHelpers._focusBeforeDialog = document.activeElement;
-    },
+            oscillator.frequency.value = frequency;
+            volume.gain.setValueAtTime(0.0001, start);
+            volume.gain.exponentialRampToValueAtTime(0.25, start + 0.015);
+            volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
 
-    /**
-     * Sau khi hộp thoại đóng: trả focus về phần tử đã nhớ nếu nó còn trên trang và bấm được, và chưa có gì khác nhận focus
-     * (trang tự đưa focus đi chỗ khác thì giữ nguyên). Chạy sau khi DOM cập nhật xong nên dùng setTimeout.
-     */
-    restoreFocus: function () {
-        var el = window.appHelpers._focusBeforeDialog;
-        window.appHelpers._focusBeforeDialog = null;
-        setTimeout(function () {
-            var lost = !document.activeElement || document.activeElement === document.body;
-            if (el && el.isConnected && !el.disabled && lost) el.focus();
-        }, 0);
-    },
-
-    /** Âm báo đơn mới đang tắt không (nhớ theo trình duyệt; đọc lỗi → coi như đang bật tiếng). */
-    isNewOrderSoundMuted: function () {
-        try { return localStorage.getItem('coffeeshop.newOrderSoundMuted') === '1'; } catch (e) { return false; }
-    },
-
-    setNewOrderSoundMuted: function (muted) {
-        try { localStorage.setItem('coffeeshop.newOrderSoundMuted', muted ? '1' : '0'); } catch (e) { /* bỏ qua */ }
-    },
-
-    /**
-     * Âm báo đơn mới "tinh tinh": hai nốt ngắn tạo bằng Web Audio (không cần file âm thanh).
-     * Trình duyệt chỉ cho phát sau lần bấm / chạm đầu tiên trên trang — bộ nghe pointerdown bên dưới mở khóa sẵn.
-     */
-    playNewOrderSound: function () {
-        var ctx = window.appHelpers._audioContext();
-        if (!ctx) return;
-        if (ctx.state === 'suspended') ctx.resume();
-        var start = ctx.currentTime + 0.02;
-        [[1318.5, 0], [1760, 0.18]].forEach(function (note) {
-            var osc = ctx.createOscillator();
-            var gain = ctx.createGain();
-            var t = start + note[1];
-            osc.type = 'sine';
-            osc.frequency.value = note[0];
-            gain.gain.setValueAtTime(0.0001, t);
-            gain.gain.exponentialRampToValueAtTime(0.25, t + 0.015);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-            osc.connect(gain).connect(ctx.destination);
-            osc.start(t);
-            osc.stop(t + 0.5);
-        });
-    },
-
-    _audioContext: function () {
-        var AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return null;
-        if (!window.appHelpers._audio) window.appHelpers._audio = new AudioCtx();
-        return window.appHelpers._audio;
+            oscillator.connect(volume).connect(context.destination);
+            oscillator.start(start);
+            oscillator.stop(start + 0.5);
+        }
     }
 };
-
-// Mở khóa âm thanh ở lần bấm / chạm đầu tiên (chính sách tự phát của trình duyệt), để âm báo đơn mới kêu được
-document.addEventListener('pointerdown', function () {
-    try {
-        var ctx = window.appHelpers._audioContext();
-        if (ctx && ctx.state === 'suspended') ctx.resume();
-    } catch (e) { /* không có âm thanh thì thôi */ }
-}, { once: true, capture: true });
-

@@ -4,8 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Tải đủ dữ liệu ngôn ngữ để định dạng vi-VN hoạt động (29.000 đ, dd/MM/yyyy).
-         Mặc định Blazor WASM chỉ tải dữ liệu vài ngôn ngữ châu Âu nên vi-VN bị rơi về kiểu tiếng Anh (29,000). -->
+    <!-- Mặc định Blazor WASM không có dữ liệu vi-VN: số và ngày sẽ hiện kiểu tiếng Anh (29,000) -->
     <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
   </PropertyGroup>
 
