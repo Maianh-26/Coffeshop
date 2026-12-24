@@ -85,23 +85,23 @@
                    Selected="Selected" SelectedChanged="p => selected = p?.MaKhuyenMai"
                    SortedChanged="v => sorted = v">
             <Columns>
-                <DataColumn Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
+                <DataColumn Kind="ColumnKind.Name" Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
                     <Template Context="item">
                         @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
                         <span class="text-break">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</span>
                     </Template>
                 </DataColumn>
-                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
+                <DataColumn Kind="ColumnKind.Number" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
                     <Template Context="item">@item.PhanTramGiam.ToString("0.##", Vi)%</Template>
                 </DataColumn>
-                <DataColumn Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
+                <DataColumn Kind="ColumnKind.Date" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
                     <Template Context="item">@item.NgayBatDau.ToString("dd/MM/yyyy")</Template>
                 </DataColumn>
-                <DataColumn Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
+                <DataColumn Kind="ColumnKind.Date" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
                     <Template Context="item">@item.NgayKetThuc.ToString(Narrow ? "dd/MM/yy" : "dd/MM/yyyy")</Template>
                 </DataColumn>
-                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
-                <DataColumn Title="Trạng thái" Sortable="false" Width="@W("160px")">
+                <DataColumn Kind="ColumnKind.Number" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
                     <Template Context="item">
                         @{ string status = TrangThaiKhuyenMai.Of(item, now); }
                         <StatusBadge Text="@status" Tone="@TrangThaiKhuyenMai.Color(status)" />

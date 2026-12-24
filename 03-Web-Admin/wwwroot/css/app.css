@@ -6,7 +6,7 @@
      2.  Nền chung: chữ, liên kết, icon, ô nhập của trình duyệt
      3.  Bootstrap theo màu của trang: nút, ô nhập, ô lỗi, tab, thông báo
      4.  Khung trang: menu trái, thanh tiêu đề, vùng nội dung, thông báo chung
-     5.  Thành phần dùng chung: khung, thanh lọc, thanh nút, nhãn trạng thái, form, hộp thoại
+     5.  Thành phần dùng chung: khung, bảng danh sách, thanh lọc, thanh nút, nhãn trạng thái, form, hộp thoại
      6.  Đăng nhập
      7.  Tổng quan
      8.  Đơn hàng
@@ -135,8 +135,7 @@
     --rz-grid-selected-color: var(--ink);
     --rz-grid-cell-focus-background-color: var(--surface-muted);
     --rz-grid-cell-focus-color: var(--ink);
-    --rz-grid-cell-padding: 10px 12px;
-    --rz-grid-header-title-padding-inline: 12px;   /* tiêu đề cột thẳng hàng với dữ liệu */
+    --rz-pager-summary-font-size: var(--fs-sm);
     --rz-pager-numeric-button-selected-background-color: var(--surface-muted);
     --rz-pager-numeric-button-selected-color: var(--ink);
     --rz-pager-numeric-button-background-color: transparent;
@@ -845,6 +844,74 @@ textarea.form-control {
     padding-bottom: 0;
 }
 
+/* ---- Bảng danh sách (Components/DataTable): độ rộng cột theo loại dữ liệu (ColumnKind trong DataColumn.cs) ----
+   Bảng rộng hơn tổng các cột thì phần thừa chia theo tỉ lệ; hẹp hơn thì bảng cuộn ngang, không cắt chữ.
+   Mốc đổi tính theo bề ngang của chính bảng (@container): mở chi tiết đơn thì bảng hẹp lại dù màn hình vẫn rộng. */
+
+.data-table {
+    container-type: inline-size;
+
+    --col-id: 76px;
+    --col-short: 82px;
+    --col-image: 64px;
+    --col-name: 140px;
+    --col-text: 100px;
+    --col-date: 102px;
+    --col-datetime: 118px;
+    --col-status: 112px;
+    --col-note: 160px;
+    --col-number: 96px;
+    --col-money: 112px;
+
+    --col-pad: 12px;                                             /* lề hai bên của ô */
+    --col-number-end: calc(32px + (100cqi - 900px) * 0.1);       /* lề phải cột số: rộng hơn để không dính cột chữ bên cạnh */
+}
+
+.data-table > * {
+    --rz-grid-cell-padding: 10px var(--col-pad);
+    --rz-grid-header-title-padding-inline: var(--col-pad);
+}
+
+/* Cột số căn phải, tiêu đề thẳng với số bên dưới */
+.col-number {
+    --rz-grid-cell-padding: 10px var(--col-number-end) 10px var(--col-pad);
+    --rz-grid-header-title-padding-inline: var(--col-pad) var(--col-number-end);
+}
+
+/* Tiêu đề bấm sắp xếp được: mũi tên của Radzen đã chiếm 20px bên phải */
+.col-number-sort {
+    --rz-grid-header-title-padding-inline: var(--col-pad) calc(var(--col-number-end) - 20px);
+}
+
+@container (max-width: 900px) {
+    .data-table > * {
+        --col-pad: 8px;
+        --col-number-end: 20px;
+    }
+}
+
+/* Điện thoại (đã ẩn cột phụ): cột mã, số nhận món, ngày giờ vừa đủ chữ, các cột còn lại chia đều */
+@container (max-width: 400px) {
+    .data-table > * {
+        --col-pad: 6px;
+        --col-number-end: 4px;
+        --col-id: 74px;
+        --col-short: 42px;
+        --col-datetime: 92px;
+        --col-name: auto;
+        --col-text: auto;
+        --col-date: auto;
+        --col-status: auto;
+        --col-number: auto;
+        --col-money: auto;
+    }
+
+    /* Chưa sắp xếp thì không chừa chỗ mũi tên */
+    .col-number-sort:not([aria-sort]) {
+        --rz-grid-sort-icon-width: 0px;
+    }
+}
+
 /* Trang "Không có quyền truy cập" / "Không tìm thấy trang" (App.razor) */
 .placeholder-page {
     min-height: calc(100dvh - 150px);
@@ -1021,14 +1088,17 @@ textarea.form-control {
     }
 }
 
-/* ---- Nhãn trạng thái (Components/StatusBadge): điện thoại cho xuống dòng khi cột hẹp ---- */
+/* ---- Nhãn trạng thái (Components/StatusBadge): cột hẹp thì xuống dòng, không bị cắt ---- */
 
-@media (max-width: 650px) {
-    .status-badge {
-        white-space: normal;
-        max-width: 100%;
-        text-align: left;
-    }
+.status-badge {
+    white-space: normal;
+    max-width: 100%;
+    text-align: left;
+}
+
+/* Chữ hoặc nhãn đứng ngay trước một nhãn trong ô bảng: chừa khoảng hở */
+.data-table :has(+ .status-badge) {
+    margin-right: 4px;
 }
 
 /* ---- Form: lưới hai cột, form một cột, một ô (nhãn + ô nhập + câu lỗi), nhóm ô ---- */
@@ -1322,21 +1392,23 @@ fieldset.field > legend.form-label {
     min-width: 0;
 }
 
+/* Khung chi tiết hẹp dần để bảng đơn bên trái đủ chỗ cho cả 6 cột */
 @media (max-width: 1440px) {
     .master-detail-layout.has-detail {
-        grid-template-columns: minmax(0, 1fr) 440px;
+        grid-template-columns: minmax(0, 1fr) clamp(350px, 100vw - 926px, 440px);
     }
 }
 
 @media (max-width: 1200px) {
     .master-detail-layout.has-detail {
-        grid-template-columns: minmax(0, 1fr) 420px;
+        grid-template-columns: 1fr;
     }
 }
 
-@media (max-width: 1000px) {
-    .master-detail-layout.has-detail {
-        grid-template-columns: 1fr;
+/* Điện thoại: nhãn "Đang chuẩn bị" vừa một dòng */
+@container (max-width: 400px) {
+    .orders-page .data-table > * {
+        --col-status: 106px;
     }
 }
 
@@ -1396,7 +1468,7 @@ fieldset.field > legend.form-label {
     margin: 0 0 12px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
     .orders-page.has-detail .action-result-detail {
         display: block;
     }
@@ -1419,7 +1491,7 @@ fieldset.field > legend.form-label {
     scroll-margin-top: 84px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1200px) {
     .detail-panel {
         position: static;
         max-height: none;

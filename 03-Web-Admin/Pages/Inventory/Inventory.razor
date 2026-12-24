@@ -191,25 +191,25 @@
             <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage"
                        IsLoading="loading" ItemName="giao dịch" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll" Selectable="false">
                 <Columns>
-                    <DataColumn Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" Width="@W("80px")" />
-                    <DataColumn Title="Thời gian" Sortable="false" Width="@W("150px")">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.DateTime" Title="Thời gian" Sortable="false">
                         <Template Context="item">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm")</Template>
                     </DataColumn>
-                    <DataColumn Property="@nameof(LichSuKho.TenNguyenLieu)" Title="Nguyên liệu" Sortable="false" />
-                    <DataColumn Title="Loại" Sortable="false" Width="@W("170px")">
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(LichSuKho.TenNguyenLieu)" Title="Nguyên liệu" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Status" Title="Loại" Sortable="false">
                         <Template Context="item">
                             <StatusBadge Text="@LoaiGiaoDichKho.Label(item.LoaiGiaoDich)" Tone="@LoaiGiaoDichKho.Color(item.LoaiGiaoDich)" />
                         </Template>
                     </DataColumn>
-                    <DataColumn TextAlign="TextAlign.Right" Title="Thay đổi" Sortable="false" Width="@W("130px")">
+                    <DataColumn Kind="ColumnKind.Number" Title="Thay đổi" Sortable="false">
                         <Template Context="item">
                             @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
                         </Template>
                     </DataColumn>
-                    <DataColumn Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false" Width="@W("100px")">
+                    <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">@(item.MaDonHang is { } don ? $"#{don}" : "—")</Template>
                     </DataColumn>
-                    <DataColumn Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Note" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">
                             @(item.GhiChu ?? "—")
                         </Template>
@@ -224,24 +224,24 @@
                        Selected="Selected" SelectedChanged="i => selected = i?.MaNguyenLieu"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <DataColumn Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" Width="@W("72px")" />
-                    <DataColumn Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
                         @* Loại hàng ghi dưới tên (không thêm cột — bảng khổ máy tính bảng đã chật) *@
                         <Template Context="item">
                             @item.TenNguyenLieu
                             <span class="d-block small text-muted">@LoaiHangKho.Label(item.LoaiHang)</span>
                         </Template>
                     </DataColumn>
-                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
+                    <DataColumn Kind="ColumnKind.Number" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
                     </DataColumn>
-                    <DataColumn Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)" Width="@W("120px")">
+                    <DataColumn Kind="ColumnKind.Date" Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)">
                         <Template Context="item"><span class="text-nowrap">@TinhTrangHan.Ngay(item.HanSuDung)</span></Template>
                     </DataColumn>
-                    <DataColumn TextAlign="TextAlign.Right" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Number" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">@Number(item.MucCanhBaoToiThieu) @item.DonViTinh</Template>
                     </DataColumn>
-                    <DataColumn Title="Tình trạng" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Status" Title="Tình trạng" Sortable="false">
                         <Template Context="item">
                             <StatusBadge Text="@TinhTrangKho.Label(item.TinhTrang)" Tone="@TinhTrangKho.Color(item.TinhTrang)" />
                             @if (TinhTrangHan.LabelNguyenLieu(item.TinhTrangHan) is { } han)

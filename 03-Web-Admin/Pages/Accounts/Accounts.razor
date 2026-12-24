@@ -83,10 +83,10 @@
                    Selected="Selected" SelectedChanged="a => selected = a?.MaNguoiDung"
                    SortedChanged="v => sorted = v">
             <Columns>
-                <DataColumn Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" Width="@W("100px")" />
-                <DataColumn Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
-                <DataColumn Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
-                <DataColumn Title="Vai trò" Sortable="false" Width="@W("200px")">
+                <DataColumn Kind="ColumnKind.Id" Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" />
+                <DataColumn Kind="ColumnKind.Name" Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
+                <DataColumn Kind="ColumnKind.Text" Property="@nameof(NguoiDung.TenDangNhap)" Title="Tên đăng nhập" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Kind="ColumnKind.Text" Title="Vai trò" Sortable="false">
                     <Template Context="item">
                         <span>@Roles.Label(item.VaiTro)</span>
                         @if (!item.TrangThai)

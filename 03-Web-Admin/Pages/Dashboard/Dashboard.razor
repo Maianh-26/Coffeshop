@@ -202,12 +202,12 @@
     <DataTable TItem="MonBanChay" Data="bestSellers" ItemName="món" AllowPaging="false" Selectable="false"
                EmptyText="Chưa có món nào được bán trong khoảng thời gian này.">
         <Columns>
-            <DataColumn Title="#" Sortable="false" Visible="@(!Narrow)" Width="@W("10%")">
+            <DataColumn Kind="ColumnKind.Id" Title="#" Sortable="false" Visible="@(!Narrow)">
                 <Template Context="item">@(bestSellers.IndexOf(item) + 1)</Template>
             </DataColumn>
-            <DataColumn Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
-            <DataColumn Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false" TextAlign="TextAlign.Right" Width="@W("22%")" />
-            <DataColumn Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="@W("28%")">
+            <DataColumn Kind="ColumnKind.Name" Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
+            <DataColumn Kind="ColumnKind.Number" Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false" />
+            <DataColumn Kind="ColumnKind.Money" Title="Doanh thu" Sortable="false">
                 <Template Context="item">@Money(item.TongDoanhThu)</Template>
             </DataColumn>
         </Columns>

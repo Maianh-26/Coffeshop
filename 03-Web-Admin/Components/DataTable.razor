@@ -1,7 +1,7 @@
 @typeparam TItem where TItem : notnull
 @attribute [CascadingTypeParameter(nameof(TItem))]
 @* Bảng danh sách dùng chung mọi trang (RadzenDataGrid): chọn một dòng, sắp xếp theo cột, phân trang, chữ tiếng Việt.
-   Trang chỉ khai báo cột (DataColumn) và giữ dòng đang chọn; mọi bảng cùng một kiểu.
+   Trang chỉ khai báo cột (DataColumn, loại cột Kind) và giữ dòng đang chọn; mọi bảng cùng một kiểu.
    Màn hình hẹp: trang ẩn cột phụ bằng Visible="@(!Narrow)" (Narrow = RadzenMediaQuery ở MainLayout); bảng vẫn rộng hơn
    màn hình thì cuộn ngang trong khung bảng. *@
 
@@ -20,7 +20,7 @@
                 Page="@OnPage"
                 PageSize="@PageSize"
                 PagerAlwaysVisible="true"
-                PagerHorizontalAlign="HorizontalAlign.Justify"
+                PagerHorizontalAlign="HorizontalAlign.Right"
                 ShowPagingSummary="true"
                 PagingSummaryFormat="@($"Trang {{0}}/{{1}} · {{2}} {ItemName}")"
                 PageTitleFormat="Trang {0}"

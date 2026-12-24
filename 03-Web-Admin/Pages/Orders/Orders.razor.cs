@@ -496,9 +496,6 @@ public partial class Orders : IAsyncDisposable
     private int shownPage = 1;
     private string shownSort = OrderSortKeys.None;
 
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
-
     private DonHang? SelectedRow => selectedId is { } id ? orders.Find(o => o.MaDonHang == id) : null;
 
     private void SelectRow(DonHang? order)
@@ -1435,7 +1432,7 @@ public partial class Orders : IAsyncDisposable
 
     private void ClearAlert() => alertMessage = null;
 
-    /// <summary>Câu kết quả cho bản sao ở đầu khung chi tiết: chỉ khi nói về đơn đang xem (≤1000px không lẫn sang đơn khác).</summary>
+    /// <summary>Câu kết quả cho bản sao ở đầu khung chi tiết: chỉ khi nói về đơn đang xem (≤1200px không lẫn sang đơn khác).</summary>
     private string? DetailAlert(DonHang detail) => alertOrderId == detail.MaDonHang ? alertMessage : null;
 
     /// <summary>"29.000" / "0,5" — số trên hóa đơn và cảnh báo kho.</summary>
@@ -1524,7 +1521,7 @@ public partial class Orders : IAsyncDisposable
 
             try
             {
-                await JS.InvokeVoidAsync("appHelpers.scrollIntoViewOnNarrow", ".detail-panel", 1000);
+                await JS.InvokeVoidAsync("appHelpers.scrollIntoViewOnNarrow", ".detail-panel", 1200);
             }
             catch (JSException)
             {

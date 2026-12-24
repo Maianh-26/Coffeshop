@@ -28,9 +28,6 @@ public abstract class CrudPage : ComponentBase, IDisposable
     /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
 
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    protected string? W(string width) => Narrow ? null : width;
-
     // ---------------------------------------------------------------- Tải danh sách
 
     /// <summary>Tải lại dữ liệu của trang (mở trang, Làm mới, sau khi lưu / xóa).</summary>

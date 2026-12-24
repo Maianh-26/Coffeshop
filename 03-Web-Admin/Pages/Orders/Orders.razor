@@ -206,7 +206,7 @@
 
             @* Kết quả thao tác — cùng kiểu các trang quản lý khác: một dòng ngay dưới nhóm nút, không nổi, không tự ẩn;
                thao tác kế tiếp / Làm mới thay hoặc xóa nó. Bấm Làm mới KHÔNG báo gì (yêu cầu chủ quán).
-               Màn ≤1000px đang mở khung chi tiết (khung nằm dưới danh sách): hiện ở đầu khung chi tiết thay vì ở đây (CSS). *@
+               Màn ≤1200px đang mở khung chi tiết (khung nằm dưới danh sách): hiện ở đầu khung chi tiết thay vì ở đây (CSS). *@
             <div class="action-result action-result-list">@ResultLine(alertMessage)</div>
 
         </section>
@@ -237,7 +237,7 @@
                        ClearSelectionOnPage="false">
                 <Columns>
 
-                    <DataColumn Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn">
                         <Template Context="order">
                             <strong>DH@(order.MaDonHang)</strong>
                             @if (newOrderIds.Contains(order.MaDonHang))
@@ -247,7 +247,7 @@
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "14%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Short" Title="@(Narrow ? "Số" : "Số nhận món")" Sortable="false">
                         <Template Context="order">
                             @if (order.SoNhanMon is { } so)
                             {
@@ -261,19 +261,19 @@
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="Trạng thái" Width="@(Narrow ? "116px" : "20%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
                         <Template Context="order">
                             <StatusBadge Text="@TrangThaiPhucVus.Label(order)" Tone="@TrangThaiPhucVus.Tone(order)" />
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("16%")" TextAlign="TextAlign.Right">
+                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)">
                         <Template Context="order">
                             <strong class="text-nowrap">@Money(order.TongTien)</strong>
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="Thanh toán" Width="@W("20%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Text" Title="Thanh toán" Sortable="false">
                         <Template Context="order">
                             <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(order)" Tone="@PhuongThucThanhToans.Tone(order)" />
                             @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn); điện thoại: chỉ nhãn *@
@@ -284,7 +284,7 @@
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="Thời gian tạo" Visible="@(!Narrow)" Width="@W("19%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Date" Title="Thời gian tạo" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="order">
                             <span class="text-muted small">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span>
                         </Template>
@@ -318,7 +318,7 @@
                         @onclick="CloseDetail"></button>
             </div>
 
-            @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
+            @* Bản sao kết quả thao tác cho màn ≤1200px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
             <div class="action-result action-result-detail">@ResultLine(DetailAlert(detail))</div>
 
             @* THÔNG TIN ĐƠN + phiếu order. Không hiện tên người (chủ quán: chỉ giờ thu tiền). *@

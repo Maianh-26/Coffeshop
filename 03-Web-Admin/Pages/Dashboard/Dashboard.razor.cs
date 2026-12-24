@@ -37,11 +37,8 @@ public partial class Dashboard : IDisposable
     private DashboardFilter? loaded;                // khoảng của lần tải thành công gần nhất (file Excel xuất đúng khoảng này)
     private string loadedPreset = DatePresets.Default;   // lựa chọn ứng với khoảng đó
 
-    /// <summary>Màn hình điện thoại (MainLayout): bảng Món bán chạy ẩn cột "#" và để bảng tự chia cột.</summary>
+    /// <summary>Màn hình điện thoại (MainLayout): bảng Món bán chạy ẩn cột "#".</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
-
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
 
     // ---- Dữ liệu
     private BaoCaoDoanhThu? report;

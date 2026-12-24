@@ -134,12 +134,12 @@
                        IsLoading="loading" Selected="SelectedTopping" SelectedChanged="t => Select(t?.MaTopping)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <DataColumn Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" Width="@W("90px")" />
-                    <DataColumn Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
-                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(Topping.GiaThem)" Title="Giá thêm" Width="@W("140px")">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(Topping.GiaThem)" Title="Giá thêm">
                         <Template Context="item">+@Money(item.GiaThem)</Template>
                     </DataColumn>
-                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
@@ -154,9 +154,9 @@
                        IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <DataColumn Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" Width="@W("100px")" />
-                    <DataColumn Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <DataColumn TextAlign="TextAlign.Right" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" Width="@W("160px")" />
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Number" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" />
                 </Columns>
             </DataTable>
         }
@@ -166,8 +166,8 @@
                        IsLoading="loading" Selected="SelectedProduct" SelectedChanged="m => Select(m?.MaTenMon)"
                        SortedChanged="v => sorted = v">
                 <Columns>
-                    <DataColumn Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" Width="@W("80px")" />
-                    <DataColumn Title="Ảnh" Visible="@(!Narrow)" Sortable="false" Width="@W("72px")">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" />
+                    <DataColumn Kind="ColumnKind.Image" Title="Ảnh" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">
                             @if (MenuApi.ImageUrl(item.HinhAnh) is { } src)
                             {
@@ -179,10 +179,10 @@
                             }
                         </Template>
                     </DataColumn>
-                    <DataColumn Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
-                    <DataColumn Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Text" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
                     @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
-                    <DataColumn Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
+                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
                         <Template Context="item">
                             @foreach (var size in ActiveSizes(item))
                             {
@@ -195,7 +195,7 @@
                             }
                         </Template>
                     </DataColumn>
-                    <DataColumn Title="Trạng thái" Sortable="false" Width="@W("120px")">
+                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
                         <Template Context="item">
                             @{ string status = TrangThaiMon.Of(item); }
                             <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
