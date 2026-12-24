@@ -61,6 +61,9 @@ public partial class Inventory : CrudPage
     /// <summary>Hộp Xóa bị backend chặn (409: nguyên liệu còn trong công thức) — bấm lại chỉ ra cùng lỗi nên khóa nút.</summary>
     private bool deleteBlocked;
 
+    /// <summary>Nguyên liệu của hộp Xóa, chốt lúc mở hộp: bảng tải lại trong lúc hộp đang mở có thể làm mất dòng đang chọn.</summary>
+    private NguyenLieu? dialogItem;
+
     private NguyenLieuForm ingredientModel = new();
     private GiaoDichKhoForm transactionModel = new();
 
@@ -392,6 +395,7 @@ public partial class Inventory : CrudPage
         error = null;
         message = null;
         deleteBlocked = false;
+        dialogItem = Selected;
         dialog = "delete";
         TakeSnapshot();
     }
@@ -399,7 +403,7 @@ public partial class Inventory : CrudPage
     /// <summary>Xóa nguyên liệu: biến khỏi danh sách (lịch sử kho giữ tên). Còn trong công thức → backend 409.</summary>
     private Task Delete()
     {
-        if (Selected is not { } target) return Task.CompletedTask;
+        if (dialogItem is not { } target) return Task.CompletedTask;
 
         return Execute(() => DeleteIngredient(target));
     }

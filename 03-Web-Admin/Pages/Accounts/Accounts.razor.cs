@@ -36,6 +36,9 @@ public partial class Accounts : CrudPage
     private bool showPassword;    // nút con mắt: hiện chữ ở hai ô mật khẩu
     private bool editingSelf;     // đang sửa tài khoản đang đăng nhập (đổi mật khẩu xong phải đăng nhập lại)
 
+    /// <summary>Tài khoản của hộp Xóa, chốt lúc mở hộp: bảng tải lại trong lúc hộp đang mở có thể làm mất dòng đang chọn.</summary>
+    private NguoiDung? dialogItem;
+
     private NguoiDungForm model = new();
 
     // Chỉ tính dòng đang thấy: tài khoản bị lọc / ở trang khác không còn được "chọn" ngầm cho nút Sửa / Xóa
@@ -162,6 +165,7 @@ public partial class Accounts : CrudPage
 
         error = null;
         message = null;
+        dialogItem = Selected;
         dialog = "delete";
     }
 
@@ -248,7 +252,7 @@ public partial class Accounts : CrudPage
 
     private async Task Delete()
     {
-        if (Selected is not { } target || target.VaiTro == Roles.Admin) return;
+        if (dialogItem is not { } target) return;
 
         await Execute(async () =>
         {

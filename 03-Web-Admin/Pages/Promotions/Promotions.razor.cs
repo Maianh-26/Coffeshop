@@ -47,6 +47,9 @@ public partial class Promotions : CrudPage
     private bool focusDateError;    // vừa có dateError → đưa focus vào ô Ngày kết thúc sau khi vẽ lại
     private DateInput? endDateInput;
 
+    /// <summary>Khuyến mãi của hộp Xóa, chốt lúc mở hộp: bảng tải lại trong lúc hộp đang mở có thể làm mất dòng đang chọn.</summary>
+    private KhuyenMai? dialogItem;
+
     private KhuyenMaiForm model = new();
 
     // Chỉ tính dòng khớp bộ lọc: khuyến mãi bị lọc không còn được "chọn" ngầm cho nút Sửa / Xóa (chuyển trang → bảng tự bỏ chọn)
@@ -235,6 +238,7 @@ public partial class Promotions : CrudPage
 
         error = null;
         message = null;
+        dialogItem = Selected;
         dialog = "delete";
     }
 
@@ -294,7 +298,7 @@ public partial class Promotions : CrudPage
 
     private async Task Delete()
     {
-        if (Selected is not { } target) return;
+        if (dialogItem is not { } target) return;
 
         await Execute(async () =>
         {

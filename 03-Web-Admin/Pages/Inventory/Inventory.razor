@@ -350,7 +350,7 @@
             </EditForm>
         }
 
-        @if (dialog == "delete" && Selected is { } target)
+        @if (dialog == "delete" && dialogItem is { } target)
         {
             <p>Xóa nguyên liệu <strong>@target.TenNguyenLieu</strong>?</p>
 

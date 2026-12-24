@@ -201,7 +201,7 @@
             </EditForm>
         }
 
-        @if (dialog == "delete" && Selected is { } target)
+        @if (dialog == "delete" && dialogItem is { } target)
         {
             <p>Xóa tài khoản <strong>@target.HoTen (@target.TenDangNhap)</strong>?</p>
 
