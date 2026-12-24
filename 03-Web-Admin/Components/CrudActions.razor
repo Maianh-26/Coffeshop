@@ -2,7 +2,7 @@
 <div class="action-bar toolbar-actions crud-actions">
     <button type="button" class="btn btn-primary" @onclick="OnAdd">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        @AddLabel
+        @($"Thêm {ItemName}")
     </button>
 
     <button type="button" class="btn btn-outline-secondary" disabled="@(!HasSelection)"
@@ -28,10 +28,7 @@
 </div>
 
 @code {
-    /// <summary>Chữ nút Thêm: "Thêm món".</summary>
-    [Parameter, EditorRequired] public string AddLabel { get; set; } = "";
-
-    /// <summary>Tên loại bản ghi trong câu gợi ý: "món", "tài khoản"…</summary>
+    /// <summary>Tên loại bản ghi: "món", "tài khoản"…</summary>
     [Parameter, EditorRequired] public string ItemName { get; set; } = "";
 
     /// <summary>Đã chọn một dòng trong bảng → bật Sửa / Xóa.</summary>

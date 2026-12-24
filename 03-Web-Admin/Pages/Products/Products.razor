@@ -1,167 +1,67 @@
 ﻿@page "/products"
-@inherits CrudPage
-@* Nhân viên được vào để xem món / công thức (chỉ xem, không Thêm · Sửa · Xóa); API ghi vẫn chỉ cho QuanLy *@
 @attribute [Authorize(Roles = $"{Roles.Admin},{Roles.Staff}")]
+@inherits CrudPage
 
 <PageTitle>Món - Coffee Shop</PageTitle>
 
 <div class="products-page">
 
     <section class="panel filters-panel">
-
         <ul class="nav nav-tabs">
-            <li class="nav-item">
-                <button type="button" class="nav-link @(ProductTab ? "active" : "")" aria-current="@(ProductTab ? "page" : null)"
-                        @onclick='() => SwitchTab("products")'>Món</button>
-            </li>
-            <li class="nav-item">
-                <button type="button" class="nav-link @(CategoryTab ? "active" : "")" aria-current="@(CategoryTab ? "page" : null)"
-                        @onclick='() => SwitchTab("categories")'>Danh mục</button>
-            </li>
-            <li class="nav-item">
-                <button type="button" class="nav-link @(ToppingTab ? "active" : "")" aria-current="@(ToppingTab ? "page" : null)"
-                        @onclick='() => SwitchTab("toppings")'>Topping</button>
-            </li>
+            @foreach (var (value, title) in new[] { (Tab.Products, "Món"), (Tab.Categories, "Danh mục"), (Tab.Toppings, "Topping") })
+            {
+                bool active = value == tab;
+                <li class="nav-item">
+                    <button type="button" class="nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)"
+                            @onclick="() => SwitchTab(value)">@title</button>
+                </li>
+            }
         </ul>
 
-        @* Bộ lọc đồng bộ với trang Đơn hàng / Kho: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc (n)".
-           Nút Làm mới (biểu tượng) bỏ mọi bộ lọc / tìm kiếm / sắp xếp của tab đang xem, về trang 1 và tải lại; đang lọc thì đổi chữ gợi ý. *@
-        <div class="filter-row @(HasFilters ? "" : "no-filters")">
-
-            <div class="search-field">
-
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-
-                <input class="form-control" @bind="search"
-                       @bind:event="oninput"
-                       @bind:after="Filter"
-                       maxlength="100"
-                       placeholder="@SearchPlaceholder"
-                       aria-label="@($"Tìm {TabNoun} theo tên hoặc mã")" />
-                </div>
-
-            </div>
-
-            @if (HasFilters)
+        <FilterBar @key="tab" Id="product-filters" @bind-Search="search" @bind-Search:after="Filter"
+                   Placeholder="@($"Tìm theo tên hoặc mã {Noun}…")" SearchLabel="@($"Tìm {Noun} theo tên hoặc mã")"
+                   HasFilters="@(tab != Tab.Categories)" FilterCount="ActiveFilterCount"
+                   Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
+            @if (tab == Tab.Products)
             {
-                <button type="button"
-                        class="btn btn-outline-secondary filters-toggle"
-                        aria-expanded="@(filtersOpen ? "true" : "false")"
-                        aria-controls="product-filters"
-                        @onclick="() => filtersOpen = !filtersOpen">
-                    <i class="bi bi-funnel" aria-hidden="true"></i>
-                    Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
-                </button>
-            }
-
-            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
-
-            @if (HasFilters)
-            {
-                <div id="product-filters" class="filter-extra @(filtersOpen ? "open" : "")">
-
-                    @if (ProductTab)
+                <select class="form-select filter-half" aria-label="Lọc danh mục" @bind="categoryFilter" @bind:after="Filter">
+                    <option value="">Tất cả danh mục</option>
+                    @foreach (var item in categories)
                     {
-                        <select class="form-select filter-half" aria-label="Lọc danh mục" @bind="categoryFilter" @bind:after="Filter">
-                            <option value="">Tất cả danh mục</option>
-                            @foreach (var item in categories)
-                            {
-                                <option @key="item.MaDanhMuc" value="@item.MaDanhMuc">@item.TenDanhMuc</option>
-                            }
-                        </select>
+                        <option @key="item.MaDanhMuc" value="@item.MaDanhMuc">@item.TenDanhMuc</option>
                     }
-
-                    <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
-                        <option value="">Tất cả trạng thái</option>
-                        @foreach (var status in TrangThaiMon.Options)
-                        {
-                            <option value="@status">@status</option>
-                        }
-                    </select>
-
-                </div>
+                </select>
             }
 
-        </div>
+            <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
+                <option value="">Tất cả trạng thái</option>
+                @StatusOptions
+            </select>
+        </FilterBar>
 
         @if (canManage)
         {
-            @* Thanh thao tác chung: Thêm · Sửa · Xóa, sau đó nút riêng của trang (Công thức) *@
-            <CrudActions AddLabel="@(ToppingTab ? "Thêm topping" : CategoryTab ? "Thêm danh mục" : "Thêm món")"
-                         ItemName="@TabNoun"
-                         HasSelection="HasSelection"
-                         DeleteBlockedReason="@DeleteBlockedReason"
-                         OnAdd="Add"
-                         OnEdit="Edit"
-                         OnDelete="AskDelete">
+            <CrudActions ItemName="@Noun" HasSelection="@(SelectedItem is not null)" DeleteBlockedReason="@DeleteBlockedReason"
+                         OnAdd="Add" OnEdit="Edit" OnDelete="AskDelete">
                 @RecipeButton
             </CrudActions>
         }
-        else if (ProductTab || ToppingTab)
+        else if (tab != Tab.Categories)
         {
-            @* Nhân viên: chỉ xem công thức, không có Thêm · Sửa · Xóa *@
             <div class="action-bar toolbar-actions crud-actions">
                 @RecipeButton
             </div>
         }
-
     </section>
 
-    @if (message is not null)
-    {
-        <p class="small mb-3" role="status">
-            @message
-        </p>
-    }
-
-    @if (loadError is not null)
-    {
-        <p class="alert alert-danger page-alert" role="alert">
-            @loadError
-            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
-        </p>
-    }
+    <PageMessages Message="@message" Error="@loadError" OnRetry="Load" />
 
     <section class="panel list-panel">
-
-        @if (ToppingTab)
+        @if (tab == Tab.Products)
         {
-            <DataTable @ref="toppingTable" TItem="Topping" Data="ToppingMatches" ItemName="topping" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                       IsLoading="loading" Selected="SelectedTopping" SelectedChanged="t => Select(t?.MaTopping)"
-                       SortedChanged="v => sorted = v">
-                <Columns>
-                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" />
-                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
-                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(Topping.GiaThem)" Title="Giá thêm">
-                        <Template Context="item">+@Money(item.GiaThem)</Template>
-                    </DataColumn>
-                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
-                        <Template Context="item">
-                            @{ string status = TrangThaiMon.Of(item); }
-                            <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
-                        </Template>
-                    </DataColumn>
-                </Columns>
-            </DataTable>
-        }
-        else if (CategoryTab)
-        {
-            <DataTable @ref="categoryTable" TItem="DanhMuc" Data="CategoryMatches" ItemName="danh mục" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                       IsLoading="loading" Selected="SelectedCategory" SelectedChanged="c => Select(c?.MaDanhMuc)"
-                       SortedChanged="v => sorted = v">
-                <Columns>
-                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" />
-                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
-                    <DataColumn Kind="ColumnKind.Number" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" />
-                </Columns>
-            </DataTable>
-        }
-        else
-        {
-            <DataTable @ref="productTable" TItem="Mon" Data="ProductMatches" ItemName="món" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                       IsLoading="loading" Selected="SelectedProduct" SelectedChanged="m => Select(m?.MaTenMon)"
-                       SortedChanged="v => sorted = v">
+            <DataTable @ref="productTable" TItem="Mon" Data="FilteredProducts" IsLoading="loading" ItemName="@Noun"
+                       EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                       Selected="SelectedProduct" SelectedChanged="p => selected = p?.MaTenMon" SortedChanged="v => sorted = v">
                 <Columns>
                     <DataColumn Kind="ColumnKind.Id" Property="@nameof(Mon.MaTenMon)" Title="Mã món" Visible="@(!Narrow)" />
                     <DataColumn Kind="ColumnKind.Image" Title="Ảnh" Visible="@(!Narrow)" Sortable="false">
@@ -178,61 +78,71 @@
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Name" Property="@nameof(Mon.TenMon)" Title="Tên món" Sortable="false" />
                     <DataColumn Kind="ColumnKind.Text" Property="@nameof(Mon.TenDanhMuc)" Title="Danh mục" Visible="@(!Narrow)" Sortable="false" />
-                    @* Giá gốc lưu trong CSDL; giá khuyến mãi xem ở trang Khuyến mãi. Sắp xếp theo giá thấp nhất của các size đang bán *@
                     <DataColumn Kind="ColumnKind.Money" Property="@nameof(Mon.GiaThapNhat)" Title="Giá bán">
                         <Template Context="item">
-                            @foreach (var size in ActiveSizes(item))
+                            @foreach (var size in item.SizeDangBan)
                             {
-                                @* Món một giá (cà phê, trà, bánh) không có size: chỉ ghi giá *@
                                 <div>@(KieuMons.MotGia(item.KieuMon) ? "" : size.MaKichThuoc + " ")@Money(size.GiaBan)</div>
                             }
-                            @if (!ActiveSizes(item).Any())
+                            @if (!item.SizeDangBan.Any())
                             {
                                 <span class="text-muted small">Chưa có giá</span>
                             }
                         </Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
-                        <Template Context="item">
-                            @{ string status = TrangThaiMon.Of(item); }
-                            <StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />
-                        </Template>
+                        <Template Context="item">@StatusLabel(TrangThaiMon.Of(item))</Template>
                     </DataColumn>
                 </Columns>
             </DataTable>
         }
-
+        else if (tab == Tab.Categories)
+        {
+            <DataTable @ref="categoryTable" TItem="DanhMuc" Data="FilteredCategories" IsLoading="loading" ItemName="@Noun"
+                       EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                       Selected="SelectedCategory" SelectedChanged="c => selected = c?.MaDanhMuc" SortedChanged="v => sorted = v">
+                <Columns>
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(DanhMuc.MaDanhMuc)" Title="Mã danh mục" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(DanhMuc.TenDanhMuc)" Title="Tên danh mục" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Number" Property="@nameof(DanhMuc.SoMon)" Title="Số món đang bán" Sortable="false" />
+                </Columns>
+            </DataTable>
+        }
+        else
+        {
+            <DataTable @ref="toppingTable" TItem="Topping" Data="FilteredToppings" IsLoading="loading" ItemName="@Noun"
+                       EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                       Selected="SelectedTopping" SelectedChanged="t => selected = t?.MaTopping" SortedChanged="v => sorted = v">
+                <Columns>
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(Topping.MaTopping)" Title="Mã" Visible="@(!Narrow)" />
+                    <DataColumn Kind="ColumnKind.Name" Property="@nameof(Topping.TenTopping)" Title="Tên topping" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(Topping.GiaThem)" Title="Giá thêm">
+                        <Template Context="item">+@Money(item.GiaThem)</Template>
+                    </DataColumn>
+                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
+                        <Template Context="item">@StatusLabel(TrangThaiMon.Of(item))</Template>
+                    </DataColumn>
+                </Columns>
+            </DataTable>
+        }
     </section>
 
 </div>
 
 @if (dialog != "")
 {
-    @* Hộp có form (món, danh mục, topping): bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
-    <Modal Title="@DialogTitle"
-           Large="@(dialog == "product")"
-           StaticBackdrop="@(dialog is "product" or "category" or "topping")"
-           OnClose="Close"
-           HasChanges="@FormChanged"
-           @ref="formModal"
-           Busy="@saving">
+    <Modal Title="@DialogTitle" Large="@(dialog == "form" && tab == Tab.Products)" StaticBackdrop="@(dialog == "form")" OnClose="Close"
+           HasChanges="@FormChanged" @ref="formModal" Busy="@saving">
 
-        @if (dialog == "product")
+        @if (dialog == "form" && tab == Tab.Products)
         {
-            <EditForm Model="productModel"
-                      OnValidSubmit="SaveProduct"
-                      OnInvalidSubmit="ClearError"
-                      novalidate>
-
+            <EditForm Model="productModel" OnValidSubmit="SaveProduct" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-grid">
-
                     <div class="field field-wide-md">
                         <label class="form-label" for="p-name">Tên món *</label>
-                        <InputText class="form-control" id="p-name"
-                                   @bind-Value="productModel.TenMon"
-                                   placeholder="Nhập tên món" />
+                        <InputText class="form-control" id="p-name" @bind-Value="productModel.TenMon" placeholder="Nhập tên món" />
                         <ValidationMessage For="@(() => productModel.TenMon)" />
                     </div>
 
@@ -240,8 +150,7 @@
                         <label class="form-label" for="p-category">Danh mục *</label>
                         <InputSelect class="form-select" id="p-category" @bind-Value="productModel.MaDanhMuc">
                             <option value="0">Chọn danh mục</option>
-                            @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng danh mục đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
-                            @foreach (var item in ProductCategoryOptions)
+                            @foreach (var item in CategoryChoices)
                             {
                                 <option @key="item.MaDanhMuc" value="@item.MaDanhMuc">@item.TenDanhMuc</option>
                             }
@@ -249,24 +158,17 @@
                         <ValidationMessage For="@(() => productModel.MaDanhMuc)" />
                     </div>
 
-                    @* Ảnh: chỉ một ô chọn file (chủ quán 06/12/2026 — bỏ ô dán link). File tải lên máy chủ API ngay,
-                       chỉ gắn vào món khi bấm Thêm / Lưu. Món cũ đang dùng link ngoài vẫn hiện ảnh xem trước *@
                     <div class="field field-wide">
                         <label class="form-label" for="p-image-file">Ảnh món</label>
-                        @* Không khóa ô file lúc đang tải (khóa thì con trỏ bàn phím rơi ra ngoài hộp) — UploadImage tự bỏ qua lần chọn thêm.
-                           @key đổi sau mỗi lần tải / xóa ảnh → ô file trống lại, chọn lại đúng file cũ vẫn tải được *@
-                        <InputFile @key="imageInputKey" @ref="imageFileInput"
-                                   class="@($"form-control{(imageError is null && !imageBroken ? "" : " is-invalid")}")" id="p-image-file"
-                                   accept="@AnhMon.LoaiChapNhan"
-                                   disabled="@saving"
-                                   aria-invalid="@(imageError is null && !imageBroken ? null : "true")"
-                                   aria-describedby="@($"p-image-status{(imageError is null ? "" : " p-image-error")}{(imageBroken ? " p-image-broken" : "")}")"
-                                   OnChange="UploadImage" />
+                        @{ bool imageInvalid = imageError is not null || imageBroken; }
+                        <InputFile @key="imageInputKey" @ref="imageInput" id="p-image-file" class="@($"form-control{(imageInvalid ? " is-invalid" : "")}")"
+                                   accept="@AnhMon.LoaiChapNhan" disabled="@saving" OnChange="UploadImage"
+                                   aria-invalid="@(imageInvalid ? "true" : null)"
+                                   aria-describedby="@($"p-image-status{(imageError is null ? "" : " p-image-error")}{(imageBroken ? " p-image-broken" : "")}")" />
                         @if (imageError is not null)
                         {
                             <div id="p-image-error" class="invalid-feedback d-block" role="alert">@imageError</div>
                         }
-                        @* Vùng đọc tự động luôn có mặt (chỉ đổi chữ) để trình đọc màn hình đọc được "Đang tải…" / "Đã tải…" *@
                         <div id="p-image-status" class="form-text" role="status">@(uploading ? "Đang tải ảnh lên…" : imageStatus)</div>
 
                         @if (MenuApi.ImageUrl(productModel.HinhAnh) is { } preview)
@@ -281,300 +183,231 @@
                                     <img class="product-image rounded" src="@preview" alt="Ảnh xem trước" width="64" height="64"
                                          @onerror="() => imageBroken = true" />
                                 }
-                                <button type="button" class="btn btn-outline-secondary" disabled="@uploading" @onclick="ClearImage">
-                                    Xóa ảnh
-                                </button>
+                                <button type="button" class="btn btn-outline-secondary" disabled="@uploading" @onclick="ClearImage">Xóa ảnh</button>
                             </div>
                         }
                     </div>
-
                 </div>
 
-                @* Khối giá đổi theo kiểu món của danh mục (chủ quán 03/12/2026): trà sữa theo size; cà phê, trà một giá + một
-                   công thức; bánh chỉ giá. Đổi danh mục thì khối này đổi theo ngay *@
-                @* Chưa chọn danh mục (ProductKind null): chưa hiện khối giá *@
-                @if (ProductKind is not null)
+                @* Khối giá đổi theo kiểu món của danh mục đang chọn *@
+                @if (PriceMissing)
                 {
-                    if (ChuaCoBangGia)
-                    {
-                        <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
-                    }
-                    else if (KieuMons.MotGia(ProductKind) && SinglePrice is { } single)
-                    {
-                        <fieldset class="field">
-                            <legend class="@(KieuMons.CoCongThuc(ProductKind) ? "form-label" : "visually-hidden")">@(KieuMons.CoCongThuc(ProductKind) ? "Giá và công thức *" : "Giá bán")</legend>
+                    <p class="text-danger small field" role="alert">Chưa tải được bảng giá — đóng và mở lại form.</p>
+                }
+                else if (ProductKind is { } kind && KieuMons.MotGia(kind) && SinglePrice is { } single)
+                {
+                    bool hasRecipe = KieuMons.CoCongThuc(kind);
 
-                            <div class="row g-2">
-                                <div class="col-7 col-sm-5">
-                                    <label class="form-label" for="p-single-price">Giá bán (đ) *</label>
-                                    <InputNumber class="form-control" id="p-single-price" @bind-Value="single.GiaBan"
-                                                 ParsingErrorMessage="Nhập giá bán bằng số."
-                                                 min="0"
-                                                 step="1000"
-                                                 placeholder="Giá (đ)" />
-                                </div>
+                    <fieldset class="field">
+                        <legend class="@(hasRecipe ? "form-label" : "visually-hidden")">@(hasRecipe ? "Giá và công thức *" : "Giá bán")</legend>
+
+                        <div class="row g-2">
+                            <div class="col-7 col-sm-5">
+                                <label class="form-label" for="p-single-price">Giá bán (đ) *</label>
+                                <InputNumber class="form-control" id="p-single-price" @bind-Value="single.GiaBan" min="0" step="1000"
+                                             ParsingErrorMessage="Nhập giá bán bằng số." placeholder="Giá (đ)" />
                             </div>
+                        </div>
 
-                            @if (KieuMons.CoCongThuc(ProductKind))
+                        @if (hasRecipe && dialogLoading)
+                        {
+                            <p class="text-muted small mt-2 mb-0">Đang tải nguyên liệu và công thức…</p>
+                        }
+                        else if (hasRecipe)
+                        {
+                            @RecipeBlock(single, "Công thức", "món")
+                        }
+                    </fieldset>
+                }
+                else if (ProductKind is not null)
+                {
+                    <fieldset class="field">
+                        <legend class="form-label">Giá và công thức theo size *</legend>
+
+                        @if (dialogLoading)
+                        {
+                            <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
+                        }
+
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var price in productModel.Prices)
                             {
-                                @if (formLoading)
-                                {
-                                    <p class="text-muted small mt-2 mb-0">Đang tải nguyên liệu và công thức…</p>
-                                }
-                                else
-                                {
-                                    <div class="mt-2">
-                                        <p class="small fw-semibold mb-1">Công thức</p>
-                                        <RecipeEditor Rows="single.Recipe" Ingredients="ingredients" Label="món" Disabled="saving" RowsChanged="StateHasChanged" />
-                                    </div>
-                                }
-                            }
-                        </fieldset>
-                    }
-                    else
-                    {
-                        <fieldset class="field">
-                            <legend class="form-label">Giá và công thức theo size *</legend>
+                                string sizeId = $"size-{price.MaKichThuoc}";
 
-                            @if (formLoading)
-                            {
-                                <p class="text-muted small">Đang tải nguyên liệu và công thức…</p>
-                            }
-
-                            <div class="d-flex flex-column gap-2">
-                                @foreach (var price in productModel.Prices)
-                                {
-                                    string sizeId = $"size-{price.MaKichThuoc}";
-                                    <div class="size-block">
-                                        <div class="row g-2 align-items-center">
-                                            <div class="col">
-                                                <div class="@($"form-check mb-0{(price.BatBuoc ? " size-required" : "")}")">
-                                                    <InputCheckbox class="form-check-input" id="@sizeId" @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)"
-                                                                   disabled="@price.BatBuoc" />
-                                                    <label class="form-check-label" for="@sizeId">@(price.BatBuoc ? $"{price.TenKichThuoc} *" : price.TenKichThuoc)</label>
-                                                </div>
-                                            </div>
-
-                                            <div class="col-5 col-sm-4">
-                                            <InputNumber class="form-control" @bind-Value="price.GiaBan"
-                                                         ParsingErrorMessage="Nhập giá bán bằng số."
-                                                         disabled="@(!price.Ban)"
-                                                         min="0"
-                                                         step="1000"
-                                                         placeholder="Giá (đ)"
-                                                         aria-label="@($"Giá size {price.MaKichThuoc}")" />
+                                <div class="size-block">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col">
+                                            <div class="form-check mb-0 @(price.BatBuoc ? "size-required" : "")">
+                                                <InputCheckbox class="form-check-input" id="@sizeId" disabled="@price.BatBuoc"
+                                                               @bind-Value="price.Ban" @bind-Value:after="() => SizeToggled(price)" />
+                                                <label class="form-check-label" for="@sizeId">@price.TenKichThuoc@(price.BatBuoc ? " *" : "")</label>
                                             </div>
                                         </div>
 
-                                        @* Mỗi size đang bán bắt buộc có công thức (Q1): kho trừ theo các dòng này khi pha *@
-                                        @if (price.Ban && !formLoading)
-                                        {
-                                            <div class="mt-2">
-                                                <p class="small fw-semibold mb-1">Công thức @price.TenKichThuoc</p>
-                                                <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@($"size {price.MaKichThuoc}")" Disabled="saving" RowsChanged="StateHasChanged" />
-                                            </div>
-                                        }
+                                        <div class="col-5 col-sm-4">
+                                            <InputNumber class="form-control" @bind-Value="price.GiaBan" min="0" step="1000" disabled="@(!price.Ban)"
+                                                         ParsingErrorMessage="Nhập giá bán bằng số." placeholder="Giá (đ)"
+                                                         aria-label="@($"Giá size {price.MaKichThuoc}")" />
+                                        </div>
                                     </div>
-                                }
 
-                                @if (productModel.Prices.Count == 0)
-                                {
-                                    <p class="form-text mb-0">Chưa có kích thước nào.</p>
-                                }
-                            </div>
-                        </fieldset>
-                    }
+                                    @if (price.Ban && !dialogLoading)
+                                    {
+                                        @RecipeBlock(price, $"Công thức {price.TenKichThuoc}", $"size {price.MaKichThuoc}")
+                                    }
+                                </div>
+                            }
+
+                            @if (productModel.Prices.Count == 0)
+                            {
+                                <p class="form-text mb-0">Chưa có kích thước nào.</p>
+                            }
+                        </div>
+                    </fieldset>
                 }
 
-                @* Món mới luôn Đang bán; khi sửa chọn trạng thái *@
                 @if (editing)
                 {
-                    @* Ô sổ xuống như trang Kho (Trạng thái nguyên liệu) *@
                     <div class="field">
                         <label class="form-label" for="p-status">Trạng thái</label>
-                        <InputSelect class="form-select" id="p-status" @bind-Value="productModel.TrangThai">
-                            @foreach (var status in TrangThaiMon.Options)
-                            {
-                                <option value="@status">@status</option>
-                            }
-                        </InputSelect>
+                        <InputSelect class="form-select" id="p-status" @bind-Value="productModel.TrangThai">@StatusOptions</InputSelect>
                     </div>
                 }
 
-                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@(saving || uploading || formLoading || formLoadFailed || ChuaCoBangGia)">
-                        @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm món")
-                    </button>
+                <DialogFooter Error="@(formLoadError ?? error)" Saving="saving" OnCancel="CancelDialog">
+                    <button type="submit" class="btn btn-primary"
+                            disabled="@(saving || uploading || dialogLoading || formLoadError is not null || PriceMissing)">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "category")
+        else if (dialog == "form" && tab == Tab.Categories)
         {
-            <EditForm Model="nameModel"
-                      OnValidSubmit="SaveCategory"
-                      OnInvalidSubmit="ClearError">
-
+            <EditForm Model="categoryModel" OnValidSubmit="SaveCategory" OnInvalidSubmit="ClearError">
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
                     <div class="field">
                         <label class="form-label" for="c-name">Tên danh mục *</label>
-                        <InputText class="form-control" id="c-name"
-                                   @bind-Value="nameModel.Ten"
-                                   placeholder="Nhập tên danh mục" />
-                        <ValidationMessage For="@(() => nameModel.Ten)" />
+                        <InputText class="form-control" id="c-name" @bind-Value="categoryModel.Ten" placeholder="Nhập tên danh mục" />
+                        <ValidationMessage For="@(() => categoryModel.Ten)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="c-kind">Kiểu món *</label>
-                        <InputSelect class="form-select" id="c-kind" @bind-Value="nameModel.KieuMon">
+                        <InputSelect class="form-select" id="c-kind" @bind-Value="categoryModel.KieuMon">
                             <option value="">Chọn kiểu món</option>
                             @foreach (var kind in KieuMons.All)
                             {
                                 <option value="@kind">@KieuMons.Label(kind)</option>
                             }
                         </InputSelect>
-                        <ValidationMessage For="@(() => nameModel.KieuMon)" />
+                        <ValidationMessage For="@(() => categoryModel.KieuMon)" />
                     </div>
                 </div>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@saving">
-                        @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm danh mục")
-                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "topping")
+        else if (dialog == "form")
         {
-            <EditForm Model="toppingModel"
-                      OnValidSubmit="SaveTopping"
-                      OnInvalidSubmit="ClearError"
-                      novalidate>
-
+            <EditForm Model="toppingModel" OnValidSubmit="SaveTopping" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-grid">
-
                     <div class="field">
                         <label class="form-label" for="t-name">Tên topping *</label>
-                        <InputText class="form-control" id="t-name"
-                                   @bind-Value="toppingModel.TenTopping"
-                                   placeholder="VD: Trân châu đen" />
+                        <InputText class="form-control" id="t-name" @bind-Value="toppingModel.TenTopping" placeholder="VD: Trân châu đen" />
                         <ValidationMessage For="@(() => toppingModel.TenTopping)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="t-price">Giá thêm (đ) *</label>
-                        <InputNumber class="form-control" id="t-price"
-                                     @bind-Value="toppingModel.GiaThem"
-                                     ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)."
-                                     min="0"
-                                     step="1000" />
+                        <InputNumber class="form-control" id="t-price" @bind-Value="toppingModel.GiaThem" min="0" step="1000"
+                                     ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)." />
                         <ValidationMessage For="@(() => toppingModel.GiaThem)" />
                     </div>
-
                 </div>
 
                 <fieldset class="field">
                     <legend class="form-label">Định lượng *</legend>
-                    @if (formLoading)
+                    @if (dialogLoading)
                     {
                         <p class="text-muted small mb-0">Đang tải nguyên liệu và định lượng…</p>
                     }
                     else
                     {
-                        <RecipeEditor Rows="toppingModel.Recipe" Ingredients="ingredients" Label="topping" MaxRows="1" AmountHeader="Lượng cho 1 phần"
-                                      Disabled="saving" RowsChanged="StateHasChanged" />
+                        <RecipeEditor Rows="toppingModel.Recipe" Ingredients="ingredients" Label="topping" MaxRows="1"
+                                      AmountHeader="Lượng cho 1 phần" Disabled="saving" RowsChanged="StateHasChanged" />
                     }
                 </fieldset>
 
-                @* Topping mới luôn Đang bán; khi sửa chọn trạng thái *@
                 @if (editing)
                 {
-                    @* Ô sổ xuống như trang Kho (Trạng thái nguyên liệu) *@
                     <div class="field">
                         <label class="form-label" for="t-status">Trạng thái</label>
-                        <InputSelect class="form-select" id="t-status" @bind-Value="toppingModel.TrangThai">
-                            @foreach (var status in TrangThaiMon.Options)
-                            {
-                                <option value="@status">@status</option>
-                            }
-                        </InputSelect>
+                        <InputSelect class="form-select" id="t-status" @bind-Value="toppingModel.TrangThai">@StatusOptions</InputSelect>
                     </div>
                 }
 
-                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@(saving || formLoading || formLoadFailed)">
-                        @(saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : "Thêm topping")
-                    </button>
+                <DialogFooter Error="@(formLoadError ?? error)" Saving="saving" OnCancel="CancelDialog">
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || dialogLoading || formLoadError is not null)">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "delete")
+        else if (dialog == "delete")
         {
-            <p>Xóa @TabNoun <strong>@DialogItemName</strong>?</p>
+            <p>Xóa @Noun <strong>@dialogItem.Name</strong>?</p>
 
             <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
-                    @(saving ? "Đang xóa…" : "Xóa")
-                </button>
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">@(saving ? "Đang xóa…" : "Xóa")</button>
             </DialogFooter>
         }
-
-        @if (dialog == "recipe")
+        else
         {
-            @* Chỉ xem: công thức các size đang bán của món / định lượng của topping *@
-            @if (recipeLoading)
+            @if (dialogLoading)
             {
                 <p class="text-muted small">Đang tải…</p>
             }
-            else
-            {
-                @foreach (var (title, lines) in recipeView)
-                {
-                    <section class="mb-3">
-                        @if (title is not null)
-                        {
-                            <h3 class="h6 mb-2">@title</h3>
-                        }
 
-                        @if (lines.Count == 0)
-                        {
-                            <p class="small mb-0">Chưa có nguyên liệu.</p>
-                        }
-                        else
-                        {
-                            <div class="table-responsive">
-                                <table class="table table-sm align-middle mb-0">
-                                    <thead>
+            @foreach (var (title, lines) in recipes)
+            {
+                <section class="mb-3">
+                    @if (title is not null)
+                    {
+                        <h3 class="h6 mb-2">@title</h3>
+                    }
+
+                    @if (lines.Count == 0)
+                    {
+                        <p class="small mb-0">Chưa có nguyên liệu.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Nguyên liệu</th>
+                                        <th class="text-nowrap">@(tab == Tab.Toppings ? "Lượng cho 1 phần" : "Định lượng")</th>
+                                        <th class="text-nowrap">Đơn vị</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var line in lines)
+                                    {
                                         <tr>
-                                            <th>Nguyên liệu</th>
-                                            <th class="text-nowrap">@(ToppingTab ? "Lượng cho 1 phần" : "Định lượng")</th>
-                                            <th class="text-nowrap">Đơn vị</th>
+                                            <td>@line.TenNguyenLieu</td>
+                                            <td>@line.LuongSuDung.ToString("0.##", Vi)</td>
+                                            <td>@line.DonViTinh</td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var line in lines)
-                                        {
-                                            <tr>
-                                                <td>@line.TenNguyenLieu</td>
-                                                <td>@line.LuongSuDung.ToString("0.##", Vi)</td>
-                                                <td>@line.DonViTinh</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                    </section>
-                }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </section>
             }
 
             <DialogFooter Error="@error" OnCancel="CancelDialog" CancelLabel="Đóng" />
@@ -584,17 +417,31 @@
 }
 
 @code {
-    // Chỉ xem công thức món / định lượng topping đang chọn (nhập và sửa trong form Thêm / Sửa); bánh không có công thức
     private RenderFragment RecipeButton => __builder =>
     {
-        @if (ProductTab || ToppingTab)
+        @if (tab != Tab.Categories)
         {
-            <button type="button" class="btn btn-outline-secondary"
-                    disabled="@(!CanViewRecipe)"
-                    @onclick="OpenRecipe">
+            <button type="button" class="btn btn-outline-secondary" disabled="@(!CanViewRecipe)" @onclick="OpenRecipe">
                 <i class="bi bi-journal-text" aria-hidden="true"></i>
-                @(ToppingTab ? "Định lượng" : "Công thức")
+                @RecipeName
             </button>
         }
     };
+
+    private static readonly RenderFragment StatusOptions = __builder =>
+    {
+        @foreach (var status in TrangThaiMon.Options)
+        {
+            <option value="@status">@status</option>
+        }
+    };
+
+    private static RenderFragment StatusLabel(string status) =>
+        @<StatusBadge Text="@status" Tone="@TrangThaiMon.Color(status)" />;
+
+    private RenderFragment RecipeBlock(SizePrice price, string title, string label) =>
+        @<div class="mt-2">
+            <p class="small fw-semibold mb-1">@title</p>
+            <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@label" Disabled="saving" RowsChanged="StateHasChanged" />
+        </div>;
 }

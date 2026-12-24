@@ -6,80 +6,29 @@
 
 <div class="accounts-page">
 
-    @* Thanh lọc chung (như Đơn hàng / Kho / Món / Khuyến mãi) *@
     <section class="panel filters-panel">
+        <FilterBar Id="account-filters" @bind-Search="search" @bind-Search:after="Filter"
+                   Placeholder="Tìm theo tên, tên đăng nhập hoặc mã…"
+                   SearchLabel="Tìm tài khoản theo tên, tên đăng nhập hoặc mã"
+                   FilterCount="ActiveFilterCount" Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
+            <select class="form-select filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
+                <option value="">Tất cả vai trò</option>
+                <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
+                <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
+            </select>
+        </FilterBar>
 
-        <div class="filter-row">
-
-            <div class="search-field">
-
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-
-                <input class="form-control" @bind="search"
-                       @bind:event="oninput"
-                       @bind:after="Filter"
-                       maxlength="100"
-                       placeholder="Tìm theo tên, tên đăng nhập hoặc mã…"
-                       aria-label="Tìm tài khoản theo tên, tên đăng nhập hoặc mã" />
-                </div>
-
-            </div>
-
-            <button type="button"
-                    class="btn btn-outline-secondary filters-toggle"
-                    aria-expanded="@(filtersOpen ? "true" : "false")"
-                    aria-controls="account-filters"
-                    @onclick="() => filtersOpen = !filtersOpen">
-                <i class="bi bi-funnel" aria-hidden="true"></i>
-                Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
-            </button>
-
-            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
-
-            <div id="account-filters" class="filter-extra @(filtersOpen ? "open" : "")">
-
-                <select class="form-select filter-half" aria-label="Lọc vai trò" @bind="roleFilter" @bind:after="Filter">
-                    <option value="">Tất cả vai trò</option>
-                    <option value="@Roles.Admin">@Roles.Label(Roles.Admin)</option>
-                    <option value="@Roles.Staff">@Roles.Label(Roles.Staff)</option>
-                </select>
-
-            </div>
-
-        </div>
-
-        <CrudActions AddLabel="Thêm tài khoản"
-                     ItemName="tài khoản"
-                     HasSelection="@(Selected is not null)"
+        <CrudActions ItemName="@Noun" HasSelection="@(Selected is not null)"
                      DeleteBlockedReason="@(Selected is { VaiTro: Roles.Admin } ? "đây là tài khoản Quản lý (chủ quán)" : null)"
-                     OnAdd="Add"
-                     OnEdit="Edit"
-                     OnDelete="AskDelete" />
-
+                     OnAdd="Add" OnEdit="Edit" OnDelete="AskDelete" />
     </section>
 
-    @if (message is not null)
-    {
-        <p class="small mb-3" role="status">
-            @message
-        </p>
-    }
-
-    @if (loadError is not null)
-    {
-        <p class="alert alert-danger page-alert" role="alert">
-            @loadError
-            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
-        </p>
-    }
+    <PageMessages Message="@message" Error="@loadError" OnRetry="Load" />
 
     <section class="panel list-panel">
-
-        <DataTable @ref="table" TItem="NguoiDung" Data="FilteredAccounts" IsLoading="loading"
-                   ItemName="tài khoản" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                   Selected="Selected" SelectedChanged="a => selected = a?.MaNguoiDung"
-                   SortedChanged="v => sorted = v">
+        <DataTable @ref="table" TItem="NguoiDung" Data="FilteredAccounts" IsLoading="loading" ItemName="@Noun"
+                   EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                   Selected="Selected" SelectedChanged="a => selected = a?.MaNguoiDung" SortedChanged="v => sorted = v">
             <Columns>
                 <DataColumn Kind="ColumnKind.Id" Property="@nameof(NguoiDung.MaNguoiDung)" Title="Mã TK" Visible="@(!Narrow)" />
                 <DataColumn Kind="ColumnKind.Name" Property="@nameof(NguoiDung.HoTen)" Title="Họ và tên" Sortable="false" />
@@ -89,55 +38,37 @@
                         <span>@Roles.Label(item.VaiTro)</span>
                         @if (!item.TrangThai)
                         {
-                            @* Tài khoản bị khóa từ trước (web không còn nút khóa): vẫn hiện để mở khóa hoặc xóa,
-                               nếu ẩn thì tên đăng nhập bị chiếm mà không ai tìm thấy để xử lý *@
                             <StatusBadge Text="Bị khóa" Tone="gray" />
                         }
                     </Template>
                 </DataColumn>
             </Columns>
         </DataTable>
-
     </section>
 
 </div>
 
 @if (dialog != "")
 {
-    @* Form tài khoản: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
-    <Modal Title="@DialogTitle"
-           StaticBackdrop="@(dialog != "delete")"
-           OnClose="Close"
-           HasChanges="@FormChanged"
-           @ref="formModal"
-           Busy="@saving">
+    <Modal Title="@DialogTitle" StaticBackdrop="@(dialog == "form")" OnClose="Close"
+           HasChanges="@FormChanged" @ref="formModal" Busy="@saving">
 
         @if (dialog == "form")
         {
-            <EditForm Model="model"
-                      Context="formContext"
-                      OnValidSubmit="Save"
-                      OnInvalidSubmit="ClearError">
-
+            <EditForm Model="model" Context="formContext" OnValidSubmit="Save" OnInvalidSubmit="ClearError">
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
-
                     <div class="field">
                         <label class="form-label" for="a-username">Tên đăng nhập *</label>
-                        <InputText class="form-control" id="a-username"
-                                   @bind-Value="model.TenDangNhap"
-                                   readonly="@editing"
-                                   placeholder="ví dụ: lan.nv"
-                                   autocomplete="off" />
+                        <InputText class="form-control" id="a-username" @bind-Value="model.TenDangNhap" readonly="@editing"
+                                   placeholder="ví dụ: lan.nv" autocomplete="off" />
                         <ValidationMessage For="@(() => model.TenDangNhap)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="a-name">Họ và tên *</label>
-                        <InputText class="form-control" id="a-name"
-                                   @bind-Value="model.HoTen"
-                                   placeholder="Nhập họ và tên" />
+                        <InputText class="form-control" id="a-name" @bind-Value="model.HoTen" placeholder="Nhập họ và tên" />
                         <ValidationMessage For="@(() => model.HoTen)" />
                     </div>
 
@@ -155,17 +86,12 @@
                     <div class="field">
                         <label class="form-label" for="a-password">@(editing ? "Đặt lại mật khẩu" : "Mật khẩu *")</label>
                         <div class="input-group">
-                            <InputText class="form-control" id="a-password"
-                                       type="@(showPassword ? "text" : "password")"
-                                       @bind-Value="model.MatKhau"
-                                       @bind-Value:after="() => RecheckConfirm(formContext)"
+                            <InputText class="form-control" id="a-password" type="@(showPassword ? "text" : "password")"
+                                       @bind-Value="model.MatKhau" @bind-Value:after="() => RecheckConfirm(formContext)"
                                        placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Tối thiểu 6 ký tự")"
                                        autocomplete="new-password" />
-                            @* Hiện / ẩn cả hai ô mật khẩu để chủ quán đọc lại trước khi lưu (T1) *@
-                            @* Nút bật / tắt: nhãn cố định + aria-pressed (trình đọc màn hình: "Hiện mật khẩu, đã nhấn") *@
                             <button type="button" class="btn btn-outline-secondary pw-toggle"
-                                    aria-pressed="@(showPassword ? "true" : "false")"
-                                    aria-label="Hiện mật khẩu"
+                                    aria-pressed="@(showPassword ? "true" : "false")" aria-label="Hiện mật khẩu"
                                     aria-controls="a-password a-password2"
                                     title="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
                                     @onclick="() => showPassword = !showPassword">
@@ -177,36 +103,25 @@
 
                     <div class="field">
                         <label class="form-label" for="a-password2">@(editing ? "Nhập lại mật khẩu mới" : "Nhập lại mật khẩu *")</label>
-                        @* Cập nhật theo từng phím: lỗi "chưa giống nhau" mất ngay khi gõ khớp *@
-                        <InputTextLive class="form-control" id="a-password2"
-                                   type="@(showPassword ? "text" : "password")"
-                                   @bind-Value="model.NhapLaiMatKhau"
-                                   placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Gõ lại đúng mật khẩu trên")"
-                                   autocomplete="new-password" />
+                        <InputTextLive class="form-control" id="a-password2" type="@(showPassword ? "text" : "password")"
+                                       @bind-Value="model.NhapLaiMatKhau"
+                                       placeholder="@(editing ? "Để trống nếu giữ mật khẩu cũ" : "Gõ lại đúng mật khẩu trên")"
+                                       autocomplete="new-password" />
                         <ValidationMessage For="@(() => model.NhapLaiMatKhau)" />
                     </div>
-
                 </div>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@saving">
-                        @(saving ? "Đang lưu…"
-                            : editing ? "Lưu thay đổi"
-                            : "Thêm tài khoản")
-                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "delete" && dialogItem is { } target)
+        else if (deleting is not null)
         {
-            <p>Xóa tài khoản <strong>@target.HoTen (@target.TenDangNhap)</strong>?</p>
+            <p>Xóa tài khoản <strong>@deleting.HoTen (@deleting.TenDangNhap)</strong>?</p>
 
             <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
-                    @(saving ? "Đang xóa…" : "Xóa")
-                </button>
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">@(saving ? "Đang xóa…" : "Xóa")</button>
             </DialogFooter>
         }
 

@@ -41,7 +41,7 @@
     </Columns>
     <EmptyTemplate>
         <p class="text-muted small text-wrap mb-1">@EmptyText</p>
-        @if (ShowClear)
+        @if (ShowClear && !IsLoading)
         {
             <button type="button" class="btn btn-link btn-sm" @onclick="OnClear">Bỏ lọc</button>
         }

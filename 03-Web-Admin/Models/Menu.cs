@@ -83,8 +83,10 @@ public class Mon
 
     public List<GiaTheoSize> KichThuoc { get; set; } = [];
 
+    public IEnumerable<GiaTheoSize> SizeDangBan => KichThuoc.Where(s => s.DangApDung);
+
     /// <summary>Dùng để sắp xếp cột giá, 0 khi chưa có giá.</summary>
-    public decimal GiaThapNhat => KichThuoc.Where(s => s.DangApDung).Select(s => s.GiaBan).DefaultIfEmpty(0).Min();
+    public decimal GiaThapNhat => SizeDangBan.Select(s => s.GiaBan).DefaultIfEmpty(0).Min();
 }
 
 public class GiaTheoSize
@@ -184,7 +186,15 @@ public static class TrangThaiMon
 
     public static string Of(Topping t) => Of(t.NgungBan, t.ConHang && t.DuNguyenLieu);
 
-    private static string Of(bool ngungBan, bool banDuoc) => ngungBan ? NgungBan : banDuoc ? DangBan : TamHet;
+    public static string Of(bool ngungBan, bool banDuoc) => ngungBan ? NgungBan : banDuoc ? DangBan : TamHet;
+
+    /// <summary>Cờ "còn hàng" ứng với trạng thái chọn trong form; Ngừng bán không đổi cờ này (null).</summary>
+    public static bool? ConHang(string status) => status switch
+    {
+        DangBan => true,
+        TamHet => false,
+        _ => null
+    };
 
     public static string Color(string status) => status switch
     {

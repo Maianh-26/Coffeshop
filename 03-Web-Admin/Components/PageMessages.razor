@@ -1,0 +1,22 @@
+﻿@* Dòng kết quả thao tác và khung lỗi tải dữ liệu, đặt trên bảng *@
+@if (Message is not null)
+{
+    <p class="small mb-3" role="status">@Message</p>
+}
+
+@if (Error is not null)
+{
+    <p class="alert alert-danger page-alert" role="alert">
+        @Error
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="btn btn-link" @onclick="OnRetry">Thử lại</button>
+        }
+    </p>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public EventCallback OnRetry { get; set; }
+}

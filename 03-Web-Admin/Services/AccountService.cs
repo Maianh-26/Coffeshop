@@ -5,10 +5,6 @@ namespace CoffeeShop.Admin.Services;
 /// <summary>Tài khoản — api/v1/nguoi-dung (chỉ Quản lý).</summary>
 public class AccountService(ApiClient api)
 {
-    /// <summary>Tài khoản đang đăng nhập.</summary>
-    public Task<NguoiDung> GetMeAsync(CancellationToken ct = default) =>
-        api.GetAsync<NguoiDung>("api/v1/auth/toi", ct);
-
     public Task<List<NguoiDung>> GetAllAsync(CancellationToken ct = default) =>
         api.GetAsync<List<NguoiDung>>("api/v1/nguoi-dung", ct);
 

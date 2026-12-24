@@ -1,176 +1,111 @@
 ﻿@page "/inventory"
-@inherits CrudPage
 @attribute [Authorize(Roles = Roles.Admin)]
+@inherits CrudPage
 
 <PageTitle>Kho nguyên liệu - Coffee Shop</PageTitle>
 
 <div class="inventory-page">
 
     <section class="panel filters-panel">
-
         <ul class="nav nav-tabs">
-            <li class="nav-item">
-                <button type="button" class="nav-link @(!transactionTab ? "active" : "")" aria-current="@(!transactionTab ? "page" : null)"
-                        @onclick="() => SwitchTab(false)">Nguyên liệu</button>
-            </li>
-            <li class="nav-item">
-                <button type="button" class="nav-link @(transactionTab ? "active" : "")" aria-current="@(transactionTab ? "page" : null)"
-                        @onclick="() => SwitchTab(true)">Lịch sử kho</button>
-            </li>
+            @foreach (var (history, title) in new[] { (false, "Nguyên liệu"), (true, "Lịch sử kho") })
+            {
+                bool active = history == historyTab;
+                <li class="nav-item">
+                    <button type="button" class="nav-link @(active ? "active" : "")" aria-current="@(active ? "page" : null)"
+                            @onclick="() => SwitchTab(history)">@title</button>
+                </li>
+            }
         </ul>
 
-        @* Bộ lọc đồng bộ với trang Đơn hàng: màn hình rộng hiện đủ; màn hình hẹp gom vào nút "Bộ lọc (n)".
-           Nút Làm mới (biểu tượng) bỏ mọi bộ lọc của tab đang xem, về trang 1 và tải lại; đang lọc thì đổi chữ gợi ý. *@
-        <div class="filter-row @(transactionTab ? "" : "ingredient-filters")">
+        @if (historyTab)
+        {
+            <FilterBar @key="historyTab" Id="inventory-filters" FilterCount="ActiveFilterCount"
+                       Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
+                <DateRangeFilter Range="historyDates" Label="Lọc theo thời gian giao dịch" Loading="loading" OnApply="FilterHistory" />
 
-            @if (!transactionTab)
+                <select class="form-select filter-half" aria-label="Lọc nguyên liệu" @bind="historyIngredient" @bind:after="FilterHistory">
+                    <option value="0">Tất cả nguyên liệu</option>
+                    @foreach (var item in ingredients)
+                    {
+                        <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu</option>
+                    }
+                </select>
+
+                <select class="form-select filter-half" aria-label="Lọc loại giao dịch" @bind="historyType" @bind:after="FilterHistory">
+                    <option value="">Tất cả loại giao dịch</option>
+                    @foreach (var type in HistoryTypes)
+                    {
+                        <option value="@type">@LoaiGiaoDichKho.Label(type)</option>
+                    }
+                </select>
+            </FilterBar>
+
+            @if (historyDates.Describe("giao dịch") is { } rangeText)
             {
-                <div class="search-field">
-
-                    <div class="input-group">
-                        <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-
-                    <input class="form-control" @bind="search"
-                           @bind:event="oninput"
-                           @bind:after="ResetPage"
-                           maxlength="100"
-                           placeholder="Tìm theo tên hoặc mã nguyên liệu…"
-                           aria-label="Tìm nguyên liệu theo tên hoặc mã" />
-                    </div>
-
-                </div>
+                <p class="small text-muted mt-2 mb-0">@rangeText</p>
             }
-
-            <button type="button"
-                    class="btn btn-outline-secondary filters-toggle"
-                    aria-expanded="@(filtersOpen ? "true" : "false")"
-                    aria-controls="inventory-filters"
-                    @onclick="() => filtersOpen = !filtersOpen">
-                <i class="bi bi-funnel" aria-hidden="true"></i>
-                Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
-            </button>
-
-            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
-
-            <div id="inventory-filters" class="filter-extra @(filtersOpen ? "open" : "")">
-
-                @if (transactionTab)
-                {
-                    @* Thời gian (mặc định Hôm nay): mốc nhanh (áp dụng ngay) hoặc "Chọn khoảng ngày…" (chỉ lọc khi bấm Áp dụng) — giống trang Tổng quan / Đơn hàng *@
-                    <DateRangeFilter Range="historyDates" Label="Lọc theo thời gian giao dịch" Loading="loading" OnApply="ApplyHistoryFilter" />
-
-                    <select class="form-select filter-half" aria-label="Lọc nguyên liệu" @bind="historyIngredient" @bind:after="ApplyHistoryFilter">
-                        <option value="0">Tất cả nguyên liệu</option>
-                        @foreach (var item in ingredients)
-                        {
-                            <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu</option>
-                        }
-                    </select>
-
-                    <select class="form-select filter-half" aria-label="Lọc loại giao dịch" @bind="historyType" @bind:after="ApplyHistoryFilter">
-                        <option value="">Tất cả loại giao dịch</option>
-                        @foreach (var type in HistoryTypes)
-                        {
-                            <option value="@type">@LoaiGiaoDichKho.Label(type)</option>
-                        }
-                    </select>
-                }
-                else
-                {
-                    <select class="form-select filter-half" aria-label="Lọc loại hàng" @bind="kindFilter" @bind:after="ResetPage">
-                        <option value="">Tất cả loại hàng</option>
-                        @foreach (var loai in LoaiHangKho.All)
-                        {
-                            <option value="@loai">@LoaiHangKho.Label(loai)</option>
-                        }
-                    </select>
-
-                    <select class="form-select filter-half" aria-label="Lọc trạng thái sử dụng" @bind="usageFilter" @bind:after="ApplyIngredientFilter">
-                        @foreach (var u in LocSuDung.Options)
-                        {
-                            <option value="@u">@LocSuDung.Label(u)</option>
-                        }
-                    </select>
-
-                    @* Giống trang Đơn hàng: chọn "Đã hủy" thì khóa lọc thanh toán; ở đây chọn "Ngừng sử dụng" thì khóa lọc tình trạng tồn *@
-                    <select class="form-select filter-half"
-                            aria-label="Lọc tình trạng kho"
-                            @bind="stockFilter"
-                            @bind:after="ResetPage"
-                            disabled="@(usageFilter == LocSuDung.NgungSuDung)">
-                        <option value="">Tất cả tình trạng</option>
-                        @foreach (var s in TinhTrangKho.FilterOptions)
-                        {
-                            <option value="@s">@TinhTrangKho.Label(s)</option>
-                        }
-                    </select>
-
-                    <select class="form-select filter-half" aria-label="Lọc hạn sử dụng" @bind="expiryFilter" @bind:after="ResetPage">
-                        <option value="">Tất cả hạn sử dụng</option>
-                        @foreach (var h in TinhTrangHan.FilterOptions)
-                        {
-                            <option value="@h">@TinhTrangHan.LabelNguyenLieu(h)</option>
-                        }
-                    </select>
-                }
-
-            </div>
-
-        </div>
-
-        @* Khoảng thời gian đang lọc — ghi rõ mốc bắt đầu để không hiểu nhầm *@
-        @if (transactionTab && historyDates.Describe("giao dịch") is { } rangeText)
-        {
-            <p class="small text-muted mt-2 mb-0">@rangeText</p>
         }
-
-        @* Thanh thao tác chung Thêm · Sửa · Xóa + nút riêng Nhập / xuất hủy.
-           Lịch sử kho chỉ để xem (phiếu nhập / xuất hủy tạo ở tab Nguyên liệu) nên không có thanh thao tác. *@
-        @if (!transactionTab)
+        else
         {
-            <CrudActions AddLabel="Thêm nguyên liệu"
-                         ItemName="nguyên liệu"
-                         HasSelection="@(Selected is not null)"
-                         DeleteBlockedReason="@DeleteBlockedReason"
-                         OnAdd="Add"
-                         OnEdit="Edit"
-                         OnDelete="AskDelete">
+            <FilterBar @key="historyTab" Id="inventory-filters" Class="ingredient-filters"
+                       @bind-Search="search" @bind-Search:after="Filter"
+                       Placeholder="Tìm theo tên hoặc mã nguyên liệu…" SearchLabel="Tìm nguyên liệu theo tên hoặc mã"
+                       FilterCount="ActiveFilterCount" Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
+                <select class="form-select filter-half" aria-label="Lọc loại hàng" @bind="kindFilter" @bind:after="Filter">
+                    <option value="">Tất cả loại hàng</option>
+                    @foreach (var kind in LoaiHangKho.All)
+                    {
+                        <option value="@kind">@LoaiHangKho.Label(kind)</option>
+                    }
+                </select>
+
+                <select class="form-select filter-half" aria-label="Lọc trạng thái sử dụng" @bind="usageFilter" @bind:after="Filter">
+                    @foreach (var usage in LocSuDung.Options)
+                    {
+                        <option value="@usage">@LocSuDung.Label(usage)</option>
+                    }
+                </select>
+
+                <select class="form-select filter-half" aria-label="Lọc tình trạng kho" @bind="stockFilter" @bind:after="Filter"
+                        disabled="@(usageFilter == LocSuDung.NgungSuDung)">
+                    <option value="">Tất cả tình trạng</option>
+                    @foreach (var stock in TinhTrangKho.FilterOptions)
+                    {
+                        <option value="@stock">@TinhTrangKho.Label(stock)</option>
+                    }
+                </select>
+
+                <select class="form-select filter-half" aria-label="Lọc hạn sử dụng" @bind="expiryFilter" @bind:after="Filter">
+                    <option value="">Tất cả hạn sử dụng</option>
+                    @foreach (var expiry in TinhTrangHan.FilterOptions)
+                    {
+                        <option value="@expiry">@TinhTrangHan.LabelNguyenLieu(expiry)</option>
+                    }
+                </select>
+            </FilterBar>
+
+            <CrudActions ItemName="@Noun" HasSelection="@(Selected is not null)" DeleteBlockedReason="@DeleteBlockedReason"
+                         OnAdd="Add" OnEdit="Edit" OnDelete="AskDelete">
                 <button type="button" class="btn btn-outline-secondary" @onclick="Transact">
                     <i class="bi bi-box-seam" aria-hidden="true"></i>
                     Nhập / xuất hủy
                 </button>
             </CrudActions>
         }
-
     </section>
 
-    @if (message is not null)
-    {
-        <p class="small mb-3" role="status">
-            @message
-        </p>
-    }
+    <PageMessages Message="@message" Error="@loadError" OnRetry="Load" />
 
-    @if (loadError is not null)
-    {
-        <p class="alert alert-danger page-alert" role="alert">
-            @loadError
-            <button type="button" class="btn btn-link" @onclick="() => Load()">Thử lại</button>
-        </p>
-    }
-
-    @* Cảnh báo đầu trang: nguyên liệu hết hàng / sắp hết (theo phần dùng được) và nguyên liệu có hàng quá hạn / sắp hết hạn (quy trình 08/12/2026 mục 5.3a).
-       Ẩn khi đang xem nguyên liệu ngừng sử dụng. *@
-    @if (!transactionTab && usageFilter != LocSuDung.NgungSuDung && Warnings.Count > 0)
+    @if (!historyTab && usageFilter != LocSuDung.NgungSuDung && Warnings is { Count: > 0 } warnings)
     {
         <div class="alert alert-warning page-alert" role="status">
-            @foreach (var (label, items) in Warnings)
+            @foreach (var (label, items) in warnings)
             {
                 <p class="mb-0">
                     <span class="fw-semibold me-1 text-nowrap">@label:</span>
                     @for (int k = 0; k < items.Count; k++)
                     {
-                        @* Mỗi mục xuống dòng nguyên khối (.alert-item); chỉ mục dài hơn cả dòng mới ngắt bên trong *@
                         <span class="alert-item">@items[k]@(k < items.Count - 1 ? "," : "")</span>
                         @(" ")
                     }
@@ -180,12 +115,10 @@
     }
 
     <section class="panel list-panel">
-
-        @if (transactionTab)
+        @if (historyTab)
         {
-            @* Lịch sử kho: có thể rất nhiều dòng → lọc và phân trang ở máy chủ; bảng chỉ để xem *@
-            <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage"
-                       IsLoading="loading" ItemName="giao dịch" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll" Selectable="false">
+            <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage" IsLoading="loading"
+                       ItemName="@Noun" EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll" Selectable="false">
                 <Columns>
                     <DataColumn Kind="ColumnKind.Id" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" />
                     <DataColumn Kind="ColumnKind.DateTime" Title="Thời gian" Sortable="false">
@@ -203,26 +136,22 @@
                         </Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false">
-                        <Template Context="item">@(item.MaDonHang is { } don ? $"DH{don}" : "—")</Template>
+                        <Template Context="item">@(item.MaDonHang is { } order ? $"DH{order}" : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Note" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">
-                        <Template Context="item">
-                            @(item.GhiChu ?? "—")
-                        </Template>
+                        <Template Context="item">@(item.GhiChu ?? "—")</Template>
                     </DataColumn>
                 </Columns>
             </DataTable>
         }
         else
         {
-            <DataTable @ref="ingredientTable" TItem="NguyenLieu" Data="FilteredIngredients" IsLoading="loading"
-                       ItemName="nguyên liệu" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                       Selected="Selected" SelectedChanged="i => selected = i?.MaNguyenLieu"
-                       SortedChanged="v => sorted = v">
+            <DataTable @ref="ingredientTable" TItem="NguyenLieu" Data="FilteredIngredients" IsLoading="loading" ItemName="@Noun"
+                       EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                       Selected="Selected" SelectedChanged="i => selected = i?.MaNguyenLieu" SortedChanged="v => sorted = v">
                 <Columns>
                     <DataColumn Kind="ColumnKind.Id" Property="@nameof(NguyenLieu.MaNguyenLieu)" Title="Mã NL" Visible="@(!Narrow)" />
                     <DataColumn Kind="ColumnKind.Name" Property="@nameof(NguyenLieu.TenNguyenLieu)" Title="Tên nguyên liệu" Sortable="false">
-                        @* Loại hàng ghi dưới tên (không thêm cột — bảng khổ máy tính bảng đã chật) *@
                         <Template Context="item">
                             @item.TenNguyenLieu
                             <span class="d-block small text-muted">@LoaiHangKho.Label(item.LoaiHang)</span>
@@ -232,7 +161,7 @@
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Date" Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)">
-                        <Template Context="item"><span class="text-nowrap">@TinhTrangHan.Ngay(item.HanSuDung)</span></Template>
+                        <Template Context="item">@TinhTrangHan.Ngay(item.HanSuDung)</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Number" Title="Mức cảnh báo" Visible="@(!Narrow)" Sortable="false">
                         <Template Context="item">@Number(item.MucCanhBaoToiThieu) @item.DonViTinh</Template>
@@ -240,140 +169,94 @@
                     <DataColumn Kind="ColumnKind.Status" Title="Tình trạng" Sortable="false">
                         <Template Context="item">
                             <StatusBadge Text="@TinhTrangKho.Label(item.TinhTrang)" Tone="@TinhTrangKho.Color(item.TinhTrang)" />
-                            @if (TinhTrangHan.LabelNguyenLieu(item.TinhTrangHan) is { } han)
+                            @if (TinhTrangHan.LabelNguyenLieu(item.TinhTrangHan) is { } expiry)
                             {
-                                <StatusBadge Text="@han" Tone="@TinhTrangHan.Color(item.TinhTrangHan)" />
+                                <StatusBadge Text="@expiry" Tone="@TinhTrangHan.Color(item.TinhTrangHan)" />
                             }
                         </Template>
                     </DataColumn>
                 </Columns>
             </DataTable>
         }
-
     </section>
 
 </div>
 
 @if (dialog != "")
 {
-    @* Form nguyên liệu / phiếu kho: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
-    <Modal Title="@DialogTitle"
-           StaticBackdrop="@(dialog != "delete")"
-           OnClose="Close"
-           HasChanges="@FormChanged"
-           @ref="formModal"
-           Busy="@saving">
+    <Modal Title="@DialogTitle" StaticBackdrop="@(dialog != "delete")" OnClose="Close"
+           HasChanges="@FormChanged" @ref="formModal" Busy="@saving">
 
-        @if (dialog == "ingredient")
+        @if (dialog == "form")
         {
-            <EditForm Model="ingredientModel"
-                      OnValidSubmit="SaveIngredient"
-                      OnInvalidSubmit="ClearError"
-                      novalidate>
-
+            <EditForm Model="model" OnValidSubmit="Save" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
-
                     <div class="field">
                         <label class="form-label" for="i-name">Tên nguyên liệu *</label>
-                        <InputText class="form-control" id="i-name"
-                                   @bind-Value="ingredientModel.TenNguyenLieu"
-                                   placeholder="Nhập tên nguyên liệu" />
-                        <ValidationMessage For="@(() => ingredientModel.TenNguyenLieu)" />
+                        <InputText class="form-control" id="i-name" @bind-Value="model.TenNguyenLieu" placeholder="Nhập tên nguyên liệu" />
+                        <ValidationMessage For="@(() => model.TenNguyenLieu)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="i-unit">Đơn vị tính *</label>
-                        <InputSelect class="form-select" id="i-unit"
-                                     @bind-Value="ingredientModel.DonViTinh"
-                                     disabled="@ingredientModel.CoHang">
+                        <InputSelect class="form-select" id="i-unit" @bind-Value="model.DonViTinh" disabled="@model.CoHang">
                             <option value="">Chọn đơn vị</option>
-                            @foreach (var donVi in DonViKho.TatCa)
+                            @foreach (var unit in DonViKho.TatCa)
                             {
-                                <option value="@donVi">@donVi</option>
+                                <option value="@unit">@unit</option>
                             }
-                            @if (ingredientModel.DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(ingredientModel.DonViTinh))
+                            @if (model.DonViTinh != "" && !DonViKho.TatCa.Contains(model.DonViTinh))
                             {
-                                <option value="@ingredientModel.DonViTinh">@ingredientModel.DonViTinh</option>
+                                <option value="@model.DonViTinh">@model.DonViTinh</option>
                             }
                         </InputSelect>
-                        <ValidationMessage For="@(() => ingredientModel.DonViTinh)" />
+                        <ValidationMessage For="@(() => model.DonViTinh)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="i-min">Mức cảnh báo</label>
-                        <InputNumber class="form-control" id="i-min"
-                                     @bind-Value="ingredientModel.MucCanhBaoToiThieu"
-                                     ParsingErrorMessage="Nhập mức cảnh báo bằng số (không cần cảnh báo thì nhập 0)."
-                                     min="0"
-                                     step="0.001" />
-                        <ValidationMessage For="@(() => ingredientModel.MucCanhBaoToiThieu)" />
+                        <InputNumber class="form-control" id="i-min" @bind-Value="model.MucCanhBaoToiThieu" min="0" step="0.001"
+                                     ParsingErrorMessage="Nhập mức cảnh báo bằng số (không cần cảnh báo thì nhập 0)." />
+                        <ValidationMessage For="@(() => model.MucCanhBaoToiThieu)" />
                     </div>
 
-                    @if (editingIngredient)
+                    @if (editing)
                     {
-                        @* Trạng thái: ô sổ xuống (Đang sử dụng / Ngừng sử dụng) theo yêu cầu chủ quán — mẫu chung cho mọi form Sửa *@
                         <div class="field">
                             <label class="form-label" for="i-status">Trạng thái</label>
-                            <InputSelect class="form-select" id="i-status"
-                                         @bind-Value="ingredientModel.DangSuDung">
+                            <InputSelect class="form-select" id="i-status" @bind-Value="model.DangSuDung">
                                 <option value="true">@LocSuDung.Label(LocSuDung.DangSuDung)</option>
                                 <option value="false">@LocSuDung.Label(LocSuDung.NgungSuDung)</option>
                             </InputSelect>
                         </div>
-
-                        @if (ingredientModel.CoHang)
-                        {
-                            <div class="field">
-                                <label class="form-label" for="i-expiry">Hết hạn ngày</label>
-                                <DateInput Id="i-expiry" @bind-Value="ingredientModel.HanSuDung" />
-                                <ValidationMessage For="@(() => ingredientModel.HanSuDung)" />
-                            </div>
-                        }
                     }
 
+                    @if (model.CoHang)
+                    {
+                        <div class="field">
+                            <label class="form-label" for="i-expiry">Hết hạn ngày</label>
+                            <DateInput Id="i-expiry" @bind-Value="model.HanSuDung" />
+                            <ValidationMessage For="@(() => model.HanSuDung)" />
+                        </div>
+                    }
                 </div>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@saving">
-                        @(saving ? "Đang lưu…"
-                            : editingIngredient ? "Lưu thay đổi"
-                            : "Thêm nguyên liệu")
-                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "delete" && dialogItem is { } target)
+        else if (dialog == "transaction")
         {
-            <p>Xóa nguyên liệu <strong>@target.TenNguyenLieu</strong>?</p>
-
-            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                @* Bị chặn (409) thì khóa nút: bấm lại chỉ ra cùng lỗi — sửa công thức rồi xóa lại. Lỗi mạng vẫn bấm lại được *@
-                <button type="button" class="btn btn-danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">
-                    @(saving ? "Đang xóa…" : "Xóa")
-                </button>
-            </DialogFooter>
-        }
-
-        @if (dialog == "transaction")
-        {
-            <EditForm Model="transactionModel"
-                      OnValidSubmit="SaveTransaction"
-                      OnInvalidSubmit="ClearError"
-                      novalidate>
-
+            <EditForm Model="transactionModel" OnValidSubmit="SaveTransaction" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
-
                     <div class="field">
                         <label class="form-label" for="t-type">Loại phiếu *</label>
-                        <InputSelect class="form-select" id="t-type"
-                                     @bind-Value="transactionModel.Loai"
-                                     @bind-Value:after="TransactionTargetChanged">
+                        <InputSelect class="form-select" id="t-type" @bind-Value="transactionModel.Loai" @bind-Value:after="KeepValidTarget">
                             <option value="@LoaiGiaoDichKho.NhapHang">@LoaiGiaoDichKho.Label(LoaiGiaoDichKho.NhapHang)</option>
                             <option value="@LoaiGiaoDichKho.XuatHuy">@LoaiGiaoDichKho.Label(LoaiGiaoDichKho.XuatHuy)</option>
                         </InputSelect>
@@ -381,11 +264,9 @@
 
                     <div class="field">
                         <label class="form-label" for="t-ingredient">Nguyên liệu *</label>
-                        <InputSelect class="form-select" id="t-ingredient"
-                                     @bind-Value="transactionModel.MaNguyenLieu"
-                                     @bind-Value:after="TransactionTargetChanged">
+                        <InputSelect class="form-select" id="t-ingredient" @bind-Value="transactionModel.MaNguyenLieu">
                             <option value="0">Chọn nguyên liệu</option>
-                            @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn (không có thì trình duyệt nhảy sang dòng kế bên) *@
+                            @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn *@
                             @foreach (var item in TransactionChoices)
                             {
                                 <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu (trong kho @Number(item.SoLuongTon) @item.DonViTinh)</option>
@@ -405,11 +286,8 @@
 
                     <div class="field">
                         <label class="form-label" for="t-qty">Số lượng@(UnitOf(transactionModel.MaNguyenLieu) is { Length: > 0 } unit ? $" ({unit})" : "") *</label>
-                        <InputNumber class="form-control" id="t-qty"
-                                     @bind-Value="transactionModel.SoLuong"
-                                     ParsingErrorMessage="Nhập số lượng bằng số."
-                                     min="0"
-                                     step="0.001" />
+                        <InputNumber class="form-control" id="t-qty" @bind-Value="transactionModel.SoLuong" min="0" step="0.001"
+                                     ParsingErrorMessage="Nhập số lượng bằng số." />
                         <ValidationMessage For="@(() => transactionModel.SoLuong)" />
                     </div>
 
@@ -417,33 +295,32 @@
                     {
                         <div class="field">
                             <label class="form-label" for="t-price">Giá nhập (đ)</label>
-                            <InputNumber class="form-control" id="t-price"
-                                         @bind-Value="transactionModel.GiaNhap"
-                                         ParsingErrorMessage="Nhập giá nhập bằng số."
-                                         min="0"
-                                         step="1000" />
+                            <InputNumber class="form-control" id="t-price" @bind-Value="transactionModel.GiaNhap" min="0" step="1000"
+                                         ParsingErrorMessage="Nhập giá nhập bằng số." />
                             <ValidationMessage For="@(() => transactionModel.GiaNhap)" />
                         </div>
                     }
 
                     <div class="field">
                         <label class="form-label" for="t-note">@(transactionModel.XuatHuy ? "Lý do *" : "Ghi chú")</label>
-                        <InputTextArea class="form-control" id="t-note"
-                                       @bind-Value="transactionModel.GhiChu"
-                                       placeholder="@(transactionModel.XuatHuy ? "Hỏng, quá hạn, đổ vỡ…" : "Nhà cung cấp…")"
-                                       rows="2" />
+                        <InputTextArea class="form-control" id="t-note" @bind-Value="transactionModel.GhiChu" rows="2"
+                                       placeholder="@(transactionModel.XuatHuy ? "Hỏng, quá hạn, đổ vỡ…" : "Nhà cung cấp…")" />
                         <ValidationMessage For="@(() => transactionModel.GhiChu)" />
                     </div>
-
                 </div>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@saving">
-                        @(saving ? "Đang lưu…" : "Lưu phiếu")
-                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Đang lưu…" : "Lưu phiếu")</button>
                 </DialogFooter>
-
             </EditForm>
+        }
+        else if (deleting is not null)
+        {
+            <p>Xóa nguyên liệu <strong>@deleting.TenNguyenLieu</strong>?</p>
+
+            <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
+                <button type="button" class="btn btn-danger" disabled="@(saving || deleteBlocked)" @onclick="Delete">@(saving ? "Đang xóa…" : "Xóa")</button>
+            </DialogFooter>
         }
 
     </Modal>

@@ -1,0 +1,56 @@
+﻿@* Thanh lọc của các trang quản lý: ô tìm kiếm, nút Bộ lọc (màn hình hẹp), nút Làm mới, các ô lọc (ChildContent) *@
+<div class="filter-row @Class @(HasFilters ? "" : "no-filters")">
+    @if (Placeholder is not null)
+    {
+        <div class="search-field">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <input class="form-control" maxlength="@MaxLength" placeholder="@Placeholder" aria-label="@SearchLabel"
+                       @bind:get="Search" @bind:set="SearchChanged.InvokeAsync" @bind:event="oninput" />
+            </div>
+        </div>
+    }
+
+    @if (HasFilters)
+    {
+        <button type="button" class="btn btn-outline-secondary filters-toggle" aria-controls="@Id"
+                aria-expanded="@(open ? "true" : "false")" @onclick="() => open = !open">
+            <i class="bi bi-funnel" aria-hidden="true"></i>
+            Bộ lọc@(FilterCount > 0 ? $" ({FilterCount})" : "")
+        </button>
+    }
+
+    <RefreshButton Spinning="Refreshing" Title="@RefreshTitle" OnClick="OnRefresh" />
+
+    @if (HasFilters)
+    {
+        <div id="@Id" class="filter-extra @(open ? "open" : "")">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>id của khung ô lọc.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+
+    [Parameter] public string Search { get; set; } = "";
+    [Parameter] public EventCallback<string> SearchChanged { get; set; }
+
+    /// <summary>Chữ mờ trong ô tìm kiếm, null = không có ô tìm kiếm.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string? SearchLabel { get; set; }
+    [Parameter] public int MaxLength { get; set; } = 100;
+
+    /// <summary>false = không có ô lọc nào ngoài ô tìm kiếm.</summary>
+    [Parameter] public bool HasFilters { get; set; } = true;
+    [Parameter] public int FilterCount { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool Refreshing { get; set; }
+    [Parameter] public string RefreshTitle { get; set; } = "";
+    [Parameter] public EventCallback OnRefresh { get; set; }
+
+    private bool open;   // màn hình hẹp: khung ô lọc đang mở
+}

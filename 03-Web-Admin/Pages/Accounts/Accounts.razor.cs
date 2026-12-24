@@ -9,69 +9,31 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace CoffeeShop.Admin.Pages.Accounts;
 
 /// <summary>
-/// Quản lý tài khoản: một Quản lý (chủ quán) và các Nhân viên — thêm nhân viên, sửa tên / đổi mật khẩu, mở khóa, xóa.
-/// API: api/v1/nguoi-dung, auth/toi.
+/// Trang Tài khoản: một Quản lý (chính là người đang xem trang này) và các Nhân viên.
+/// Thêm nhân viên, sửa tên / mật khẩu, mở khóa, xóa — API nguoi-dung.
 /// </summary>
 public partial class Accounts : CrudPage
 {
     [Inject] private AccountService AccountApi { get; set; } = default!;
     [Inject] private AuthenticationService AuthService { get; set; } = default!;
-    [Inject] private ILogger<Accounts> Logger { get; set; } = default!;
 
-    private List<NguoiDung> accounts = [];
-
-    private string search = "";
-    private string roleFilter = "";
-    private bool filtersOpen;       // màn hình hẹp: khung bộ lọc đang mở
-
-    // Bảng (DataTable / RadzenDataGrid): tự phân trang 10 dòng và sắp xếp theo cột
-    private DataTable<NguoiDung>? table;
-
-    private bool sorted;   // đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
     private readonly FilteredView<NguoiDung> accountView = new();
-    private int? selected;
-
-    private bool editing;
-    private bool editingLocked;   // đang sửa tài khoản bị khóa → hiện ô Trạng thái để mở khóa
-    private bool showPassword;    // nút con mắt: hiện chữ ở hai ô mật khẩu
-    private bool editingSelf;     // đang sửa tài khoản đang đăng nhập (đổi mật khẩu xong phải đăng nhập lại)
-
-    /// <summary>Tài khoản của hộp Xóa, chốt lúc mở hộp: bảng tải lại trong lúc hộp đang mở có thể làm mất dòng đang chọn.</summary>
-    private NguoiDung? dialogItem;
+    private DataTable<NguoiDung> table = default!;
+    private List<NguoiDung> accounts = [];
+    private string roleFilter = "";
 
     private NguoiDungForm model = new();
+    private bool showPassword;
+    private bool editingSelf;     // đang sửa tài khoản Quản lý, tức tài khoản đang đăng nhập
+    private bool editingLocked;   // tài khoản bị khóa: form có thêm ô Trạng thái để mở khóa
+    private NguoiDung? deleting;  // tài khoản trong hộp Xóa
 
-    // Chỉ tính dòng đang thấy: tài khoản bị lọc / ở trang khác không còn được "chọn" ngầm cho nút Sửa / Xóa
-    private NguoiDung? Selected => FilteredAccounts.Find(a => a.MaNguoiDung == selected);
+    protected override string Noun => "tài khoản";
+    protected override int ActiveFilterCount => roleFilter == "" ? 0 : 1;
+    protected override object? FormState => dialog == "form" ? model : null;
 
-    /// <summary>Mã tài khoản đang đăng nhập: sửa chính mình mà đổi mật khẩu thì đăng xuất ngay.</summary>
-    private int? myId;
+    // ---------------------------------------------------------------- Danh sách
 
-    private bool IsMe(NguoiDung? account) => account is not null && account.MaNguoiDung == myId;
-
-    private string DialogTitle => dialog switch
-    {
-        "form" => editing ? "Sửa tài khoản" : "Thêm tài khoản",
-        "delete" => "Xóa tài khoản",
-        _ => ""
-    };
-
-    private int ActiveFilterCount => roleFilter != "" ? 1 : 0;
-
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý
-    private bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
-
-    private string RefreshTitle => FiltersActive ? "Làm mới và bỏ lọc, xem toàn bộ tài khoản" : "Làm mới danh sách tài khoản";
-
-    private string EmptyText =>
-        loading ? "Đang tải dữ liệu…"
-        : FiltersActive ? "Không có tài khoản khớp bộ lọc."
-        : "Chưa có tài khoản.";
-
-    /// <summary>
-    /// Tài khoản đã xóa backend không trả về. Tài khoản bị khóa (TrangThai = false, khóa từ trước — web không còn nút khóa)
-    /// vẫn hiện kèm nhãn "Bị khóa" để chủ quán mở khóa (Sửa → Trạng thái) hoặc xóa. Tìm không phân biệt dấu theo họ tên, tên đăng nhập, mã.
-    /// </summary>
     private List<NguoiDung> FilteredAccounts
     {
         get
@@ -79,186 +41,123 @@ public partial class Accounts : CrudPage
             string term = SearchText.Fold(search);
 
             return accountView.Get((accounts, term, roleFilter), () => accounts.Where(a =>
-                    (roleFilter == "" || a.VaiTro == roleFilter)
-                    && (term == ""
-                        || a.MaNguoiDung.ToString(System.Globalization.CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
-                        || SearchText.Contains(a.HoTen, term)
-                        || SearchText.Contains(a.TenDangNhap, term))));
+                (roleFilter == "" || a.VaiTro == roleFilter)
+                && (SearchText.Contains(a.MaNguoiDung, term)
+                    || SearchText.Contains(a.HoTen, term)
+                    || SearchText.Contains(a.TenDangNhap, term))));
         }
     }
 
-    protected override async Task OnInitializedAsync()
+    /// <summary>Tài khoản đang chọn, chỉ tính các dòng khớp bộ lọc.</summary>
+    private NguoiDung? Selected => FilteredAccounts.Find(a => a.MaNguoiDung == selected);
+
+    protected override Task Load() => LoadSafely(async ct => accounts = await AccountApi.GetAllAsync(ct));
+
+    private Task Filter() => table.FirstPageAsync();
+
+    protected override Task ResetFilters()
     {
-        try
-        {
-            myId = (await AccountApi.GetMeAsync(pageCts.Token)).MaNguoiDung;
-        }
-        catch (ApiException ex)
-        {
-            // Không biết tài khoản đang đăng nhập: backend vẫn chặn tự xóa / tự hạ quyền (409)
-            Logger.LogWarning("Không tải được tài khoản đang đăng nhập: {Message}", ex.Message);
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-            return;
-        }
-
-        await Load();
-    }
-
-    protected override Task Load() => LoadSafely(async () =>
-        accounts = await AccountApi.GetAllAsync(pageCts.Token));
-
-    /// <summary>Đổi tìm kiếm / bộ lọc: bảng về trang 1.</summary>
-    private Task Filter() => table?.FirstPageAsync() ?? Task.CompletedTask;
-
-    /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm / sắp xếp, về trang 1 và tải lại.</summary>
-    private async Task RefreshAll()
-    {
-        search = "";
-        roleFilter = "";
+        search = roleFilter = "";
         sorted = false;
-        if (table is not null) await table.ResetAsync();
-        message = null;
-
-        await Reload();
+        return table.ResetAsync();
     }
+
+    // ---------------------------------------------------------------- Thêm / sửa
 
     private void Add()
     {
-        editing = false;
-        editingLocked = false;
-        editingSelf = false;
-        error = null;
-        message = null;
+        editing = editingSelf = editingLocked = showPassword = false;
         model = new NguoiDungForm { IsNew = true };
-        showPassword = false;
-        dialog = "form";
-        TakeSnapshot();
+        OpenDialog("form");
     }
 
     private void Edit()
     {
-        if (Selected is not { } source) return;
+        if (Selected is not { } account) return;
 
         editing = true;
-        error = null;
-        message = null;
+        editingSelf = account.VaiTro == Roles.Admin;
+        editingLocked = !account.TrangThai;
+        showPassword = false;
         model = new NguoiDungForm
         {
-            MaNguoiDung = source.MaNguoiDung,
-            TenDangNhap = source.TenDangNhap,
-            HoTen = source.HoTen,
-            TrangThai = source.TrangThai
+            MaNguoiDung = account.MaNguoiDung,
+            TenDangNhap = account.TenDangNhap,
+            HoTen = account.HoTen,
+            TrangThai = account.TrangThai
         };
-        editingLocked = !source.TrangThai;
-        // Người mở trang này luôn là Quản lý duy nhất → dòng Quản lý là chính mình (kể cả khi chưa tải được GetMe)
-        editingSelf = IsMe(source) || source.VaiTro == Roles.Admin;
-        showPassword = false;
-        dialog = "form";
-        TakeSnapshot();
+        OpenDialog("form");
     }
 
-    private void AskDelete()
-    {
-        if (Selected is null or { VaiTro: Roles.Admin }) return;
-
-        error = null;
-        message = null;
-        dialogItem = Selected;
-        dialog = "delete";
-    }
-
-    /// <summary>
-    /// Ô Mật khẩu đổi → kiểm lại ô Nhập lại (lỗi "chưa giống nhau" tự mất / hiện ngay, không chờ bấm Lưu).
-    /// Ô Nhập lại còn trống thì chưa kiểm — tránh báo lỗi khi người dùng chưa kịp gõ ô thứ hai.
-    /// </summary>
+    /// <summary>Đổi ô Mật khẩu thì kiểm lại ô Nhập lại, trừ khi ô đó còn trống.</summary>
     private void RecheckConfirm(EditContext context)
     {
         if (!string.IsNullOrEmpty(model.NhapLaiMatKhau))
             context.NotifyFieldChanged(context.Field(nameof(NguoiDungForm.NhapLaiMatKhau)));
     }
 
-    protected override object? FormState => dialog == "form" ? model : null;
+    private Task Save() => Execute(editing ? Update : Create);
 
-    private async Task Save()
+    private async Task<string?> Create()
     {
-        if (saving) return;
-
-        if (!editing && string.IsNullOrEmpty(model.MatKhau))
+        var saved = await AccountApi.CreateAsync(new NguoiDungTaoRequest
         {
-            error = "Nhập mật khẩu cho tài khoản mới (tối thiểu 6 ký tự).";
-            return;
-        }
+            TenDangNhap = model.TenDangNhap.Trim(),
+            MatKhau = model.MatKhau!,
+            HoTen = model.HoTen.Trim(),
+            VaiTro = Roles.Staff   // quán chỉ có một Quản lý
+        }, pageCts.Token);
 
-        await Execute(async () =>
-        {
-            NguoiDung saved;
-
-            if (!editing)
-            {
-                saved = await AccountApi.CreateAsync(new NguoiDungTaoRequest
-                {
-                    TenDangNhap = model.TenDangNhap.Trim(),
-                    MatKhau = model.MatKhau!,
-                    HoTen = model.HoTen.Trim(),
-                    // Web không nhập email (không có quên mật khẩu); backend cho phép không có email
-                    Email = null,
-                    // Chỉ một tài khoản Quản lý (chủ quán chốt 06/12/2026): tài khoản mới luôn là Nhân viên
-                    VaiTro = Roles.Staff
-                }, pageCts.Token);
-
-                selected = saved.MaNguoiDung;
-                return $"Đã thêm tài khoản {saved.HoTen}.";
-            }
-
-            saved = await AccountApi.UpdateAsync(model.MaNguoiDung, new NguoiDungCapNhatRequest
-            {
-                HoTen = model.HoTen.Trim(),
-                VaiTro = null,   // không đổi vai trò: chỉ một Quản lý (chủ quán), còn lại là Nhân viên
-                MatKhauMoi = string.IsNullOrEmpty(model.MatKhau) ? null : model.MatKhau,
-                // Chỉ gửi khi mở khóa tài khoản đang bị khóa (web không khóa tài khoản: dùng Xóa)
-                TrangThai = editingLocked && model.TrangThai ? true : null
-            }, pageCts.Token);
-
-            // Đổi mật khẩu của chính mình → token đang dùng hết hiệu lực ngay (backend): đăng xuất gọn
-            // thay vì để lần tải danh sách kế tiếp bị 401 rồi bị đẩy ra giữa chừng
-            if (editingSelf && !string.IsNullOrEmpty(model.MatKhau))
-            {
-                await AuthService.LogoutAsync();
-                return null;
-            }
-
-            // Tên ở đầu trang lấy từ phiên đăng nhập → đổi theo ngay, không chờ đăng nhập lại
-            if (editingSelf) await AuthService.UpdateNameAsync(saved.HoTen);
-
-            selected = saved.MaNguoiDung;
-            return $"Đã cập nhật tài khoản {saved.HoTen}.";
-        });
+        selected = saved.MaNguoiDung;
+        return $"Đã thêm tài khoản {saved.HoTen}.";
     }
 
-    protected override void OnWriteError(ApiException ex)
+    private async Task<string?> Update()
     {
-        if (dialog != "form" || editing || ex.Status != 409)
+        string? newPassword = string.IsNullOrEmpty(model.MatKhau) ? null : model.MatKhau;
+
+        var saved = await AccountApi.UpdateAsync(model.MaNguoiDung, new NguoiDungCapNhatRequest
         {
-            base.OnWriteError(ex);
-            return;
+            HoTen = model.HoTen.Trim(),
+            MatKhauMoi = newPassword,
+            TrangThai = editingLocked && model.TrangThai ? true : null
+        }, pageCts.Token);
+
+        if (editingSelf && newPassword is not null)
+        {
+            // Đổi mật khẩu của chính mình: backend hủy phiên cũ nên phải đăng nhập lại
+            await AuthService.LogoutAsync();
+            return null;
         }
 
-        // Không gửi email nên lỗi trùng khi thêm chỉ có thể là trùng tên với tài khoản đang có trong bảng
-        // (tài khoản đã xóa không giữ tên: backend đổi tên của nó lúc xóa)
+        if (editingSelf) await AuthService.UpdateNameAsync(saved.HoTen);
+
+        selected = saved.MaNguoiDung;
+        return $"Đã cập nhật tài khoản {saved.HoTen}.";
+    }
+
+    protected override Task OnWriteError(ApiException ex)
+    {
+        if (dialog != "form" || editing || ex.Status != 409) return base.OnWriteError(ex);
+
         error = "Tên đăng nhập đã được dùng — hãy chọn tên đăng nhập khác.";
+        return Task.CompletedTask;
     }
 
-    private async Task Delete()
+    // ---------------------------------------------------------------- Xóa
+
+    private void AskDelete()
     {
-        if (dialogItem is not { } target) return;
+        if (Selected is null) return;
 
-        await Execute(async () =>
-        {
-            await AccountApi.DeleteAsync(target.MaNguoiDung, pageCts.Token);
-            selected = null;
-            return $"Đã xóa tài khoản {target.HoTen}.";
-        });
+        deleting = Selected;
+        OpenDialog("delete");
     }
+
+    private Task Delete() => Execute(async () =>
+    {
+        await AccountApi.DeleteAsync(deleting!.MaNguoiDung, pageCts.Token);
+        selected = null;
+        return $"Đã xóa tài khoản {deleting.HoTen}.";
+    });
 }

@@ -33,7 +33,16 @@
     private EditContext? watchedContext;
     private DateTime? typedDate;
 
-    public ValueTask FocusAsync() => picker?.FocusAsync() ?? ValueTask.CompletedTask;
+    public async Task FocusAsync()
+    {
+        try
+        {
+            if (picker is not null) await picker.FocusAsync();
+        }
+        catch (JSException)
+        {
+        }
+    }
 
     private async Task OnValueChanged(DateTime? value)
     {
