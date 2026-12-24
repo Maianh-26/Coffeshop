@@ -6,30 +6,17 @@ namespace CoffeeShop.Admin.Services;
 /// <summary>Đơn hàng — api/v1/don-hang.</summary>
 public class OrderService(ApiClient api)
 {
-    /// <summary>Danh sách đơn có phân trang, mặc định mới nhất trước.</summary>
-    /// <param name="tuNgay">Mốc bắt đầu, chính xác tới giờ phút.</param>
-    /// <param name="denNgay">Ngày kết thúc, tính trọn ngày.</param>
-    /// <param name="sapXep">maDonHang, -maDonHang, tongTien, -tongTien ("-" = giảm dần).</param>
-    /// <param name="timKiem">Chữ số: mã đơn bắt đầu bằng, hoặc số nhận món đúng bằng chuỗi này.</param>
-    public Task<PagedResult<DonHang>> GetPageAsync(
-        int page,
-        int limit,
-        string? trangThai = null,
-        string? trangThaiPhucVu = null,
-        DateTime? tuNgay = null,
-        DateTime? denNgay = null,
-        string? sapXep = null,
-        string? timKiem = null,
-        CancellationToken ct = default) =>
+    /// <summary>Một trang danh sách đơn.</summary>
+    public Task<PagedResult<DonHang>> GetPageAsync(int page, int limit, LocDonHang loc, CancellationToken ct = default) =>
         api.GetAsync<PagedResult<DonHang>>(Query.Build("api/v1/don-hang",
             ("page", page),
             ("limit", limit),
-            ("trangThai", trangThai),
-            ("trangThaiPhucVu", trangThaiPhucVu),
-            ("tuNgay", tuNgay),
-            ("denNgay", GioViet.HetNgay(denNgay)),
-            ("sapXep", sapXep),
-            ("timKiem", timKiem)), ct);
+            ("trangThai", loc.TrangThai),
+            ("trangThaiPhucVu", loc.TrangThaiPhucVu),
+            ("tuNgay", loc.TuNgay),
+            ("denNgay", GioViet.HetNgay(loc.DenNgay)),
+            ("sapXep", loc.SapXep),
+            ("timKiem", loc.TimKiem)), ct);
 
     public Task<DonHang> GetAsync(int id, CancellationToken ct = default) =>
         api.GetAsync<DonHang>($"api/v1/don-hang/{id}", ct);

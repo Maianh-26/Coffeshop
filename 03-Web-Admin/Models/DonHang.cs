@@ -68,6 +68,29 @@ public class ToppingDaChon
     public decimal DonGiaTopping { get; set; }
 }
 
+/// <summary>Bộ lọc của GET api/v1/don-hang; để trống = không lọc theo mục đó.</summary>
+public sealed record LocDonHang
+{
+    // Cột sắp xếp; thêm "-" ở đầu là giảm dần
+    public const string TheoMa = "maDonHang";
+    public const string TheoTongTien = "tongTien";
+
+    public string? TrangThai { get; init; }
+    public string? TrangThaiPhucVu { get; init; }
+
+    /// <summary>Mốc bắt đầu, chính xác tới giờ phút.</summary>
+    public DateTime? TuNgay { get; init; }
+
+    /// <summary>Ngày kết thúc, tính trọn ngày.</summary>
+    public DateTime? DenNgay { get; init; }
+
+    /// <summary>Để trống = mới nhất trước.</summary>
+    public string? SapXep { get; init; }
+
+    /// <summary>Chữ số: mã đơn bắt đầu bằng, hoặc số nhận món đúng bằng chuỗi này.</summary>
+    public string? TimKiem { get; init; }
+}
+
 /// <summary>POST api/v1/don-hang (tạo đơn), PUT api/v1/don-hang/{id} (sửa đơn).</summary>
 public class DatMonRequest
 {

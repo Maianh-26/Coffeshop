@@ -1,4 +1,5 @@
-﻿using CoffeeShop.Admin.Models;
+﻿using System.Globalization;
+using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
@@ -8,106 +9,154 @@ using static CoffeeShop.Admin.Utilities.DinhDang;
 namespace CoffeeShop.Admin.Pages.Dashboard;
 
 /// <summary>
-/// Tổng quan cho chủ quán: doanh thu thuần (api/v1/bao-cao/doanh-thu), món bán chạy (mon-ban-chay),
-/// doanh thu theo giờ (gio-cao-diem — khi xem hôm nay, 24 giờ qua hoặc một ngày).
-/// Bộ lọc thời gian: DatePresets.Options, mặc định "Hôm nay" (dùng chung với Đơn hàng, Lịch sử kho).
+/// Trang Tổng quan, phần chức năng (giao diện ở Dashboard.razor). Thứ tự các mục: tải báo cáo → khoảng thời gian →
+/// các cột của biểu đồ → xuất Excel → chữ trên biểu đồ.
 /// </summary>
 public partial class Dashboard : IDisposable
 {
-    [Inject]
-    private DashboardService Reports { get; set; } = default!;
+    [Inject] private DashboardService Reports { get; set; } = default!;
+    [Inject] private ReportExporter Exporter { get; set; } = default!;
+    [Inject] private ILogger<Dashboard> Logger { get; set; } = default!;
 
-    [Inject]
-    private ReportExporter Exporter { get; set; } = default!;
-
-    [Inject]
-    private ILogger<Dashboard> Logger { get; set; } = default!;
-
-    private readonly CancellationTokenSource pageCts = new();
-    private CancellationTokenSource? loadCts;   // lượt tải đang chạy; đổi bộ lọc giữa chừng thì hủy lượt cũ
-
-    /// <summary>Số món bán chạy lấy cho file Excel (tối đa backend cho phép); trang chỉ hiện top 5.</summary>
-    private const int ExportTop = 50;
-
-    /// <summary>Khoảng dài hơn số ngày này thì biểu đồ gom theo tháng.</summary>
-    private const int MaxDailyPoints = 62;
-
-    // ---- Bộ lọc thời gian (Components/DateRangeFilter)
-    private readonly DateRange dates = new();
-    private DashboardFilter? loaded;                // khoảng của lần tải thành công gần nhất (file Excel xuất đúng khoảng này)
-    private string loadedPreset = DatePresets.Default;   // lựa chọn ứng với khoảng đó
-
-    /// <summary>Màn hình điện thoại (MainLayout): bảng Món bán chạy ẩn cột "#".</summary>
+    /// <summary>Màn hình điện thoại: bảng Món bán chạy ẩn cột "#".</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
 
-    // ---- Dữ liệu
+    private const int PageTop = 5;           // số món bán chạy trên trang
+    private const int ExportTop = 50;        // số món trong file Excel, tối đa backend cho phép
+    private const int MaxDailyPoints = 62;   // khoảng dài hơn số ngày này thì biểu đồ gom theo tháng
+
+    // =========================================================================
+    // TẢI BÁO CÁO
+    // =========================================================================
+
+    private readonly CancellationTokenSource pageCts = new();   // hủy mọi lệnh gọi API khi rời trang
+    private CancellationTokenSource? loadCts;                   // lượt tải đang chạy
+
+    private readonly DateRange dates = new();
+    private DashboardFilter? loaded;                     // khoảng đang hiện trên trang, file Excel xuất đúng khoảng này
+    private string loadedPreset = DatePresets.Default;   // lựa chọn ứng với khoảng đó
+    private string range = "";
+
     private BaoCaoDoanhThu? report;
     private List<MonBanChay> bestSellers = [];
-    private List<DongBaoCao> points = [];           // mọi mốc của biểu đồ, kể cả mốc không có doanh thu
+    private List<DongBaoCao> points = [];
     private AxisScale axis = AxisScale.For(0);
 
     private bool loading;
-    private bool exporting;
     private string? error;
-    private string? exportError;                    // lỗi của lần xuất Excel (tách riêng để không xóa lỗi tải trang)
-    private string range = "";
 
-    private bool FiltersActive => dates.Active;
-
-    private string RefreshTitle => FiltersActive
-        ? "Làm mới và về hôm nay"
-        : "Làm mới báo cáo";
-
-    // Khác DinhDang.Money: khoảng trắng không ngắt (\u00A0) để số tiền không bị tách khỏi "đ" khi thẻ hẹp phải xuống dòng
-    private static string Money(decimal value) => value.ToString("N0", Vi) + "\u00A0đ";
-
-    /// <summary>Tiền kho (null = có dòng chưa có giá) → "Chưa đủ giá".</summary>
-    private static string MoneyOrMissing(decimal? value) => value is { } v ? Money(v) : BaoCaoDoanhThu.ChuaDuGia;
+    /// <summary>Một thẻ số liệu, "—" khi chưa có báo cáo.</summary>
+    private string Figure(Func<BaoCaoDoanhThu, string> value) => report is null ? "—" : value(report);
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
+    private Task RefreshAll()
+    {
+        dates.Reset();
+        return LoadAsync();
+    }
+
+    /// <summary>Tải báo cáo của khoảng đang chọn. Đổi bộ lọc giữa chừng thì lượt mới hủy lượt cũ.</summary>
+    private async Task LoadAsync()
+    {
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        loadCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
+        var ct = loadCts.Token;
+
+        string preset = dates.Applied;
+        var filter = SelectedRange();
+
+        loading = true;
+        error = exportError = null;
+
+        try
+        {
+            var data = await Fetch(preset, filter, PageTop, ct);
+
+            report = data.TongQuan;
+            bestSellers = data.Mon;
+            points = data.TheoMoc;
+            axis = AxisScale.For(points.Select(p => p.DoanhThu).DefaultIfEmpty().Max());
+            range = Describe(preset, filter);
+            loaded = filter;
+            loadedPreset = preset;
+        }
+        catch (ApiException ex)
+        {
+            if (!ct.IsCancellationRequested) error = ex.Message;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested) loading = false;
+        }
+    }
+
+    /// <summary>Số liệu của một khoảng, dùng cho cả trang và file Excel.</summary>
+    private sealed record ReportData(BaoCaoDoanhThu TongQuan, List<MonBanChay> Mon, DonViMoc DonVi, List<DongBaoCao> TheoMoc);
+
+    private async Task<ReportData> Fetch(string preset, DashboardFilter filter, int top, CancellationToken ct)
+    {
+        bool hourly = IsHourly(preset, filter);
+
+        var revenueTask = Reports.GetRevenueAsync(filter, ct);
+        var dishesTask = Reports.GetBestSellersAsync(filter, top, ct);
+        var hoursTask = hourly ? Reports.GetPeakHoursAsync(filter, ct) : Task.FromResult<List<GioCaoDiem>>([]);
+
+        await Task.WhenAll(revenueTask, dishesTask, hoursTask);
+        ct.ThrowIfCancellationRequested();   // đã có lượt tải mới hơn
+
+        var revenue = await revenueTask;
+        var (unit, rows) = hourly
+            ? (DonViMoc.Gio, HourPoints(filter.From!.Value, HourCount(preset, filter), await hoursTask))
+            : DayOrMonthPoints(filter, revenue.TheoNgay);
+
+        return new(revenue, await dishesTask, unit, rows);
+    }
+
     // =========================================================================
-    // KHOẢNG THỜI GIAN
+    // KHOẢNG THỜI GIAN (mọi lựa chọn của trang này đều có mốc đầu)
     // =========================================================================
+
+    /// <summary>Khoảng đang chọn. Mốc nhanh tính lại theo lúc này và điền sẵn vào hai ô ngày của "Chọn khoảng ngày…".</summary>
+    private DashboardFilter SelectedRange()
+    {
+        if (dates.IsCustom) return new(dates.From, GioViet.HetNgay(dates.To));
+
+        var filter = PresetRange(dates.Applied, GioViet.Now);
+        (dates.From, dates.To) = filter;
+        return filter;
+    }
 
     /// <summary>
-    /// Khoảng của một mốc nhanh, canh theo đơn vị của biểu đồ để mỗi cột là một giờ / một ngày trọn vẹn:
-    /// 24 giờ qua = đúng 24 khung giờ (từ đầu giờ của 23 giờ trước tới hết giờ hiện tại — có mốc cuối để
-    /// đơn tạo sau khi đồng hồ máy chủ qua giờ mới không bị gom chung với khung giờ đầu, vì API gom theo giờ trong ngày);
-    /// Hôm nay = từ 00:00 tới hết hôm nay; 7 / 30 ngày qua = 7 / 30 ngày lịch, tính cả hôm nay.
+    /// Khoảng của một mốc nhanh, canh tròn giờ / ngày để mỗi cột biểu đồ là một giờ / một ngày trọn vẹn.
+    /// "24 giờ qua" là đúng 24 khung giờ, có mốc cuối vì API gom theo giờ trong ngày: đơn tạo sau khi đồng hồ máy chủ
+    /// sang giờ mới sẽ bị cộng nhầm vào khung giờ đầu.
     /// </summary>
-    private static DashboardFilter RangeOf(string preset, DateTime now)
+    private static DashboardFilter PresetRange(string preset, DateTime now)
     {
-        if (preset == DatePresets.Today)
-            return new(now.Date, GioViet.HetNgay(now.Date));
+        if (preset == DatePresets.Today) return new(now.Date, GioViet.HetNgay(now));
+        if (preset != DatePresets.Last24h) return new(DatePresets.From(preset, now), null);
 
-        if (preset == DatePresets.Last24h)
-        {
-            DateTime start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(-23);
-            return new(start, GioViet.LienTruoc(start.AddHours(24)));
-        }
-
-        return new(DatePresets.From(preset, now), null);
+        DateTime start = now.Date.AddHours(now.Hour - 23);
+        return new(start, GioViet.LienTruoc(start.AddHours(24)));
     }
 
     private static bool IsHourly(string preset, DashboardFilter f) =>
         preset is DatePresets.Today or DatePresets.Last24h
         || (preset == DatePresets.Custom && f.From is { } from && f.To is { } to && from.Date == to.Date);
 
-    /// <summary>
-    /// Khoảng ngày ngắn gọn ghi cạnh tiêu đề biểu đồ (file Excel tự ghi kỳ báo cáo chính xác từ TuLuc / DenLuc).
-    /// Mọi lựa chọn của trang này đều có mốc đầu (không có "Tất cả thời gian").
-    /// </summary>
+    /// <summary>Khoảng ngày ghi cạnh tiêu đề biểu đồ.</summary>
     private static string Describe(string preset, DashboardFilter f)
     {
         DateTime from = f.From ?? GioViet.Today;
-
-        if (preset == DatePresets.Today) return $"Hôm nay, {from:dd/MM/yyyy}";
-
-        if (preset == DatePresets.Last24h) return $"Từ {from:HH:mm dd/MM/yyyy} đến nay";
-
         DateTime to = (f.To ?? GioViet.Today).Date;
 
+        if (preset == DatePresets.Today) return $"Hôm nay, {from:dd/MM/yyyy}";
+        if (preset == DatePresets.Last24h) return $"Từ {from:HH:mm dd/MM/yyyy} đến nay";
         if (from.Date == to) return $"Ngày {from:dd/MM/yyyy}";
 
         return from.Year == to.Year
@@ -115,204 +164,104 @@ public partial class Dashboard : IDisposable
             : $"{from:dd/MM/yyyy} – {to:dd/MM/yyyy}";
     }
 
-    private async Task RefreshAll()
-    {
-        dates.Reset();
-        await LoadAsync();
-    }
-
     // =========================================================================
-    // TẢI DỮ LIỆU
+    // CÁC CỘT CỦA BIỂU ĐỒ (kể cả mốc không có doanh thu)
     // =========================================================================
 
-    private async Task LoadAsync()
-    {
-        loadCts?.Cancel();
-        loadCts?.Dispose();
-        loadCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
-        CancellationToken token = loadCts.Token;
-
-        // Mốc nhanh tính lại theo thời điểm bấm, để "24 giờ qua" luôn tính tới lúc này
-        string preset = dates.Applied;
-        DashboardFilter current;
-        if (dates.IsCustom)
-        {
-            current = new DashboardFilter(dates.From, GioViet.HetNgay(dates.To));
-        }
-        else
-        {
-            current = RangeOf(preset, GioViet.Now);
-            (dates.From, dates.To) = (current.From, current.To);   // để điền sẵn 2 ô ngày khi chọn "Chọn khoảng ngày…"
-        }
-
-        bool hourly = IsHourly(preset, current);
-
-        loading = true;
-        error = null;
-        exportError = null;     // lỗi xuất của khoảng trước không còn liên quan
-
-        try
-        {
-            var revenueTask = Reports.GetRevenueAsync(current, token);
-            var bestTask = Reports.GetBestSellersAsync(current, 5, token);
-            var hoursTask = hourly ? Reports.GetPeakHoursAsync(current, token) : Task.FromResult(new List<GioCaoDiem>());
-
-            await Task.WhenAll(revenueTask, bestTask, hoursTask);
-
-            // Lượt này đã bị lượt mới thay thế → không ghi đè dữ liệu của lượt mới
-            token.ThrowIfCancellationRequested();
-
-            report = await revenueTask;
-            bestSellers = await bestTask;
-
-            (_, points) = hourly
-                ? (DonViMoc.Gio, HourPoints(current.From!.Value, HourCount(preset, current), await hoursTask))
-                : DayOrMonthPoints(current, report.TheoNgay);
-
-            axis = AxisScale.For(points.Count == 0 ? 0 : points.Max(p => p.DoanhThu));
-            range = Describe(preset, current);
-            loaded = current;
-            loadedPreset = preset;
-        }
-        catch (ApiException ex) when (!token.IsCancellationRequested)
-        {
-            // ApiException.Message luôn là câu tiếng Việt dành cho người dùng
-            error = ex.Message;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
-        {
-            // Đổi bộ lọc khi đang tải (lượt mới đã thay) hoặc rời trang
-        }
-        finally
-        {
-            if (!token.IsCancellationRequested) loading = false;
-        }
-    }
-
-    /// <summary>Hôm nay (hoặc chọn đúng ngày hôm nay): chỉ tới giờ hiện tại — không vẽ các giờ chưa tới. Còn lại 24 giờ.</summary>
+    /// <summary>Hôm nay thì chỉ vẽ tới giờ hiện tại, còn lại đủ 24 giờ.</summary>
     private static int HourCount(string preset, DashboardFilter f) =>
-        preset != DatePresets.Last24h && f.From is { } from && from.Date == GioViet.Today
-            ? GioViet.Now.Hour + 1
-            : 24;
+        preset != DatePresets.Last24h && f.From?.Date == GioViet.Today ? GioViet.Now.Hour + 1 : 24;
 
-    /// <summary><paramref name="count"/> khung giờ liên tiếp bắt đầu từ <paramref name="start"/> (đầu giờ).</summary>
+    /// <summary>Các khung giờ liên tiếp bắt đầu từ <paramref name="start"/>.</summary>
     private static List<DongBaoCao> HourPoints(DateTime start, int count, List<GioCaoDiem> hours)
     {
         var byHour = hours.ToDictionary(h => h.Gio);
 
-        return Enumerable.Range(0, count)
-            .Select(i =>
-            {
-                DateTime slot = start.AddHours(i);
-                byHour.TryGetValue(slot.Hour, out var h);
+        return Enumerable.Range(0, count).Select(i =>
+        {
+            DateTime slot = start.AddHours(i);
+            var data = byHour.GetValueOrDefault(slot.Hour);
 
-                // Qua nửa đêm (không phải cột đầu): ghi thêm ngày dưới "00:00" để biết đâu là hôm qua / hôm nay
-                string? newDay = i > 0 && slot.Hour == 0 ? slot.ToString("dd/MM", Vi) : null;
+            // Biểu đồ qua nửa đêm → ghi thêm ngày dưới cột 00:00
+            string? newDay = i > 0 && slot.Hour == 0 ? slot.ToString("dd/MM", Vi) : null;
 
-                return new DongBaoCao(
-                    slot.ToString("HH:mm", Vi),
-                    $"{slot:HH:mm}–{slot.AddHours(1):HH:mm} {slot:dd/MM/yyyy}",
-                    h?.SoDon ?? 0,
-                    h?.DoanhThu ?? 0,
-                    slot,
-                    newDay);
-            })
-            .ToList();
+            return new DongBaoCao(
+                slot.ToString("HH:mm", Vi),
+                $"{slot:HH:mm}–{slot.AddHours(1):HH:mm} {slot:dd/MM/yyyy}",
+                data?.SoDon ?? 0, data?.DoanhThu ?? 0, slot, newDay);
+        }).ToList();
     }
 
-    /// <summary>Theo ngày (điền đủ ngày không bán, cột 0) nếu khoảng ≤ 62 ngày, dài hơn thì gom theo tháng.</summary>
+    /// <summary>Mỗi ngày một cột; khoảng dài hơn <see cref="MaxDailyPoints"/> ngày thì mỗi tháng một cột.</summary>
     private static (DonViMoc, List<DongBaoCao>) DayOrMonthPoints(DashboardFilter f, List<DoanhThuNgay> days)
     {
-        var byDay = days.ToDictionary(d => d.Ngay);
-
-        // Mọi lựa chọn của trang đều có mốc đầu (không có "Tất cả thời gian")
         DateOnly start = DateOnly.FromDateTime(f.From ?? GioViet.Today);
-
-        DateOnly end = DateOnly.FromDateTime(f.To ?? GioViet.Today);
-        if (days.Count > 0 && days.Max(d => d.Ngay) > end) end = days.Max(d => d.Ngay);
-
+        DateOnly end = days.Select(d => d.Ngay).Append(DateOnly.FromDateTime(f.To ?? GioViet.Today)).Max();
         int dayCount = end.DayNumber - start.DayNumber + 1;
 
         if (dayCount <= MaxDailyPoints)
         {
-            return (DonViMoc.Ngay, Enumerable.Range(0, dayCount)
-                .Select(i =>
-                {
-                    DateOnly day = start.AddDays(i);
-                    byDay.TryGetValue(day, out var d);
-                    return new DongBaoCao(day.ToString("dd/MM", Vi), day.ToString("dd/MM/yyyy", Vi), d?.SoDon ?? 0, d?.DoanhThu ?? 0, day.ToDateTime(TimeOnly.MinValue));
-                })
-                .ToList());
+            var byDay = days.ToDictionary(d => d.Ngay);
+
+            return (DonViMoc.Ngay, Enumerable.Range(0, dayCount).Select(i =>
+            {
+                DateOnly day = start.AddDays(i);
+                var data = byDay.GetValueOrDefault(day);
+
+                return new DongBaoCao(
+                    day.ToString("dd/MM", Vi), day.ToString("dd/MM/yyyy", Vi),
+                    data?.SoDon ?? 0, data?.DoanhThu ?? 0, day.ToDateTime(TimeOnly.MinValue));
+            }).ToList());
         }
 
+        var byMonth = days.ToLookup(d => (d.Ngay.Year, d.Ngay.Month));
         var months = new List<DongBaoCao>();
 
         for (var month = new DateOnly(start.Year, start.Month, 1); month <= end; month = month.AddMonths(1))
         {
-            var inMonth = days.Where(d => d.Ngay.Year == month.Year && d.Ngay.Month == month.Month).ToList();
+            var data = byMonth[(month.Year, month.Month)];
             string label = month.ToString("MM/yyyy", Vi);
-            months.Add(new DongBaoCao(label, "Tháng " + label, inMonth.Sum(d => d.SoDon), inMonth.Sum(d => d.DoanhThu), month.ToDateTime(TimeOnly.MinValue)));
+
+            months.Add(new DongBaoCao(
+                label, "Tháng " + label,
+                data.Sum(d => d.SoDon), data.Sum(d => d.DoanhThu), month.ToDateTime(TimeOnly.MinValue)));
         }
 
         return (DonViMoc.Thang, months);
     }
 
     // =========================================================================
-    // XUẤT BÁO CÁO
+    // XUẤT EXCEL
     // =========================================================================
 
-    /// <summary>
-    /// Xuất file Excel (.xlsx) đúng khoảng đang xem. Lúc bấm, tải lại TOÀN BỘ số liệu của khoảng đó (tổng quan,
-    /// theo giờ nếu cần, top 50 món) để mọi trang tính trong file tính tới cùng một thời điểm.
-    /// Khoảng và lựa chọn được chốt trước lần chờ mạng đầu tiên → đổi bộ lọc giữa chừng không làm lệch file.
-    /// </summary>
+    private bool exporting;
+    private string? exportError;   // tách khỏi lỗi tải trang
+
+    /// <summary>Xuất đúng khoảng đang xem. Tải lại toàn bộ số liệu để các trang tính cùng tính tới một thời điểm.</summary>
     private async Task ExportExcel()
     {
-        if (loaded is null || loading || exporting) return;
-
-        DashboardFilter filter = loaded;
-        string preset = loadedPreset;
-        bool hourly = IsHourly(preset, filter);
-        CancellationToken token = pageCts.Token;
+        if (loaded is not { } filter || loading || exporting) return;
 
         exporting = true;
         exportError = null;
 
         try
         {
-            var revenueTask = Reports.GetRevenueAsync(filter, token);
-            var hoursTask = hourly ? Reports.GetPeakHoursAsync(filter, token) : Task.FromResult(new List<GioCaoDiem>());
-            var dishesTask = Reports.GetBestSellersAsync(filter, ExportTop, token);
+            var data = await Fetch(loadedPreset, filter, ExportTop, pageCts.Token);
 
-            await Task.WhenAll(revenueTask, hoursTask, dishesTask);
-
-            var revenue = await revenueTask;
-            var (rowScale, rows) = hourly
-                ? (DonViMoc.Gio, HourPoints(filter.From!.Value, HourCount(preset, filter), await hoursTask))
-                : DayOrMonthPoints(filter, revenue.TheoNgay);
-
-            // Kỳ báo cáo chính xác: từ mốc đầu tới mốc cuối, nhưng không vượt quá lúc xuất ("Hôm nay" → tới giờ hiện tại)
+            // Kỳ báo cáo không vượt quá lúc xuất: "Hôm nay" chỉ tới giờ hiện tại
             DateTime now = GioViet.Now;
             DateTime to = filter.To is { } end && end < now ? end : now;
-            DateTime from = filter.From ?? now.Date;   // mọi lựa chọn đều có mốc đầu; dự phòng = 00:00 hôm nay
 
-            await Exporter.ExportExcelAsync(new BaoCaoXuat(
-                from,
-                to,
-                now,
-                revenue,
-                rowScale,
-                rows,
-                await dishesTask));
+            await Exporter.ExportExcelAsync(
+                new(filter.From ?? now.Date, to, now, data.TongQuan, data.DonVi, data.TheoMoc, data.Mon));
         }
-        catch (ApiException ex) when (!token.IsCancellationRequested)
+        catch (ApiException ex)
         {
-            // ApiException.Message luôn là câu tiếng Việt dành cho người dùng
             exportError = ex.Message;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
-            // Rời trang khi đang xuất
         }
         catch (JSException ex)
         {
@@ -331,16 +280,20 @@ public partial class Dashboard : IDisposable
     }
 
     // =========================================================================
-    // BIỂU ĐỒ
+    // CHỮ TRÊN THẺ SỐ LIỆU VÀ BIỂU ĐỒ
     // =========================================================================
 
-    /// <summary>Nhãn trục tiền của biểu đồ: "0 đ", "200k đ", "1,5tr đ".</summary>
+    /// <summary>Khác DinhDang.Money: khoảng trắng không ngắt, để "đ" không rớt xuống dòng khi thẻ hẹp.</summary>
+    private static string Money(decimal value) => value.ToString("N0", Vi) + "\u00A0đ";
+
+    /// <summary>Tiền kho, null khi có dòng lịch sử kho chưa có giá.</summary>
+    private static string MoneyOrMissing(decimal? value) => value is { } v ? Money(v) : BaoCaoDoanhThu.ChuaDuGia;
+
     private static string AxisLabel(object value) => AxisScale.Label(Convert.ToDecimal(value));
 
     /// <summary>
-    /// Nhãn trục thời gian (luôn nằm thẳng, không xoay): nhiều mốc (30 ngày, 24 giờ) thì chỉ ghi khoảng 8 nhãn cách đều
-    /// (điện thoại: 4) để chữ không dính nhau, đếm ngược từ mốc cuối nên giờ hiện tại / hôm nay luôn có chữ;
-    /// số liệu từng cột vẫn xem được khi rê chuột.
+    /// Nhãn trục thời gian: nhiều cột thì chỉ ghi khoảng 8 nhãn cách đều (điện thoại 4) để chữ không dính nhau,
+    /// đếm ngược từ cột cuối nên giờ hiện tại / hôm nay luôn có nhãn.
     /// </summary>
     private string CategoryLabel(object value)
     {
@@ -349,17 +302,16 @@ public partial class Dashboard : IDisposable
         return every <= 1 || (points.Count - 1 - index) % every == 0 ? (string)value : "";
     }
 
-    /// <summary>Dòng ngày dưới cột (DongBaoCao.MocPhu), null nếu cột không có.</summary>
+    /// <summary>Dòng ngày dưới cột 00:00, null với các cột khác.</summary>
     private string? MocPhu(object? value) => points.Find(p => p.Moc == Convert.ToString(value))?.MocPhu;
 
-    /// <summary>Tọa độ SVG luôn dùng dấu chấm (vi-VN viết 99,6 làm SVG đọc sai).</summary>
-    private static string SvgSo(double so) => so.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>Tọa độ SVG phải dùng dấu chấm, còn vi-VN viết dấu phẩy.</summary>
+    private static string SvgSo(double so) => so.ToString(CultureInfo.InvariantCulture);
 
     public void Dispose()
     {
-        loadCts?.Cancel();
-        loadCts?.Dispose();
         pageCts.Cancel();
+        loadCts?.Dispose();
         pageCts.Dispose();
     }
 }

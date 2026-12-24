@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services.Auth;
 using CoffeeShop.Admin.Utilities;
@@ -6,70 +7,55 @@ using Microsoft.AspNetCore.Components.Authorization;
 
 namespace CoffeeShop.Admin.Pages.Authentication;
 
+/// <summary>Trang Đăng nhập, phần chức năng (giao diện ở Login.razor).</summary>
 public partial class Login
 {
-    [Inject]
-    private AuthenticationService AuthService { get; set; } = default!;
+    [Inject] private AuthenticationService AuthService { get; set; } = default!;
+    [Inject] private NavigationManager Navigation { get; set; } = default!;
+    [Inject] private ILogger<Login> Logger { get; set; } = default!;
 
-    [Inject]
-    private NavigationManager Navigation { get; set; } = default!;
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    [Inject]
-    private ILogger<Login> Logger { get; set; } = default!;
+    /// <summary>Trang người dùng định mở trước khi bị chuyển về đăng nhập.</summary>
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
 
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthState { get; set; }
-
-    /// <summary>
-    /// Trang người dùng định mở trước khi bị chuyển về đăng nhập.
-    /// </summary>
-    [SupplyParameterFromQuery]
-    public string? ReturnUrl { get; set; }
-
-    private LoginForm model = new();
-
+    private readonly LoginForm model = new();
     private bool showPassword;
     private bool loading;
     private string? error;
 
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi đăng nhập lần trước, chỉ còn lỗi dưới từng ô
-    private void ClearError() => error = null;
-
     protected override async Task OnInitializedAsync()
     {
-        // Đã đăng nhập rồi (ví dụ F5 ở /login) thì vào thẳng trang quản lý
-        if (AuthState is not null)
-        {
-            var state = await AuthState;
-
-            if (state.User.Identity?.IsAuthenticated == true)
-            {
-                Navigation.NavigateTo(TargetAfterLogin(state.User.IsInRole(Roles.Admin)), replace: true);
-            }
-        }
+        // Đã đăng nhập mà mở lại /login thì vào thẳng trang quản lý
+        var user = (await AuthState).User;
+        if (user.Identity?.IsAuthenticated == true) OpenHome(user.IsInRole(Roles.Admin));
     }
+
+    private void OpenHome(bool isAdmin) =>
+        Navigation.NavigateTo(Roles.AfterLogin(SafeReturnUrl(), isAdmin), replace: true);
+
+    /// <summary>Form còn thiếu ô → bỏ lỗi của lần đăng nhập trước, chỉ hiện lỗi dưới từng ô.</summary>
+    private void ClearError() => error = null;
 
     private async Task HandleLogin()
     {
         if (loading) return;
 
+        loading = true;
+        error = null;
+
         try
         {
-            loading = true;
-            error = null;
-
             var result = await AuthService.LoginAsync(model);
 
             if (result.Success)
             {
-                Navigation.NavigateTo(TargetAfterLogin(result.Role == Roles.Admin), replace: true);
+                OpenHome(result.Role == Roles.Admin);
             }
             else
             {
                 error = result.Message ?? "Đăng nhập thất bại. Vui lòng kiểm tra lại.";
-
-                // Xóa mật khẩu sai để gõ lại ngay
-                model.Password = "";
+                model.Password = "";   // để gõ lại ngay
             }
         }
         catch (Exception ex)
@@ -83,45 +69,29 @@ public partial class Login
         }
     }
 
-    /// <summary>Trang mở sau khi đăng nhập (đã lọc returnUrl an toàn, rồi lọc theo quyền — xem <see cref="Roles.AfterLogin"/>).</summary>
-    private string TargetAfterLogin(bool isAdmin) => Roles.AfterLogin(SafeReturnUrl(), isAdmin);
-
     /// <summary>
-    /// Chỉ cho quay về đường dẫn NỘI BỘ của ứng dụng — dùng danh sách CHO PHÉP, không dùng danh sách chặn,
-    /// để chặn mọi dạng chuyển hướng ra ngoài / chạy script
-    /// (javascript:..., //evil.com, /\evil.com, ký tự tab/điều khiển ở đầu…).
+    /// ReturnUrl nếu là đường dẫn nội bộ, "" nếu không. Dùng danh sách ký tự cho phép thay vì chặn từng dạng, để không
+    /// bị lợi dụng chuyển sang trang lạ hoặc chạy script (javascript:…, //evil.com, /\evil.com).
     /// </summary>
     private string SafeReturnUrl()
     {
         string raw = ReturnUrl ?? "";
 
-        // "//evil.com", "/\evil.com": trình duyệt hiểu là trang của máy khác — coi như không có returnUrl, về trang chủ.
-        // Chỉ bỏ MỘT dấu '/' đầu, không TrimStart: cắt hết thì "//evil.com" thành "evil.com" hợp lệ và mở trang lạ.
-        if (raw.StartsWith("//", StringComparison.Ordinal) || raw.StartsWith("/\\", StringComparison.Ordinal))
-        {
-            return "";
-        }
+        // Trình duyệt hiểu hai dạng này là trang của máy khác. Không TrimStart('/'): "//evil.com" sẽ thành đường dẫn hợp lệ
+        if (raw.StartsWith("//", StringComparison.Ordinal) || raw.StartsWith("/\\", StringComparison.Ordinal)) return "";
 
-        string candidate = raw.StartsWith('/') ? raw[1..] : raw;
+        string path = raw.StartsWith('/') ? raw[1..] : raw;
+        if (!SafeRelativePath().IsMatch(path) || path.StartsWith("login", StringComparison.OrdinalIgnoreCase)) return "";
 
-        // Chữ/số ở đầu; sau đó chỉ các ký tự an toàn của đường dẫn + query.
-        // Không có ':' (scheme), '\', khoảng trắng hay ký tự điều khiển.
-        if (candidate.Length == 0
-            || !SafeRelativePath().IsMatch(candidate)
-            || candidate.StartsWith("login", StringComparison.OrdinalIgnoreCase))
-        {
-            return "";
-        }
+        // Kiểm tra lần hai: địa chỉ đầy đủ phải nằm trong ứng dụng này
+        Uri absolute = Navigation.ToAbsoluteUri(path);
+        bool inApp = absolute.ToString().StartsWith(Navigation.BaseUri, StringComparison.OrdinalIgnoreCase)
+            && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps);
 
-        // Lớp kiểm tra thứ hai: đường dẫn tuyệt đối phải nằm trong ứng dụng này
-        Uri absolute = Navigation.ToAbsoluteUri(candidate);
-
-        return absolute.ToString().StartsWith(Navigation.BaseUri, StringComparison.OrdinalIgnoreCase)
-            && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps)
-            ? candidate
-            : "";
+        return inApp ? path : "";
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9\-._~/?=&%]*$")]
-    private static partial System.Text.RegularExpressions.Regex SafeRelativePath();
+    /// <summary>Bắt đầu bằng chữ / số, sau đó chỉ các ký tự của đường dẫn và query (không có ':', '\', khoảng trắng).</summary>
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9\-._~/?=&%]*$")]
+    private static partial Regex SafeRelativePath();
 }
