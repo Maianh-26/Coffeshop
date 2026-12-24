@@ -79,15 +79,15 @@ public partial class Dashboard : IDisposable
     private static DashboardFilter RangeOf(string preset, DateTime now)
     {
         if (preset == DatePresets.Today)
-            return new() { From = now.Date, To = GioViet.HetNgay(now.Date) };
+            return new(now.Date, GioViet.HetNgay(now.Date));
 
         if (preset == DatePresets.Last24h)
         {
             DateTime start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(-23);
-            return new() { From = start, To = GioViet.LienTruoc(start.AddHours(24)) };
+            return new(start, GioViet.LienTruoc(start.AddHours(24)));
         }
 
-        return new() { From = DatePresets.From(preset, now) };
+        return new(DatePresets.From(preset, now), null);
     }
 
     private static bool IsHourly(string preset, DashboardFilter f) =>
@@ -137,7 +137,7 @@ public partial class Dashboard : IDisposable
         DashboardFilter current;
         if (dates.IsCustom)
         {
-            current = new DashboardFilter { From = dates.From, To = GioViet.HetNgay(dates.To) };
+            current = new DashboardFilter(dates.From, GioViet.HetNgay(dates.To));
         }
         else
         {
@@ -270,7 +270,7 @@ public partial class Dashboard : IDisposable
     {
         if (loaded is null || loading || exporting) return;
 
-        DashboardFilter filter = new() { From = loaded.From, To = loaded.To };
+        DashboardFilter filter = loaded;
         string preset = loadedPreset;
         bool hourly = IsHourly(preset, filter);
         CancellationToken token = pageCts.Token;

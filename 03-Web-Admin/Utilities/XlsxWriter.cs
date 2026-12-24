@@ -1,373 +1,243 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Security;
 using System.Text;
+using System.Xml;
 
 namespace CoffeeShop.Admin.Utilities;
 
 /// <summary>
-/// Dựng file Excel .xlsx (Office Open XML) tối giản, không cần thư viện ngoài — chạy được trong Blazor WebAssembly.
-/// Hỗ trợ: nhiều trang tính, chữ / số / công thức, vài kiểu định dạng cố định (<see cref="XlsxStyle"/>),
-/// độ rộng cột, gộp ô, cố định dòng tiêu đề. Số được ghi là số thật để Excel cộng / lọc / vẽ biểu đồ được.
+/// Ghi file Excel .xlsx (một file zip chứa các file XML), không cần thư viện ngoài.
+/// Có: nhiều trang tính, chữ / số / ngày / công thức, kiểu ô <see cref="XlsxStyle"/>, độ rộng cột, dòng gộp ô, cố định tiêu đề.
 /// </summary>
 public sealed class XlsxWriter
 {
-    private readonly List<XlsxSheet> _sheets = [];
+    private const string XmlHeader = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""";
+    private const string PackageNs = "http://schemas.openxmlformats.org/package/2006";
+    private const string OfficeNs = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    private const string SheetNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    private const string PartType = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
+    private readonly List<XlsxSheet> sheets = [];
+
+    /// <param name="name">Tối đa 31 ký tự, không có : \ / ? * [ ] và không trùng.</param>
     public XlsxSheet AddSheet(string name)
     {
-        var sheet = new XlsxSheet(SheetName(name, _sheets.Count + 1));
-        _sheets.Add(sheet);
+        var sheet = new XlsxSheet(name);
+        sheets.Add(sheet);
         return sheet;
     }
 
     public byte[] ToBytes()
     {
-        if (_sheets.Count == 0) AddSheet("Sheet1");
-
-        try
-        {
-            return Pack(CompressionLevel.Optimal);
-        }
-        catch (PlatformNotSupportedException)
-        {
-            // Môi trường không có nén Deflate → ghi không nén (file lớn hơn nhưng vẫn hợp lệ)
-            return Pack(CompressionLevel.NoCompression);
-        }
-    }
-
-    private byte[] Pack(CompressionLevel level)
-    {
         using var stream = new MemoryStream();
 
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
         {
-            Add(zip, "[Content_Types].xml", ContentTypes(), level);
-            Add(zip, "_rels/.rels", RootRels, level);
-            Add(zip, "xl/workbook.xml", Workbook(), level);
-            Add(zip, "xl/_rels/workbook.xml.rels", WorkbookRels(), level);
-            Add(zip, "xl/styles.xml", Styles, level);
+            AddFile(zip, "[Content_Types].xml", ContentTypes());
+            AddFile(zip, "_rels/.rels",
+                $"""<Relationships xmlns="{PackageNs}/relationships"><Relationship Id="rId1" Type="{OfficeNs}/officeDocument" Target="xl/workbook.xml"/></Relationships>""");
+            AddFile(zip, "xl/workbook.xml", Workbook());
+            AddFile(zip, "xl/_rels/workbook.xml.rels", WorkbookRels());
+            AddFile(zip, "xl/styles.xml", XlsxStyles.Xml());
 
-            for (int i = 0; i < _sheets.Count; i++)
-                Add(zip, $"xl/worksheets/sheet{i + 1}.xml", _sheets[i].ToXml(), level);
+            for (int i = 0; i < sheets.Count; i++)
+                AddFile(zip, $"xl/worksheets/sheet{i + 1}.xml", sheets[i].ToXml());
         }
 
         return stream.ToArray();
     }
 
-    private static void Add(ZipArchive zip, string path, string xml, CompressionLevel level)
+    private static void AddFile(ZipArchive zip, string path, string xml)
     {
-        var entry = zip.CreateEntry(path, level);
-        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
-        writer.Write(xml);
+        using var writer = new StreamWriter(zip.CreateEntry(path).Open());
+        writer.Write(XmlHeader + xml);
     }
 
-    /// <summary>Tên trang tính hợp lệ: ≤ 31 ký tự, không có : \ / ? * [ ] và không trùng.</summary>
-    private string SheetName(string name, int index)
-    {
-        var clean = new string(name.Where(c => c is not (':' or '\\' or '/' or '?' or '*' or '[' or ']')).ToArray()).Trim();
-        if (clean.Length == 0) clean = $"Sheet{index}";
-        if (clean.Length > 31) clean = clean[..31];
+    /// <summary>Ghép một đoạn XML cho mỗi trang tính, i đánh số từ 1.</summary>
+    private string ForEachSheet(Func<int, string> xml) =>
+        string.Concat(Enumerable.Range(1, sheets.Count).Select(xml));
 
-        string unique = clean;
-        for (int n = 2; _sheets.Any(s => s.Name.Equals(unique, StringComparison.OrdinalIgnoreCase)); n++)
-        {
-            string suffix = $" ({n})";
-            unique = clean[..Math.Min(clean.Length, 31 - suffix.Length)] + suffix;
-        }
+    private string ContentTypes() =>
+        $"""<Types xmlns="{PackageNs}/content-types">""" +
+        """<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>""" +
+        $"""<Override PartName="/xl/workbook.xml" ContentType="{PartType}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="{PartType}.styles+xml"/>""" +
+        ForEachSheet(i => $"""<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="{PartType}.worksheet+xml"/>""") +
+        "</Types>";
 
-        return unique;
-    }
+    // fullCalcOnLoad: Excel tính lại công thức khi mở file
+    private string Workbook() =>
+        $"""<workbook xmlns="{SheetNs}" xmlns:r="{OfficeNs}"><bookViews><workbookView/></bookViews><sheets>""" +
+        ForEachSheet(i => $"""<sheet name="{SecurityElement.Escape(sheets[i - 1].Name)}" sheetId="{i}" r:id="rId{i}"/>""") +
+        """</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>""";
 
-    private string ContentTypes()
-    {
-        var sb = new StringBuilder(
-            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>""");
-
-        for (int i = 1; i <= _sheets.Count; i++)
-            sb.Append($"""<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""");
-
-        return sb.Append("</Types>").ToString();
-    }
-
-    private const string RootRels =
-        """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""";
-
-    private string Workbook()
-    {
-        var sb = new StringBuilder(
-            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>""");
-
-        for (int i = 0; i < _sheets.Count; i++)
-            sb.Append($"""<sheet name="{Xml(_sheets[i].Name)}" sheetId="{i + 1}" r:id="rId{i + 1}"/>""");
-
-        // Excel tính lại công thức (dòng Tổng) khi mở file
-        return sb.Append("""</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>""").ToString();
-    }
-
-    private string WorkbookRels()
-    {
-        var sb = new StringBuilder(
-            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">""");
-
-        for (int i = 1; i <= _sheets.Count; i++)
-            sb.Append($"""<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>""");
-
-        int stylesId = _sheets.Count + 1;
-        sb.Append($"""<Relationship Id="rId{stylesId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>""");
-
-        return sb.Append("</Relationships>").ToString();
-    }
-
-    // Thứ tự cellXfs phải khớp enum XlsxStyle.
-    // numFmt tự định nghĩa: 164 = "#,##0 đ" (tiền), 165 = "dd/mm/yyyy" (ngày), 166 = "mm/yyyy" (tháng), 167 = "0.0%" (tỷ trọng);
-    // 3 = "#,##0" (số nguyên có phân cách) là mã có sẵn của Excel.
-    private const string Styles =
-        """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>""" +
-        """<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""" +
-        """<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0 &quot;đ&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="mm/yyyy"/><numFmt numFmtId="167" formatCode="0.0%"/></numFmts>""" +
-        """<fonts count="5">""" +
-        """<font><sz val="11"/><name val="Calibri"/><family val="2"/></font>""" +
-        """<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>""" +
-        """<font><b/><sz val="15"/><color rgb="FF5B3A29"/><name val="Calibri"/><family val="2"/></font>""" +
-        """<font><i/><sz val="10"/><color rgb="FF7A6A60"/><name val="Calibri"/><family val="2"/></font>""" +
-        """<font><b/><sz val="12"/><color rgb="FF5B3A29"/><name val="Calibri"/><family val="2"/></font>""" +
-        """</fonts>""" +
-        """<fills count="4">""" +
-        """<fill><patternFill patternType="none"/></fill>""" +
-        """<fill><patternFill patternType="gray125"/></fill>""" +
-        """<fill><patternFill patternType="solid"><fgColor rgb="FFF1E4D6"/><bgColor indexed="64"/></patternFill></fill>""" +
-        """<fill><patternFill patternType="solid"><fgColor rgb="FFFAF5EF"/><bgColor indexed="64"/></patternFill></fill>""" +
-        """</fills>""" +
-        """<borders count="2">""" +
-        """<border><left/><right/><top/><bottom/><diagonal/></border>""" +
-        """<border><left style="thin"><color rgb="FFD9CBBE"/></left><right style="thin"><color rgb="FFD9CBBE"/></right><top style="thin"><color rgb="FFD9CBBE"/></top><bottom style="thin"><color rgb="FFD9CBBE"/></bottom><diagonal/></border>""" +
-        """</borders>""" +
-        """<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>""" +
-        """<cellXfs count="15">""" +
-        // 0 Default
-        """<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>""" +
-        // 1 Title
-        """<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>""" +
-        // 2 Note
-        """<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>""" +
-        // 3 Header
-        """<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>""" +
-        // 4 Text
-        """<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>""" +
-        // 5 Integer
-        """<xf numFmtId="3" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>""" +
-        // 6 Money
-        """<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>""" +
-        // 7 TotalText
-        """<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>""" +
-        // 8 TotalInteger
-        """<xf numFmtId="3" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>""" +
-        // 9 TotalMoney
-        """<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>""" +
-        // 10 Section
-        """<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>""" +
-        // 11 Date
-        """<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left"/></xf>""" +
-        // 12 Month
-        """<xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left"/></xf>""" +
-        // 13 Percent
-        """<xf numFmtId="167" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>""" +
-        // 14 TotalPercent
-        """<xf numFmtId="167" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>""" +
-        """</cellXfs>""" +
-        """<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>""" +
-        """</styleSheet>""";
-
-    /// <summary>Thoát ký tự XML và bỏ ký tự điều khiển (không hợp lệ trong XML 1.0).</summary>
-    internal static string Xml(string value)
-    {
-        var sb = new StringBuilder(value.Length);
-
-        foreach (char c in value)
-        {
-            switch (c)
-            {
-                case '&': sb.Append("&amp;"); break;
-                case '<': sb.Append("&lt;"); break;
-                case '>': sb.Append("&gt;"); break;
-                case '"': sb.Append("&quot;"); break;
-                case '\t' or '\n' or '\r': sb.Append(c); break;
-                case < ' ' or '\uFFFE' or '\uFFFF': break;
-                default: sb.Append(c); break;
-            }
-        }
-
-        return sb.ToString();
-    }
+    private string WorkbookRels() =>
+        $"""<Relationships xmlns="{PackageNs}/relationships">""" +
+        ForEachSheet(i => $"""<Relationship Id="rId{i}" Type="{OfficeNs}/worksheet" Target="worksheets/sheet{i}.xml"/>""") +
+        $"""<Relationship Id="rId{sheets.Count + 1}" Type="{OfficeNs}/styles" Target="styles.xml"/></Relationships>""";
 }
 
-/// <summary>Kiểu ô có sẵn trong file (khớp thứ tự cellXfs trong styles.xml).</summary>
+/// <summary>Kiểu ô. Thứ tự phải khớp <see cref="XlsxStyles"/>.</summary>
 public enum XlsxStyle
 {
-    Default = 0,
-    Title = 1,
-    Note = 2,
-    Header = 3,
-    Text = 4,
-    Integer = 5,
-    Money = 6,
-    TotalText = 7,
-    TotalInteger = 8,
-    TotalMoney = 9,
-    Section = 10,
-    Date = 11,
-    Month = 12,
-    Percent = 13,
-    TotalPercent = 14
+    Default, Title, Note, Header, Text, Integer, Money,
+    TotalText, TotalInteger, TotalMoney, Section, Date, Month, Percent, TotalPercent
 }
 
-/// <summary>Một ô: chữ, số hoặc công thức (kèm giá trị tính sẵn để trình xem file không tính công thức vẫn thấy số).</summary>
+/// <summary>Nội dung xl/styles.xml: định dạng số, phông, nền, viền và các kiểu ô ghép từ chúng.</summary>
+internal static class XlsxStyles
+{
+    private const int Money = 164, Date = 165, Month = 166, Percent = 167, Integer = 3;   // 3 = "#,##0" có sẵn của Excel
+    private const int Bold = 1, TitleFont = 2, NoteFont = 3, SectionFont = 4;
+    private const int HeaderFill = 2, TotalFill = 3;                                      // nền 0 và 1 do Excel quy định
+    private const int Thin = 1;
+
+    private const string Left = """<alignment horizontal="left"/>""";
+
+    // Mỗi dòng là một XlsxStyle
+    private static readonly (int Format, int Font, int Fill, int Border, string Align)[] Cells =
+    [
+        (0, 0, 0, 0, ""),                                                              // Default
+        (0, TitleFont, 0, 0, ""),                                                      // Title
+        (0, NoteFont, 0, 0, ""),                                                       // Note
+        (0, Bold, HeaderFill, Thin, """<alignment vertical="center" wrapText="1"/>"""),   // Header
+        (0, 0, 0, Thin, ""),                                                           // Text
+        (Integer, 0, 0, Thin, ""),                                                     // Integer
+        (Money, 0, 0, Thin, ""),                                                       // Money
+        (0, Bold, TotalFill, Thin, ""),                                                // TotalText
+        (Integer, Bold, TotalFill, Thin, ""),                                          // TotalInteger
+        (Money, Bold, TotalFill, Thin, ""),                                            // TotalMoney
+        (0, SectionFont, 0, 0, ""),                                                    // Section
+        (Date, 0, 0, Thin, Left),                                                      // Date
+        (Month, 0, 0, Thin, Left),                                                     // Month
+        (Percent, 0, 0, Thin, ""),                                                     // Percent
+        (Percent, Bold, TotalFill, Thin, "")                                           // TotalPercent
+    ];
+
+    public static string Xml() =>
+        """<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""" +
+        """<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0 &quot;đ&quot;"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="mm/yyyy"/><numFmt numFmtId="167" formatCode="0.0%"/></numFmts>""" +
+        """<fonts count="5">""" + Font("", 11) + Font("<b/>", 11) + Font("<b/>", 15, "FF5B3A29") + Font("<i/>", 10, "FF7A6A60") + Font("<b/>", 12, "FF5B3A29") + "</fonts>" +
+        """<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>""" + Fill("FFF1E4D6") + Fill("FFFAF5EF") + "</fills>" +
+        """<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>""" + Edge("left") + Edge("right") + Edge("top") + Edge("bottom") + "<diagonal/></border></borders>" +
+        """<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>""" +
+        $"""<cellXfs count="{Cells.Length}">""" + string.Concat(Cells.Select(c => Cell(c.Format, c.Font, c.Fill, c.Border, c.Align))) + "</cellXfs>" +
+        """<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>""";
+
+    private static string Font(string weight, int size, string? color = null) =>
+        $"""<font>{weight}<sz val="{size}"/>{(color is null ? "" : $"""<color rgb="{color}"/>""")}<name val="Calibri"/><family val="2"/></font>""";
+
+    private static string Fill(string color) =>
+        $"""<fill><patternFill patternType="solid"><fgColor rgb="{color}"/><bgColor indexed="64"/></patternFill></fill>""";
+
+    private static string Edge(string side) => $"""<{side} style="thin"><color rgb="FFD9CBBE"/></{side}>""";
+
+    private static string Cell(int format, int font, int fill, int border, string align)
+    {
+        string apply = Apply("NumberFormat", format > 0) + Apply("Font", font > 0) + Apply("Fill", fill > 0)
+            + Apply("Border", border > 0) + Apply("Alignment", align != "");
+
+        return $"""<xf numFmtId="{format}" fontId="{font}" fillId="{fill}" borderId="{border}" xfId="0"{apply}"""
+            + (align == "" ? "/>" : $">{align}</xf>");
+    }
+
+    private static string Apply(string name, bool used) => used ? $" apply{name}=\"1\"" : "";
+}
+
+/// <summary>Một ô: chữ, số, hoặc công thức kèm giá trị tính sẵn (cho trình xem không tính công thức).</summary>
 public readonly record struct XlsxCell(string? Text, decimal? Number, string? Formula, XlsxStyle Style)
 {
     public static XlsxCell Str(string text, XlsxStyle style = XlsxStyle.Text) => new(text, null, null, style);
 
     public static XlsxCell Num(decimal value, XlsxStyle style = XlsxStyle.Integer) => new(null, value, null, style);
 
-    public static XlsxCell Sum(string range, decimal cached, XlsxStyle style) => new(null, cached, $"SUM({range})", style);
-
-    /// <summary>Công thức bất kỳ (không có dấu "=" đầu) kèm giá trị tính sẵn.</summary>
+    /// <param name="formula">Công thức, không có dấu "=" ở đầu.</param>
     public static XlsxCell Calc(string formula, decimal cached, XlsxStyle style) => new(null, cached, formula, style);
 
-    /// <summary>Ô ngày thật của Excel (số ngày tính từ 30/12/1899) — lọc / sắp xếp theo ngày được.</summary>
-    public static XlsxCell Day(DateTime value, XlsxStyle style = XlsxStyle.Date) =>
-        new(null, (decimal)value.Date.ToOADate(), null, style);
+    public static XlsxCell Sum(string range, decimal cached, XlsxStyle style) => Calc($"SUM({range})", cached, style);
 
-    public static XlsxCell Empty(XlsxStyle style = XlsxStyle.Default) => new(null, null, null, style);
+    /// <summary>Ngày thật của Excel (số ngày tính từ 30/12/1899).</summary>
+    public static XlsxCell Day(DateTime value, XlsxStyle style) => Num((decimal)value.Date.ToOADate(), style);
+
+    public static XlsxCell Empty(XlsxStyle style = XlsxStyle.Text) => new(null, null, null, style);
+
+    internal string ToXml(string reference)
+    {
+        string start = $"<c r=\"{reference}\" s=\"{(int)Style}\"";
+
+        if (Text is not null)
+            return $"""{start} t="inlineStr"><is><t xml:space="preserve">{Escape(Text)}</t></is></c>""";
+
+        if (Number is null) return start + "/>";
+
+        string formula = Formula is null ? "" : $"<f>{Escape(Formula)}</f>";
+        return $"{start}>{formula}<v>{Number.Value.ToString(CultureInfo.InvariantCulture)}</v></c>";
+    }
+
+    /// <summary>Đổi ký tự đặc biệt của XML, bỏ ký tự XML không cho phép.</summary>
+    private static string Escape(string value) =>
+        SecurityElement.Escape(string.Concat(value.Where(c => XmlConvert.IsXmlChar(c) || char.IsSurrogate(c))));
 }
 
 public sealed class XlsxSheet
 {
-    private readonly List<XlsxCell[]> _rows = [];
-    private readonly List<string> _merges = [];
-    private double[] _widths = [];
-    private int _frozenRows;
+    private readonly List<XlsxCell[]> rows = [];
+    private readonly List<string> merges = [];
+    private double[] widths = [];
+    private int frozenRows;
 
     internal XlsxSheet(string name) => Name = name;
 
     public string Name { get; }
 
-    /// <summary>Số dòng đã ghi (dòng tiếp theo = RowCount + 1, đánh số từ 1 như Excel).</summary>
-    public int RowCount => _rows.Count;
+    /// <summary>Số dòng đã ghi (Excel đánh số dòng từ 1).</summary>
+    public int RowCount => rows.Count;
 
-    public XlsxSheet Row(params XlsxCell[] cells)
+    /// <summary>Ghi một dòng; không có ô nào = dòng trống.</summary>
+    public void Row(params XlsxCell[] cells) => rows.Add(cells);
+
+    /// <summary>Ghi một dòng chữ, gộp ô từ cột A qua <paramref name="columns"/> cột.</summary>
+    public void TextRow(string text, XlsxStyle style, int columns)
     {
-        _rows.Add(cells);
-        return this;
+        Row(XlsxCell.Str(text, style));
+        merges.Add($"A{RowCount}:{Ref(columns, RowCount)}");
     }
 
-    public XlsxSheet BlankRow() => Row();
+    /// <summary>Độ rộng các cột, tính bằng số ký tự.</summary>
+    public void Widths(params double[] columnWidths) => widths = columnWidths;
 
-    /// <summary>Gộp ô trên dòng vừa ghi, từ cột <paramref name="fromCol"/> tới <paramref name="toCol"/> (đánh số từ 1).</summary>
-    public XlsxSheet MergeLastRow(int fromCol, int toCol)
-    {
-        int row = _rows.Count;
-        _merges.Add($"{Ref(fromCol, row)}:{Ref(toCol, row)}");
-        return this;
-    }
+    /// <summary>Cố định các dòng đã ghi khi cuộn.</summary>
+    public void FreezeRows() => frozenRows = RowCount;
 
-    /// <summary>Độ rộng cột (đơn vị ký tự của Excel).</summary>
-    public XlsxSheet Widths(params double[] widths)
-    {
-        _widths = widths;
-        return this;
-    }
-
-    /// <summary>Cố định các dòng phía trên dòng <paramref name="rows"/> + 1 khi cuộn.</summary>
-    public XlsxSheet FreezeRows(int rows)
-    {
-        _frozenRows = rows;
-        return this;
-    }
-
-    /// <summary>Tham chiếu ô kiểu Excel: cột 1 dòng 1 → "A1".</summary>
-    public static string Ref(int col, int row) => ColumnName(col) + row.ToString(CultureInfo.InvariantCulture);
-
-    private static string ColumnName(int col)
-    {
-        string name = "";
-        for (; col > 0; col = (col - 1) / 26)
-            name = (char)('A' + (col - 1) % 26) + name;
-        return name;
-    }
+    /// <summary>Tên ô: cột 1 dòng 1 → "A1" (tối đa 26 cột).</summary>
+    private static string Ref(int column, int row) => $"{(char)('A' + column - 1)}{row}";
 
     internal string ToXml()
     {
-        var sb = new StringBuilder(
-            """<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">""");
+        var xml = new StringBuilder(
+            """<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">""");
 
-        if (_frozenRows > 0)
-        {
-            string topLeft = Ref(1, _frozenRows + 1);
-            sb.Append($"""<sheetViews><sheetView workbookViewId="0"><pane ySplit="{_frozenRows}" topLeftCell="{topLeft}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="{topLeft}" sqref="{topLeft}"/></sheetView></sheetViews>""");
-        }
-        else
-        {
-            sb.Append("""<sheetViews><sheetView workbookViewId="0"/></sheetViews>""");
-        }
+        string top = $"A{frozenRows + 1}";
+        xml.Append(frozenRows == 0
+            ? """<sheetViews><sheetView workbookViewId="0"/></sheetViews>"""
+            : $"""<sheetViews><sheetView workbookViewId="0"><pane ySplit="{frozenRows}" topLeftCell="{top}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="{top}" sqref="{top}"/></sheetView></sheetViews>""");
 
-        if (_widths.Length > 0)
+        xml.Append("<cols>");
+        for (int i = 0; i < widths.Length; i++)
+            xml.Append(CultureInfo.InvariantCulture, $"""<col min="{i + 1}" max="{i + 1}" width="{widths[i]}" customWidth="1"/>""");
+        xml.Append("</cols><sheetData>");
+
+        for (int r = 0; r < rows.Count; r++)
         {
-            sb.Append("<cols>");
-            for (int i = 0; i < _widths.Length; i++)
-            {
-                string w = _widths[i].ToString("0.##", CultureInfo.InvariantCulture);
-                sb.Append($"""<col min="{i + 1}" max="{i + 1}" width="{w}" customWidth="1"/>""");
-            }
-            sb.Append("</cols>");
+            xml.Append($"""<row r="{r + 1}">""");
+            for (int c = 0; c < rows[r].Length; c++) xml.Append(rows[r][c].ToXml(Ref(c + 1, r + 1)));
+            xml.Append("</row>");
         }
 
-        sb.Append("<sheetData>");
+        xml.Append($"""</sheetData><mergeCells count="{merges.Count}">""");
+        foreach (string range in merges) xml.Append($"""<mergeCell ref="{range}"/>""");
 
-        for (int r = 0; r < _rows.Count; r++)
-        {
-            int rowNumber = r + 1;
-            sb.Append($"""<row r="{rowNumber}">""");
-
-            for (int c = 0; c < _rows[r].Length; c++)
-                AppendCell(sb, _rows[r][c], Ref(c + 1, rowNumber));
-
-            sb.Append("</row>");
-        }
-
-        sb.Append("</sheetData>");
-
-        if (_merges.Count > 0)
-        {
-            sb.Append($"""<mergeCells count="{_merges.Count}">""");
-            foreach (string m in _merges) sb.Append($"""<mergeCell ref="{m}"/>""");
-            sb.Append("</mergeCells>");
-        }
-
-        sb.Append("""<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>""");
-
-        return sb.Append("</worksheet>").ToString();
-    }
-
-    private static void AppendCell(StringBuilder sb, XlsxCell cell, string reference)
-    {
-        int s = (int)cell.Style;
-
-        if (cell.Formula is not null)
-        {
-            string cached = (cell.Number ?? 0).ToString(CultureInfo.InvariantCulture);
-            sb.Append($"""<c r="{reference}" s="{s}"><f>{XlsxWriter.Xml(cell.Formula)}</f><v>{cached}</v></c>""");
-        }
-        else if (cell.Number is { } number)
-        {
-            sb.Append($"""<c r="{reference}" s="{s}"><v>{number.ToString(CultureInfo.InvariantCulture)}</v></c>""");
-        }
-        else if (cell.Text is { } text)
-        {
-            sb.Append($"""<c r="{reference}" s="{s}" t="inlineStr"><is><t xml:space="preserve">{XlsxWriter.Xml(text)}</t></is></c>""");
-        }
-        else
-        {
-            sb.Append($"""<c r="{reference}" s="{s}"/>""");
-        }
+        return xml.Append("""</mergeCells><pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/></worksheet>""")
+            .ToString();
     }
 }

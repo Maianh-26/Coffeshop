@@ -2,9 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace CoffeeShop.Admin.Models;
 
-// ==========================================================
-// Khuyến mãi — api/v1/khuyen-mai (giảm % cho các món đã chọn, theo khoảng ngày, áp cả ngày)
-// ==========================================================
+// Khuyến mãi — api/v1/khuyen-mai: giảm % cho các món đã chọn, theo khoảng ngày.
 
 public class KhuyenMai
 {
@@ -13,20 +11,14 @@ public class KhuyenMai
     public decimal PhanTramGiam { get; set; }
     public DateTime NgayBatDau { get; set; }
     public DateTime NgayKetThuc { get; set; }
-
-    /// <summary>Hôm nay nằm trong khoảng ngày (backend tính theo giờ Việt Nam).</summary>
     public bool DangApDung { get; set; }
-
     public int SoMonApDung { get; set; }
 
-    /// <summary>Mã các món đã chọn vào khuyến mãi (kể cả món đã ngừng bán).</summary>
+    /// <summary>Mã các món đã chọn, kể cả món đã ngừng bán.</summary>
     public List<int> MaTenMons { get; set; } = [];
 }
 
-/// <summary>
-/// Trạng thái hiển thị của khuyến mãi (một chỗ duy nhất cho chữ và màu), tính theo khoảng ngày:
-/// Chưa bắt đầu → Đang áp dụng (trong khoảng ngày) → Đã kết thúc.
-/// </summary>
+/// <summary>Trạng thái hiển thị của khuyến mãi: chữ và màu.</summary>
 public static class TrangThaiKhuyenMai
 {
     public const string DangApDung = "Đang áp dụng";
@@ -35,9 +27,8 @@ public static class TrangThaiKhuyenMai
 
     public static readonly string[] Options = [DangApDung, ChuaBatDau, DaKetThuc];
 
-    // "Đang áp dụng" lấy đúng dangApDung của backend (giờ máy chủ — cùng chỗ tính giá đơn), web không tự tính lại.
-    // Không áp dụng thì chỉ còn chưa bắt đầu / đã kết thúc: so với điểm giữa khoảng ngày để máy khách lệch giờ
-    // vài phút quanh mốc bắt đầu / kết thúc vẫn ra đúng.
+    // "Đang áp dụng" theo giờ máy chủ. Hai trạng thái còn lại so với điểm giữa khoảng ngày,
+    // nên máy khách lệch giờ vài phút vẫn ra đúng.
     public static string Of(KhuyenMai p, DateTime now) =>
         p.DangApDung ? DangApDung
         : now < p.NgayBatDau + (p.NgayKetThuc - p.NgayBatDau) / 2 ? ChuaBatDau
@@ -51,9 +42,7 @@ public static class TrangThaiKhuyenMai
     };
 }
 
-/// <summary>
-/// POST / PUT api/v1/khuyen-mai. MaTenMons = null → giữ nguyên danh sách món áp dụng.
-/// </summary>
+/// <summary>POST / PUT api/v1/khuyen-mai. MaTenMons = null → giữ nguyên danh sách món.</summary>
 public class KhuyenMaiRequest
 {
     public string Code { get; set; } = "";
@@ -63,9 +52,7 @@ public class KhuyenMaiRequest
     public List<int>? MaTenMons { get; set; }
 }
 
-/// <summary>
-/// Form thêm/sửa khuyến mãi (kiểm tra giống ràng buộc của backend).
-/// </summary>
+/// <summary>Form thêm / sửa khuyến mãi.</summary>
 public class KhuyenMaiForm : IValidatableObject
 {
     public int MaKhuyenMai { get; set; }
@@ -89,11 +76,7 @@ public class KhuyenMaiForm : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        // Gửi lên backend: bắt đầu 00:00 ngày đầu, kết thúc 23:59:59 ngày cuối → cùng một ngày vẫn hợp lệ
-        if (NgayBatDau.HasValue && NgayKetThuc.HasValue && NgayKetThuc.Value.Date < NgayBatDau.Value.Date)
-        {
-            yield return new ValidationResult(
-                "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", [nameof(NgayKetThuc)]);
-        }
+        if (NgayKetThuc?.Date < NgayBatDau?.Date)
+            yield return new ValidationResult("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.", [nameof(NgayKetThuc)]);
     }
 }

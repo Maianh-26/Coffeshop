@@ -3,43 +3,21 @@ using System.Net.Http.Headers;
 
 namespace CoffeeShop.Admin.Services.Auth;
 
-/// <summary>
-/// Gắn token đăng nhập vào mọi request API (header "Authorization: Bearer ...").
-/// Nếu máy chủ trả 401 (token hết hạn / không hợp lệ) thì tự đăng xuất,
-/// AuthorizeRouteView sẽ đưa người dùng về trang Đăng nhập.
-/// </summary>
-public class AuthHeaderHandler : DelegatingHandler
+/// <summary>Gắn token vào mọi request API; máy chủ trả 401 (token hết hạn) thì tự đăng xuất.</summary>
+public class AuthHeaderHandler(AppState appState, IServiceProvider services) : DelegatingHandler
 {
-    private readonly AppState _appState;
-    private readonly IServiceProvider _services;
-
-    public AuthHeaderHandler(AppState appState, IServiceProvider services)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        _appState = appState;
-        _services = services;
-    }
-
-    protected override async Task<HttpResponseMessage> SendAsync(
-        HttpRequestMessage request,
-        CancellationToken cancellationToken)
-    {
-        string? sentToken = _appState.Token;
-
-        if (!string.IsNullOrEmpty(sentToken))
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sentToken);
-        }
+        string? token = appState.Session?.Token;
+        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await base.SendAsync(request, cancellationToken);
 
-        // Chỉ đăng xuất nếu 401 là của CHÍNH phiên hiện tại
-        // (request cũ gửi bằng token trước đó không được đăng xuất phiên vừa đăng nhập lại)
-        if (response.StatusCode == HttpStatusCode.Unauthorized
-            && _appState.IsLoggedIn
-            && _appState.Token == sentToken)
+        // 401 của request gửi bằng token cũ không được đăng xuất phiên vừa đăng nhập lại
+        if (response.StatusCode == HttpStatusCode.Unauthorized && token is not null && token == appState.Session?.Token)
         {
-            // Lấy provider lúc cần để tránh phụ thuộc vòng khi tạo HttpClient
-            await _services.GetRequiredService<TokenAuthenticationStateProvider>().SignOutAsync(byUser: false);
+            // Lấy lúc cần: provider và HttpClient phụ thuộc vòng nếu nhận qua hàm tạo
+            await services.GetRequiredService<TokenAuthenticationStateProvider>().SignOutAsync(byUser: false);
         }
 
         return response;

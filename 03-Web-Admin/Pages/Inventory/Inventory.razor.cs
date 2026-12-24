@@ -138,7 +138,7 @@ public partial class Inventory : CrudPage
                     _ => true
                 }
                 // Lọc tình trạng tồn chỉ áp dụng cho nguyên liệu đang sử dụng
-                && (usageFilter == LocSuDung.NgungSuDung || TinhTrangKho.Matches(i, stockFilter))));
+                && (usageFilter == LocSuDung.NgungSuDung || stockFilter == "" || i.TinhTrang == stockFilter)));
         }
     }
 
@@ -375,7 +375,6 @@ public partial class Inventory : CrudPage
             TenNguyenLieu = source.TenNguyenLieu,
             DonViTinh = source.DonViTinh,
             LoaiHang = source.LoaiHang,
-            KhoaDonVi = source.SoLuongTon > 0,
             MucCanhBaoToiThieu = DinhDang.Gon(source.MucCanhBaoToiThieu),
             DangSuDung = source.DangSuDung,
             CoHang = source.SoLuongTon > 0,

@@ -1,10 +1,8 @@
 namespace CoffeeShop.Admin.Utilities;
 
 /// <summary>
-/// Danh sách đã lọc của một bảng, chỉ tính lại khi khóa đổi (danh sách gốc mới tải, ô tìm kiếm, ô lọc).
-/// Bảng RadzenDataGrid coi mỗi tham chiếu Data mới là dữ liệu mới, nên trang phải đưa cùng một danh sách
-/// qua các lần vẽ lại (bấm chọn dòng không được làm bảng tính lại / nhảy trang).
-/// Khóa là một tuple: danh sách gốc so theo tham chiếu (trang luôn thay cả danh sách khi tải lại), chuỗi so theo giá trị.
+/// Danh sách đã lọc của một bảng, chỉ tính lại khi khóa (danh sách gốc + các ô lọc) đổi.
+/// RadzenDataGrid coi mỗi danh sách mới là dữ liệu mới, nên giữa các lần vẽ phải đưa lại đúng danh sách cũ.
 /// </summary>
 public sealed class FilteredView<T>
 {

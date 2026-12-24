@@ -1100,8 +1100,7 @@ public partial class Orders : IAsyncDisposable
             }
 
             // Không gửi "tiền khách đưa": nhân viên chỉ xác nhận đã thu đủ tiền
-            var result = await OrderApi.PayAsync(order.MaDonHang, new ThanhToanRequest { PhuongThucThanhToan = dialog.Method }, ct);
-            OnPaid(result.DonHang);
+            OnPaid(await OrderApi.PayAsync(order.MaDonHang, dialog.Method, ct));
         }
         catch (ApiException ex) when (ex.Status == 409)
         {

@@ -3,42 +3,31 @@ using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Services;
 
-/// <summary>
-/// Kho nguyên liệu — api/v1/nguyen-lieu, api/v1/lich-su-kho (chỉ Quản lý).
-/// </summary>
-public class InventoryService
+/// <summary>Kho nguyên liệu — api/v1/nguyen-lieu, api/v1/lich-su-kho (chỉ Quản lý).</summary>
+public class InventoryService(ApiClient api)
 {
-    private readonly ApiClient _api;
-
-    public InventoryService(ApiClient api)
-    {
-        _api = api;
-    }
-
-    /// <summary>Danh sách nguyên liệu. Tình trạng hiển thị tính ở web (TinhTrangKho), không dùng dự báo của backend.</summary>
     public Task<List<NguyenLieu>> GetIngredientsAsync(CancellationToken ct = default) =>
-        _api.GetAsync<List<NguyenLieu>>("api/v1/nguyen-lieu", ct);
+        api.GetAsync<List<NguyenLieu>>("api/v1/nguyen-lieu", ct);
 
     public Task<NguyenLieu> CreateAsync(NguyenLieuRequest request, CancellationToken ct = default) =>
-        _api.PostAsync<NguyenLieu>("api/v1/nguyen-lieu", request, ct);
+        api.PostAsync<NguyenLieu>("api/v1/nguyen-lieu", request, ct);
 
     public Task<NguyenLieu> UpdateAsync(int id, NguyenLieuCapNhatRequest request, CancellationToken ct = default) =>
-        _api.PatchAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}", request, ct);
+        api.PatchAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}", request, ct);
 
-    /// <summary>Xóa nguyên liệu: biến khỏi mọi danh sách (lịch sử kho giữ tên); còn trong công thức / là hàng của món bánh → 409.</summary>
+    /// <summary>409 khi nguyên liệu còn trong công thức.</summary>
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
-        _api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
+        api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
 
-    /// <summary>Nhập hàng (có hạn, giá nhập tùy chọn); ghi lịch sử kho.</summary>
+    /// <summary>Nhập hàng.</summary>
     public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>
-        _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
+        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
 
-    /// <summary>Xuất hủy (bắt buộc lý do); ghi lịch sử kho.</summary>
+    /// <summary>Xuất hủy.</summary>
     public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
-        _api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
+        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
 
-    /// <param name="tuNgay">Mốc bắt đầu chính xác (đã là 00:00 nếu người dùng chọn ngày).</param>
-    /// <param name="denNgay">Ngày kết thúc; service tự đổi thành hết ngày 23:59:59.</param>
+    /// <summary>Lịch sử kho, mới nhất trước. <paramref name="denNgay"/> tính trọn ngày.</summary>
     public Task<PagedResult<LichSuKho>> GetHistoryAsync(
         int page,
         int limit,
@@ -47,12 +36,11 @@ public class InventoryService
         DateTime? tuNgay = null,
         DateTime? denNgay = null,
         CancellationToken ct = default) =>
-        _api.GetAsync<PagedResult<LichSuKho>>(Query.Build("api/v1/lich-su-kho",
+        api.GetAsync<PagedResult<LichSuKho>>(Query.Build("api/v1/lich-su-kho",
             ("page", page),
             ("limit", limit),
             ("maNguyenLieu", maNguyenLieu),
             ("loaiGiaoDich", loaiGiaoDich),
-            // Gửi CHÍNH XÁC đến giờ phút (mốc "24 giờ qua" = lúc này trừ 24 giờ), giống trang Đơn hàng
             ("tuNgay", tuNgay),
             ("denNgay", GioViet.HetNgay(denNgay))), ct);
 }
