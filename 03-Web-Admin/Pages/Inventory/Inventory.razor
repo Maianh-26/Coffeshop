@@ -4,6 +4,9 @@
 
 <PageTitle>Kho nguyên liệu - Coffee Shop</PageTitle>
 
+@* Máy tính bảng: Lịch sử kho ẩn cột Mã và Đơn hàng (ghi chú đã có số đơn) *@
+<RadzenMediaQuery Query="(max-width: 1000px)" Change="v => historyCompact = v" />
+
 <div class="inventory-page">
 
     <section class="panel filters-panel">
@@ -114,13 +117,13 @@
         </div>
     }
 
-    <section class="panel list-panel">
+    <section class="panel list-panel @(historyTab ? "history-list" : "")">
         @if (historyTab)
         {
             <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage" IsLoading="loading"
                        ItemName="@Noun" EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll" Selectable="false">
                 <Columns>
-                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!Narrow)" Sortable="false" />
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!historyCompact)" Sortable="false" />
                     <DataColumn Kind="ColumnKind.DateTime" Title="Thời gian" Sortable="false">
                         <Template Context="item">@item.ThoiGian.ToString("dd/MM/yyyy HH:mm")</Template>
                     </DataColumn>
@@ -135,7 +138,7 @@
                             @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
                         </Template>
                     </DataColumn>
-                    <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!Narrow)" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!historyCompact)" Sortable="false">
                         <Template Context="item">@(item.MaDonHang is { } order ? $"DH{order}" : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Note" Title="Ghi chú" Visible="@(!Narrow)" Sortable="false">

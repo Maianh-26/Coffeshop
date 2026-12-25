@@ -1009,7 +1009,7 @@ textarea.form-control {
 }
 
 /* ---- Bảng danh sách (Components/DataTable): độ rộng cột theo loại dữ liệu (ColumnKind trong DataColumn.cs) ----
-   Bảng rộng hơn tổng các cột thì phần thừa chia theo tỉ lệ, hẹp hơn thì cuộn ngang.
+   Bảng rộng hơn tổng các cột thì phần thừa chia theo tỉ lệ, hẹp hơn thì các mốc bên dưới thu cột lại cho vừa.
    Mốc đổi tính theo bề ngang của bảng (@container), vì mở chi tiết đơn thì bảng hẹp lại dù màn hình vẫn rộng. */
 
 .data-table {
@@ -1090,26 +1090,49 @@ textarea.form-control {
     }
 }
 
-/* Điện thoại (đã ẩn cột phụ): cột tên và cột chữ chia nhau phần còn lại, các cột khác vừa đủ chữ */
-@container (max-width: 440px) {
+/* Cột ghi chú (Lịch sử kho) lấy phần còn lại */
+@container (max-width: 805px) {
+    .data-table > * {
+        --col-note: auto;
+    }
+}
+
+/* Máy tính bảng: các cột vừa đủ chữ, cột tên, cột chữ và ghi chú chia nhau phần còn lại */
+@container (max-width: 668px) {
     .data-table > * {
         --col-pad: 6px;
-        --col-number-end: 4px;
+        --col-number-end: 10px;
         --col-id: 74px;
-        --col-short: 42px;
-        --col-datetime: 96px;
+        --col-short: 76px;
+        --col-image: 60px;
         --col-name: auto;
         --col-text: auto;
-        --col-date: auto;
-        --col-status: 90px;
+        --col-date: 96px;
+        --col-datetime: 96px;
+        --col-status: 92px;
         --col-number: 78px;
-        --col-money: 104px;
+        --col-money: 96px;
+
+        --rz-grid-sort-icon-width: 10px;                         /* mũi tên nhỏ lại để tiêu đề vẫn thẳng với số */
+        --rz-grid-sort-icon-height: 14px;
+        --col-sort: 14px;
     }
 
     /* Chưa sắp xếp thì không chừa chỗ mũi tên, chỉ còn khe 4px giữa chữ và mũi tên của Radzen */
     .data-table th:not([aria-sort]) {
         --rz-grid-sort-icon-width: 0px;
         --col-sort: 4px;
+    }
+}
+
+/* Điện thoại (đã ẩn cột phụ) */
+@container (max-width: 440px) {
+    .data-table > * {
+        --col-number-end: 4px;
+        --col-short: 42px;
+        --col-date: auto;
+        --col-status: 90px;
+        --col-money: 104px;
     }
 }
 
@@ -1585,7 +1608,7 @@ fieldset.field > legend.form-label {
 }
 
 /* Món bán chạy: cột # chỉ có số thứ tự 1–5 */
-.best-sellers .data-table {
+.best-sellers .data-table > * {
     --col-id: 44px;
 }
 
@@ -1622,6 +1645,16 @@ fieldset.field > legend.form-label {
     .master-detail-layout.has-detail {
         grid-template-columns: 1fr;
         gap: 0;
+    }
+}
+
+/* Bảng hẹp (máy tính bảng, hoặc đang mở chi tiết): đủ 6 cột, thiếu chỗ thì giờ và ngày tạo thành hai dòng */
+@container (440px < width <= 668px) {
+    .orders-page .data-table > * {
+        --col-text: 96px;
+        --col-date: clamp(52px, 100cqi - 472px, 90px);
+        --col-status: 106px;
+        --col-number-end: clamp(8px, 100cqi - 600px, 16px);
     }
 }
 
@@ -1901,6 +1934,16 @@ fieldset.field > legend.form-label {
     }
 }
 
+@container (440px < width <= 668px) {
+    .products-page .data-table > * {
+        --col-text: 82px;                                        /* danh mục: nhường chỗ cho tên món */
+    }
+
+    .category-list .data-table > * {
+        --col-name: 140px;                                       /* chỉ 3 cột: phần thừa chia đều cho cả "Mã danh mục" */
+    }
+}
+
 /* Ảnh món: cắt vừa khung, không méo */
 .product-image {
     object-fit: cover;
@@ -1961,6 +2004,16 @@ fieldset.field > legend.form-label {
     }
 }
 
+@container (440px < width <= 668px) {
+    .inventory-page .data-table > * {
+        --col-id: 60px;
+    }
+
+    .history-list .data-table > * {
+        --col-number: 90px;                                      /* số và đơn vị một dòng: "-0,018 kg" */
+    }
+}
+
 /* Một mục trong dòng cảnh báo: cả mục xuống dòng cùng nhau */
 .alert-item {
     display: inline-block;
@@ -1971,6 +2024,18 @@ fieldset.field > legend.form-label {
 /* ==========================================================
    11. KHUYẾN MÃI (Pages/Promotions)
    ========================================================== */
+
+/* Máy tính bảng: hai cột số thu hẹp cho cột Mã KM, nhãn "Đang áp dụng" vừa một dòng */
+@container (440px < width <= 668px) {
+    .promotions-page .data-table > * {
+        --col-number: 66px;
+        --col-status: 104px;
+    }
+
+    .promotions-page .data-table col:nth-last-child(2) {
+        --col-number: 46px;                                      /* Số món */
+    }
+}
 
 /* Điện thoại: dành chỗ cho cột Mã KM, mã dài không bị ngắt giữa chữ */
 @container (max-width: 440px) {

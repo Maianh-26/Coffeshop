@@ -56,7 +56,7 @@
 
     <PageMessages Message="@message" Error="@loadError" OnRetry="Load" />
 
-    <section class="panel list-panel">
+    <section class="panel list-panel @(tab == Tab.Categories ? "category-list" : "")">
         @if (tab == Tab.Products)
         {
             <DataTable @ref="productTable" TItem="Mon" Data="FilteredProducts" IsLoading="loading" ItemName="@Noun"

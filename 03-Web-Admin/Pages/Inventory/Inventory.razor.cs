@@ -35,6 +35,7 @@ public partial class Inventory : CrudPage
     private DataTable<LichSuKho> historyTable = default!;
     private List<LichSuKho> history = [];
     private int historyTotal;
+    private bool historyCompact;
     private int page = 1;
     private int historyIngredient;
     private string historyType = "";
