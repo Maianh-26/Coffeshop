@@ -1,20 +1,20 @@
 ﻿@page "/orders"
-@implements IAsyncDisposable
 
 <PageTitle>Đơn hàng - Coffee Shop</PageTitle>
 
 <div class="orders-page master-detail-layout @(selectedOrder != null ? "has-detail" : "")">
 
-    <!-- Cột trái: Bộ lọc, Thanh tác vụ và Danh sách đơn hàng -->
+    @* ---------- Cột trái: thông báo, bộ lọc, nút thao tác, danh sách ---------- *@
     <div class="master-panel">
 
-        @* ĐƠN MỚI TỪ TABLET: ngay dưới tiêu đề trang, trên mục lọc (chủ quán chọn 25/11/2026 — dễ thấy nhất).
-           Không tự ẩn: chỉ mất khi mở xem đơn hoặc bấm ×. Vùng aria-live luôn có mặt để trình đọc màn hình đọc khi có đơn. *@
+        @* Đơn mới từ Tablet: chỉ mất khi mở xem hoặc bấm × *@
         <div aria-live="polite">
             @if (!newBannerHidden && UnseenNewOrders is { Count: > 0 } unseen)
             {
                 var first = unseen[0];
-                <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 mb-3">
+                string viewText = $"Xem đơn đầu tiên (DH{first.MaDonHang})";
+
+                <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 page-alert">
                     <div class="d-flex align-items-center gap-2">
                         <i class="bi bi-receipt" aria-hidden="true"></i>
                         @if (unseen.Count == 1)
@@ -30,27 +30,22 @@
                     </div>
 
                     <div class="ms-auto d-flex align-items-center gap-2">
-                        <button type="button"
-                                class="btn btn-outline-secondary btn-sm"
-                                aria-label="@(unseen.Count == 1 ? $"Xem đơn mới #{first.MaDonHang}" : $"Xem đơn đầu tiên (#{first.MaDonHang})")"
-                                @onclick="() => OpenFromBanner(first.MaDonHang)">
-                            @(unseen.Count == 1 ? "Xem" : $"Xem đơn đầu tiên (#{first.MaDonHang})")
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                aria-label="@(unseen.Count == 1 ? $"Xem đơn mới DH{first.MaDonHang}" : viewText)"
+                                @onclick="() => OpenFromBanner(first)">
+                            @(unseen.Count == 1 ? "Xem" : viewText)
                         </button>
-
                         <button type="button" class="btn-close" aria-label="Ẩn thông báo đơn mới" @onclick="HideNewBanner"></button>
                     </div>
                 </div>
             }
         </div>
 
-        @* ĐƠN TREO: chưa thu tiền, chưa hủy, tạo từ TRƯỚC hôm nay (khách bỏ về, quên thu…). Danh sách mặc định "Hôm nay"
-           không thấy chúng nên nhắc ở đây để cuối ngày thu hoặc hủy — tránh treo số nhận món và sai số "chờ thanh toán". *@
-        @if (stalePendingCount > 0 && stalePendingOldest is { } oldest && !filters.ViewingStalePending
-             && filters.PaymentFilter != TrangThaiDon.Paid)
+        @if (ShowStaleNotice && staleOldest is { } oldest)
         {
-            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3" role="status">
+            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 page-alert" role="status">
                 <span>
-                    <strong>Còn @stalePendingCount đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @oldest.ToString("dd/MM/yyyy")).
+                    <strong>Còn @staleCount đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @oldest.ToString("dd/MM/yyyy")).
                     Hãy thu tiền hoặc @(isAdmin ? "hủy" : "báo quản lý hủy") các đơn này.
                 </span>
                 <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ShowStalePending">Xem các đơn này</button>
@@ -59,95 +54,66 @@
 
         <section class="panel orders-toolbar">
 
-            @* BỘ LỌC: tìm kiếm, thời gian, trạng thái, thanh toán và dòng "Đang xem đơn tạo…" *@
+            @* Bộ lọc. Ô tìm kiếm chỉ nhận chữ số nên không dùng FilterBar chung *@
             <div class="filter-row">
-
                 <div class="search-field">
-
                     <div class="input-group">
                         <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-
-                    @* Máy chủ tìm trên toàn bộ danh sách: mã đơn hoặc số nhận món (chỉ nhận chữ số) *@
-                    <input class="form-control" value="@filters.SearchText"
-                           @oninput="OnSearchInput"
-                           @onblur="() => filters.SearchHint = false"
-                           inputmode="numeric"
-                           maxlength="10"
-                           placeholder="Tìm mã đơn, số nhận món…"
-                           aria-label="Tìm đơn theo mã đơn hoặc số nhận món (chỉ nhập số)"
-                           aria-describedby="@(filters.SearchHint ? "search-hint" : null)" />
+                        <input class="form-control" value="@filters.SearchText" inputmode="numeric" maxlength="10"
+                               placeholder="Tìm mã đơn, số nhận món…"
+                               aria-label="Tìm đơn theo mã đơn hoặc số nhận món (chỉ nhập số)"
+                               aria-describedby="@(filters.SearchHint ? "search-hint" : null)"
+                               @oninput="OnSearchInput"
+                               @onblur="() => filters.SearchHint = false" />
                     </div>
 
-                    @* Gợi ý nổi (không đẩy bố cục) khi người dùng gõ ký tự không phải số.
-                       Bản cho trình đọc màn hình là vùng live luôn có mặt (chỉ đổi chữ) để được đọc chắc chắn. *@
                     @if (filters.SearchHint)
                     {
-                        <span id="search-hint" class="form-text search-hint" aria-hidden="true">Chỉ nhập số: mã đơn hoặc số nhận món</span>
+                        <span id="search-hint" class="form-text search-hint" aria-hidden="true">@SearchHintText</span>
                     }
-                    <span class="visually-hidden" role="status">@(filters.SearchHint ? "Chỉ nhập số: mã đơn hoặc số nhận món" : "")</span>
-
+                    @* Vùng đọc phải có sẵn từ trước thì trình đọc màn hình mới đọc *@
+                    <span class="visually-hidden" role="status">@(filters.SearchHint ? SearchHintText : "")</span>
                 </div>
 
-                <button type="button"
-                        class="btn btn-outline-secondary filters-toggle"
-                        aria-expanded="@(filtersOpen ? "true" : "false")"
-                        aria-controls="order-filters"
-                        @onclick="() => filtersOpen = !filtersOpen">
+                <button type="button" class="btn btn-outline-secondary filters-toggle" aria-controls="order-filters"
+                        aria-expanded="@(filtersOpen ? "true" : "false")" @onclick="() => filtersOpen = !filtersOpen">
                     <i class="bi bi-funnel" aria-hidden="true"></i>
                     Bộ lọc@(filters.ActiveFilterCount > 0 ? $" ({filters.ActiveFilterCount})" : "")
                 </button>
 
-                @* Làm mới: tải lại danh sách mới nhất và bỏ mọi bộ lọc / tìm kiếm, về trang 1.
-                   Màn hình rộng: CSS đặt nút ở cuối hàng; màn hình hẹp: nằm cạnh nút "Bộ lọc". *@
-                <RefreshButton Spinning="userLoading"
-                               Title="@(filters.Active ? "Làm mới và bỏ lọc, xem đơn hôm nay" : "Làm mới danh sách đơn")"
-                               OnClick="RefreshAll" />
+                <RefreshButton Spinning="userLoading" OnClick="RefreshAll"
+                               Title="@(filters.Active ? "Làm mới và bỏ lọc, xem đơn hôm nay" : "Làm mới danh sách đơn")" />
 
                 <div id="order-filters" class="filter-extra @(filtersOpen ? "open" : "")">
+                    <DateRangeFilter Range="filters.Dates" Label="Lọc theo thời gian tạo đơn" Loading="userLoading" OnApply="ApplyFilter" />
 
-                @* Thời gian (giống trang Tổng quan, mặc định Hôm nay): mốc chọn nhanh (Hôm nay / 24h / 7 / 30 ngày,
-                   áp dụng ngay) hoặc "Chọn khoảng ngày…" (2 ô Từ ngày / Đến ngày, chỉ lọc khi bấm Áp dụng) *@
-                <DateRangeFilter Range="filters.Dates" Label="Lọc theo thời gian tạo đơn" Loading="userLoading" OnApply="ApplyFilter" />
+                    <select class="form-select" aria-label="Lọc trạng thái phục vụ" @bind="filters.StatusFilter" @bind:after="ApplyFilter">
+                        <option value="">Tất cả trạng thái</option>
+                        @foreach (var status in ServingFilters)
+                        {
+                            <option value="@status">@TrangThaiPhucVus.Label(status)</option>
+                        }
+                    </select>
 
-                <select class="form-select" aria-label="Lọc trạng thái phục vụ" @bind="filters.StatusFilter" @bind:after="() => ApplyFilter()">
-                    <option value="">Tất cả trạng thái</option>
-                    @foreach (var s in ServingFilters)
-                    {
-                        <option value="@s">@TrangThaiPhucVus.Label(s)</option>
-                    }
-                </select>
-
-                <select class="form-select" aria-label="Lọc thanh toán"
-                        @bind="filters.PaymentFilter"
-                        @bind:after="() => ApplyFilter()"
-                        disabled="@(filters.StatusFilter == TrangThaiPhucVus.CancelledFilter)">
-                    <option value="">Tất cả thanh toán</option>
-                    <option value="@TrangThaiDon.Pending">@TrangThaiDon.Label(TrangThaiDon.Pending)</option>
-                    <option value="@TrangThaiDon.Paid">@TrangThaiDon.Label(TrangThaiDon.Paid)</option>
-                </select>
-
+                    <select class="form-select" aria-label="Lọc thanh toán" @bind="filters.PaymentFilter" @bind:after="ApplyFilter"
+                            disabled="@(filters.StatusFilter == TrangThaiPhucVus.CancelledFilter)">
+                        <option value="">Tất cả thanh toán</option>
+                        <option value="@TrangThaiDon.Pending">@TrangThaiDon.Label(TrangThaiDon.Pending)</option>
+                        <option value="@TrangThaiDon.Paid">@TrangThaiDon.Label(TrangThaiDon.Paid)</option>
+                    </select>
                 </div>
-
             </div>
 
-            @* Khoảng thời gian đang lọc — ghi rõ mốc bắt đầu để không hiểu nhầm *@
             @if (filters.Dates.Describe("đơn tạo") is { } rangeText)
             {
                 <p class="small text-muted mt-2 mb-0">@rangeText</p>
             }
 
-            <!-- Thao tác: Tạo đơn tại quầy, sửa / hủy đơn đang chọn -->
             <div class="action-bar action-bar-split toolbar-actions">
-
                 <div class="action-group">
-
-                    <button type="button" class="btn btn-primary"
-                            @ref="createButtonRef"
-                            @onclick="OpenCreateOrder">
-
+                    <button type="button" class="btn btn-primary" @ref="createButtonRef" @onclick="OpenCreateOrder">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i>
                         Tạo đơn tại quầy
-
                     </button>
 
                     <button type="button" class="btn btn-outline-secondary"
@@ -155,99 +121,64 @@
                             aria-describedby="@(selectedOrder is { CoTheSua: false } ? "order-action-reason" : null)"
                             title="@(selectedOrder is null ? "Chọn một đơn để sửa" : null)"
                             @onclick="OpenEditOrder">
-
                         <i class="bi bi-pencil-square" aria-hidden="true"></i>
                         Sửa đơn
-
                     </button>
 
                     @if (isAdmin)
                     {
-                        <button type="button" class="btn btn-outline-danger"
-                                @ref="cancelButtonRef"
+                        <button type="button" class="btn btn-outline-danger" @ref="cancelButtonRef"
                                 disabled="@(!CoTheHuy)"
                                 aria-describedby="@(selectedOrder is not null && !CoTheHuy ? "order-action-reason" : null)"
                                 title="@(selectedOrder is { PhucVu: TrangThaiPhucVus.Served, DaHuy: false } ? "Đơn đã phục vụ, không hủy được" : null)"
                                 @onclick="OpenCancelOrder">
-
                             <i class="bi bi-trash" aria-hidden="true"></i>
                             Hủy đơn
-
                         </button>
                     }
-
                 </div>
 
-                @* Nhận đơn trực tiếp (SignalR) + âm báo đơn mới: chỉ một dòng chữ trạng thái, không chấm màu *@
                 <div class="action-group live-group">
+                    <span role="status" class="small text-muted">@LiveText</span>
 
-                    <span role="status" class="small text-muted">
-                        @(liveConnected ? "Nhận đơn trực tiếp" : liveEverConnected ? "Đang nối lại…" : "Đang kết nối…")
-                    </span>
-
-                    <button type="button"
-                            class="btn btn-outline-secondary @(soundMuted ? "active" : "")"
+                    <button type="button" class="btn btn-outline-secondary @(soundMuted ? "active" : "")"
                             aria-pressed="@(soundMuted ? "true" : "false")"
                             aria-label="Tắt tiếng âm báo đơn mới"
                             title="@(soundMuted ? "Bật âm báo" : "Tắt âm báo")"
                             @onclick="ToggleSound">
                         <i class="bi @(soundMuted ? "bi-volume-mute" : "bi-volume-up")" aria-hidden="true"></i>
                     </button>
-
                 </div>
-
             </div>
 
-            @* Lý do nút đang khóa — chữ nhìn thấy được (điện thoại, bàn phím), không chỉ nằm trong title *@
             @if (ActionBlockedReason is { } reason)
             {
                 <p id="order-action-reason" class="text-muted small action-reason">@reason</p>
             }
 
-            @* Kết quả thao tác — cùng kiểu các trang quản lý khác: một dòng ngay dưới nhóm nút, không nổi, không tự ẩn;
-               thao tác kế tiếp / Làm mới thay hoặc xóa nó. Bấm Làm mới KHÔNG báo gì (yêu cầu chủ quán).
-               Màn ≤1000px đang mở khung chi tiết (khung nằm dưới danh sách): hiện ở đầu khung chi tiết thay vì ở đây (CSS). *@
-            <div class="action-result action-result-list">@ResultLine(alertMessage)</div>
+            @* Màn ≤ 1200px đang mở chi tiết thì ẩn dòng này (CSS), kết quả hiện ở đầu khung chi tiết *@
+            <div class="action-result action-result-list">@ResultLine(alert)</div>
 
         </section>
 
-        @if (loadError is not null)
-        {
-            <p class="alert alert-danger" role="alert">
-                @loadError
-                <button type="button" class="btn btn-link" @onclick="() => LoadOrders()">Thử lại</button>
-            </p>
-        }
+        <PageMessages Error="@loadError" OnRetry="() => LoadOrders()" />
 
-        @* DANH SÁCH ĐƠN (Components/DataTable): lọc, sắp xếp (Mã đơn / Tổng tiền) và phân trang làm ở máy chủ —
-           bảng chỉ báo trang / cột người dùng chọn (OnTableRequest) rồi nhận đúng 1 trang dữ liệu. *@
         <section class="panel list-panel">
-
-            <DataTable @ref="orderTable"
-                       TItem="DonHang"
-                       Data="VisibleOrders"
-                       Count="totalOrders"
-                       LoadData="OnTableRequest"
-                       IsLoading="loading"
-                       PageSize="PageSize"
-                       ItemName="đơn hàng"
-                       EmptyText="@EmptyText"
-                       Selected="SelectedRow"
-                       SelectedChanged="SelectRow"
-                       ClearSelectionOnPage="false">
+            <DataTable @ref="orderTable" TItem="DonHang" Data="VisibleOrders" Count="totalOrders" LoadData="OnTableRequest"
+                       IsLoading="loading" PageSize="PageSize" ItemName="đơn hàng" EmptyText="@EmptyText"
+                       Selected="SelectedRow" SelectedChanged="SelectOrder" ClearSelectionOnPage="false">
                 <Columns>
-
-                    <DataColumn Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn" Width="@W("11%")">
+                    <DataColumn Kind="ColumnKind.Id" Property="@nameof(DonHang.MaDonHang)" Title="Mã đơn">
                         <Template Context="order">
                             <strong>DH@(order.MaDonHang)</strong>
-                            @if (newOrderIds.Contains(order.MaDonHang))
+                            @if (newOrders.ContainsKey(order.MaDonHang))
                             {
                                 <StatusBadge Text="Mới" Tone="yellow" Title="Đơn mới từ Tablet, chưa mở xem" />
                             }
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="@(Narrow ? "Số" : "Số nhận món")" Width="@(Narrow ? "52px" : "14%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Short" Title="@(Narrow ? "Số" : "Số nhận món")" Sortable="false">
                         <Template Context="order">
                             @if (order.SoNhanMon is { } so)
                             {
@@ -255,28 +186,22 @@
                             }
                             else
                             {
-                                @* Điện thoại: "—" cho cột hẹp, trình đọc màn hình vẫn đọc "Chưa nhập" *@
                                 <span class="text-muted small text-nowrap" title="Chưa nhập số nhận món">@if (Narrow) { <span aria-hidden="true">—</span><span class="visually-hidden">Chưa nhập</span> } else { @("Chưa nhập") }</span>
                             }
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="Trạng thái" Width="@(Narrow ? "116px" : "20%")" Sortable="false">
-                        <Template Context="order">
-                            <StatusBadge Text="@TrangThaiPhucVus.Label(order)" Tone="@TrangThaiPhucVus.Tone(order)" />
-                        </Template>
+                    <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
+                        <Template Context="order">@ServingBadge(order)</Template>
                     </DataColumn>
 
-                    <DataColumn Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)" Width="@W("16%")" TextAlign="TextAlign.Right">
-                        <Template Context="order">
-                            <strong class="text-nowrap">@Money(order.TongTien)</strong>
-                        </Template>
+                    <DataColumn Kind="ColumnKind.Money" Property="@nameof(DonHang.TongTien)" Title="Tổng tiền" Visible="@(!Narrow)">
+                        <Template Context="order"><strong class="text-nowrap">@Money(order.TongTien)</strong></Template>
                     </DataColumn>
 
-                    <DataColumn Title="Thanh toán" Width="@W("20%")" Sortable="false">
+                    <DataColumn Kind="ColumnKind.Text" Title="Thanh toán" Sortable="false">
                         <Template Context="order">
-                            <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(order)" Tone="@PhuongThucThanhToans.Tone(order)" />
-                            @* Chưa thu: không hiện hình thức (chỉ là lựa chọn của khách lúc đặt, có thể chưa chọn); điện thoại: chỉ nhãn *@
+                            @PaymentBadge(order)
                             @if (!Narrow && PhuongThucThanhToans.DaChot(order))
                             {
                                 <span class="text-muted small d-block">@PhuongThucThanhToans.Label(order.PhuongThucThanhToan)</span>
@@ -284,20 +209,16 @@
                         </Template>
                     </DataColumn>
 
-                    <DataColumn Title="Thời gian tạo" Visible="@(!Narrow)" Width="@W("19%")" Sortable="false">
-                        <Template Context="order">
-                            <span class="text-muted small">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span>
-                        </Template>
+                    <DataColumn Kind="ColumnKind.Date" Title="Thời gian tạo" Visible="@(!Narrow)" Sortable="false">
+                        <Template Context="order"><span class="text-muted small">@order.ThoiGianTao.ToString("HH:mm, dd/MM")</span></Template>
                     </DataColumn>
-
                 </Columns>
             </DataTable>
-
         </section>
 
     </div>
 
-    <!-- Cột phải: chi tiết đơn hàng (chỉ hiển thị khi đã chọn 1 đơn) -->
+    @* ---------- Cột phải: chi tiết đơn đang chọn ---------- *@
     @if (selectedOrder is { } detail)
     {
         <aside class="detail-panel panel">
@@ -306,47 +227,23 @@
                 <div>
                     <h3 tabindex="-1" class="detail-heading" @ref="detailHeading">Đơn hàng DH@(detail.MaDonHang)</h3>
                     <div class="order-badges">
-                        <StatusBadge Text="@TrangThaiPhucVus.Label(detail)" Tone="@TrangThaiPhucVus.Tone(detail)" />
-                        <StatusBadge Text="@PhuongThucThanhToans.ShortLabel(detail)" Tone="@PhuongThucThanhToans.Tone(detail)" />
+                        @ServingBadge(detail)
+                        @PaymentBadge(detail)
                     </div>
                 </div>
-
-                <button type="button"
-                        class="btn-close"
-                        aria-label="Đóng chi tiết"
-                        title="Đóng khung chi tiết"
-                        @onclick="CloseDetail"></button>
+                <button type="button" class="btn-close" aria-label="Đóng chi tiết" title="Đóng khung chi tiết" @onclick="CloseDetail"></button>
             </div>
 
-            @* Bản sao kết quả thao tác cho màn ≤1000px (xem .action-result-list ở thanh công cụ) — chỉ khi nói về đơn đang xem *@
-            <div class="action-result action-result-detail">@ResultLine(DetailAlert(detail))</div>
+            <div class="action-result action-result-detail">@ResultLine(alert?.MaDonHang == detail.MaDonHang ? alert : null)</div>
 
-            @* THÔNG TIN ĐƠN + phiếu order. Không hiện tên người (chủ quán: chỉ giờ thu tiền). *@
             <dl class="row small mb-0">
-                <dt class="col-5 fw-normal text-muted">Tạo lúc</dt>
-                <dd class="col-7 mb-1">@detail.ThoiGianTao.ToString("HH:mm, dd/MM/yyyy")</dd>
-
-                <dt class="col-5 fw-normal text-muted">Thanh toán</dt>
-                <dd class="col-7 mb-1">@PhuongThucThanhToans.Summary(detail)</dd>
-
-                @if (detail.ThoiGianThanhToan is { } paidAt)
-                {
-                    <dt class="col-5 fw-normal text-muted">Thu tiền lúc</dt>
-                    <dd class="col-7 mb-1">@paidAt.ToString("HH:mm, dd/MM/yyyy")</dd>
-                }
-                @if (detail.LyDoHuy is not null)
-                {
-                    <dt class="col-5 fw-normal text-muted">Lý do hủy</dt>
-                    <dd class="col-7 mb-1">@detail.LyDoHuy</dd>
-                }
-                @if (detail.GioHoanTien.HasValue)
-                {
-                    <dt class="col-5 fw-normal text-muted">Hoàn tiền lúc</dt>
-                    <dd class="col-7 mb-1">@detail.GioHoanTien.Value.ToString("HH:mm, dd/MM/yyyy")</dd>
-                }
+                @InfoRow("Tạo lúc", FullTime(detail.ThoiGianTao))
+                @InfoRow("Thanh toán", PhuongThucThanhToans.Summary(detail))
+                @InfoRow("Thu tiền lúc", FullTime(detail.ThoiGianThanhToan))
+                @InfoRow("Lý do hủy", detail.LyDoHuy)
+                @InfoRow("Hoàn tiền lúc", FullTime(detail.GioHoanTien))
             </dl>
 
-            @* Phiếu order: bảng Bootstrap (số lượng · món · thành tiền), topping và ghi chú là dòng phụ chữ mờ *@
             <section class="detail-section" aria-labelledby="ticket-title">
                 <h4 id="ticket-title" class="h6 mb-0">Món đã đặt <span class="text-muted small fw-normal">(@detail.SoPhan phần)</span></h4>
 
@@ -380,42 +277,36 @@
                 </table>
             </section>
 
-            @* PHỤC VỤ: số nhận món và bước phục vụ *@
+            @* Phục vụ: số nhận món và nút của bước kế tiếp *@
             <section class="detail-section">
                 <div class="field">
                     <label class="form-label" for="pickup-number">Số nhận món</label>
 
                     @if (detail.DangPhucVu)
                     {
-                        <div class="input-group">
-                            <input id="pickup-number"
-                                   type="number"
-                                   inputmode="numeric"
-                                   min="@SoNhanMons.Min"
-                                   max="@SoNhanMons.Max"
-                                   placeholder="Nhập số"
-                                   aria-describedby="@(serving.PickupError is null ? null : "serving-error")"
-                                   aria-invalid="@(serving.PickupError is null ? null : "true")"
-                                   class="form-control @(serving.PickupError is null ? null : "is-invalid")"
-                                   @ref="pickupInputRef"
-                                   value="@serving.PickupInput"
-                                   @oninput="OnPickupInput"
-                                   @onkeydown="PickupKeyDown"
-                                   readonly="@servingBusy" />   @* readonly (không disabled) lúc đang lưu → ô giữ con trỏ, gõ tiếp được ngay *@
+                        bool invalid = serving.PickupError is not null;
 
-                            <button type="button"
-                                    class="btn btn-outline-secondary"
+                        @* Đang lưu thì readonly, không disabled, để ô giữ con trỏ *@
+                        <div class="input-group">
+                            <input id="pickup-number" type="number" inputmode="numeric" placeholder="Nhập số"
+                                   min="@SoNhanMons.Min" max="@SoNhanMons.Max"
+                                   class="form-control @(invalid ? "is-invalid" : null)"
+                                   aria-invalid="@(invalid ? "true" : null)"
+                                   aria-describedby="@(invalid ? "serving-error" : null)"
+                                   readonly="@servingBusy" value="@serving.PickupInput" @ref="pickupInputRef"
+                                   @oninput="OnPickupInput" @onkeydown="PickupKeyDown" />
+
+                            <button type="button" class="btn btn-outline-secondary"
                                     disabled="@(servingBusy || serving.PickupInput == detail.SoNhanMon)"
                                     @onclick="() => SavePickupNumber(detail)">
                                 @(detail.SoNhanMon is null ? "Lưu số" : "Đổi số")
                             </button>
                         </div>
 
-                        @if (serving.PickupError is not null)
+                        @if (invalid)
                         {
                             <div id="serving-error" class="invalid-feedback d-block" role="alert">@serving.PickupError</div>
                         }
-
                     }
                     else
                     {
@@ -432,80 +323,68 @@
                     }
                 </div>
 
-                @if (serving.ConfirmNoPickup
-                     && detail.PhucVu == TrangThaiPhucVus.Waiting && !detail.DaHuy && detail.SoNhanMon is null)
+                @if (detail.DangPhucVu)
                 {
-                    @* Bắt đầu chuẩn bị khi chưa có số: người mang món ra sẽ không biết đưa tới bàn nào → hỏi lại *@
-                    <div role="alertdialog" aria-labelledby="no-pickup-msg" @onkeydown="CloseConfirmOnEscape">
-                        <p id="no-pickup-msg" class="mb-2">Đơn #@detail.MaDonHang chưa có số nhận món.</p>
-                        <div class="d-flex flex-wrap gap-2">
-                            <button type="button" class="btn btn-outline-secondary" disabled="@servingBusy" @onclick="FocusPickupInput"
-                                    @ref="confirmFirstButton">
-                                Nhập số nhận món
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" disabled="@servingBusy"
-                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing, confirmed: true)">
-                                Vẫn bắt đầu (khách mang đi)
-                            </button>
-                        </div>
-                    </div>
-                }
-                else if (detail.DangPhucVu)
-                {
-                    @* Mỗi lúc chỉ có MỘT nút cho bước kế tiếp: Chờ phục vụ → Đang chuẩn bị → Đã phục vụ (trạng thái hiện ở đầu khung). *@
+                    bool waiting = detail.PhucVu == TrangThaiPhucVus.Waiting;
 
-                    <div class="d-flex flex-wrap gap-2">
-                        @if (detail.PhucVu == TrangThaiPhucVus.Waiting)
+                    @if (serving.ConfirmNoPickup && waiting && detail.SoNhanMon is null)
+                    {
+                        <div role="alertdialog" aria-labelledby="no-pickup-msg" @onkeydown="CloseConfirmOnEscape">
+                            <p id="no-pickup-msg" class="mb-2">Đơn DH@(detail.MaDonHang) chưa có số nhận món.</p>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-secondary flex-fill" disabled="@servingBusy"
+                                        @ref="confirmFirstButton" @onclick="FocusPickupInput">
+                                    Nhập số nhận món
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary flex-fill" disabled="@servingBusy"
+                                        @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing, serving)">
+                                    Vẫn bắt đầu (khách mang đi)
+                                </button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (waiting)
                         {
-                            <button type="button"
-                                    class="btn btn-outline-secondary"
-                                    disabled="@servingBusy"
-                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Preparing)">
+                            <button type="button" class="btn btn-outline-secondary w-100" disabled="@servingBusy"
+                                    @onclick="() => StartPreparing(detail)">
                                 <i class="bi bi-cup-hot" aria-hidden="true"></i>
                                 Bắt đầu chuẩn bị
                             </button>
                         }
                         else
                         {
-                            @* Chủ quán Q5: bắt buộc thu tiền trước khi phục vụ → khóa nút và nói lý do (backend cũng chặn, 409) *@
-                            <button type="button"
-                                    class="btn btn-outline-secondary"
-                                    disabled="@(servingBusy || ChuaThu)"
+                            @* Phải thu tiền trước khi phục vụ, backend cũng chặn *@
+                            <button type="button" class="btn btn-outline-secondary w-100" disabled="@(servingBusy || ChuaThu)"
                                     aria-describedby="@(ChuaThu ? "serve-needs-pay" : null)"
-                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Served)">
+                                    @onclick="() => SetServing(detail, TrangThaiPhucVus.Served, serving)">
                                 <i class="bi bi-check-lg" aria-hidden="true"></i>
                                 Xác nhận đã phục vụ
                             </button>
                         }
-                    </div>
 
-                    @if (serving.StepError is not null)
-                    {
-                        @* Lỗi của bước phục vụ, tách khỏi ô số nhận món (ô số không bị đánh dấu sai). Vd. bắt đầu pha mà thiếu nguyên liệu
-                           (422): đơn giữ nguyên Chờ phục vụ, kho chưa bị trừ. Nhận focus để bàn phím / trình đọc màn hình không mất chỗ. *@
-                        <div id="step-error" class="alert alert-danger" role="alert" tabindex="-1" @ref="stepErrorRef">
-                            <span>@serving.StepError</span>
-                            @ShortageList(serving.Shortages)
-                        </div>
-                    }
+                        @if (serving.StepError is not null)
+                        {
+                            <div id="step-error" class="alert alert-danger" role="alert" tabindex="-1" @ref="stepErrorRef">
+                                <span>@serving.StepError</span>
+                                @ShortageList(serving.Shortages)
+                            </div>
+                        }
 
-                    @* Thứ tự thao tác (Q3, Q5): thu tiền và bắt đầu chuẩn bị làm trước sau đều được; phải thu xong mới xác nhận đã phục vụ.
-                       Lý do nút Đã phục vụ đang khóa: một dòng ngắn (luật 08/12/2026 — không câu giải thích) *@
-                    @if (ChuaThu)
-                    {
-                        <p id="serve-needs-pay" class="text-muted small mb-0">Chưa thu tiền</p>
+                        @if (ChuaThu && !waiting)
+                        {
+                            <p id="serve-needs-pay" class="text-muted small mb-0">Chưa thu tiền</p>
+                        }
                     }
                 }
-
-                @if (serving.PickupError is not null && !detail.DangPhucVu)
+                else if (serving.PickupError is not null)
                 {
                     <p class="text-danger small mb-0" role="alert">@serving.PickupError</p>
                 }
             </section>
 
-            @* THU TIỀN: không nhập "tiền khách đưa" — nhân viên chỉ xác nhận đã thu đủ.
-               Bấm nút chỉ mở hộp hỏi lại (ngoài khung chi tiết, bên dưới); tiền chỉ được ghi khi xác nhận trong hộp. *@
-            @if (detail.TrangThaiThanhToan == TrangThaiDon.Pending)
+            @if (ChuaThu)
             {
                 <section class="detail-section" aria-labelledby="pay-title">
                     <div class="d-flex justify-content-between align-items-baseline">
@@ -513,38 +392,25 @@
                         <strong>@Money(detail.TongTien)</strong>
                     </div>
 
-                    @* Hình thức thanh toán: chọn ngay trên nút xác nhận, mặc định là hình thức khách đã chọn (nhóm nút radio của Bootstrap).
-                       Chỉ được ghi vào đơn khi xác nhận — để đối soát két tiền mặt / sao kê ngân hàng cuối ca cho đúng. *@
                     <div class="btn-group w-100" role="group" aria-label="Hình thức thanh toán">
-                        @foreach (var m in PayMethods)
+                        @foreach (var method in PayMethods)
                         {
-                            string id = $"pay-method-{m}";
-                            <input type="radio"
-                                   class="btn-check"
-                                   id="@id"
-                                   name="pay-method"
-                                   autocomplete="off"
-                                   checked="@(payMethod == m)"
-                                   @onchange="() => payMethod = m" />
-                            <label class="btn btn-outline-secondary" for="@id">@PhuongThucThanhToans.Label(m)</label>
+                            string id = $"pay-method-{method}";
+                            <input type="radio" class="btn-check" id="@id" name="pay-method" autocomplete="off"
+                                   checked="@(payMethod == method)" @onchange="() => payMethod = method" />
+                            <label class="btn btn-outline-secondary" for="@id">@PhuongThucThanhToans.Label(method)</label>
                         }
                     </div>
 
-                    <button type="button"
-                            class="btn btn-success w-100"
-                            @ref="payButtonRef"
-                            @onclick="() => OpenPayConfirm(payMethod)">
+                    <button type="button" class="btn btn-success w-100" @ref="payButtonRef" @onclick="() => OpenPayConfirm(detail)">
                         @(payMethod == PhuongThucThanhToans.Cash ? "Xác nhận đã thu tiền mặt" : "Xác nhận đã nhận chuyển khoản")
                     </button>
                 </section>
             }
 
             <section class="detail-section">
-                <button type="button"
-                        class="btn btn-outline-secondary w-100"
-                        disabled="@detail.DaHuy"
-                        title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "Xem hóa đơn cho khách")"
-                        @onclick="() => OpenReceipt(detail)">
+                <button type="button" class="btn btn-outline-secondary w-100" disabled="@detail.DaHuy"
+                        title="@(detail.DaHuy ? "Đơn đã hủy, không in hóa đơn" : "Xem hóa đơn cho khách")" @onclick="OpenReceipt">
                     <i class="bi bi-printer" aria-hidden="true"></i>
                     In hóa đơn
                 </button>
@@ -555,16 +421,11 @@
 
 </div>
 
-@* HỘP TẠO ĐƠN TẠI QUẦY / SỬA ĐƠN (EditOrder != null = sửa đơn đó).
-   Bấm ra ngoài không đóng hộp: lỡ tay thì mất cả đơn đang lên *@
+@* ---------- Hộp tạo đơn tại quầy / sửa đơn ---------- *@
 @if (orderForm is { } f)
 {
-    <Modal Title="@(f.EditOrder is { } editing ? $"Sửa đơn hàng #{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
-           StaticBackdrop="true"
-           OnClose="CloseOrderForm"
-           HasChanges="@f.Changed"
-           @ref="f.Dialog"
-           Busy="@f.Saving">
+    <Modal Title="@(f.EditOrder is { } editing ? $"Sửa đơn hàng DH{editing.MaDonHang}" : "Tạo đơn hàng tại quầy")"
+           Large="true" StaticBackdrop="true" Busy="@f.Saving" HasChanges="@f.Changed" OnClose="CloseOrderForm" @ref="f.Dialog">
 
         <div class="order-modal-builder">
 
@@ -577,15 +438,16 @@
                 <div class="field">
                     <label class="form-label" for="order-payment">Hình thức thanh toán</label>
                     <select class="form-select" id="order-payment" @bind="f.PaymentMethod">
-                        <option value="@PhuongThucThanhToans.Cash">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash)</option>
-                        <option value="@PhuongThucThanhToans.QrTransfer">@PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer)</option>
+                        @foreach (var method in PayMethods)
+                        {
+                            <option value="@method">@PhuongThucThanhToans.Label(method)</option>
+                        }
                     </select>
                 </div>
             </div>
 
-            <!-- Bộ công cụ thêm món vào đơn -->
             <section class="detail-section">
-                <h4 class="h6 mb-0">Thêm món & topping vào đơn</h4>
+                <h4 class="h6 mb-0">Thêm món và topping vào đơn</h4>
 
                 <div class="form-grid">
                     <div class="field">
@@ -595,37 +457,34 @@
                             {
                                 <option value="0">Đang tải thực đơn…</option>
                             }
-                            @foreach (var prod in f.Menu)
+                            @foreach (var product in f.Menu)
                             {
-                                <option value="@prod.MaTenMon">@prod.TenMon</option>
+                                <option value="@product.MaTenMon">@product.TenMon</option>
                             }
                         </select>
                     </div>
 
-                    @* Cà phê, trà, bánh: một giá cố định, không chọn size (chủ quán 03/12/2026); trà sữa chọn Kích cỡ *@
                     @if (!f.OneSize)
                     {
                         <div class="field">
                             <label class="form-label" for="builder-size">Kích cỡ</label>
                             <select class="form-select" id="builder-size" @bind="f.SizeId">
-                                @foreach (var s in f.Sizes)
+                                @foreach (var size in f.Sizes)
                                 {
-                                    <option value="@s.MaChiTietMon">@s.TenKichThuoc</option>
+                                    <option value="@size.MaChiTietMon">@size.TenKichThuoc</option>
                                 }
                             </select>
                         </div>
                     }
 
-                    @* Ô dữ liệu chỉ đọc: giá của lựa chọn đang chọn (quy trình 08/12/2026 mục 6) *@
                     <div class="field">
                         <label class="form-label" for="builder-price">Giá</label>
-                        <input class="form-control" id="builder-price" readonly
-                               value="@(f.Size is { } one ? Money(one.GiaSauGiam) + (one.GiaSauGiam < one.GiaBan ? $" (gốc {Money(one.GiaBan)})" : "") : "")" />
+                        <input class="form-control" id="builder-price" readonly value="@f.PriceText" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="builder-quantity">Số lượng</label>
-                        <input class="@($"form-control{(f.QuantityError is null ? "" : " is-invalid")}")" id="builder-quantity"
+                        <input class="form-control @(f.QuantityError is null ? null : "is-invalid")" id="builder-quantity"
                                type="number" inputmode="numeric" min="1" max="@SoLuongToiDa"
                                aria-invalid="@(f.QuantityError is null ? null : "true")"
                                aria-describedby="@(f.QuantityError is null ? null : "builder-quantity-error")"
@@ -638,16 +497,15 @@
 
                     <div class="field">
                         <label class="form-label" for="builder-note">Ghi chú món</label>
-                        <input class="form-control" id="builder-note" maxlength="255" @bind="f.Note" placeholder="@(f.Product?.KieuMon == KieuMons.BanSan ? "Mang về, cắt sẵn…" : "70% đường, ít đá…")" />
+                        <input class="form-control" id="builder-note" maxlength="255" @bind="f.Note"
+                               placeholder="@(f.Product?.KieuMon == KieuMons.BanSan ? "Mang về, cắt sẵn…" : "70% đường, ít đá…")" />
                     </div>
                 </div>
 
-                @* Chỉ món theo size (trà sữa) được thêm topping — cà phê, trà, bánh thì không; backend cũng chặn *@
                 @if (f.AvailableToppings.Count > 0 && KieuMons.ChoTopping(f.Product?.KieuMon))
                 {
                     <fieldset class="field">
                         <legend class="form-label">Topping thêm</legend>
-                        @* Danh sách dọc: ô tick · tên · giá thêm bên phải *@
                         <div class="list-group">
                             @foreach (var top in f.AvailableToppings)
                             {
@@ -672,21 +530,20 @@
                 </div>
             </section>
 
-            <!-- Bảng các món trong đơn đang tạo -->
             <section class="detail-section">
                 <h4 class="h6 mb-0">Các món trong đơn (@f.Lines.Count)</h4>
 
-                @* Lỗi sửa số lượng tại dòng: đặt trên bảng để luôn thấy (bảng dài thì dưới bảng có thể khuất) *@
                 @if (f.LineQtyError is not null)
                 {
                     <div id="line-qty-error" class="invalid-feedback d-block" role="alert">@f.LineQtyError</div>
                 }
 
+                @* Màn hẹp ẩn cột Topping và Đơn giá (CSS) nên dòng tổng để mỗi cột một ô, không dùng colspan *@
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0 draft-table">
                         <thead>
                             <tr>
-                                <th>Món & size</th>
+                                <th>Món và size</th>
                                 <th class="draft-topping-col">Topping</th>
                                 <th class="text-end draft-price-col">Đơn giá</th>
                                 <th class="text-center draft-qty-col">SL</th>
@@ -697,40 +554,34 @@
                         <tbody>
                             @for (int i = 0; i < f.Lines.Count; i++)
                             {
-                                int index = i;   // biến riêng cho lambda (i đổi theo vòng lặp)
+                                int index = i;   // biến riêng cho lambda, vì i đổi theo vòng lặp
                                 var line = f.Lines[index];
-                                // Không topping (kể cả món không thêm được topping như cà phê, bánh): để "—", không ghi "Không"
-                                var toppingText = line.Toppings.Count > 0 ? string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : "—";
-                                // Tên đọc cho ô SL / nút ×: đủ món, size, topping để phân biệt hai dòng cùng món khác topping
-                                var lineName = $"{line.TenMon}{(line.TenKichThuoc == "" ? "" : " " + line.TenKichThuoc)}{(line.Toppings.Count > 0 ? $", topping {toppingText}" : "")}";
-                                bool lineInvalid = f.LineQtyError is not null && f.LineQtyErrorIndex == index;
+                                bool hasTopping = line.Toppings.Count > 0;
+                                bool invalid = f.QtyInvalid(index);
+                                string lineName = $"{line.TenMon}{(line.TenKichThuoc == "" ? "" : " " + line.TenKichThuoc)}{(hasTopping ? $", topping {line.ToppingText}" : "")}";
+
                                 <tr>
                                     <td>
                                         @line.TenMon
-                                        @* Món một giá không có size: chỉ hiện ghi chú (nếu có) *@
-                                        @{ var sub = string.Join(" · ", new[] { line.TenKichThuoc, line.GhiChu ?? "" }.Where(x => !string.IsNullOrWhiteSpace(x))); }
-                                        @if (sub != "")
+                                        @if (line.SubText != "")
                                         {
-                                            <div class="text-muted small">@sub</div>
+                                            <div class="text-muted small">@line.SubText</div>
                                         }
-                                        @* Màn hẹp ẩn cột Topping → hiện topping dưới tên món (chỉ khi có topping) *@
-                                        @if (line.Toppings.Count > 0)
+                                        @if (hasTopping)
                                         {
-                                            <div class="text-muted small draft-topping-inline">Topping: @toppingText</div>
+                                            <div class="text-muted small draft-topping-inline">Topping: @line.ToppingText</div>
                                         }
                                     </td>
-                                    <td class="draft-topping-col">@toppingText</td>
+                                    <td class="draft-topping-col">@(hasTopping ? line.ToppingText : "—")</td>
                                     <td class="text-end text-nowrap draft-price-col">@Money(line.DonGia)</td>
                                     <td class="text-center draft-qty-col">
-                                        @* Sửa số lượng ngay tại dòng (D1); topping / ghi chú thì bỏ dòng rồi thêm lại.
-                                           @key đổi khi nhập sai → ô vẽ lại với số cũ, rồi OnAfterRenderAsync đưa focus về lại ô đó *@
-                                        <input type="number" class="@($"form-control form-control-sm line-qty{(lineInvalid ? " is-invalid" : "")}")"
-                                               min="1" max="@SoLuongToiDa" step="1"
-                                               @key="(index, f.QtyVersion)" @ref="f.QtyInputs[index]" value="@line.SoLuong"
+                                        <input type="number" class="form-control form-control-sm line-qty @(invalid ? "is-invalid" : null)"
+                                               min="1" max="@SoLuongToiDa" step="1" value="@line.SoLuong"
                                                aria-label="Số lượng @lineName"
-                                               aria-invalid="@(lineInvalid ? "true" : null)"
-                                               aria-describedby="@(lineInvalid ? "line-qty-error" : null)"
-                                               @onchange="e => f.ChangeLineQuantity(index, e)" />
+                                               aria-invalid="@(invalid ? "true" : null)"
+                                               aria-describedby="@(invalid ? "line-qty-error" : null)"
+                                               @key="(index, f.QtyVersion)" @ref="f.QtyInputs[index]"
+                                               @onchange="e => ChangeLineQuantity(f, index, e)" />
                                     </td>
                                     <td class="text-end text-nowrap draft-total-col">@Money(line.ThanhTien)</td>
                                     <td class="text-end draft-remove-col">
@@ -744,15 +595,14 @@
                             @if (f.Lines.Count == 0)
                             {
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted small">
-                                        Chưa có món nào.
-                                    </td>
+                                    <td colspan="4" class="text-muted small">Chưa có món nào.</td>
+                                    <td class="draft-topping-col"></td>
+                                    <td class="draft-price-col"></td>
                                 </tr>
                             }
                         </tbody>
                         <tfoot>
                             <tr>
-                                @* Mỗi cột một ô (không colspan): màn hẹp ẩn cột Topping / Đơn giá thì tổng vẫn thẳng cột Thành tiền *@
                                 <td>Tạm tính</td>
                                 <td class="draft-topping-col"></td>
                                 <td class="draft-price-col"></td>
@@ -776,7 +626,6 @@
         }
 
         <div class="modal-footer">
-            @* "Đóng" (không phải "Hủy") để không nhầm với Hủy đơn — giống hộp Hủy đơn và hộp Công thức *@
             <button type="button" class="btn btn-outline-secondary" disabled="@f.Saving" @onclick="() => f.Dialog!.RequestCloseAsync()">Đóng</button>
             <button type="button" class="btn btn-primary" disabled="@(f.Saving || f.Lines.Count == 0)" @onclick="SaveOrder">
                 @(f.EditOrder is null
@@ -788,19 +637,18 @@
     </Modal>
 }
 
-@* HỘP HỎI LẠI TRƯỚC KHI GHI THU TIỀN (chủ quán Q6 / P3). Ở cấp trang (không nằm trong khung chi tiết sticky)
-   để lớp nền tối phủ cả thanh bên, thanh trên *@
-@if (payConfirm is { } pay && selectedOrder is { TrangThaiThanhToan: TrangThaiDon.Pending } toPay)
+@* ---------- Hộp hỏi lại trước khi thu tiền ---------- *@
+@if (payConfirm is { } pay && selectedOrder is { } toPay)
 {
     <Modal Title="@(pay.TienMat ? "Xác nhận thu tiền mặt" : "Xác nhận nhận chuyển khoản")" OnClose="ClosePayConfirm" Busy="@pay.Saving">
         <p>
             @if (pay.TienMat)
             {
-                <span>Xác nhận đã thu <strong>@Money(pay.TongTien)</strong> tiền mặt cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Xác nhận đã thu <strong>@Money(pay.TongTien)</strong> tiền mặt cho đơn <strong>DH@(toPay.MaDonHang)</strong>?</span>
             }
             else
             {
-                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(pay.TongTien)</strong> cho đơn <strong>#@toPay.MaDonHang</strong>?</span>
+                <span>Đã kiểm tra tài khoản nhận được <strong>@Money(pay.TongTien)</strong> cho đơn <strong>DH@(toPay.MaDonHang)</strong>?</span>
             }
         </p>
 
@@ -812,17 +660,13 @@
     </Modal>
 }
 
-@* HỘP HỦY ĐƠN (chỉ Quản lý). Đã gõ lý do mà Esc / × / Đóng → hỏi lại trước khi bỏ *@
+@* ---------- Hộp hủy đơn ---------- *@
 @if (cancelForm is { } cancel && selectedOrder is { } toCancel)
 {
-    <Modal Title="Hủy đơn hàng" OnClose="CloseCancelOrder" Busy="@cancel.Saving" StaticBackdrop="true"
-           HasChanges="@(!string.IsNullOrWhiteSpace(cancel.Reason))" @ref="cancel.Dialog">
-        <p>
-            Hủy đơn hàng <strong>#@toCancel.MaDonHang</strong> (tổng tiền @Money(toCancel.TongTien))?
-        </p>
+    <Modal Title="Hủy đơn hàng" StaticBackdrop="true" Busy="@cancel.Saving" HasChanges="@cancel.HasReason"
+           OnClose="CloseCancelOrder" @ref="cancel.Dialog">
+        <p>Hủy đơn hàng <strong>DH@(toCancel.MaDonHang)</strong> (tổng tiền @Money(toCancel.TongTien))?</p>
 
-        @* Ảnh hưởng tới tiền và kho theo luật hiện hành (chủ quán Q3, Q4, Q5): kho trừ lúc bắt đầu pha; đơn chưa pha mà
-           đã bị trừ (thu tiền trước khi pha theo luật cũ) được hệ thống tự trả lại kho; đơn đã phục vụ không mở được hộp này *@
         @if (toCancel.TrangThaiThanhToan == TrangThaiDon.Paid)
         {
             <p>Đơn đã thanh toán — hệ thống sẽ đánh dấu <strong>hoàn tiền</strong> cho khách.</p>
@@ -830,36 +674,26 @@
 
         <div class="field">
             <label class="form-label" for="cancel-reason">Lý do hủy *</label>
-            <textarea class="form-control" id="cancel-reason"
-                      rows="2"
-                      maxlength="255"
-                      @bind="cancel.Reason"
-                      @bind:event="oninput"
-                      placeholder="Ví dụ: Khách đổi ý, hết món…"></textarea>
+            <textarea class="form-control" id="cancel-reason" rows="2" maxlength="255" placeholder="Ví dụ: Khách đổi ý, hết món…"
+                      @bind="cancel.Reason" @bind:event="oninput"></textarea>
         </div>
 
         <DialogFooter Error="@cancel.Error" Saving="cancel.Saving" OnCancel="() => cancel.Dialog!.RequestCloseAsync()" CancelLabel="Đóng">
-            <button type="button" class="btn btn-danger" disabled="@(cancel.Saving || string.IsNullOrWhiteSpace(cancel.Reason))" @onclick="ConfirmCancel">
+            <button type="button" class="btn btn-danger" disabled="@(cancel.Saving || !cancel.HasReason)" @onclick="ConfirmCancel">
                 @(cancel.Saving ? "Đang hủy…" : "Xác nhận hủy đơn")
             </button>
         </DialogFooter>
     </Modal>
 }
 
+@* ---------- Hóa đơn: mẫu ẩn #receipt-source được chép vào khung xem trong hộp (appHelpers.buildReceiptFrame) ---------- *@
 @if (selectedOrder is { } receipt)
 {
-    @* HÓA ĐƠN CHO KHÁCH — thiết kế theo giấy nhiệt K80 (rộng 80mm, vùng in 72mm), dài theo nội dung. Mẫu ẩn trên trang;
-       bấm "In hóa đơn" mở hộp xem: appHelpers.buildReceiptFrame chép #receipt-source vào khung trong hộp.
-       Chủ quán 04/12/2026: không làm phần in ra máy in — chỉ hiện thiết kế + nội dung hóa đơn, không mở hộp thoại in.
-       Bố cục theo mẫu hóa đơn quán cà phê / trà sữa phổ biến (KiotViet, Sapo, iPOS…), cá nhân hóa cho dự án:
-       tên quán → HÓA ĐƠN THANH TOÁN → HĐ / Ngày / Giờ (+ số nhận món) → bảng TÊN HÀNG | SL | Đ.GIÁ | T.TIỀN
-       → T.CỘNG → TỔNG THANH TOÁN + số tiền bằng chữ → hình thức (khi đã thu) → lời cảm ơn.
-       Quyết định của chủ quán: tiêu đề LUÔN là "HÓA ĐƠN THANH TOÁN" (không có "phiếu tạm tính"), kể cả đơn chưa thu.
-       Không in: trạng thái "chưa thu", tên nhân viên / tài khoản, mã nội bộ khác.
-       Bố cục (cỡ chữ, cột, khổ giấy) nằm trong appHelpers.buildReceiptFrame. *@
-    @if (ReceiptOpen)
+    DateTime receiptTime = receipt.ThoiGianThanhToan ?? receipt.ThoiGianTao;
+
+    @if (ReceiptVisible)
     {
-        <Modal Title="@($"Hóa đơn đơn #{receipt.MaDonHang}")" OnClose="() => receiptOrderId = null">
+        <Modal Title="@($"Hóa đơn DH{receipt.MaDonHang}")" OnClose="() => receiptOpen = false">
             @if (receiptFailed)
             {
                 <div class="alert alert-danger mb-0" role="alert">Không hiển thị được hóa đơn. Hãy tải lại trang rồi thử lại.</div>
@@ -891,9 +725,8 @@
                 <td class="r-right">@(receipt.SoNhanMon is { } receiptNo ? $"Số nhận món: {receiptNo}" : "")</td>
             </tr>
             <tr>
-                @* Hóa đơn thanh toán: ghi giờ thu tiền; đơn chưa thu (in trước) thì ghi giờ tạo đơn *@
-                <td>Ngày: @((receipt.ThoiGianThanhToan ?? receipt.ThoiGianTao).ToString("dd/MM/yyyy"))</td>
-                <td class="r-right">Giờ: @((receipt.ThoiGianThanhToan ?? receipt.ThoiGianTao).ToString("HH:mm:ss"))</td>
+                <td>Ngày: @receiptTime.ToString("dd/MM/yyyy")</td>
+                <td class="r-right">Giờ: @receiptTime.ToString("HH:mm:ss")</td>
             </tr>
         </table>
 
@@ -913,23 +746,12 @@
                 </tr>
             </thead>
             <tbody>
-                @* Món đánh số 1, 2, 3… để khách dễ dò; dòng topping / ghi chú không đánh số *@
                 @foreach (var (line, stt) in (receipt.ChiTiet ?? []).Select((l, i) => (l, i + 1)))
                 {
-                    <tr class="r-line">
-                        <td>@stt. @line.TenMonLuu</td>
-                        <td class="r-num">@line.SoLuong</td>
-                        <td class="r-num">@Number(line.DonGiaBan)</td>
-                        <td class="r-num">@Number(line.DonGiaBan * line.SoLuong)</td>
-                    </tr>
+                    @ReceiptLine("r-line", $"{stt}. {line.TenMonLuu}", line.SoLuong, line.DonGiaBan)
                     @foreach (var top in line.Toppings)
                     {
-                        <tr class="r-topping">
-                            <td>+ @top.TenToppingLuu</td>
-                            <td class="r-num">@line.SoLuong</td>
-                            <td class="r-num">@Number(top.DonGiaTopping)</td>
-                            <td class="r-num">@Number(top.DonGiaTopping * line.SoLuong)</td>
-                        </tr>
+                        @ReceiptLine("r-topping", $"+ {top.TenToppingLuu}", line.SoLuong, top.DonGiaTopping)
                     }
                     @if (!string.IsNullOrWhiteSpace(line.GhiChu))
                     {
@@ -965,8 +787,7 @@
     </div>
 }
 
-@* Thông báo nổi khi có đơn mới từ Tablet: chỉ để nhìn thấy ngay cả khi đang cuộn xuống dưới, tự ẩn sau vài giây.
-   aria-hidden vì thông báo đơn mới đầu trang (aria-live) đã đọc cho trình đọc màn hình — tránh đọc hai lần. *@
+@* ---------- Thông báo nổi khi có đơn mới, tự ẩn (dải báo đầu trang đã đọc cho trình đọc màn hình) ---------- *@
 @if (toastText is not null)
 {
     <div class="toast show order-toast" aria-hidden="true">
@@ -977,24 +798,42 @@
     </div>
 }
 
-@{
-    // Dòng kết quả thao tác (thanh công cụ và đầu khung chi tiết). Lỗi: ô báo lỗi; thành công: chỉ một dòng chữ
-    RenderFragment ResultLine(string? message) => @<text>
-        @if (message is not null)
-        {
-            if (alertType == "error")
-            {
-                <p class="alert alert-danger" role="alert">@message</p>
-            }
-            else
-            {
-                <p class="small mb-0" role="status">@message</p>
-            }
-        }
-    </text>;
+@code {
+    private const string SearchHintText = "Chỉ nhập số: mã đơn hoặc số nhận món";
 
-    // Nguyên liệu thiếu (422): dùng ở khối phục vụ và hộp tạo / sửa đơn
-    RenderFragment ShortageList(List<ThieuNguyenLieu> shortages) => @<text>
+    private static string? FullTime(DateTime? time) => time?.ToString("HH:mm, dd/MM/yyyy");
+
+    private static RenderFragment ServingBadge(DonHang order) =>
+        @<StatusBadge Text="@TrangThaiPhucVus.Label(order)" Tone="@TrangThaiPhucVus.Tone(order)" />;
+
+    private static RenderFragment PaymentBadge(DonHang order) =>
+        @<StatusBadge Text="@PhuongThucThanhToans.ShortLabel(order)" Tone="@PhuongThucThanhToans.Tone(order)" />;
+
+    /// <summary>Một dòng thông tin của đơn, bỏ qua khi không có giá trị.</summary>
+    private static RenderFragment InfoRow(string label, string? value) => __builder =>
+    {
+        @if (value is not null)
+        {
+            <dt class="col-5 fw-normal text-muted">@label</dt>
+            <dd class="col-7 mb-1">@value</dd>
+        }
+    };
+
+    /// <summary>Kết quả thao tác: lỗi hiện trong khung đỏ, thành công chỉ là một dòng chữ.</summary>
+    private static RenderFragment ResultLine(ActionResult? result) => __builder =>
+    {
+        @if (result is { IsError: true })
+        {
+            <p class="alert alert-danger" role="alert">@result.Message</p>
+        }
+        else if (result is not null)
+        {
+            <p class="small mb-0" role="status">@result.Message</p>
+        }
+    };
+
+    private static RenderFragment ShortageList(List<ThieuNguyenLieu> shortages) => __builder =>
+    {
         @if (shortages.Count > 0)
         {
             <ul class="mb-0 mt-1 ps-3">
@@ -1004,5 +843,13 @@
                 }
             </ul>
         }
-    </text>;
+    };
+
+    private static RenderFragment ReceiptLine(string cssClass, string name, int quantity, decimal price) =>
+        @<tr class="@cssClass">
+            <td>@name</td>
+            <td class="r-num">@quantity</td>
+            <td class="r-num">@Number(price)</td>
+            <td class="r-num">@Number(price * quantity)</td>
+        </tr>;
 }

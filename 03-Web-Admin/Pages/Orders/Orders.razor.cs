@@ -14,10 +14,9 @@ using static CoffeeShop.Admin.Utilities.DinhDang;
 namespace CoffeeShop.Admin.Pages.Orders;
 
 /// <summary>
-/// Trang Đơn hàng — phần chức năng (giao diện ở Orders.razor). API: api/v1/don-hang. Các mục trong file, theo thứ tự:
-/// nhận đơn trực tiếp (SignalR, <see cref="OrderRealtime"/>; tự tải lại định kỳ làm dự phòng) → tìm kiếm → tải danh sách →
-/// lọc, sắp xếp, phân trang (máy chủ làm) → chọn đơn → đơn mới từ Tablet → đơn treo → phục vụ → thu tiền → tạo / sửa đơn →
-/// hủy đơn → hóa đơn (chỉ xem) → thông báo kết quả → focus sau khi vẽ lại → dữ liệu của từng khối.
+/// Trang Đơn hàng, phần chức năng (giao diện ở Orders.razor). Thứ tự các mục: mở trang → tự làm mới → tải danh sách →
+/// tìm, lọc, sắp xếp → chọn đơn → đơn mới từ Tablet → đơn treo → gửi lệnh ghi → phục vụ → thu tiền → tạo / sửa đơn →
+/// hủy đơn → hóa đơn → việc làm sau khi vẽ → dữ liệu của từng khối.
 /// </summary>
 public partial class Orders : IAsyncDisposable
 {
@@ -30,131 +29,44 @@ public partial class Orders : IAsyncDisposable
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private UnseenTabletOrders UnseenTablet { get; set; } = default!;
 
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthState { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
+    /// <summary>Màn hình điện thoại: bảng ẩn cột phụ.</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
 
+    /// <summary>Đơn cần mở sẵn (orders?don=603), từ nút Xem của thông báo đơn mới ở trang khác.</summary>
+    [SupplyParameterFromQuery(Name = "don")] public int? Don { get; set; }
+
     private const int PageSize = 20;
-    private const int SoLuongToiDa = 50;   // backend: mỗi dòng món 1–50 ly
-    // Luôn tự làm mới để nhận đơn từ Tablet (không có nút tắt — quầy không được bỏ lỡ đơn).
-    // Đồng hồ chạy mỗi 3 giây: đang nối kênh trực tiếp thì chỉ tải khi có chuông hoặc đã quá 30 giây (bù chuông rơi);
-    // mất kết nối thì tải mỗi 3 giây như trước.
-    private const int RefreshSeconds = 3;
-    private static readonly TimeSpan LiveFallbackRefresh = TimeSpan.FromSeconds(30);
+    private const int SoLuongToiDa = 50;   // mỗi dòng món 1–50 phần, giống backend
 
-    private readonly CancellationTokenSource pageCts = new();
-
-    // Danh sách (phân trang ở máy chủ)
-    private List<DonHang> orders = [];
-    private int totalOrders;
-    private int totalPages = 1;
-    private int page = 1;
-    private bool loading;
-    private bool userLoading;   // lượt tải do người dùng thao tác (không tính lượt tự làm mới nền)
-    private string? loadError;
-
-    // Mỗi lần tải danh sách có token riêng: thao tác của người dùng hủy lần tải cũ (kể cả lượt làm mới nền)
-    private CancellationTokenSource? loadCts;
-    // Số lần đơn được thay bằng bản máy chủ vừa ghi (Replace): lượt tải gửi đi trước đó có thể mang về bản cũ của đơn
-    private int orderWrites;
-    private Timer? autoRefreshTimer;
+    private readonly CancellationTokenSource pageCts = new();   // hủy mọi lệnh gọi API khi rời trang
     private bool isAdmin;
 
-    // Kênh trực tiếp: chuông chưa xử lý (đang mở hộp / đang tải thì để lượt đồng hồ kế tiếp tải) và lần tải nền gần nhất
-    private OrderRealtime? realtime;
-    private bool liveConnected;
-    private bool liveEverConnected;     // đã từng nối được: phân biệt "Đang kết nối…" (lần đầu) với "Đang nối lại…"
-    private bool bellPending;
-    private DateTime lastAutoRefreshUtc = DateTime.UtcNow;
-
-    // Bộ lọc / tìm kiếm / sắp xếp (các ô lọc sửa trực tiếp)
-    private readonly OrderFilters filters = new();
-    private bool filtersOpen;           // màn hình hẹp: khung bộ lọc đang mở
-    private int searchVersion;          // tăng mỗi lần gõ, để lượt xử lý cũ không ghi đè lượt mới
-
-    /// <summary>Mã đơn cần mở sẵn khi vào trang (nút Xem của thông báo đơn mới ở trang khác — Components/NewOrderNotice).</summary>
-    [SupplyParameterFromQuery(Name = "don")]
-    public int? Don { get; set; }
-
-    // Đơn đang xem chi tiết — giữ riêng để không mất khi đơn trôi sang trang khác lúc tự làm mới
-    private int? selectedId;
-    private DonHang? selectedOrder;
-
-    // Kết quả thao tác (dòng dưới nhóm nút) và đơn mà nó nói tới
-    private string? alertMessage;
-    private string alertType = "success";
-    private int? alertOrderId;
-
-    /// <summary>
-    /// Máy chủ tìm trên toàn bộ danh sách (tham số <c>timKiem</c>, xem <see cref="ReloadForSearch"/>).
-    /// Lọc thêm tại chỗ cùng quy tắc (mã đơn bắt đầu bằng số đã nhập, hoặc số nhận món trùng khớp) để bảng
-    /// phản hồi ngay khi đang gõ, trước khi kết quả của máy chủ về.
-    /// </summary>
-    private List<DonHang> VisibleOrders =>
-        filters.Search.Length == 0
-            ? orders
-            : orders.Where(o =>
-                    o.MaDonHang.ToString(CultureInfo.InvariantCulture).StartsWith(filters.Search, StringComparison.Ordinal)
-                    || o.SoNhanMon?.ToString(CultureInfo.InvariantCulture) == filters.Search)
-                .ToList();
-
-    private string EmptyText =>
-        loading && orders.Count == 0
-            ? "Đang tải đơn hàng…"
-            : filters.Search.Length > 0 && (searchPending || loading)
-                ? "Đang tìm…"
-            : filters.Search.Length > 0
-                ? $"Không có đơn khớp \"{filters.Search}\"."
-            : !filters.Active
-                ? "Hôm nay chưa có đơn hàng nào."
-                : "Không tìm thấy đơn hàng nào phù hợp với bộ lọc.";
+    // =========================================================================
+    // MỞ TRANG
+    // =========================================================================
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthState is not null)
-        {
-            isAdmin = (await AuthState).User.IsInRole(Roles.Admin);
-        }
+        isAdmin = (await AuthState).User.IsInRole(Roles.Admin);
 
-        // Đơn Tablet đã được báo khi đang ở trang khác: vẫn là "đơn mới" ở đây (thông báo đầu trang + nhãn Mới).
-        // Đơn vừa đặt nên nằm trong cửa sổ dò đơn mới — CheckNewOrders lấy bản của chúng từ lần dò đầu.
-        foreach (int id in UnseenTablet.TakeAll()) newOrderIds.Add(id);
+        // Đơn Tablet đã báo khi đang ở trang khác thì vẫn là "đơn mới" ở đây
+        foreach (int id in UnseenTablet.TakeAll()) newOrders[id] = null;
 
-        // Mở từ nút Xem của thông báo đó (orders?don=N): chọn sẵn đơn, lần tải đầu lấy chi tiết
-        int? openFromNotice = Don;
-        if (openFromNotice is int don)
+        int? opened = Don;
+        if (opened is { } don)
         {
             selectedId = don;
-            newOrderIds.Remove(don);   // mở xem rồi → hết là "đơn mới"
+            newOrders.Remove(don);
         }
 
         await LoadOrders();
+        if (pageCts.IsCancellationRequested) return;   // đã rời trang trong lúc tải
 
-        if (openFromNotice is not null)
-        {
-            if (selectedOrder is null && selectedId == openFromNotice)
-            {
-                selectedId = null;   // mã đơn sai / không tải được: không để kẹt khung chi tiết trống
-            }
-            else if (selectedOrder is not null)
-            {
-                // Chỉ cuộn / chuyển focus khi khung chi tiết đã có để vẽ
-                scrollToDetail = true;
-                focusDetailHeading = true;
-                StateHasChanged();
-            }
+        if (opened is not null) FinishOpening();
 
-            // Bỏ ?don khỏi địa chỉ: tải lại trang / Back không mở lại đơn này
-            Navigation.NavigateTo(TrangQuanTri.DonHang, replace: true);
-        }
-
-        // Rời trang khi lần tải đầu chưa xong → Dispose đã chạy, không tạo timer nữa
-        if (pageCts.IsCancellationRequested) return;
-
-        autoRefreshTimer = new Timer(_ => _ = InvokeAsync(OnRefreshTick), null,
-            TimeSpan.FromSeconds(RefreshSeconds), TimeSpan.FromSeconds(RefreshSeconds));
+        refreshTimer = new Timer(_ => _ = InvokeAsync(OnRefreshTick), null, RefreshEvery, RefreshEvery);
 
         realtime = ActivatorUtilities.CreateInstance<OrderRealtime>(Services);
         realtime.Bell += OnBell;
@@ -162,14 +74,44 @@ public partial class Orders : IAsyncDisposable
         realtime.Start();
     }
 
+    /// <summary>Tới khung chi tiết của đơn mở sẵn, rồi bỏ ?don khỏi địa chỉ để tải lại trang không mở lại đơn này.</summary>
+    private void FinishOpening()
+    {
+        if (selectedOrder is null)
+        {
+            selectedId = null;   // mã đơn sai hoặc không tải được
+        }
+        else
+        {
+            scrollToDetail = true;
+            FocusDetail();
+            StateHasChanged();
+        }
+
+        Navigation.NavigateTo(TrangQuanTri.DonHang, replace: true);
+    }
+
     // =========================================================================
-    // NHẬN ĐƠN TRỰC TIẾP (SignalR)
+    // TỰ LÀM MỚI (kênh trực tiếp SignalR, đồng hồ 3 giây làm dự phòng)
     // =========================================================================
 
-    /// <summary>
-    /// Máy chủ báo có đơn mới / đơn đổi → tải lại ngay (đang thao tác thì lượt đồng hồ kế tiếp sẽ tải).
-    /// Không chờ lượt tải: client SignalR xử lý tin lần lượt, chờ ở đây thì một lượt tải chậm chặn các chuông sau.
-    /// </summary>
+    private static readonly TimeSpan RefreshEvery = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan LiveRefreshEvery = TimeSpan.FromSeconds(30);
+
+    private OrderRealtime? realtime;
+    private Timer? refreshTimer;
+    private bool liveConnected;
+    private bool everConnected;
+    private bool bellPending;   // có tin báo nhưng chưa tải lại vì đang thao tác
+    private DateTime lastRefresh = DateTime.UtcNow;
+
+    private string LiveText => liveConnected ? "Nhận đơn trực tiếp" : everConnected ? "Đang nối lại…" : "Đang kết nối…";
+
+    /// <summary>Đang thao tác dở thì không tự tải lại, để danh sách không nhảy dưới tay người dùng.</summary>
+    private bool Busy => loading || searchPending || servingBusy
+        || orderForm is not null || cancelForm is not null || payConfirm is not null;
+
+    /// <summary>Máy chủ báo có đơn vừa đổi. Không chờ tải xong, vì SignalR chỉ gửi tin kế tiếp khi hàm này kết thúc.</summary>
     private Task OnBell() => InvokeAsync(() =>
     {
         bellPending = true;
@@ -179,256 +121,139 @@ public partial class Orders : IAsyncDisposable
     private Task OnLiveStateChanged() => InvokeAsync(() =>
     {
         liveConnected = realtime?.IsConnected == true;
-        liveEverConnected |= liveConnected;
+        everConnected |= liveConnected;
         StateHasChanged();
     });
 
-    /// <summary>Lượt đồng hồ 3 giây: đang nhận trực tiếp mà không có chuông thì chỉ tải dự phòng mỗi 30 giây.</summary>
-    private Task OnRefreshTick() =>
-        liveConnected && !bellPending && DateTime.UtcNow - lastAutoRefreshUtc < LiveFallbackRefresh
-            ? Task.CompletedTask
-            : AutoRefresh();
-
-    // =========================================================================
-    // TÌM KIẾM
-    // =========================================================================
-
-    /// <summary>
-    /// Ô tìm kiếm chỉ giữ chữ số (bỏ "#", chữ cái, khoảng trắng).
-    /// Giá trị trong ô (<c>SearchText</c>) tách khỏi giá trị dùng để lọc (<c>Search</c>):
-    /// bảng chỉ lọc theo chữ số nên không bao giờ bị lọc theo chuỗi có chữ cái rồi bật lại (gây giật màn hình).
-    /// </summary>
-    private async Task OnSearchInput(ChangeEventArgs e)
+    /// <summary>Đang nối kênh trực tiếp thì chỉ tải khi có tin báo, hoặc sau mỗi 30 giây phòng khi rơi tin.</summary>
+    private Task OnRefreshTick()
     {
-        string raw = e.Value?.ToString() ?? "";
-        string digits = new(raw.Where(char.IsAsciiDigit).Take(10).ToArray());
-
-        int version = ++searchVersion;
-
-        string previous = filters.Search;
-        filters.Search = digits;
-        filters.SearchHint = digits != raw;
-
-        if (filters.SearchHint)
-        {
-            // Chuỗi đã lọc có thể trùng giá trị cũ → Blazor không vẽ lại và chữ cái vẫn nằm trong ô.
-            // Vẽ một nhịp với chuỗi thô (chỉ ô nhập thay đổi, bảng giữ nguyên) rồi gán lại chuỗi chỉ có số.
-            filters.SearchText = raw;
-            StateHasChanged();
-            await Task.Yield();
-
-            // Gõ nhanh: phím sau đã xử lý trong lúc chờ → không ghi đè bằng giá trị cũ của phím này
-            if (version != searchVersion) return;
-        }
-
-        filters.SearchText = digits;
-
-        if (digits != previous) await ReloadForSearch();
+        bool upToDate = liveConnected && !bellPending && DateTime.UtcNow - lastRefresh < LiveRefreshEvery;
+        return upToDate ? Task.CompletedTask : AutoRefresh();
     }
 
-    private const int SearchDebounceMs = 350;
-    private int searchReloadVersion;   // tăng mỗi lượt chờ tìm kiếm mới / nút Làm mới → lượt chờ cũ tự bỏ
-    private bool searchPending;        // đang chờ debounce → tạm dừng tự làm mới (tránh tải từ khóa mới ở trang cũ)
-
-    /// <summary>
-    /// Gõ xong (ngừng gõ <see cref="SearchDebounceMs"/> ms) mới hỏi máy chủ, về trang 1.
-    /// </summary>
-    private async Task ReloadForSearch()
+    private async Task AutoRefresh()
     {
-        int version = ++searchReloadVersion;
-        searchPending = true;
+        if (Busy || pageCts.IsCancellationRequested) return;
 
-        try
-        {
-            await Task.Delay(SearchDebounceMs, pageCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;   // rời trang
-        }
-
-        if (version != searchReloadVersion) return;
-
-        searchPending = false;
-        page = 1;
-        await LoadOrders();
-    }
-
-    /// <summary>Bỏ lượt gõ / lượt chờ tìm kiếm đang dở (trước khi đổi bộ lọc bằng nút).</summary>
-    private void CancelPendingSearch()
-    {
-        searchVersion++;
-        searchReloadVersion++;
-        searchPending = false;
+        bellPending = false;
+        lastRefresh = DateTime.UtcNow;
+        await LoadOrders(quiet: true);
+        StateHasChanged();
     }
 
     // =========================================================================
-    // TẢI DANH SÁCH
+    // TẢI DANH SÁCH (máy chủ lọc, sắp xếp và phân trang; web chỉ nhận đúng một trang)
     // =========================================================================
 
-    /// <param name="quiet">
-    /// true = lượt làm mới nền: bỏ qua nếu đang tải, không xóa lỗi đang hiện.
-    /// false = thao tác của người dùng: hủy lần tải đang chạy và tải theo bộ lọc / trang mới nhất.
-    /// </param>
-    /// <returns>true nếu lần tải này chạy xong (không bị lần tải mới hơn thay thế, không lỗi).</returns>
-    private async Task<bool> LoadOrders(bool quiet = false)
+    private List<DonHang> orders = [];
+    private int totalOrders;
+    private int totalPages = 1;
+    private int page = 1;
+    private bool loading;
+    private bool userLoading;    // lượt tải do người dùng bấm: nút Làm mới xoay
+    private string? loadError;
+    private CancellationTokenSource? loadCts;   // lượt tải đang chạy
+    private int orderWrites;     // số lần đơn được thay bằng bản vừa ghi: bản tải về từ trước lần ghi là bản cũ
+
+    /// <summary>Tải lại danh sách, lượt mới hủy lượt đang chạy.</summary>
+    /// <param name="quiet">Lượt tự làm mới: bỏ qua khi đang tải, không xóa lỗi đang hiện.</param>
+    private async Task LoadOrders(bool quiet = false)
     {
-        if (quiet && loading) return false;
+        if (pageCts.IsCancellationRequested || (quiet && loading)) return;
 
-        loadCts?.Cancel();
-        loadCts?.Dispose();
-
-        CancellationTokenSource cts;
-
-        try
-        {
-            cts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
-        }
-        catch (ObjectDisposedException)
-        {
-            return false; // trang đã đóng
-        }
-
+        var previous = loadCts;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
         loadCts = cts;
-        loading = true;
-        bool completed = false;
+        previous?.Cancel();
 
+        loading = true;
         if (!quiet)
         {
-            // Chỉ lượt tải do người dùng bấm mới xoay nút Làm mới / khóa nút Áp dụng (lượt nền tự làm mới thì không)
             userLoading = true;
             loadError = null;
         }
 
-        // Mốc tính lại theo thời điểm hiện tại mỗi lần tải (kể cả lượt tự làm mới),
-        // để "24 giờ qua" luôn đúng là 24 giờ tính tới lúc này
-        filters.Dates.RefreshPreset();
-
         try
         {
-            // "Đã hủy" là trạng thái thanh toán CANCELLED; các trạng thái còn lại là trạng thái phục vụ
-            bool cancelledOnly = filters.StatusFilter == TrangThaiPhucVus.CancelledFilter;
-
-            // Đang ở trang khác / đang lọc → dò đơn mới bằng 1 request riêng, chạy song song với request chính
-            // (trang 1 theo thứ tự mặc định "mới nhất trước" mới chứa sẵn các đơn mới nhất)
-            string? requestedSort = filters.SortParam;
-            // Mốc nhanh (Hôm nay / 24h / 7 / 30 ngày) không có mốc cuối → trang 1 "mới nhất trước" vẫn chứa các đơn mới nhất.
-            // Trừ "Hôm nay" trong 30 phút đầu ngày: mốc 00:00 (giờ Việt Nam) tính trên đồng hồ máy khách, có thể lệch vài phút với máy chủ,
-            // làm đơn vừa tạo (còn mang ngày hôm qua theo giờ máy chủ) nằm ngoài danh sách → dò riêng cho chắc.
-            DateTime clock = GioViet.Now;
-            bool openEndedPreset = !filters.Dates.IsCustom
-                                   && !(filters.Dates.Applied == DatePresets.Today && clock.TimeOfDay < TimeSpan.FromMinutes(30));
-            bool unfilteredFirstPage = page == 1 && filters.StatusFilter == "" && filters.PaymentFilter == ""
-                                       && openEndedPreset && requestedSort is null && filters.Search.Length == 0;
-
-            // Lần tải đầu luôn dò bằng request riêng (ScanNewest), không dùng danh sách đang xem: mốc "đơn đã thấy" là mã lớn nhất
-            // trong cửa sổ dò (đơn tạo trước cửa sổ không bao giờ là mới), không phải của danh sách đang lọc
-            Task<PagedResult<DonHang>>? scanTask = unfilteredFirstPage && newOrdersInitialized
-                ? null
-                : ScanNewest(cts.Token);
-
-            // Request chính lỗi / bị hủy thì scanTask không được await → "quan sát" lỗi của nó để không thành lỗi bị bỏ rơi
-            _ = scanTask?.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
-
-            string? trangThai = cancelledOnly ? TrangThaiDon.Cancelled : (filters.PaymentFilter == "" ? null : filters.PaymentFilter);
-            string? trangThaiPhucVu = cancelledOnly || filters.StatusFilter == "" ? null : filters.StatusFilter;
-            string? timKiem = filters.Search.Length == 0 ? null : filters.Search;
-            DateTime? tuNgay = filters.Dates.From;
-            DateTime? denNgay = filters.Dates.To;
-
-            // Lọc, tìm kiếm, sắp xếp và phân trang đều do máy chủ làm trên TOÀN BỘ dữ liệu:
-            // web chỉ nhận đúng 1 trang (20 đơn), dù trong DB có bao nhiêu đơn.
-            async Task<PagedResult<DonHang>> FetchPage(int p)
-            {
-                PagedResult<DonHang> fetched;
-                int writes;
-
-                // Vừa thu tiền / đổi bước / hủy… trong lúc chờ → trang này có thể còn bản cũ của đơn đó: hỏi lại
-                do
-                {
-                    writes = orderWrites;
-                    fetched = await OrderApi.GetPageAsync(
-                        p, PageSize,
-                        trangThai: trangThai,
-                        trangThaiPhucVu: trangThaiPhucVu,
-                        tuNgay: tuNgay,
-                        denNgay: denNgay,
-                        sapXep: requestedSort,
-                        timKiem: timKiem,
-                        ct: cts.Token);
-                }
-                while (writes != orderWrites && !cts.IsCancellationRequested);
-
-                return fetched;
-            }
-
-            var result = await FetchPage(page);
-
-            // Phản hồi của lượt tải cũ về sau khi đã có lượt mới (WASM không hủy kịp request đã xong):
-            // bỏ qua, không ghi đè danh sách
-            if (cts.IsCancellationRequested) return false;
-
-            // Danh sách ngắn lại trong lúc đang xem trang cuối (đơn được phục vụ / hủy ở máy khác…)
-            // → trang hiện tại không còn đơn nào: lùi về trang cuối còn dữ liệu và tải lại 1 lần
-            if (result.Data.Count == 0 && result.Meta.Total > 0 && page > result.Meta.TotalPages)
-            {
-                page = Math.Max(1, result.Meta.TotalPages);
-                result = await FetchPage(page);
-                if (cts.IsCancellationRequested) return false;
-            }
-
-            orders = result.Data;
-            totalOrders = result.Meta.Total;
-            totalPages = Math.Max(1, result.Meta.TotalPages);
-            loadError = null;
-
-            await RefreshSelected(cts.Token);
-
-            // Dò đơn mới từ Tablet KHÔNG phụ thuộc trang / bộ lọc đang xem.
-            // Trang 1 không lọc: dùng lại danh sách vừa tải nếu nó đã phủ hết phần đơn mới
-            // (ít hơn 1 trang, hoặc đơn cuối trang đã cũ hơn mốc) — nếu không, hỏi riêng máy chủ để khỏi sót.
-            bool pageCoversNew = unfilteredFirstPage && newOrdersInitialized
-                                 && (orders.Count < PageSize
-                                     || orders.Min(o => o.MaDonHang) <= lastSeenOrderId);
-            await CheckNewOrders(pageCoversNew ? orders : null, scanTask, cts.Token);
-            await CheckStalePending(cts.Token);
-            completed = !cts.IsCancellationRequested;
+            await LoadPage(cts.Token);
         }
         catch (ApiException ex)
         {
-            if (!cts.IsCancellationRequested)
-            {
-                loadError = ex.Message;
-            }
+            if (loadCts == cts) loadError = ex.Message;
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            // Bị thay bởi lần tải mới hơn, hoặc rời trang
         }
         finally
         {
-            // Chỉ lần tải mới nhất mới được tắt cờ "đang tải"
             if (loadCts == cts)
             {
-                loading = false;
-                userLoading = false;
+                loadCts = null;
+                loading = userLoading = false;
             }
         }
-
-        return completed;
     }
 
-    /// <summary>
-    /// Cập nhật đơn đang xem: lấy từ trang vừa tải, nếu đơn không còn trong trang thì hỏi riêng máy chủ.
-    /// </summary>
+    private Task LoadFirstPage()
+    {
+        page = 1;
+        return LoadOrders();
+    }
+
+    private async Task LoadPage(CancellationToken ct)
+    {
+        filters.Dates.RefreshPreset();   // "24 giờ qua" luôn tính tới lúc này
+        var query = filters.ToQuery();
+
+        // Dò đơn mới bằng một lượt riêng chạy song song, trừ khi trang đang tải đã chứa sẵn các đơn mới nhất
+        bool pageHasNewest = page == 1 && filters.NewestFirst && lastSeenOrderId is not null;
+        var scan = pageHasNewest ? null : ScanNewest(ct);
+
+        var result = await FetchPage(query, ct);
+
+        if (result.Data.Count == 0 && result.Meta.Total > 0 && page > result.Meta.TotalPages)
+        {
+            page = Math.Max(1, result.Meta.TotalPages);   // danh sách vừa ngắn lại → lùi về trang cuối còn đơn
+            result = await FetchPage(query, ct);
+        }
+
+        orders = result.Data;
+        totalOrders = result.Meta.Total;
+        totalPages = Math.Max(1, result.Meta.TotalPages);
+        loadError = null;
+
+        await RefreshSelected(ct);
+
+        // Cả trang đều mới hơn mốc đã thấy → có thể còn đơn mới ở trang sau, phải hỏi riêng
+        bool pageCoversNew = orders.Count < PageSize || orders.Min(o => o.MaDonHang) <= lastSeenOrderId;
+        var newest = orders;
+        if (scan is not null) newest = await scan;
+        else if (!pageCoversNew) newest = await ScanNewest(ct);
+
+        await CheckNewOrders(newest);
+        await CheckStalePending(ct);
+    }
+
+    /// <summary>Một trang đơn. Vừa có lệnh ghi trong lúc chờ thì hỏi lại, vì trang nhận về có thể còn bản cũ của đơn đó.</summary>
+    private async Task<PagedResult<DonHang>> FetchPage(LocDonHang query, CancellationToken ct)
+    {
+        while (true)
+        {
+            int writes = orderWrites;
+            var result = await OrderApi.GetPageAsync(page, PageSize, query, ct);
+            ct.ThrowIfCancellationRequested();   // đã có lượt tải mới hơn
+
+            if (writes == orderWrites) return result;
+        }
+    }
+
+    /// <summary>Cập nhật đơn đang xem; đơn không nằm trong trang vừa tải thì hỏi riêng.</summary>
     private async Task RefreshSelected(CancellationToken ct)
     {
         if (selectedId is not { } id) return;
 
-        var inPage = orders.FirstOrDefault(o => o.MaDonHang == id);
-
-        // Trang vừa tải từ máy chủ đã có đơn này → dùng luôn; không có thì hỏi riêng máy chủ
-        if (inPage is not null)
+        if (SelectedRow is { } inPage)
         {
             ShowOrder(inPage);
             return;
@@ -438,112 +263,137 @@ public partial class Orders : IAsyncDisposable
         {
             int writes = orderWrites;
             var fresh = await OrderApi.GetAsync(id, ct);
-            // Đã chuyển sang xem đơn khác, hoặc đơn vừa được ghi trong lúc chờ (khung chi tiết đang có bản mới hơn)
-            if (selectedId != id || writes != orderWrites) return;
-
-            ShowOrder(fresh);
+            if (selectedId == id && writes == orderWrites) ShowOrder(fresh);
         }
         catch (ApiException)
         {
-            // Giữ bản đang hiển thị; lần làm mới sau sẽ thử lại
+            // Giữ bản đang hiện, lượt làm mới sau thử lại
         }
     }
 
-    private async Task AutoRefresh()
-    {
-        // Không làm mới khi đang thao tác (tránh danh sách nhảy dưới tay người dùng)
-        if (loading || searchPending || orderForm is not null || cancelForm is not null || payConfirm is not null
-            || pageCts.IsCancellationRequested || servingBusy)
-        {
-            return;
-        }
-
-        bellPending = false;
-        lastAutoRefreshUtc = DateTime.UtcNow;
-        await LoadOrders(quiet: true);
-        StateHasChanged();
-    }
-
-    /// <summary>
-    /// Thao tác bị máy chủ từ chối vì đơn vừa đổi ở máy khác (409: thu tiền, đổi bước, đổi số, sửa, hủy) — xử lý ở MỘT chỗ:
-    /// đóng hộp đang mở (dữ liệu trong hộp đã cũ), báo ở dòng kết quả và tải lại để thấy trạng thái mới.
-    /// </summary>
-    private async Task OnConflict(int maDonHang)
-    {
-        orderForm = null;
-        cancelForm = null;
-        payConfirm = null;
-        ShowConflict(maDonHang);
-        if (selectedId == maDonHang) focusDetailHeading = true;   // hộp vừa đóng → focus về tiêu đề chi tiết, không rơi về <body>
-        StateHasChanged();   // đóng hộp và báo ngay, không chờ tải xong danh sách
-        await LoadOrders();
-    }
-
-    private void ShowConflict(int maDonHang) =>
-        ShowAlert(maDonHang, $"Đơn #{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.", "error");
-
     // =========================================================================
-    // LỌC, SẮP XẾP, PHÂN TRANG
+    // TÌM, LỌC, SẮP XẾP, PHÂN TRANG
     // =========================================================================
 
-    /// <summary>Các lựa chọn của ô lọc trạng thái phục vụ.</summary>
+    private const int SearchDelayMs = 350;
+
     private static readonly string[] ServingFilters =
         [TrangThaiPhucVus.Waiting, TrangThaiPhucVus.Preparing, TrangThaiPhucVus.Served, TrangThaiPhucVus.CancelledFilter];
 
+    private readonly OrderFilters filters = new();
+    private bool filtersOpen;     // màn hình hẹp: khung bộ lọc đang mở
+    private int searchVersion;    // tăng mỗi lần gõ: lượt chờ cũ biết để tự bỏ
+    private bool searchPending;   // đang chờ người dùng gõ xong
+
     private DataTable<DonHang>? orderTable;
+    private int shownPage = 1;       // trang và cột sắp xếp bảng đang hiện
+    private string shownSort = "";
 
-    // Trang / cột bảng đã báo lần gần nhất — để biết khi nào trang tự đổi (lọc → trang 1, Làm mới → bỏ sắp xếp)
-    private int shownPage = 1;
-    private string shownSort = OrderSortKeys.None;
+    /// <summary>Lọc tại chỗ cùng quy tắc với máy chủ, để bảng đổi ngay khi đang gõ.</summary>
+    private List<DonHang> VisibleOrders => filters.Search == ""
+        ? orders
+        : orders.Where(o => o.MaDonHang.ToString().StartsWith(filters.Search, StringComparison.Ordinal)
+            || o.SoNhanMon?.ToString() == filters.Search).ToList();
 
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    private string? W(string width) => Narrow ? null : width;
-
-    private DonHang? SelectedRow => selectedId is { } id ? orders.Find(o => o.MaDonHang == id) : null;
-
-    private void SelectRow(DonHang? order)
+    private string EmptyText
     {
-        if (order is not null) SelectOrder(order.MaDonHang);
+        get
+        {
+            if (loading && orders.Count == 0) return "Đang tải đơn hàng…";
+            if (filters.Search != "") return searchPending || loading ? "Đang tìm…" : $"Không có đơn khớp \"{filters.Search}\".";
+            return filters.Active ? "Không tìm thấy đơn hàng nào phù hợp với bộ lọc." : "Hôm nay chưa có đơn hàng nào.";
+        }
     }
 
-    /// <summary>
-    /// Bảng báo đổi trang hoặc bấm tiêu đề cột (RadzenDataGrid: bấm lần 1 thấp → cao, lần 2 cao → thấp, lần 3 bỏ sắp xếp).
-    /// Đổi cột / chiều sắp xếp → về trang 1. Yêu cầu trùng trạng thái đang xem (bảng tự báo sau khi trang đổi trang) → bỏ qua.
-    /// </summary>
+    /// <summary>Ô tìm kiếm chỉ giữ chữ số; ngừng gõ một lúc mới hỏi máy chủ.</summary>
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        string raw = e.Value?.ToString() ?? "";
+        string digits = new(raw.Where(char.IsAsciiDigit).Take(10).ToArray());
+
+        int version = ++searchVersion;
+        searchPending |= digits != filters.Search;
+        filters.Search = digits;
+        filters.SearchText = raw;
+        filters.SearchHint = digits != raw;
+
+        if (filters.SearchHint)
+        {
+            // Vẽ một nhịp với chuỗi vừa gõ rồi mới bỏ chữ cái, nếu không Blazor coi giá trị ô là không đổi và để nguyên chữ cái
+            StateHasChanged();
+            await Task.Yield();
+            if (version != searchVersion) return;
+
+            filters.SearchText = digits;
+            StateHasChanged();
+        }
+
+        if (!searchPending) return;
+
+        await Task.Delay(SearchDelayMs, pageCts.Token);
+        if (version != searchVersion) return;
+
+        searchPending = false;
+        await LoadFirstPage();
+    }
+
+    /// <summary>Bỏ lượt tìm đang chờ, trước khi đổi bộ lọc bằng nút.</summary>
+    private void CancelPendingSearch()
+    {
+        searchVersion++;
+        searchPending = false;
+    }
+
+    private Task ApplyFilter()
+    {
+        // Đơn đã hủy không còn chưa thu / đã thu
+        if (filters.StatusFilter == TrangThaiPhucVus.CancelledFilter) filters.PaymentFilter = "";
+        return LoadFirstPage();
+    }
+
+    /// <summary>Nút Làm mới: bỏ mọi bộ lọc, tìm kiếm, sắp xếp và tải lại.</summary>
+    private Task RefreshAll()
+    {
+        CancelPendingSearch();
+        filters.Reset();
+        staleCheckedAt = DateTime.MinValue;
+        alert = null;
+        return LoadFirstPage();
+    }
+
+    /// <summary>Bảng báo người dùng đổi trang hoặc bấm tiêu đề cột. Đổi sắp xếp thì về trang 1.</summary>
     private async Task OnTableRequest(LoadDataArgs args)
     {
-        var sort = args.Sorts?.FirstOrDefault(s => s.SortOrder is not null);
-        shownPage = (args.Skip ?? 0) / PageSize + 1;
-        shownSort = sort?.Property switch
+        var column = args.Sorts?.FirstOrDefault(s => s.SortOrder is not null);
+        string sort = column?.Property switch
         {
-            nameof(DonHang.MaDonHang) => OrderSortKeys.Id,
-            nameof(DonHang.TongTien) => OrderSortKeys.Total,
-            _ => OrderSortKeys.None
+            nameof(DonHang.MaDonHang) => LocDonHang.TheoMa,
+            nameof(DonHang.TongTien) => LocDonHang.TheoTongTien,
+            _ => ""
         };
-        bool desc = shownSort != OrderSortKeys.None && sort?.SortOrder == SortOrder.Descending;
+        if (sort != "" && column!.SortOrder == SortOrder.Descending) sort = "-" + sort;
 
-        bool sortChanged = shownSort != filters.SortKey || desc != filters.SortDesc;
-        int next = sortChanged ? 1 : Math.Clamp(shownPage, 1, totalPages);
-        if (!sortChanged && next == page) return;
+        shownPage = (args.Skip ?? 0) / PageSize + 1;
+        shownSort = sort;
 
-        filters.SortKey = shownSort;
-        filters.SortDesc = desc;
+        int next = sort == filters.Sort ? Math.Clamp(shownPage, 1, totalPages) : 1;
+        if (sort == filters.Sort && next == page) return;
+
+        filters.Sort = sort;
         page = next;
         await LoadOrders();
     }
 
-    /// <summary>Sau khi vẽ: trang vừa tự đổi số trang / bỏ sắp xếp thì đưa bảng về cho khớp.</summary>
+    /// <summary>Trang tự về trang 1 hoặc tự bỏ sắp xếp → đưa bảng về cho khớp.</summary>
     private async Task SyncTable()
     {
         if (orderTable is null) return;
 
-        // Làm mới → bỏ mũi tên trên tiêu đề cột
-        if (filters.SortKey == OrderSortKeys.None && shownSort != OrderSortKeys.None)
+        if (filters.Sort == "" && shownSort != "")
         {
-            shownSort = OrderSortKeys.None;
+            shownSort = "";
             await orderTable.ResetAsync();
         }
-        // Lọc → trang 1, danh sách ngắn lại → bảng hiện đúng trang đó
         else if (page != shownPage)
         {
             shownPage = page;
@@ -551,285 +401,164 @@ public partial class Orders : IAsyncDisposable
         }
     }
 
-    private async Task ApplyFilter()
-    {
-        // Lọc "Đã hủy" không đi cùng lọc thanh toán (đơn hủy không còn chưa/đã thanh toán)
-        if (filters.StatusFilter == TrangThaiPhucVus.CancelledFilter) filters.PaymentFilter = "";
-
-        page = 1;
-        await LoadOrders();
-    }
-
-    /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm, về trang 1 và tải lại danh sách mới nhất.</summary>
-    private async Task RefreshAll()
-    {
-        CancelPendingSearch();
-        filters.Reset();
-        page = 1;
-
-        staleCheckedAt = DateTime.MinValue;   // đếm lại đơn treo ngay
-
-        // Tải lại là thao tác thường xuyên: KHÔNG hiện thông báo "Đã tải lại…" (giống các trang khác — yêu cầu chủ quán).
-        // Biểu tượng xoay khi đang tải là đủ phản hồi; chỉ hiện lỗi nếu tải thất bại.
-        ClearAlert();
-        await LoadOrders();
-    }
-
     // =========================================================================
     // CHỌN ĐƠN
     // =========================================================================
 
-    // Cờ yêu cầu cuộn tới khung chi tiết sau khi vẽ lại (màn hình hẹp)
-    private bool scrollToDetail;
+    private int? selectedId;
+    private DonHang? selectedOrder;   // giữ riêng, vì đơn có thể không nằm trong trang đang xem
 
-    private void SelectOrder(int id)
+    private DonHang? SelectedRow => orders.Find(o => o.MaDonHang == selectedId);
+
+    private void SelectOrder(DonHang? order)
     {
-        // Đơn có thể không nằm trong trang đang xem (bấm "Xem" trên thông báo đơn mới khi đang ở trang khác / đang lọc)
-        var order = orders.FirstOrDefault(o => o.MaDonHang == id)
-                    ?? newOrderCache.GetValueOrDefault(id)
-                    ?? (selectedOrder?.MaDonHang == id ? selectedOrder : null);
+        if (order is null) return;
 
-        // Mở xem rồi → hết là "đơn mới"
-        newOrderIds.Remove(id);
-
-        selectedId = id;
-        receiptOrderId = null;
-        ShowOrder(order);
+        newOrders.Remove(order.MaDonHang);   // đã mở xem
+        selectedId = order.MaDonHang;
+        receiptOpen = false;
+        ShowOrder(SelectedRow ?? order);   // bản trong danh sách mới hơn bản lưu của thông báo đơn mới
         scrollToDetail = true;
     }
 
-    /// <summary>
-    /// Gán đơn cho khung chi tiết (mọi chỗ đổi <see cref="selectedOrder"/> đều qua đây). Mở đơn khác → khối phục vụ và
-    /// hình thức thu tiền về theo đơn đó; bản mới hơn của cùng đơn → chỉ đồng bộ ô số nhận món và hình thức vừa đổi.
-    /// </summary>
+    /// <summary>Mọi chỗ đổi đơn ở khung chi tiết đều qua đây: chuyển sang đơn khác, hoặc nhận bản mới hơn của đơn đang xem.</summary>
     private void ShowOrder(DonHang? order)
     {
-        bool sameOrder = order is not null && order.MaDonHang == selectedOrder?.MaDonHang;
-        bool newCopy = !ReferenceEquals(order, selectedOrder);
-        bool methodChanged = order?.PhuongThucThanhToan != selectedOrder?.PhuongThucThanhToan;
+        var previous = selectedOrder;
         selectedOrder = order;
         if (order is null) return;
 
-        if (!sameOrder)
+        if (previous is null || previous.MaDonHang != order.MaDonHang)
         {
-            serving = new ServingState { PickupInput = order.SoNhanMon, PickupServerValue = order.SoNhanMon };
+            serving = new ServingState(order.SoNhanMon);
+            payMethod = MethodOf(order);
         }
-        else if (newCopy)
+        else
         {
-            SyncPickupInput(order);
+            serving.Sync(order.SoNhanMon);
+
+            // Khách vừa đổi hình thức trên Tablet thì nút chọn đổi theo, còn lại giữ lựa chọn của nhân viên
+            if (order.PhuongThucThanhToan != previous.PhuongThucThanhToan) payMethod = MethodOf(order);
         }
 
-        // Hình thức của đơn vừa đổi lúc đang mở (khách đổi trên Tablet, sửa ở máy khác) → nút chọn đổi theo. Không đổi thì giữ
-        // lựa chọn của nhân viên (tự làm mới không được bật lại hình thức cũ). Khách chưa chọn → gợi ý tiền mặt
-        if (!sameOrder || methodChanged) payMethod = order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
-
-        // Đang hỏi thu tiền mà đơn đã được thu / hủy ở máy khác → đóng hẳn hộp. Chỉ ẩn hộp thì trang vẫn coi như đang thao tác:
-        // ngừng tự làm mới (không nhận đơn mới) và hộp tự bật lên ở đơn chưa thu mở sau đó
+        // Đang hỏi thu tiền mà đơn vừa được thu / hủy ở máy khác → đóng hộp; đang ghi dở thì ConfirmPay tự báo kết quả
         if (payConfirm is { } dialog && order.TrangThaiThanhToan != TrangThaiDon.Pending)
         {
             payConfirm = null;
-            focusDetailHeading = true;
-            if (!dialog.Saving) ShowConflict(order.MaDonHang);   // đang ghi dở thì ConfirmPay báo kết quả
+            FocusDetail();
+            if (!dialog.Saving) ShowConflict(order.MaDonHang);
         }
-    }
-
-    /// <summary>Thay bản của đơn trong danh sách và khung chi tiết bằng bản máy chủ vừa trả về.</summary>
-    private void Replace(DonHang updated)
-    {
-        orderWrites++;
-        int index = orders.FindIndex(o => o.MaDonHang == updated.MaDonHang);
-        if (index >= 0)
-        {
-            orders = [.. orders];   // danh sách mới: bảng chỉ vẽ lại dòng khi nhận danh sách khác, không thấy sửa tại chỗ
-            orders[index] = updated;
-        }
-
-        if (selectedId == updated.MaDonHang) ShowOrder(updated);
     }
 
     private void CloseDetail()
     {
-        focusRowId = selectedId; // đóng xong đưa focus về dòng vừa xem, không để rơi về <body>
         selectedId = null;
         ShowOrder(null);
-        receiptOrderId = null;
+        receiptOpen = false;
+        focusNext = () => orderTable?.FocusAsync() ?? Task.CompletedTask;
     }
 
     // =========================================================================
     // ĐƠN MỚI TỪ TABLET
     // =========================================================================
 
-    private const int NewOrderScan = 30;                       // số đơn mới nhất xem lại mỗi lần dò
-    private readonly HashSet<int> newOrderIds = [];            // đơn mới chưa mở xem (đánh dấu "Mới" + thông báo)
-    private readonly Dictionary<int, DonHang> newOrderCache = [];
-    private bool newOrdersInitialized;
+    private const int NewOrderScan = 30;   // số đơn mới nhất xem lại mỗi lần dò
+    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(5);
+
+    /// <summary>Đơn mới chưa mở xem: mã đơn → bản mới nhất của đơn, null khi chưa tải được.</summary>
+    private readonly Dictionary<int, DonHang?> newOrders = [];
+    private int? lastSeenOrderId;   // mã lớn nhất đã thấy, null = chưa dò lần nào
     private bool newBannerHidden;
-    private int lastSeenOrderId;
+    private string? toastText;
+    private bool soundMuted;
+
+    /// <summary>Đơn đến trước xử lý trước.</summary>
+    private List<DonHang> UnseenNewOrders => newOrders.Values.OfType<DonHang>().OrderBy(o => o.MaDonHang).ToList();
 
     /// <summary>
-    /// Request dò đơn mới: <see cref="NewOrderScan"/> đơn mới nhất kể từ <see cref="ScanFrom"/>. Không dò trên cả bảng:
-    /// máy chủ phải đếm tổng mọi đơn (đo trên 1 triệu đơn: 259 ms → 17 ms). Danh sách sắp "mới nhất trước" theo giờ tạo và
-    /// cửa sổ lọc cùng cột đó → các đơn đầu của cửa sổ trùng các đơn mới nhất toàn hệ thống.
+    /// Các đơn mới nhất tính từ 00:00 hôm qua (phòng đồng hồ hai máy lệch nhau), lùi xa hơn nếu còn đơn mới chưa xem cũ hơn.
+    /// Có mốc đầu để máy chủ không phải đếm cả bảng đơn. null khi không hỏi được, lượt sau thử lại.
     /// </summary>
-    private Task<PagedResult<DonHang>> ScanNewest(CancellationToken ct) =>
-        OrderApi.GetPageAsync(1, NewOrderScan, tuNgay: ScanFrom(), ct: ct);
-
-    /// <summary>
-    /// Đầu cửa sổ dò: 00:00 hôm qua (rộng hơn "Hôm nay" để đồng hồ máy khách lệch máy chủ không làm sót đơn), lùi xa hơn
-    /// nếu còn đơn "Mới" cũ hơn — bản lưu của đơn "Mới" chỉ được cập nhật (và bỏ khi đơn đã phục vụ / hủy ở máy khác) từ
-    /// kết quả dò, nên mọi đơn "Mới" phải luôn nằm trong cửa sổ. Tính lại mỗi lần dò.
-    /// </summary>
-    private DateTime ScanFrom() =>
-        newOrderCache.Values.Select(o => o.ThoiGianTao).Append(GioViet.Today.AddDays(-1)).Min();
-
-    /// <summary>
-    /// Dò đơn mới từ Tablet trên toàn bộ dữ liệu (không theo trang / bộ lọc đang xem).
-    /// <paramref name="newestFirst"/> = trang 1 không lọc vừa tải (dùng lại, khỏi gọi thêm); null = hỏi riêng máy chủ.
-    /// Lần đầu chỉ ghi nhận mã đơn lớn nhất, không báo (đơn có sẵn khi mở trang không tính là "mới").
-    /// </summary>
-    private async Task CheckNewOrders(List<DonHang>? newestFirst, Task<PagedResult<DonHang>>? scanTask, CancellationToken ct)
+    private async Task<List<DonHang>?> ScanNewest(CancellationToken ct)
     {
+        DateTime from = UnseenNewOrders.Select(o => o.ThoiGianTao).Append(GioViet.Today.AddDays(-1)).Min();
+
         try
         {
-            if (newestFirst is null)
-            {
-                newestFirst = (await (scanTask ?? ScanNewest(ct))).Data;
-            }
-            else if (scanTask is not null)
-            {
-                await scanTask; // không dùng tới, chỉ để không bỏ rơi task đang chạy
-            }
+            return (await OrderApi.GetPageAsync(1, NewOrderScan, new() { TuNgay = from }, ct)).Data;
         }
         catch (ApiException ex)
         {
-            // Không làm phiền người dùng: lần làm mới sau sẽ thử lại
             Logger.LogWarning("Không dò được đơn mới: {Message}", ex.Message);
-            return;
-        }
-
-        int maxId = newestFirst.Count == 0 ? 0 : newestFirst.Max(o => o.MaDonHang);
-
-        if (newOrdersInitialized)
-        {
-            var arrived = newestFirst.Where(o => o.MaDonHang > lastSeenOrderId && o.MaNguoiDung is null).ToList();
-
-            if (arrived.Count > 0)
-            {
-                foreach (var o in arrived) newOrderIds.Add(o.MaDonHang);
-                newBannerHidden = false; // có đơn mới nữa → hiện lại thông báo dù trước đó đã ẩn
-                await AnnounceNewOrders(arrived);
-            }
-        }
-
-        // Cập nhật bản lưu của các đơn mới (để mở được chi tiết khi đơn không nằm trong trang đang xem)
-        foreach (var o in newestFirst.Where(o => newOrderIds.Contains(o.MaDonHang)))
-        {
-            newOrderCache[o.MaDonHang] = o;
-        }
-
-        // Đơn đã bị hủy hoặc đã phục vụ xong ở máy khác thì thôi báo (không lọc theo "đã thanh toán":
-        // đơn chuyển khoản trên tablet tự sang PAID ngay nhưng vẫn cần nhân viên xử lý); bỏ bản lưu của đơn không còn "mới"
-        newOrderIds.RemoveWhere(id => newOrderCache.GetValueOrDefault(id) is { DangPhucVu: false });
-        foreach (int id in newOrderCache.Keys.Where(id => !newOrderIds.Contains(id)).ToList())
-        {
-            newOrderCache.Remove(id);
-        }
-
-        lastSeenOrderId = Math.Max(lastSeenOrderId, maxId);
-        newOrdersInitialized = true;
-    }
-
-    // Thông báo nổi + âm báo khi đơn mới tới (chủ quán tắt được tiếng, nhớ theo trình duyệt)
-    private static readonly TimeSpan ToastDuration = TimeSpan.FromSeconds(5);
-    private string? toastText;
-    private CancellationTokenSource? toastCts;
-    private bool soundMuted;
-
-    /// <summary>Hiện thông báo nổi vài giây và phát âm báo (nếu không tắt tiếng) cho các đơn vừa tới.</summary>
-    private async Task AnnounceNewOrders(List<DonHang> arrived)
-    {
-        if (pageCts.IsCancellationRequested) return;   // vừa rời trang trong lúc dò: không báo, không kêu
-
-        toastText = arrived.Count == 1
-            ? $"Đơn mới #{arrived[0].MaDonHang} từ Tablet"
-            : $"{arrived.Count} đơn mới từ Tablet";
-        _ = HideToastLater();
-
-        if (soundMuted) return;
-        try
-        {
-            await JS.PlayNewOrderSoundAsync();
-        }
-        catch (JSException)
-        {
-            // Âm báo chỉ là tiện ích: trình duyệt chặn / còn app.js cũ thì bỏ qua
+            return null;
         }
     }
 
-    private async Task HideToastLater()
+    /// <summary>Tìm đơn khách vừa đặt trong các đơn mới nhất. Lần đầu chỉ ghi mốc: đơn có sẵn không phải đơn mới.</summary>
+    private async Task CheckNewOrders(List<DonHang>? newest)
     {
-        toastCts?.Cancel();
-        toastCts?.Dispose();
-        toastCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
-        try
+        if (newest is null) return;
+
+        var arrived = newest.Where(o => o.MaDonHang > lastSeenOrderId && o.MaNguoiDung is null).ToList();
+        lastSeenOrderId = newest.Select(o => o.MaDonHang).Append(lastSeenOrderId ?? 0).Max();
+
+        foreach (var order in arrived) newOrders[order.MaDonHang] = order;
+        foreach (var order in newest.Where(o => newOrders.ContainsKey(o.MaDonHang)))
         {
-            await Task.Delay(ToastDuration, toastCts.Token);
-            toastText = null;
-            StateHasChanged();
+            // Đã phục vụ hoặc đã hủy ở máy khác thì thôi báo
+            if (order.DangPhucVu) newOrders[order.MaDonHang] = order;
+            else newOrders.Remove(order.MaDonHang);
         }
-        catch (OperationCanceledException)
-        {
-            // Có đơn mới nữa (đếm lại từ đầu) hoặc rời trang
-        }
+
+        if (arrived.Count == 0 || pageCts.IsCancellationRequested) return;
+
+        newBannerHidden = false;
+        _ = ShowToast(arrived.Count == 1 ? $"Đơn mới DH{arrived[0].MaDonHang} từ Tablet" : $"{arrived.Count} đơn mới từ Tablet");
+        if (!soundMuted) await JS.PlayNewOrderSoundAsync();
+    }
+
+    private async Task ShowToast(string text)
+    {
+        toastText = text;
+        await Task.Delay(ToastDuration, pageCts.Token);
+
+        if (!ReferenceEquals(toastText, text)) return;   // đã có thông báo mới hơn, lượt đó sẽ ẩn
+        toastText = null;
+        StateHasChanged();
     }
 
     private async Task ToggleSound()
     {
         soundMuted = !soundMuted;
-        try
-        {
-            await JS.SetNewOrderSoundMutedAsync(soundMuted);
-            if (!soundMuted) await JS.PlayNewOrderSoundAsync();   // bật lại thì kêu thử một lần
-        }
-        catch (JSException)
-        {
-            // Không lưu được lựa chọn thì vẫn áp dụng trong lần mở trang này
-        }
+        await JS.SetNewOrderSoundMutedAsync(soundMuted);
+        if (!soundMuted) await JS.PlayNewOrderSoundAsync();   // bật lại thì kêu thử một lần
     }
 
-    /// <summary>Đơn mới chưa xem, cũ nhất trước (đơn đến trước xử lý trước).</summary>
-    private List<DonHang> UnseenNewOrders =>
-        newOrderIds.Select(id => newOrderCache.GetValueOrDefault(id))
-            .OfType<DonHang>()
-            .OrderBy(o => o.MaDonHang)
-            .ToList();
-
-    private void OpenFromBanner(int id)
+    private void OpenFromBanner(DonHang order)
     {
-        SelectOrder(id);
-        focusDetailHeading = true;
+        SelectOrder(order);
+        FocusDetail();
     }
 
-    /// <summary>Ẩn thông báo đơn mới; nút × biến mất nên đưa focus về nút "Tạo đơn tại quầy" (không để rơi về &lt;body&gt;).</summary>
     private void HideNewBanner()
     {
         newBannerHidden = true;
-        focusCreateButton = true;
+        focusNext = () => createButtonRef.FocusSafelyAsync();
     }
 
     // =========================================================================
-    // ĐƠN TREO (chưa thu tiền từ trước hôm nay)
+    // ĐƠN TREO (tạo trước hôm nay mà chưa thu tiền)
     // =========================================================================
 
     private static readonly TimeSpan StaleCheckEvery = TimeSpan.FromSeconds(60);
-    private int stalePendingCount;
-    private DateTime? stalePendingOldest;
-    private DateTime staleCheckedAt = DateTime.MinValue;
+    private int staleCount;
+    private DateTime? staleOldest;                       // giờ tạo của đơn treo cũ nhất
+    private DateTime staleCheckedAt = DateTime.MinValue; // MinValue = đếm lại ngay ở lượt tải sau
 
-    /// <summary>
-    /// Đếm đơn PENDING tạo trước 00:00 hôm nay (1 request, lấy kèm đơn cũ nhất). Hỏi tối đa mỗi <see cref="StaleCheckEvery"/>;
-    /// lần tải đầu, nút Làm mới, thu tiền / hủy đơn đặt lại <see cref="staleCheckedAt"/> để hỏi ngay lượt sau. Lỗi thì bỏ qua.
-    /// </summary>
+    private bool ShowStaleNotice =>
+        staleCount > 0 && !filters.ViewingStale && filters.PaymentFilter != TrangThaiDon.Paid;
+
+    /// <summary>Đếm đơn treo, tối đa mỗi 60 giây một lần.</summary>
     private async Task CheckStalePending(CancellationToken ct)
     {
         if (DateTime.UtcNow - staleCheckedAt < StaleCheckEvery) return;
@@ -837,16 +566,17 @@ public partial class Orders : IAsyncDisposable
         try
         {
             int writes = orderWrites;
-            var result = await OrderApi.GetPageAsync(1, 1,
-                trangThai: TrangThaiDon.Pending,
-                denNgay: GioViet.Today.AddDays(-1),
-                sapXep: OrderSortKeys.Id,   // cũ nhất trước
-                ct: ct);
+            var oldest = await OrderApi.GetPageAsync(1, 1, new()
+            {
+                TrangThai = TrangThaiDon.Pending,
+                DenNgay = GioViet.Today.AddDays(-1),
+                SapXep = LocDonHang.TheoMa
+            }, ct);
 
-            if (writes != orderWrites) return;   // vừa thu tiền / hủy trong lúc chờ: số đếm đã cũ, lượt tải sau đếm lại
+            if (writes != orderWrites) return;   // vừa thu tiền / hủy trong lúc chờ, lượt sau đếm lại
 
-            stalePendingCount = result.Meta.Total;
-            stalePendingOldest = result.Data.FirstOrDefault()?.ThoiGianTao;
+            staleCount = oldest.Meta.Total;
+            staleOldest = oldest.Data.FirstOrDefault()?.ThoiGianTao;
             staleCheckedAt = DateTime.UtcNow;
         }
         catch (ApiException ex)
@@ -855,428 +585,82 @@ public partial class Orders : IAsyncDisposable
         }
     }
 
-    /// <summary>Lọc đúng các đơn treo: chưa thu, tạo từ ngày của đơn cũ nhất tới hết hôm qua.</summary>
-    private async Task ShowStalePending()
+    private Task ShowStalePending()
     {
-        if (stalePendingOldest is not { } oldest) return;
-
-        DateTime yesterday = GioViet.Today.AddDays(-1);
-        DateTime from = oldest.Date <= yesterday ? oldest.Date : yesterday;
+        if (staleOldest is not { } oldest) return Task.CompletedTask;
 
         CancelPendingSearch();
-        filters.ShowPendingBetween(from, yesterday);
-
-        page = 1;
-        await LoadOrders();
+        filters.ShowPendingBetween(oldest.Date, GioViet.Today.AddDays(-1));
+        return LoadFirstPage();
     }
 
     // =========================================================================
-    // PHỤC VỤ: số nhận món và bước phục vụ
+    // GỬI LỆNH GHI (đổi số, đổi bước, thu tiền, sửa, hủy)
     // =========================================================================
 
-    private ServingState serving = new();       // ô số nhận món + lỗi của đơn đang xem (tạo mới khi chuyển đơn)
-    private bool servingBusy;                   // đang lưu số / đổi bước (trang tạm dừng tự làm mới)
-    private ElementReference pickupInputRef;
-    private ElementReference confirmFirstButton;
-    private ElementReference stepErrorRef;
-    private bool focusConfirmButton;
-    private bool focusStepError;
+    private ActionResult? alert;   // kết quả thao tác gần nhất
 
-    /// <summary>Đơn đang xem chưa thu tiền → chưa được xác nhận đã phục vụ.</summary>
-    private bool ChuaThu => selectedOrder?.TrangThaiThanhToan == TrangThaiDon.Pending;
+    private void ShowAlert(int maDonHang, string message, bool isError = false) => alert = new(maDonHang, message, isError);
 
     /// <summary>
-    /// Đồng bộ ô "Số nhận món" với dữ liệu máy chủ. Khi người dùng đang gõ dở thì giữ nguyên chữ họ gõ,
-    /// nhưng nếu máy khác vừa đổi số của chính đơn này thì báo và nạp lại số mới — tránh lưu đè (vd. xóa mất số).
+    /// Khung chung của mọi lệnh ghi: khóa nút trong lúc gửi, xử lý đơn vừa đổi ở máy khác (409), lỗi khác giao cho
+    /// <paramref name="onError"/>. Rời trang thì lệnh bị hủy và Blazor tự bỏ qua.
     /// </summary>
-    private void SyncPickupInput(DonHang order)
+    /// <param name="maDonHang">Đơn đang sửa, null khi tạo đơn mới.</param>
+    /// <param name="setBusy">Bật / tắt cờ khóa nút của khối đang gửi.</param>
+    /// <param name="action">Lệnh gọi API và việc làm tiếp khi thành công.</param>
+    private async Task Send(int? maDonHang, Action<bool> setBusy, Func<CancellationToken, Task> action, Action<ApiException> onError)
     {
-        if (!serving.PickupDirty)
-        {
-            serving.PickupInput = order.SoNhanMon;
-        }
-        else if (order.SoNhanMon != serving.PickupServerValue)
-        {
-            serving.PickupInput = order.SoNhanMon;
-            serving.PickupDirty = false;
-            serving.PickupError = order.SoNhanMon is { } so
-                ? $"Số nhận món của đơn này vừa được đổi ở máy khác thành {so}. Kiểm tra lại trước khi đổi."
-                : "Số nhận món của đơn này vừa được bỏ ở máy khác. Kiểm tra lại trước khi nhập.";
-        }
-
-        serving.PickupServerValue = order.SoNhanMon;
-    }
-
-    /// <summary>Chọn "Nhập số nhận món" trong hộp hỏi lại: đóng hộp và đưa con trỏ vào ô nhập số.</summary>
-    private async Task FocusPickupInput()
-    {
-        serving.ConfirmNoPickup = false;
-        StateHasChanged();
-        await Task.Yield();
-
-        await pickupInputRef.FocusSafelyAsync(); // ô nhập có thể đã biến mất (đơn vừa đổi trạng thái)
-    }
-
-    /// <summary>Escape trong hộp hỏi lại = Quay lại.</summary>
-    private void CloseConfirmOnEscape(KeyboardEventArgs e)
-    {
-        if (e.Key == "Escape") serving.ConfirmNoPickup = false;
-    }
-
-    private void OnPickupInput(ChangeEventArgs e)
-    {
-        serving.ConfirmNoPickup = false; // đang nhập số → bỏ hộp hỏi lại
-        serving.PickupError = null;      // và bỏ lỗi của lần nhập trước
-        serving.PickupInput = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : null;
-        serving.PickupDirty = true;
-    }
-
-    private async Task PickupKeyDown(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter" && selectedOrder is { } order) await SavePickupNumber(order);
-    }
-
-    /// <returns>Đơn vừa lưu số (đúng đơn được truyền vào), hoặc null nếu không lưu / lỗi.</returns>
-    private async Task<DonHang?> SavePickupNumber(DonHang order)
-    {
-        var state = serving;   // giữ của đúng đơn này: người dùng có thể bấm sang đơn khác trong lúc chờ máy chủ
-        if (servingBusy || state.PickupInput == order.SoNhanMon) return null;
-
-        if (SoNhanMons.KiemTra(state.PickupInput) is { } loiSo)
-        {
-            state.PickupError = loiSo;
-            return null;
-        }
-
-        servingBusy = true;
-        state.PickupError = null;
+        setBusy(true);
 
         try
         {
-            var updated = await OrderApi.SetPickupNumberAsync(order.MaDonHang, state.PickupInput, pageCts.Token);
-            state.PickupDirty = false;
-            Replace(updated);
-            ShowAlert(updated.MaDonHang, updated.SoNhanMon is { } so
-                ? $"Đã gán số nhận món {so} cho đơn #{updated.MaDonHang}."
-                : $"Đã bỏ số nhận món của đơn #{updated.MaDonHang}.", "success");
-            return updated;
+            await action(pageCts.Token);
         }
-        catch (ApiException ex) when (ex.Status == 409 && ex.Code != ApiErrorCodes.PickupNumberInUse)
+        catch (ApiException ex) when (ex.Status == 409 && maDonHang is not null && ex.Code != ApiErrorCodes.PickupNumberInUse)
         {
-            await OnConflict(order.MaDonHang);
+            await OnConflict(maDonHang.Value);
         }
         catch (ApiException ex)
         {
-            state.PickupError = ex.Message;   // số đang được đơn khác dùng / số không hợp lệ: báo ngay cạnh ô nhập
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
+            onError(ex);
         }
         finally
         {
-            servingBusy = false;
-        }
-
-        return null;
-    }
-
-    private async Task SetServing(DonHang order, string status, bool confirmed = false)
-    {
-        if (servingBusy) return;
-
-        var ct = pageCts.Token;   // lấy trước khi chờ: rời trang giữa hai lần gọi thì pageCts đã đóng
-        var state = serving;
-        int? savedNumber = null; // số vừa được lưu kèm trong cùng lần bấm (để báo gộp)
-
-        if (status == TrangThaiPhucVus.Preparing && !confirmed)
-        {
-            if (state.PickupDirty && state.PickupInput != order.SoNhanMon)
-            {
-                // Ô bị xóa trống / gõ giá trị không hợp lệ trong lúc đơn đang có số → không âm thầm bắt đầu với số cũ
-                if (state.PickupInput is null)
-                {
-                    state.PickupError = "Ô số nhận món đang trống hoặc không hợp lệ. Nhập lại số, hoặc bấm Lưu số để bỏ số.";
-                    return;
-                }
-
-                // Đã gõ số nhưng chưa bấm "Lưu số" → lưu luôn rồi mới bắt đầu (đỡ một lần bấm, không mất số đã gõ).
-                // Dùng đúng đơn vừa lưu: người dùng có thể đã bấm sang đơn khác trong lúc chờ máy chủ.
-                if (await SavePickupNumber(order) is not { } saved) return; // số trùng / sai → lỗi đã hiện cạnh ô nhập
-                order = saved;
-                savedNumber = saved.SoNhanMon;
-                StateHasChanged();   // hiện số vừa lưu ngay, không chờ đổi bước
-            }
-
-            // Chưa có số nhận món → hỏi lại trước
-            if (order.SoNhanMon is null)
-            {
-                state.ConfirmNoPickup = true;
-                focusConfirmButton = true;
-                return;
-            }
-        }
-
-        state.ConfirmNoPickup = false;
-
-        servingBusy = true;
-        state.StepError = null;
-        state.Shortages = [];
-
-        try
-        {
-            var updated = await OrderApi.SetServingStatusAsync(order.MaDonHang, status, ct);
-            Replace(updated);
-            ShowAlert(updated.MaDonHang, status == TrangThaiPhucVus.Served
-                ? $"Đơn #{updated.MaDonHang} đã phục vụ.{(updated.SoNhanMon is { } so ? $" Số {so} đã được giải phóng." : "")}"
-                : savedNumber is { } no
-                    ? $"Đã gán số {no} và bắt đầu chuẩn bị đơn #{updated.MaDonHang}."
-                    : $"Đơn #{updated.MaDonHang} đang được chuẩn bị.", "success");
-
-            // Nút vừa bấm bị thay bằng nút bước kế tiếp (hoặc biến mất) → đưa focus về tiêu đề khung chi tiết
-            if (selectedId == updated.MaDonHang) focusDetailHeading = true;
-        }
-        catch (ApiException ex) when (ex.Status == 409)
-        {
-            await OnConflict(order.MaDonHang);
-        }
-        catch (ApiException ex)
-        {
-            state.StepError = ex.Message;
-            state.Shortages = ReadShortages(ex);
-            focusStepError = state == serving;   // nút vừa bấm có thể đã bị thay (hộp hỏi số) → đưa focus vào khung lỗi
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            servingBusy = false;
+            setBusy(false);
         }
     }
 
-    // =========================================================================
-    // THU TIỀN
-    // =========================================================================
-
-    private static readonly string[] PayMethods = [PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer];
-
-    private string payMethod = PhuongThucThanhToans.Cash;   // hình thức đang chọn ở khối thu tiền
-    private PayConfirm? payConfirm;                         // hộp hỏi lại thu tiền (null = đóng)
-    private ElementReference payButtonRef;
-    private bool focusPayButton;                            // đóng hộp hỏi lại mà không ghi gì → focus về nút thu tiền
-
-    /// <summary>Bấm nút thu tiền → mở hộp hỏi lại (chưa ghi gì).</summary>
-    private void OpenPayConfirm(string method)
-    {
-        if (selectedOrder is not { } order) return;
-
-        ClearAlert();
-        payConfirm = new PayConfirm(method, order.TongTien);
-    }
-
-    /// <summary>Đóng / Escape / bấm nền: không ghi gì.</summary>
-    private void ClosePayConfirm()
-    {
-        if (payConfirm is { Saving: true }) return;
-
-        payConfirm = null;
-        focusPayButton = true;
-    }
-
-    private async Task ConfirmPay()
-    {
-        if (payConfirm is not { Saving: false } dialog || selectedOrder is not { } order) return;
-
-        var ct = pageCts.Token;   // lấy trước khi chờ: rời trang giữa hai lần gọi thì pageCts đã đóng
-        dialog.Saving = true;
-        dialog.Error = null;
-
-        try
-        {
-            // Hộp đang mở thì tự làm mới tạm dừng: đơn có thể vừa được sửa món ở máy khác, còn máy chủ thu theo tổng tiền mới.
-            // Hỏi lại ngay trước khi thu; tổng tiền khác số trong hộp thì không thu (đơn đã thu / hủy: PayAsync trả 409).
-            var latest = await OrderApi.GetAsync(order.MaDonHang, ct);
-            if (latest.TongTien != dialog.TongTien)
-            {
-                await OnConflict(order.MaDonHang);
-                return;
-            }
-
-            // Không gửi "tiền khách đưa": nhân viên chỉ xác nhận đã thu đủ tiền
-            var result = await OrderApi.PayAsync(order.MaDonHang, new ThanhToanRequest { PhuongThucThanhToan = dialog.Method }, ct);
-            OnPaid(result.DonHang);
-        }
-        catch (ApiException ex) when (ex.Status == 409)
-        {
-            await OnConflict(order.MaDonHang);
-        }
-        catch (ApiException ex)
-        {
-            if (payConfirm == dialog) dialog.Error = ex.Message;
-            else ShowAlert(order.MaDonHang, ex.Message, "error");   // hộp đã đóng vì đơn vừa đổi (ShowOrder): báo ở dòng kết quả
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            dialog.Saving = false;
-        }
-    }
-
-    private void OnPaid(DonHang paid)
-    {
-        payConfirm = null;
-        Replace(paid);
-        staleCheckedAt = DateTime.MinValue;   // lượt tải sau đếm lại đơn treo
-
-        // Chủ quán P19: không hiện khung "Cảnh báo kho" sau thu tiền (thu tiền không trừ kho; xem sắp hết ở trang Kho)
-        ShowAlert(paid.MaDonHang,
-            $"Đơn #{paid.MaDonHang} đã thanh toán {Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).",
-            "success");
-
-        // Khối thanh toán vừa biến mất → đưa tiêu điểm về tiêu đề chi tiết (không rơi về <body>);
-        // màn hẹp: tiêu đề cuộn vào tầm nhìn, ngay dưới là dòng kết quả
-        if (selectedId == paid.MaDonHang) focusDetailHeading = true;
-    }
-
-    // =========================================================================
-    // TẠO ĐƠN TẠI QUẦY / SỬA ĐƠN
-    // =========================================================================
-
-    private OrderForm? orderForm;   // hộp tạo / sửa đơn (null = đóng); các món đang lên nằm trong OrderForm, cuối file
-
-    private async Task OpenCreateOrder()
-    {
-        ClearAlert(); // như các trang khác: mở thao tác mới thì bỏ thông báo của thao tác trước
-        orderForm = new OrderForm(null);
-        await LoadMenu(orderForm);
-    }
-
-    /// <summary>Sửa đơn: mở lại hộp thoại tạo đơn với các món hiện có (chỉ đơn chưa thanh toán, chưa bắt đầu pha).</summary>
-    private async Task OpenEditOrder()
-    {
-        if (selectedOrder is not { CoTheSua: true } order) return;
-
-        ClearAlert();
-        orderForm = new OrderForm(order);
-        await LoadMenu(orderForm);
-    }
-
-    private void CloseOrderForm()
-    {
-        if (orderForm is not { Saving: true }) orderForm = null;
-    }
-
-    /// <summary>Tải thực đơn mỗi lần mở hộp: món hết nguyên liệu / tạm hết sẽ không xuất hiện.</summary>
-    private async Task LoadMenu(OrderForm form)
-    {
-        form.MenuLoading = true;
-
-        try
-        {
-            var menuTask = MenuApi.GetSellableProductsAsync(pageCts.Token);
-            var toppingTask = MenuApi.GetToppingsAsync(ct: pageCts.Token);
-
-            form.Menu = (await menuTask).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
-            form.AvailableToppings = (await toppingTask).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();
-
-            if (form.Menu.Count == 0)
-            {
-                form.MenuError = "Hiện không có món nào bán được (hết hàng hoặc thiếu nguyên liệu).";
-            }
-
-            form.ResetBuilder();
-        }
-        catch (ApiException ex)
-        {
-            form.MenuError = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            form.MenuLoading = false;
-        }
-    }
-
-    private async Task SaveOrder()
-    {
-        if (orderForm is not { Saving: false } form) return;
-
-        if (form.Lines.Count == 0)
-        {
-            form.SaveError = "Vui lòng thêm ít nhất một món vào đơn hàng trước khi lưu.";
-            return;
-        }
-
-        form.Saving = true;
-        form.SaveError = null;
-        form.Shortages = [];
-
-        try
-        {
-            var saved = form.EditOrder is { } order
-                ? await OrderApi.UpdateAsync(order.MaDonHang, form.ToRequest(), pageCts.Token)
-                : await OrderApi.CreateAsync(form.ToRequest(), pageCts.Token);
-
-            await OnOrderSaved(saved, edited: form.EditOrder is not null);
-        }
-        catch (ApiException ex) when (ex.Status == 409 && form.EditOrder is { } editing)
-        {
-            await OnConflict(editing.MaDonHang);   // đơn vừa được thu tiền / bắt đầu pha / hủy ở máy khác
-        }
-        catch (ApiException ex)
-        {
-            form.SaveError = ex.Message;
-            form.Shortages = ReadShortages(ex);
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            form.Saving = false;
-        }
-    }
-
-    private async Task OnOrderSaved(DonHang saved, bool edited)
+    /// <summary>Đơn vừa đổi ở máy khác: đóng hộp đang mở (dữ liệu trong hộp đã cũ), báo và tải lại.</summary>
+    private async Task OnConflict(int maDonHang)
     {
         orderForm = null;
-
-        if (edited)
-        {
-            Replace(saved);
-            if (selectedId == saved.MaDonHang) payMethod = saved.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
-            ShowAlert(saved.MaDonHang, $"Đã cập nhật đơn #{saved.MaDonHang} — tổng mới {Money(saved.TongTien)}.", "success");
-            return;
-        }
-
-        ShowAlert(saved.MaDonHang, $"Đã tạo đơn #{saved.MaDonHang} — tổng {Money(saved.TongTien)}.", "success");
-
-        page = 1;
-        StateHasChanged();   // đóng hộp và báo ngay: đơn đã tạo rồi, không để nhân viên tưởng chưa xong mà tạo lại
+        cancelForm = null;
+        payConfirm = null;
+        ShowConflict(maDonHang);
+        FocusDetail(maDonHang);
+        StateHasChanged();   // đóng hộp và báo ngay, không chờ tải xong
         await LoadOrders();
+    }
 
-        // Trong lúc chờ tải, người dùng đã mở hộp thu tiền / hủy của đơn đang xem → giữ nguyên đơn đó:
-        // chuyển sang đơn vừa tạo thì hộp đang mở sẽ thu tiền / hủy nhầm đơn
-        if (payConfirm is not null || cancelForm is not null) return;
+    private void ShowConflict(int maDonHang) => ShowAlert(maDonHang,
+        $"Đơn DH{maDonHang} vừa được thay đổi ở máy khác nên thao tác chưa thực hiện. Đã tải lại đơn, hãy kiểm tra rồi thao tác lại.",
+        isError: true);
 
-        // Khi đang sắp xếp, đơn mới có thể nằm ở trang khác → vẫn mở chi tiết bằng bản máy chủ vừa trả về
-        if (!orders.Any(o => o.MaDonHang == saved.MaDonHang)) ShowOrder(saved);
-        SelectOrder(saved.MaDonHang);
+    /// <summary>Thay bản của đơn trong danh sách và khung chi tiết bằng bản máy chủ vừa trả về.</summary>
+    private void Replace(DonHang updated)
+    {
+        orderWrites++;
+        orders = orders.Select(o => o.MaDonHang == updated.MaDonHang ? updated : o).ToList();   // danh sách mới thì bảng mới vẽ lại
+        if (selectedId == updated.MaDonHang) ShowOrder(updated);
     }
 
     private static readonly JsonSerializerOptions JsonWeb = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Đọc từng nguyên liệu thiếu từ lỗi 422 HET_NGUYEN_LIEU (tạo / sửa đơn, bắt đầu pha); rỗng nếu là lỗi khác.</summary>
+    /// <summary>Các nguyên liệu thiếu trong lỗi 422 HET_NGUYEN_LIEU, rỗng với lỗi khác.</summary>
     private List<ThieuNguyenLieu> ReadShortages(ApiException ex)
     {
-        if (ex.Code != ApiErrorCodes.OutOfIngredients || ex.Details is not { ValueKind: JsonValueKind.Array } details)
-        {
-            return [];
-        }
+        if (ex.Code != ApiErrorCodes.OutOfIngredients || ex.Details is not { ValueKind: JsonValueKind.Array } details) return [];
 
         try
         {
@@ -1290,35 +674,283 @@ public partial class Orders : IAsyncDisposable
     }
 
     // =========================================================================
-    // HỦY ĐƠN
+    // PHỤC VỤ: số nhận món và bước phục vụ
     // =========================================================================
 
-    private CancelForm? cancelForm;   // hộp hủy đơn (null = đóng)
+    private ServingState serving = new(null);
+    private bool servingBusy;   // đang lưu số hoặc đổi bước
 
-    /// <summary>Hủy được: đơn chưa hủy và chưa phục vụ (chủ quán Q5: đơn đã phục vụ không hủy được).</summary>
-    private bool CoTheHuy => selectedOrder is { DaHuy: false } order && order.PhucVu != TrangThaiPhucVus.Served;
+    private bool ChuaThu => selectedOrder?.TrangThaiThanhToan == TrangThaiDon.Pending;
 
-    /// <summary>
-    /// Lý do nút Sửa đơn / Hủy đơn đang khóa với đơn đang chọn, hiện thành dòng chữ dưới nhóm nút
-    /// (title không đọc được trên điện thoại / bằng bàn phím). null = không có nút nào bị khóa.
-    /// </summary>
+    private void OnPickupInput(ChangeEventArgs e)
+    {
+        serving.ConfirmNoPickup = false;
+        serving.PickupError = null;
+        serving.PickupInput = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int so) ? so : null;
+        serving.PickupDirty = true;
+    }
+
+    private async Task PickupKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && selectedOrder is { } order) await SavePickupNumber(order);
+    }
+
+    /// <summary>Nút "Nhập số nhận món" trong hộp hỏi lại.</summary>
+    private void FocusPickupInput()
+    {
+        serving.ConfirmNoPickup = false;
+        focusNext = () => pickupInputRef.FocusSafelyAsync();
+    }
+
+    private void CloseConfirmOnEscape(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") serving.ConfirmNoPickup = false;
+    }
+
+    /// <returns>Đơn vừa lưu số, null nếu không lưu được.</returns>
+    private async Task<DonHang?> SavePickupNumber(DonHang order)
+    {
+        var state = serving;   // người dùng có thể bấm sang đơn khác trong lúc chờ
+        if (servingBusy || state.PickupInput == order.SoNhanMon) return null;
+
+        state.PickupError = SoNhanMons.KiemTra(state.PickupInput);
+        if (state.PickupError is not null) return null;
+
+        DonHang? saved = null;
+        await Send(order.MaDonHang, busy => servingBusy = busy, async ct =>
+        {
+            saved = await OrderApi.SetPickupNumberAsync(order.MaDonHang, state.PickupInput, ct);
+            state.PickupDirty = false;
+            Replace(saved);
+            ShowAlert(saved.MaDonHang, saved.SoNhanMon is { } so
+                ? $"Đã gán số nhận món {so} cho đơn DH{saved.MaDonHang}."
+                : $"Đã bỏ số nhận món của đơn DH{saved.MaDonHang}.");
+        }, ex => state.PickupError = ex.Message);
+
+        return saved;
+    }
+
+    /// <summary>Bắt đầu chuẩn bị: lưu số đang gõ dở; chưa có số nhận món thì hỏi lại trước.</summary>
+    private async Task StartPreparing(DonHang order)
+    {
+        if (servingBusy) return;
+
+        var state = serving;
+        bool numberSaved = false;
+
+        if (state.PickupDirty && state.PickupInput != order.SoNhanMon)
+        {
+            if (state.PickupInput is null)
+            {
+                state.PickupError = "Ô số nhận món đang trống hoặc không hợp lệ. Nhập lại số, hoặc bấm Lưu số để bỏ số.";
+                return;
+            }
+
+            if (await SavePickupNumber(order) is not { } saved || pageCts.IsCancellationRequested) return;
+
+            order = saved;
+            numberSaved = true;
+            StateHasChanged();   // hiện số vừa lưu ngay, không chờ đổi bước
+        }
+
+        if (order.SoNhanMon is null)
+        {
+            state.ConfirmNoPickup = true;
+            focusNext = () => confirmFirstButton.FocusSafelyAsync();
+            return;
+        }
+
+        await SetServing(order, TrangThaiPhucVus.Preparing, state, numberSaved);
+    }
+
+    private async Task SetServing(DonHang order, string status, ServingState state, bool numberSaved = false)
+    {
+        if (servingBusy) return;
+
+        state.ConfirmNoPickup = false;
+        state.StepError = null;
+        state.Shortages = [];
+
+        await Send(order.MaDonHang, busy => servingBusy = busy, async ct =>
+        {
+            var updated = await OrderApi.SetServingStatusAsync(order.MaDonHang, status, ct);
+            Replace(updated);
+            FocusDetail(updated.MaDonHang);
+
+            int ma = updated.MaDonHang;
+            ShowAlert(ma, status == TrangThaiPhucVus.Served
+                ? $"Đơn DH{ma} đã phục vụ.{(updated.SoNhanMon is { } so ? $" Số {so} đã được giải phóng." : "")}"
+                : numberSaved
+                    ? $"Đã gán số {order.SoNhanMon} và bắt đầu chuẩn bị đơn DH{ma}."
+                    : $"Đơn DH{ma} đang được chuẩn bị.");
+        }, ex =>
+        {
+            state.StepError = ex.Message;
+            state.Shortages = ReadShortages(ex);
+            if (state == serving) focusNext = () => stepErrorRef.FocusSafelyAsync();
+        });
+    }
+
+    // =========================================================================
+    // THU TIỀN
+    // =========================================================================
+
+    private static readonly string[] PayMethods = [PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer];
+
+    private string payMethod = PhuongThucThanhToans.Cash;   // hình thức đang chọn ở khối thu tiền
+    private PayConfirm? payConfirm;                         // hộp hỏi lại, null = đóng
+
+    /// <summary>Hình thức của đơn; khách chưa chọn thì gợi ý tiền mặt.</summary>
+    private static string MethodOf(DonHang order) => order.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
+
+    private void OpenPayConfirm(DonHang order)
+    {
+        alert = null;
+        payConfirm = new PayConfirm(payMethod, order.TongTien);
+    }
+
+    private void ClosePayConfirm()
+    {
+        if (payConfirm is { Saving: true }) return;
+
+        payConfirm = null;
+        focusNext = () => payButtonRef.FocusSafelyAsync();
+    }
+
+    private async Task ConfirmPay()
+    {
+        if (payConfirm is not { Saving: false } dialog || selectedOrder is not { } order) return;
+
+        dialog.Error = null;
+        await Send(order.MaDonHang, busy => dialog.Saving = busy, async ct =>
+        {
+            // Món có thể vừa được sửa ở máy khác, còn máy chủ thu theo tổng tiền mới → khác số trong hộp thì không thu
+            var latest = await OrderApi.GetAsync(order.MaDonHang, ct);
+            if (latest.TongTien != dialog.TongTien) await OnConflict(order.MaDonHang);
+            else OnPaid(await OrderApi.PayAsync(order.MaDonHang, dialog.Method, ct));
+        }, ex =>
+        {
+            if (payConfirm == dialog) dialog.Error = ex.Message;
+            else ShowAlert(order.MaDonHang, ex.Message, isError: true);   // hộp đã đóng vì đơn vừa đổi
+        });
+    }
+
+    private void OnPaid(DonHang paid)
+    {
+        payConfirm = null;
+        Replace(paid);
+        staleCheckedAt = DateTime.MinValue;
+        ShowAlert(paid.MaDonHang,
+            $"Đơn DH{paid.MaDonHang} đã thanh toán {Money(paid.TongTien)} ({PhuongThucThanhToans.Label(paid.PhuongThucThanhToan)}).");
+        FocusDetail(paid.MaDonHang);
+    }
+
+    // =========================================================================
+    // TẠO ĐƠN TẠI QUẦY / SỬA ĐƠN
+    // =========================================================================
+
+    private OrderForm? orderForm;   // null = đóng
+
+    private Task OpenCreateOrder() => OpenOrderForm(null);
+
+    private Task OpenEditOrder() => selectedOrder is { CoTheSua: true } order ? OpenOrderForm(order) : Task.CompletedTask;
+
+    private async Task OpenOrderForm(DonHang? order)
+    {
+        alert = null;
+        var form = orderForm = new OrderForm(order) { MenuLoading = true };
+
+        try
+        {
+            var menu = MenuApi.GetSellableProductsAsync(pageCts.Token);
+            var toppings = MenuApi.GetToppingsAsync(ct: pageCts.Token);
+
+            form.Menu = (await menu).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
+            form.AvailableToppings = (await toppings).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();
+            if (form.Menu.Count == 0) form.MenuError = "Hiện không có món nào bán được (hết hàng hoặc thiếu nguyên liệu).";
+            form.ResetBuilder();
+        }
+        catch (ApiException ex)
+        {
+            form.MenuError = ex.Message;
+        }
+        finally
+        {
+            form.MenuLoading = false;
+        }
+    }
+
+    private void CloseOrderForm()
+    {
+        if (orderForm is not { Saving: true }) orderForm = null;
+    }
+
+    private async Task SaveOrder()
+    {
+        if (orderForm is not { Saving: false, Lines.Count: > 0 } form) return;
+
+        form.SaveError = null;
+        form.Shortages = [];
+
+        await Send(form.EditOrder?.MaDonHang, busy => form.Saving = busy, async ct =>
+        {
+            if (form.EditOrder is { } order) OnOrderUpdated(await OrderApi.UpdateAsync(order.MaDonHang, form.ToRequest(), ct));
+            else await OnOrderCreated(await OrderApi.CreateAsync(form.ToRequest(), ct));
+        }, ex =>
+        {
+            form.SaveError = ex.Message;
+            form.Shortages = ReadShortages(ex);
+        });
+    }
+
+    private void OnOrderUpdated(DonHang saved)
+    {
+        orderForm = null;
+        Replace(saved);
+        if (selectedId == saved.MaDonHang) payMethod = MethodOf(saved);
+        ShowAlert(saved.MaDonHang, $"Đã cập nhật đơn DH{saved.MaDonHang} — tổng mới {Money(saved.TongTien)}.");
+    }
+
+    private async Task OnOrderCreated(DonHang saved)
+    {
+        orderForm = null;
+        ShowAlert(saved.MaDonHang, $"Đã tạo đơn DH{saved.MaDonHang} — tổng {Money(saved.TongTien)}.");
+        StateHasChanged();   // đóng hộp và báo ngay, để nhân viên không tưởng chưa xong mà tạo lại
+        await LoadFirstPage();
+
+        // Đã mở hộp thu tiền / hủy của đơn khác trong lúc chờ → không chuyển đơn, nếu không hộp sẽ thu / hủy nhầm đơn
+        if (payConfirm is not null || cancelForm is not null) return;
+
+        SelectOrder(saved);
+    }
+
+    // =========================================================================
+    // HỦY ĐƠN (chỉ Quản lý)
+    // =========================================================================
+
+    private CancelForm? cancelForm;   // null = đóng
+
+    /// <summary>Đơn đã phục vụ thì không hủy được.</summary>
+    private bool CoTheHuy => selectedOrder is { DangPhucVu: true };
+
+    /// <summary>Lý do nút Sửa / Hủy đơn đang khóa, hiện thành dòng chữ vì điện thoại không đọc được title.</summary>
     private string? ActionBlockedReason
     {
         get
         {
             if (selectedOrder is not { } order) return null;
-            if (order.DaHuy) return $"Đơn #{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
+            if (order.DaHuy) return $"Đơn DH{order.MaDonHang} đã hủy — không sửa, không hủy được nữa.";
 
-            var reasons = new List<string>(2);
+            var reasons = new List<string>();
             if (!order.CoTheSua) reasons.Add("chỉ sửa được đơn chưa thanh toán và chưa bắt đầu chuẩn bị");
             if (isAdmin && !CoTheHuy) reasons.Add("đơn đã phục vụ thì không hủy được");
-            return reasons.Count == 0 ? null : $"Đơn #{order.MaDonHang}: {string.Join("; ", reasons)}.";
+            return reasons.Count == 0 ? null : $"Đơn DH{order.MaDonHang}: {string.Join("; ", reasons)}.";
         }
     }
 
     private void OpenCancelOrder()
     {
-        ClearAlert(); // như các trang khác: mở thao tác mới thì bỏ thông báo của thao tác trước
+        alert = null;
         if (CoTheHuy) cancelForm = new CancelForm();
     }
 
@@ -1327,80 +959,55 @@ public partial class Orders : IAsyncDisposable
         if (cancelForm is { Saving: true }) return;
 
         cancelForm = null;
-        focusCancelButton = true; // đóng hộp (kể cả Escape) → focus về nút "Hủy đơn"
+        focusNext = () => cancelButtonRef.FocusSafelyAsync();
     }
 
     private async Task ConfirmCancel()
     {
-        if (cancelForm is not { Saving: false } form || selectedOrder is not { } order || string.IsNullOrWhiteSpace(form.Reason)) return;
+        if (cancelForm is not { Saving: false, HasReason: true } form || selectedOrder is not { } order) return;
 
-        var ct = pageCts.Token;   // lấy trước khi chờ: rời trang giữa hai lần gọi thì pageCts đã đóng
-        form.Saving = true;
         form.Error = null;
-
-        try
+        await Send(order.MaDonHang, busy => form.Saving = busy, async ct =>
         {
-            // Hộp mở lâu (tự làm mới tạm dừng): đơn có thể vừa được thu tiền / bắt đầu pha ở máy khác → câu ảnh hưởng tiền / kho
-            // trong hộp đã sai. Hỏi lại máy chủ ngay trước khi hủy; khác lúc mở hộp thì coi như đơn vừa đổi (409), không hủy.
+            // Đơn vừa được thu tiền / bắt đầu pha ở máy khác thì câu hoàn tiền trong hộp đã sai → không hủy, báo xem lại
             var latest = await OrderApi.GetAsync(order.MaDonHang, ct);
-            if (latest.TrangThaiThanhToan != order.TrangThaiThanhToan || latest.PhucVu != order.PhucVu)
-            {
-                await OnConflict(order.MaDonHang);
-                return;
-            }
-
-            OnOrderCancelled(await OrderApi.CancelAsync(order.MaDonHang, form.Reason.Trim(), ct));
-        }
-        catch (ApiException ex) when (ex.Status == 409)
-        {
-            await OnConflict(order.MaDonHang);
-        }
-        catch (ApiException ex)
-        {
-            form.Error = ex.Message;
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            form.Saving = false;
-        }
+            if (latest.TrangThaiThanhToan != order.TrangThaiThanhToan || latest.PhucVu != order.PhucVu) await OnConflict(order.MaDonHang);
+            else OnOrderCancelled(await OrderApi.CancelAsync(order.MaDonHang, form.Reason.Trim(), ct));
+        }, ex => form.Error = ex.Message);
     }
 
-    private void OnOrderCancelled(DonHang updated)
+    private void OnOrderCancelled(DonHang cancelled)
     {
-        Replace(updated);
         cancelForm = null;
-        if (selectedId == updated.MaDonHang) focusDetailHeading = true;   // nút Hủy đơn vừa bị khóa → focus về tiêu đề chi tiết
+        Replace(cancelled);
         staleCheckedAt = DateTime.MinValue;
-        ShowAlert(updated.MaDonHang, updated.DaHoanTien
-            ? $"Đã hủy đơn #{updated.MaDonHang} và đánh dấu hoàn tiền {Money(updated.TongTien)} cho khách."
-            : $"Đã hủy đơn #{updated.MaDonHang}.", "success");
+        ShowAlert(cancelled.MaDonHang, cancelled.DaHoanTien
+            ? $"Đã hủy đơn DH{cancelled.MaDonHang} và đánh dấu hoàn tiền {Money(cancelled.TongTien)} cho khách."
+            : $"Đã hủy đơn DH{cancelled.MaDonHang}.");
+        FocusDetail(cancelled.MaDonHang);
     }
 
     // =========================================================================
-    // HÓA ĐƠN (chỉ xem, không in ra máy in)
+    // HÓA ĐƠN (chỉ xem)
     // =========================================================================
 
-    private int? receiptOrderId;        // đơn đang mở hộp xem hóa đơn (nút "In hóa đơn")
-    private ElementReference receiptRef;
-    private string? receiptSignature;   // nội dung hóa đơn đang hiện trong hộp (đơn tự làm mới → dựng lại khi đổi)
+    private bool receiptOpen;
     private bool receiptFailed;
+    private string? receiptSignature;   // nội dung đang hiện trong hộp, đơn đổi thì dựng lại
 
-    private bool ReceiptOpen => selectedOrder is { DaHuy: false } order && order.MaDonHang == receiptOrderId;
+    private bool ReceiptVisible => receiptOpen && selectedOrder is { DaHuy: false };
 
-    private void OpenReceipt(DonHang order)
+    private void OpenReceipt()
     {
-        receiptOrderId = order.MaDonHang;
-        receiptSignature = null;   // mỗi lần mở dựng lại từ đầu
+        receiptOpen = true;
         receiptFailed = false;
+        receiptSignature = null;
     }
 
-    /// <summary>Dựng hóa đơn vào khung của hộp sau khi vẽ (mẫu #receipt-source đã có nội dung mới nhất).</summary>
+    /// <summary>Chép mẫu #receipt-source vào khung xem hóa đơn.</summary>
     private async Task BuildReceipt()
     {
-        if (!ReceiptOpen || receiptFailed) return;
+        if (!ReceiptVisible || receiptFailed) return;
 
         string signature = JsonSerializer.Serialize(selectedOrder);
         if (signature == receiptSignature) return;
@@ -1418,118 +1025,57 @@ public partial class Orders : IAsyncDisposable
         }
     }
 
-    // =========================================================================
-    // THÔNG BÁO KẾT QUẢ
-    // =========================================================================
-
-    /// <summary>
-    /// Hiện kết quả thao tác (dòng thông báo dưới nhóm nút, như các trang khác). Không tự ẩn: thao tác kế tiếp thay nó.
-    /// <paramref name="maDonHang"/> = đơn mà câu báo nói tới — bản sao ở đầu khung chi tiết chỉ hiện khi đang xem đúng đơn đó.
-    /// </summary>
-    private void ShowAlert(int? maDonHang, string msg, string type)
-    {
-        alertOrderId = maDonHang;
-        alertMessage = msg;
-        alertType = type;
-    }
-
-    private void ClearAlert() => alertMessage = null;
-
-    /// <summary>Câu kết quả cho bản sao ở đầu khung chi tiết: chỉ khi nói về đơn đang xem (≤1000px không lẫn sang đơn khác).</summary>
-    private string? DetailAlert(DonHang detail) => alertOrderId == detail.MaDonHang ? alertMessage : null;
-
-    /// <summary>"29.000" / "0,5" — số trên hóa đơn và cảnh báo kho.</summary>
+    /// <summary>"29.000", "0,5": số trên hóa đơn và danh sách nguyên liệu thiếu.</summary>
     private static string Number(decimal value) => value.ToString("#,##0.##", Vi);
 
     // =========================================================================
-    // FOCUS SAU KHI VẼ LẠI
+    // VIỆC LÀM SAU KHI VẼ: đưa con trỏ, cuộn, dựng hóa đơn, khớp lại bảng
     // =========================================================================
 
     private ElementReference detailHeading;
-    private ElementReference cancelButtonRef;
     private ElementReference createButtonRef;
-    private int? focusRowId;
-    private bool focusCancelButton;
-    private bool focusDetailHeading;
-    private bool focusCreateButton;
+    private ElementReference cancelButtonRef;
+    private ElementReference payButtonRef;
+    private ElementReference pickupInputRef;
+    private ElementReference confirmFirstButton;
+    private ElementReference stepErrorRef;
+    private ElementReference receiptRef;
+
+    private Func<Task>? focusNext;   // nút vừa bấm biến mất → nơi nhận con trỏ sau lần vẽ kế tiếp
+    private bool scrollToDetail;     // màn hình hẹp: cuộn tới khung chi tiết
+
+    private void FocusDetail() => focusNext = () => detailHeading.FocusSafelyAsync();
+
+    /// <summary>Đưa con trỏ về tiêu đề khung chi tiết, nếu vẫn đang xem đơn này.</summary>
+    private void FocusDetail(int maDonHang)
+    {
+        if (selectedId == maDonHang) FocusDetail();
+    }
+
+    private void ChangeLineQuantity(OrderForm form, int index, ChangeEventArgs e)
+    {
+        // Số sai → ô được vẽ lại với số cũ, đưa con trỏ về lại ô đó
+        if (!form.ChangeLineQuantity(index, e)) focusNext = () => form.QtyInputs[index].FocusSafelyAsync();
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
         {
-            try
-            {
-                soundMuted = await JS.IsNewOrderSoundMutedAsync();
-                if (soundMuted) StateHasChanged();
-            }
-            catch (JSException)
-            {
-                // app.js cũ trong cache: coi như đang bật tiếng
-            }
+            soundMuted = await JS.IsNewOrderSoundMutedAsync();
+            if (soundMuted) StateHasChanged();
         }
 
-        if (focusRowId is not null)
+        if (focusNext is { } focus)
         {
-            focusRowId = null;
-            if (orderTable is not null) await orderTable.FocusAsync();
-        }
-
-        if (focusCancelButton)
-        {
-            focusCancelButton = false;
-            await cancelButtonRef.FocusSafelyAsync();
-        }
-
-        if (focusPayButton)
-        {
-            focusPayButton = false;
-            await payButtonRef.FocusSafelyAsync();
-        }
-
-        if (focusStepError)
-        {
-            focusStepError = false;
-            await stepErrorRef.FocusSafelyAsync();
-        }
-
-        if (focusConfirmButton)
-        {
-            // Hộp hỏi lại thay chỗ nút vừa bấm → đưa focus vào hộp, không để rơi về <body>
-            focusConfirmButton = false;
-            await confirmFirstButton.FocusSafelyAsync();
-        }
-
-        if (orderForm is { RefocusQtyIndex: { } line } form)
-        {
-            form.RefocusQtyIndex = null;
-            if (form.QtyInputs.TryGetValue(line, out var input)) await input.FocusSafelyAsync();
-        }
-
-        if (focusCreateButton)
-        {
-            focusCreateButton = false;
-            await createButtonRef.FocusSafelyAsync();
-        }
-
-        if (focusDetailHeading)
-        {
-            // Mở từ thông báo đơn mới / sau thao tác: chuyển focus vào khung chi tiết để Enter lần nữa không mở nhầm đơn kế tiếp
-            focusDetailHeading = false;
-            await detailHeading.FocusSafelyAsync();
+            focusNext = null;
+            await focus();
         }
 
         if (scrollToDetail)
         {
             scrollToDetail = false;
-
-            try
-            {
-                await JS.InvokeVoidAsync("appHelpers.scrollIntoViewOnNarrow", ".detail-panel", 1000);
-            }
-            catch (JSException)
-            {
-                // Cuộn chỉ là tiện ích: nếu trình duyệt còn app.js cũ thì bỏ qua, không làm sập trang
-            }
+            await JS.TryInvokeAsync("appHelpers.scrollIntoViewOnNarrow", ".detail-panel", 1200);
         }
 
         await BuildReceipt();
@@ -1538,82 +1084,88 @@ public partial class Orders : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        // Gỡ chuông trước tiên: trong lúc kết nối đang đóng, tin đến muộn không còn gọi vào trang đã hủy
-        if (realtime is not null)
-        {
-            realtime.Bell -= OnBell;
-            realtime.StateChanged -= OnLiveStateChanged;
-        }
-
-        autoRefreshTimer?.Dispose();
-        loadCts?.Cancel();
-        loadCts?.Dispose();
-        toastCts?.Cancel();
-        toastCts?.Dispose();
+        refreshTimer?.Dispose();
         pageCts.Cancel();
         pageCts.Dispose();
         if (realtime is not null) await realtime.DisposeAsync();
     }
 
     // =========================================================================
-    // DỮ LIỆU CỦA TỪNG KHỐI (mở hộp / chuyển đơn thì tạo bản mới, nên không lẫn dữ liệu của lần trước)
+    // DỮ LIỆU CỦA TỪNG KHỐI (mở hộp / chuyển đơn thì tạo bản mới)
     // =========================================================================
 
+    /// <summary>Kết quả thao tác và đơn mà nó nói tới.</summary>
+    private sealed record ActionResult(int MaDonHang, string Message, bool IsError);
+
     /// <summary>Khối phục vụ của đơn đang xem.</summary>
-    private sealed class ServingState
+    private sealed class ServingState(int? soNhanMon)
     {
-        public int? PickupInput { get; set; }
-        public bool PickupDirty { get; set; }          // người dùng đã gõ vào ô số nhận món mà chưa lưu
-        public int? PickupServerValue { get; set; }    // số nhận món máy chủ trả về lần gần nhất
+        private int? serverNumber = soNhanMon;
+
+        public int? PickupInput { get; set; } = soNhanMon;
+        public bool PickupDirty { get; set; }       // đã gõ mà chưa lưu
         public string? PickupError { get; set; }
-        public bool ConfirmNoPickup { get; set; }      // đang hỏi lại "bắt đầu chuẩn bị khi chưa có số nhận món"
-        public string? StepError { get; set; }         // lỗi của lần đổi bước phục vụ (không gắn vào ô số nhận món)
-        public List<ThieuNguyenLieu> Shortages { get; set; } = [];   // nguyên liệu thiếu của lần bắt đầu pha bị từ chối (422)
+        public bool ConfirmNoPickup { get; set; }   // đang hỏi lại vì chưa có số nhận món
+        public string? StepError { get; set; }
+        public List<ThieuNguyenLieu> Shortages { get; set; } = [];
+
+        /// <summary>Nhận số mới nhất từ máy chủ. Giữ số đang gõ dở, trừ khi máy khác vừa đổi số của chính đơn này.</summary>
+        public void Sync(int? latest)
+        {
+            if (PickupDirty && latest != serverNumber)
+            {
+                PickupDirty = false;
+                PickupError = latest is { } so
+                    ? $"Số nhận món của đơn này vừa được đổi ở máy khác thành {so}. Kiểm tra lại trước khi đổi."
+                    : "Số nhận món của đơn này vừa được bỏ ở máy khác. Kiểm tra lại trước khi nhập.";
+            }
+
+            if (!PickupDirty) PickupInput = latest;
+            serverNumber = latest;
+        }
     }
 
-    /// <summary>
-    /// Hộp hỏi lại trước khi ghi thu tiền; <paramref name="method"/> = hình thức đã chọn: CASH | QR_TRANSFER,
-    /// <paramref name="tongTien"/> = số tiền lúc mở hộp (giữ nguyên dù đơn được tải lại phía sau, để số trong hộp không tự đổi).
-    /// </summary>
+    /// <summary>Hộp hỏi lại trước khi thu tiền, giữ hình thức và số tiền lúc mở hộp.</summary>
     private sealed class PayConfirm(string method, decimal tongTien)
     {
-        public string Method { get; } = method;
-        public decimal TongTien { get; } = tongTien;
-        public bool TienMat => Method == PhuongThucThanhToans.Cash;
+        public string Method => method;
+        public decimal TongTien => tongTien;
+        public bool TienMat => method == PhuongThucThanhToans.Cash;
         public bool Saving { get; set; }
         public string? Error { get; set; }
     }
 
-    /// <summary>Hộp hủy đơn.</summary>
     private sealed class CancelForm
     {
         public string Reason { get; set; } = "";
+        public bool HasReason => !string.IsNullOrWhiteSpace(Reason);
         public bool Saving { get; set; }
         public string? Error { get; set; }
         public Modal? Dialog { get; set; }
     }
 
-    /// <summary>Một dòng món trong đơn đang tạo (hiển thị tạm tính; giá chính thức do backend tính).</summary>
+    /// <summary>Một dòng món trong đơn đang lên. Tiền chỉ là tạm tính, máy chủ tính giá chính thức.</summary>
     private sealed record DraftLine(
-        int MaChiTietMon,
-        string TenMon,
-        string TenKichThuoc,
-        decimal GiaSize,
-        int SoLuong,
-        string? GhiChu,
-        List<Topping> Toppings)
+        int MaChiTietMon, string TenMon, string TenKichThuoc, decimal GiaSize, int SoLuong, string? GhiChu, List<Topping> Toppings)
     {
         public decimal DonGia => GiaSize + Toppings.Sum(t => t.GiaThem);
         public decimal ThanhTien => DonGia * SoLuong;
+
+        public string ToppingText => string.Join(", ", Toppings.Select(t => t.TenTopping));
+
+        /// <summary>Dòng nhỏ dưới tên món: size và ghi chú.</summary>
+        public string SubText => JoinParts(TenKichThuoc, GhiChu);
+
+        /// <summary>Size và topping, để phân biệt hai dòng cùng món.</summary>
+        public string Variant => JoinParts(TenKichThuoc, Toppings.Count > 0 ? "topping " + ToppingText : null);
+
+        private static string JoinParts(params string?[] parts) =>
+            string.Join(", ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 
-    /// <summary>Hộp tạo / sửa đơn: ô "Thêm món" đang chọn và các món đã lên. Tải thực đơn và lưu nằm ở trang.</summary>
+    /// <summary>Hộp tạo / sửa đơn: ô "Thêm món" và các món đã lên.</summary>
     private sealed class OrderForm
     {
-        /// <summary>Đơn đang sửa (chưa thu, chưa bắt đầu pha); null = tạo đơn mới tại quầy.</summary>
-        public DonHang? EditOrder { get; }
-
-        private readonly string? hinhThucBanDau;   // hình thức của đơn đang sửa lúc mở hộp (null = khách chưa chọn)
         private readonly string? snapshot;
 
         public OrderForm(DonHang? editOrder)
@@ -1622,38 +1174,32 @@ public partial class Orders : IAsyncDisposable
 
             if (editOrder is not null)
             {
-                hinhThucBanDau = editOrder.PhuongThucThanhToan;
-                PaymentMethod = editOrder.PhuongThucThanhToan ?? PhuongThucThanhToans.Cash;
+                PaymentMethod = MethodOf(editOrder);
                 Lines = (editOrder.ChiTiet ?? []).Select(ToDraftLine).ToList();
             }
 
-            snapshot = FormSnapshot.Of(Content);   // tạo đơn: chưa có món; sửa đơn: các dòng cũ
+            snapshot = FormSnapshot.Of(Content);
         }
+
+        /// <summary>Đơn đang sửa, null = tạo đơn mới.</summary>
+        public DonHang? EditOrder { get; }
 
         public string PaymentMethod { get; set; } = PhuongThucThanhToans.Cash;
         public List<DraftLine> Lines { get; } = [];
 
-        // Lưu đơn
         public bool Saving { get; set; }
         public string? SaveError { get; set; }
         public List<ThieuNguyenLieu> Shortages { get; set; } = [];
-
-        // Hỏi lại khi đóng mà các món / hình thức thanh toán đã đổi (Esc / × / Đóng — Components/Modal.HasChanges);
-        // ô "Thêm món" đang chọn dở không tính (chưa vào đơn)
         public Modal? Dialog { get; set; }
-        private object Content => new { Lines, Method = PaymentMethod };
-        public bool Changed => FormSnapshot.Changed(snapshot, Content);
 
-        /// <summary>
-        /// Sửa đơn mà để nguyên hình thức → gửi null (backend giữ hình thức đang có của đơn): không ghi đè hình thức khách vừa đổi
-        /// trên Tablet lúc hộp đang mở, không biến đơn "chưa chọn" thành tiền mặt (5C.10). Tạo đơn tại quầy luôn gửi hình thức đang chọn.
-        /// </summary>
-        private string? HinhThucGuiDi =>
-            EditOrder is not null && PaymentMethod == (hinhThucBanDau ?? PhuongThucThanhToans.Cash) ? null : PaymentMethod;
+        /// <summary>Món hoặc hình thức thanh toán đã đổi → hỏi lại khi đóng hộp.</summary>
+        public bool Changed => FormSnapshot.Changed(snapshot, Content);
+        private object Content => new { Lines, PaymentMethod };
 
         public DatMonRequest ToRequest() => new()
         {
-            PhuongThucThanhToan = HinhThucGuiDi,
+            // Sửa đơn mà không đổi hình thức → gửi null để backend giữ nguyên, không ghi đè hình thức khách vừa đổi trên Tablet
+            PhuongThucThanhToan = EditOrder is { } old && PaymentMethod == MethodOf(old) ? null : PaymentMethod,
             ChiTiet = Lines.Select(l => new DongDatMonRequest
             {
                 MaChiTietMon = l.MaChiTietMon,
@@ -1663,21 +1209,21 @@ public partial class Orders : IAsyncDisposable
             }).ToList()
         };
 
-        /// <summary>Dòng món của đơn đang sửa → dòng nháp (TenMonLuu = "Tên món - Size").</summary>
-        private static DraftLine ToDraftLine(ChiTietDon c)
+        /// <summary>Dòng món của đơn đang sửa → dòng đang lên. Tên lưu trong đơn có dạng "Tên món - Size".</summary>
+        private static DraftLine ToDraftLine(ChiTietDon line)
         {
-            int cut = c.TenMonLuu.LastIndexOf(" - ", StringComparison.Ordinal);
-            return new DraftLine(
-                c.MaChiTietMon,
-                cut > 0 ? c.TenMonLuu[..cut] : c.TenMonLuu,
-                cut > 0 ? c.TenMonLuu[(cut + 3)..] : "",
-                c.DonGiaBan,
-                c.SoLuong,
-                string.IsNullOrWhiteSpace(c.GhiChu) ? null : c.GhiChu.Trim(),   // chuẩn hóa như dòng mới để gộp được dòng trùng
-                c.Toppings.Select(t => new Topping { MaTopping = t.MaTopping, TenTopping = t.TenToppingLuu, GiaThem = t.DonGiaTopping }).ToList());
+            int cut = line.TenMonLuu.LastIndexOf(" - ", StringComparison.Ordinal);
+            var (name, size) = cut > 0 ? (line.TenMonLuu[..cut], line.TenMonLuu[(cut + 3)..]) : (line.TenMonLuu, "");
+            var toppings = line.Toppings
+                .Select(t => new Topping { MaTopping = t.MaTopping, TenTopping = t.TenToppingLuu, GiaThem = t.DonGiaTopping })
+                .ToList();
+
+            return new(line.MaChiTietMon, name, size, line.DonGiaBan, line.SoLuong, CleanNote(line.GhiChu), toppings);
         }
 
-        // ---- Ô "Thêm món & topping vào đơn"
+        private static string? CleanNote(string? note) => string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+
+        // ---- Ô "Thêm món và topping vào đơn"
 
         public bool MenuLoading { get; set; }
         public string? MenuError { get; set; }
@@ -1686,17 +1232,21 @@ public partial class Orders : IAsyncDisposable
 
         public int ProductId { get; set; }
         public int SizeId { get; set; }
-        public int? Quantity { get; set; } = 1;      // null = ô để trống / gõ không phải số
+        public int? Quantity { get; set; } = 1;   // null = ô trống hoặc không phải số
         public string? QuantityError { get; set; }
         public string Note { get; set; } = "";
         public HashSet<int> SelectedToppingIds { get; } = [];
 
-        public Mon? Product => Menu.FirstOrDefault(m => m.MaTenMon == ProductId);
-        public List<GiaTheoSize> Sizes => Product?.KichThuoc.Where(s => s.DangApDung && s.DuNguyenLieu).ToList() ?? [];
-        public GiaTheoSize? Size => Sizes.FirstOrDefault(s => s.MaChiTietMon == SizeId);
+        public Mon? Product => Menu.Find(m => m.MaTenMon == ProductId);
+        public List<GiaTheoSize> Sizes => Product?.SizeDangBan.Where(s => s.DuNguyenLieu).ToList() ?? [];
+        public GiaTheoSize? Size => Sizes.Find(s => s.MaChiTietMon == SizeId);
 
-        /// <summary>Món đang chọn chỉ có một giá (cà phê, trà, bánh) → không hiện ô Kích cỡ.</summary>
+        /// <summary>Cà phê, trà, bánh chỉ có một giá → không hiện ô Kích cỡ.</summary>
         public bool OneSize => Product is { } p && KieuMons.MotGia(p.KieuMon);
+
+        public string PriceText => Size is not { } size ? ""
+            : size.GiaSauGiam < size.GiaBan ? $"{Money(size.GiaSauGiam)} (gốc {Money(size.GiaBan)})"
+            : Money(size.GiaSauGiam);
 
         public void ResetBuilder()
         {
@@ -1713,11 +1263,9 @@ public partial class Orders : IAsyncDisposable
             SelectedToppingIds.Clear();
         }
 
-        public void OnProductChanged()
-        {
-            // Chọn sẵn Size M (size cố định của quán); món không có M bán được thì lấy size đầu tiên
-            SizeId = (Sizes.FirstOrDefault(s => s.MaKichThuoc == KichThuoc.MacDinh) ?? Sizes.FirstOrDefault())?.MaChiTietMon ?? 0;
-        }
+        /// <summary>Chọn sẵn size M; món không có M thì lấy size đầu tiên.</summary>
+        public void OnProductChanged() =>
+            SizeId = (Sizes.Find(s => s.MaKichThuoc == KichThuoc.MacDinh) ?? Sizes.FirstOrDefault())?.MaChiTietMon ?? 0;
 
         public void ToggleTopping(int id, ChangeEventArgs e)
         {
@@ -1725,10 +1273,7 @@ public partial class Orders : IAsyncDisposable
             else SelectedToppingIds.Remove(id);
         }
 
-        /// <summary>
-        /// Thêm món đang chọn vào đơn. Số lượng phải là số 1–50 (báo lỗi ngay ô, không tự đổi số người dùng gõ).
-        /// Đã có dòng cùng món, cùng size, cùng topping, cùng ghi chú → cộng dồn số lượng vào dòng đó thay vì thêm dòng trùng.
-        /// </summary>
+        /// <summary>Thêm món đang chọn; đã có dòng giống hệt (món, size, topping, ghi chú) thì cộng dồn số lượng.</summary>
         public void AddItem()
         {
             if (Product is not { } product || Size is not { } size) return;
@@ -1739,67 +1284,61 @@ public partial class Orders : IAsyncDisposable
                 return;
             }
 
-            string? note = string.IsNullOrWhiteSpace(Note) ? null : Note.Trim();
-            // Đổi sang món không cho topping sau khi đã tick → không mang topping theo
+            // Đã tích topping rồi mới đổi sang món không cho topping → bỏ topping
             var toppings = KieuMons.ChoTopping(product.KieuMon)
                 ? AvailableToppings.Where(t => SelectedToppingIds.Contains(t.MaTopping)).ToList()
                 : [];
-            int index = Lines.FindIndex(l => l.MaChiTietMon == size.MaChiTietMon
-                && string.Equals(l.GhiChu, note, StringComparison.CurrentCultureIgnoreCase)   // "ít đá" = "Ít đá"
-                && l.Toppings.Select(t => t.MaTopping).Order().SequenceEqual(toppings.Select(t => t.MaTopping).Order()));
+            string sizeName = OneSize ? "" : size.TenKichThuoc;
+            var line = new DraftLine(size.MaChiTietMon, product.TenMon, sizeName, size.GiaSauGiam, quantity, CleanNote(Note), toppings);
 
-            if (index >= 0)
-            {
-                var same = Lines[index];
-                if (same.SoLuong + quantity > SoLuongToiDa)
-                {
-                    QuantityError = $"Đơn đã có {same.SoLuong} phần món này (cùng size, topping, ghi chú) — mỗi dòng tối đa {SoLuongToiDa}.";
-                    return;
-                }
+            int index = Lines.FindIndex(l => SameItem(l, line));
+            int existing = index < 0 ? 0 : Lines[index].SoLuong;
 
-                Lines[index] = same with { SoLuong = same.SoLuong + quantity };
-            }
-            else
+            if (existing + quantity > SoLuongToiDa)
             {
-                // Món một giá: không ghi size (giống tên món lưu trên đơn của máy chủ)
-                string sizeName = KieuMons.MotGia(product.KieuMon) ? "" : size.TenKichThuoc;
-                Lines.Add(new DraftLine(size.MaChiTietMon, product.TenMon, sizeName, size.GiaSauGiam, quantity, note, toppings));
+                QuantityError = $"Đơn đã có {existing} phần món này (cùng size, topping, ghi chú) — mỗi dòng tối đa {SoLuongToiDa}.";
+                return;
             }
+
+            if (index < 0) Lines.Add(line);
+            else Lines[index] = Lines[index] with { SoLuong = existing + quantity };
 
             SaveError = null;
             Shortages = [];
-            LineQtyError = null;   // câu "đã giữ số cũ" của lần sửa trước không còn đúng chỗ
-            ClearOptions();        // giữ món đang chọn (hay gọi nhiều ly cùng món), chỉ xóa phần tùy chọn
+            LineQtyError = null;
+            ClearOptions();   // giữ món đang chọn vì khách hay gọi nhiều ly cùng món
         }
+
+        private static bool SameItem(DraftLine a, DraftLine b) =>
+            a.MaChiTietMon == b.MaChiTietMon
+            && string.Equals(a.GhiChu, b.GhiChu, StringComparison.CurrentCultureIgnoreCase)
+            && a.Toppings.Select(t => t.MaTopping).Order().SequenceEqual(b.Toppings.Select(t => t.MaTopping).Order());
 
         // ---- Bảng các món trong đơn
 
-        public string? LineQtyError { get; private set; }            // số lượng sửa tại dòng không hợp lệ (đã giữ số cũ)
-        public int LineQtyErrorIndex { get; private set; } = -1;     // dòng đang báo lỗi (viền đỏ, aria-invalid chỉ ở dòng đó)
-        public int QtyVersion { get; private set; }                  // tăng khi nhập sai → @key đổi → ô số lượng vẽ lại với số cũ
-        public int? RefocusQtyIndex { get; set; }                    // ô vừa vẽ lại sau khi nhập sai → đưa focus về (không rơi ra <body>)
+        public string? LineQtyError { get; private set; }
+        private int lineQtyErrorIndex;
+        public int QtyVersion { get; private set; }   // tăng khi nhập sai → @key đổi → ô số lượng được vẽ lại với số cũ
         public Dictionary<int, ElementReference> QtyInputs { get; } = [];
 
-        /// <summary>Sửa số lượng tại dòng: 1–50 thì nhận, sai thì giữ số cũ và báo (không tự đổi số — như ô Số lượng phía trên).</summary>
-        public void ChangeLineQuantity(int index, ChangeEventArgs e)
+        public bool QtyInvalid(int index) => LineQtyError is not null && lineQtyErrorIndex == index;
+
+        /// <returns>false khi số không hợp lệ: giữ số cũ và báo lỗi.</returns>
+        public bool ChangeLineQuantity(int index, ChangeEventArgs e)
         {
             var line = Lines[index];
             if (int.TryParse(e.Value?.ToString(), out int quantity) && quantity is >= 1 and <= SoLuongToiDa)
             {
                 Lines[index] = line with { SoLuong = quantity };
                 LineQtyError = null;
-                return;
+                return true;
             }
 
-            string detail = string.Join(", ", new[]
-            {
-                line.TenKichThuoc,
-                line.Toppings.Count > 0 ? "topping " + string.Join(", ", line.Toppings.Select(t => t.TenTopping)) : ""
-            }.Where(x => x != ""));
-            LineQtyError = $"Số lượng mỗi dòng từ 1 đến {SoLuongToiDa} — đã giữ {line.SoLuong} phần {line.TenMon}{(detail == "" ? "" : $" ({detail})")}. Muốn bỏ món thì bấm ×.";
-            LineQtyErrorIndex = index;
-            RefocusQtyIndex = index;
+            string variant = line.Variant == "" ? "" : $" ({line.Variant})";
+            LineQtyError = $"Số lượng mỗi dòng từ 1 đến {SoLuongToiDa} — đã giữ {line.SoLuong} phần {line.TenMon}{variant}. Muốn bỏ món thì bấm ×.";
+            lineQtyErrorIndex = index;
             QtyVersion++;
+            return false;
         }
 
         public void RemoveLine(int index)
@@ -1809,79 +1348,67 @@ public partial class Orders : IAsyncDisposable
         }
     }
 
-    /// <summary>Khóa sắp xếp danh sách đơn gửi lên máy chủ (tham số <c>sapXep</c>).</summary>
-    private static class OrderSortKeys
-    {
-        public const string None = "";          // mặc định: mới nhất trước
-        public const string Id = "maDonHang";
-        public const string Total = "tongTien";
-    }
-
-    /// <summary>
-    /// Bộ lọc, tìm kiếm và sắp xếp của danh sách đơn — các ô lọc sửa trực tiếp, trang tải lại danh sách sau mỗi lần đổi.
-    /// </summary>
+    /// <summary>Bộ lọc, tìm kiếm và sắp xếp của danh sách; các ô trên trang sửa trực tiếp.</summary>
     private sealed class OrderFilters
     {
-        /// <summary>Chuỗi chữ số dùng để lọc (mã đơn bắt đầu bằng / số nhận món bằng).</summary>
-        public string Search { get; set; } = "";
-
-        /// <summary>Nội dung đang hiện trong ô tìm kiếm (có thể tạm có chữ cái trước khi bị lọc bỏ).</summary>
-        public string SearchText { get; set; } = "";
-
-        /// <summary>Vừa gõ ký tự không phải số → hiện gợi ý "Chỉ nhập số".</summary>
-        public bool SearchHint { get; set; }
-
-        /// <summary>Khoảng thời gian tạo đơn (Components/DateRangeFilter).</summary>
+        public string Search { get; set; } = "";       // chữ số dùng để lọc
+        public string SearchText { get; set; } = "";   // nội dung đang hiện trong ô tìm kiếm
+        public bool SearchHint { get; set; }           // vừa gõ ký tự không phải số
         public DateRange Dates { get; } = new();
-
-        /// <summary>Trạng thái phục vụ, hoặc <see cref="TrangThaiPhucVus.CancelledFilter"/> = đã hủy; "" = tất cả.</summary>
-        public string StatusFilter { get; set; } = "";
-
-        /// <summary>PENDING / PAID; "" = tất cả.</summary>
-        public string PaymentFilter { get; set; } = "";
-
-        public string SortKey { get; set; } = OrderSortKeys.None;
-        public bool SortDesc { get; set; }
+        public string StatusFilter { get; set; } = "";    // trạng thái phục vụ hoặc "đã hủy", "" = tất cả
+        public string PaymentFilter { get; set; } = "";   // PENDING / PAID, "" = tất cả
+        public string Sort { get; set; } = "";            // xem LocDonHang.SapXep
 
         public int ActiveFilterCount =>
             (Dates.Active ? 1 : 0) + (StatusFilter != "" ? 1 : 0) + (PaymentFilter != "" ? 1 : 0);
 
-        /// <summary>Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định).</summary>
-        public bool Active => Search.Length > 0 || ActiveFilterCount > 0 || SortKey != OrderSortKeys.None;
+        public bool Active => Search != "" || ActiveFilterCount > 0 || Sort != "";
 
-        /// <summary>Giá trị gửi lên máy chủ: "maDonHang" / "-maDonHang" / "tongTien" / "-tongTien"; null = mặc định.</summary>
-        public string? SortParam => SortKey == OrderSortKeys.None ? null : (SortDesc ? "-" : "") + SortKey;
+        /// <summary>
+        /// Trang 1 chắc chắn chứa các đơn mới nhất. "Hôm nay" trong 30 phút đầu ngày thì không chắc: đồng hồ hai máy lệch
+        /// vài phút, đơn vừa tạo có thể còn mang ngày hôm qua.
+        /// </summary>
+        public bool NewestFirst => Search == "" && StatusFilter == "" && PaymentFilter == "" && Sort == "" && !Dates.IsCustom
+            && (Dates.Applied != DatePresets.Today || GioViet.Now.TimeOfDay >= TimeSpan.FromMinutes(30));
 
-        /// <summary>Đang xem đúng danh sách đơn treo (đã bấm "Xem các đơn này") → không hiện lại thông báo.</summary>
-        public bool ViewingStalePending =>
-            PaymentFilter == TrangThaiDon.Pending && Dates.IsCustom
-            && Dates.To is { } to && to.Date < GioViet.Today;
+        /// <summary>Đang xem đúng danh sách đơn treo.</summary>
+        public bool ViewingStale =>
+            PaymentFilter == TrangThaiDon.Pending && Dates.IsCustom && Dates.To is { } to && to.Date < GioViet.Today;
 
-        /// <summary>Bỏ mọi lọc, tìm kiếm, sắp xếp — về mặc định (Hôm nay, mới nhất trước).</summary>
+        public LocDonHang ToQuery()
+        {
+            // "Đã hủy" là trạng thái thanh toán, các lựa chọn còn lại của ô này là trạng thái phục vụ
+            bool cancelled = StatusFilter == TrangThaiPhucVus.CancelledFilter;
+            return new()
+            {
+                TrangThai = cancelled ? TrangThaiDon.Cancelled : PaymentFilter,
+                TrangThaiPhucVu = cancelled ? "" : StatusFilter,
+                TuNgay = Dates.From,
+                DenNgay = Dates.To,
+                SapXep = Sort,
+                TimKiem = Search
+            };
+        }
+
         public void Reset()
         {
             ClearSearch();
+            StatusFilter = PaymentFilter = Sort = "";
             Dates.Reset();
-            SortKey = OrderSortKeys.None;
-            SortDesc = false;
-            StatusFilter = "";
-            PaymentFilter = "";
         }
 
-        /// <summary>Lọc đúng các đơn treo: chưa thu, tạo trong khoảng ngày <paramref name="from"/> → <paramref name="to"/>.</summary>
+        private void ClearSearch()
+        {
+            Search = SearchText = "";
+            SearchHint = false;
+        }
+
         public void ShowPendingBetween(DateTime from, DateTime to)
         {
             ClearSearch();
             StatusFilter = "";
             PaymentFilter = TrangThaiDon.Pending;
             Dates.SetCustom(from, to);
-        }
-
-        private void ClearSearch()
-        {
-            Search = "";
-            SearchText = "";
-            SearchHint = false;
         }
     }
 }

@@ -5,69 +5,100 @@ using Microsoft.AspNetCore.Components;
 namespace CoffeeShop.Admin.Components;
 
 /// <summary>
-/// Khung chung của các trang quản lý Thêm · Sửa · Xóa (Món, Kho, Khuyến mãi, Tài khoản): tải danh sách, mở / đóng hộp thoại,
-/// hỏi lại khi bỏ dữ liệu đang nhập, gọi API ghi và báo lỗi. Trang khai báo <c>@inherits CrudPage</c>, tự lo phần riêng:
-/// <see cref="Load"/>, <see cref="FormState"/> và (nếu có) <see cref="CanWrite"/>, <see cref="OnWriteError"/>, <see cref="ClearError"/>.
+/// Lớp gốc của các trang quản lý (Món, Kho, Khuyến mãi, Tài khoản): tải danh sách, lọc, hộp thoại Thêm / Sửa / Xóa,
+/// gọi API ghi và báo lỗi. Trang chỉ viết phần riêng của mình.
 /// </summary>
 public abstract class CrudPage : ComponentBase, IDisposable
 {
-    /// <summary>Hủy mọi lệnh gọi API của trang khi rời trang.</summary>
+    /// <summary>Hủy mọi lệnh gọi API khi rời trang.</summary>
     protected readonly CancellationTokenSource pageCts = new();
 
-    protected bool loading;       // đang tải danh sách
-    protected bool refreshing;    // đang tải lại do bấm nút Làm mới (biểu tượng xoay)
-    protected bool saving;        // đang gọi API ghi (khóa nút trong hộp thoại)
+    private CancellationTokenSource? loadCts;            // lượt tải danh sách đang chạy
+    private CancellationTokenSource dialogCts = new();   // các lệnh tải của hộp thoại đang mở
 
-    protected string? loadError;  // lỗi tải danh sách, hiện trên bảng
-    protected string? message;    // kết quả lần ghi gần nhất, hiện trên bảng
-    protected string? error;      // lỗi trong hộp thoại
-
-    /// <summary>Hộp thoại đang mở; "" = không mở hộp nào.</summary>
-    protected string dialog = "";
-
-    /// <summary>Màn hình điện thoại (MainLayout): ẩn cột phụ của bảng.</summary>
+    /// <summary>Màn hình điện thoại: bảng ẩn cột phụ.</summary>
     [CascadingParameter(Name = "Narrow")] public bool Narrow { get; set; }
 
-    /// <summary>Độ rộng cột trên màn hình rộng; điện thoại để bảng tự chia (không tràn ngang).</summary>
-    protected string? W(string width) => Narrow ? null : width;
+    /// <summary>Tên loại bản ghi trong các câu trên trang: "món", "tài khoản"…</summary>
+    protected abstract string Noun { get; }
 
-    // ---------------------------------------------------------------- Tải danh sách
+    // ---------------------------------------------------------------- Danh sách
 
-    /// <summary>Tải lại dữ liệu của trang (mở trang, Làm mới, sau khi lưu / xóa).</summary>
+    protected bool loading;
+    protected bool refreshing;    // đang tải lại do bấm Làm mới
+    protected string? loadError;
+    protected string? message;    // kết quả lần lưu / xóa gần nhất
+    protected int? selected;      // mã dòng đang chọn
+
+    /// <summary>Tải dữ liệu của trang: khi mở trang, bấm Làm mới và sau mỗi lần lưu / xóa.</summary>
     protected abstract Task Load();
 
-    /// <summary>Chạy một lượt tải: hiện trạng thái đang tải, lỗi ghi vào <see cref="loadError"/>.</summary>
-    protected async Task LoadSafely(Func<Task> action)
+    protected override Task OnInitializedAsync() => Load();
+
+    /// <summary>Chạy một lượt tải và báo lỗi. Lượt mới hủy lượt đang chạy, nên kết quả cũ không ghi đè kết quả mới.</summary>
+    protected async Task LoadSafely(Func<CancellationToken, Task> action)
     {
+        var previous = loadCts;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
+        loadCts = cts;
+        previous?.Cancel();
+
         loading = true;
         loadError = null;
 
         try
         {
-            await action();
+            await action(cts.Token);
         }
         catch (ApiException ex)
         {
-            loadError = ex.Message;
+            if (loadCts == cts) loadError = ex.Message;
         }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
         }
         finally
         {
-            loading = false;
+            if (loadCts == cts)
+            {
+                loadCts = null;
+                loading = false;
+            }
         }
     }
 
-    /// <summary>Tải lại sau khi bấm Làm mới; đang có lượt tải khác thì không gọi API thêm lần nữa.</summary>
-    protected async Task Reload()
+    // ---------------------------------------------------------------- Bộ lọc
+
+    protected string search = "";
+    protected bool sorted;        // bảng đang sắp xếp theo một cột
+
+    /// <summary>Số ô lọc đang dùng, không tính ô tìm kiếm.</summary>
+    protected abstract int ActiveFilterCount { get; }
+
+    protected virtual bool FiltersActive => ActiveFilterCount > 0 || search.Trim() != "" || sorted;
+
+    protected virtual string RefreshTitle =>
+        FiltersActive ? $"Làm mới và bỏ lọc, xem toàn bộ {Noun}" : $"Làm mới danh sách {Noun}";
+
+    protected virtual string EmptyText =>
+        loading ? "Đang tải dữ liệu…"
+        : FiltersActive ? $"Không có {Noun} khớp bộ lọc."
+        : $"Chưa có {Noun}.";
+
+    /// <summary>Đưa ô tìm, ô lọc và sắp xếp về mặc định, bảng về trang 1.</summary>
+    protected abstract Task ResetFilters();
+
+    /// <summary>Nút Làm mới.</summary>
+    protected async Task RefreshAll()
     {
-        if (refreshing || loading) return;
+        if (refreshing) return;
 
         refreshing = true;
+        message = null;
 
         try
         {
+            await ResetFilters();
             await Load();
         }
         finally
@@ -78,41 +109,118 @@ public abstract class CrudPage : ComponentBase, IDisposable
 
     // ---------------------------------------------------------------- Hộp thoại
 
-    // Hỏi lại khi đóng form có thay đổi chưa lưu (Esc / × / Hủy — Components/Modal.HasChanges)
-    protected Modal? formModal;
-    protected string? formSnapshot;
+    /// <summary>Hộp đang mở: "form", "delete"… hoặc "" khi không mở hộp nào.</summary>
+    protected string dialog = "";
 
-    /// <summary>Nội dung đang sửa của hộp đang mở; hộp chỉ xem / xác nhận Xóa → null (đóng không hỏi).</summary>
+    protected bool editing;       // hộp "form": true = Sửa, false = Thêm
+    protected bool saving;
+    protected bool dialogLoading; // hộp đang tải dữ liệu của nó
+    protected string? error;      // lỗi trong hộp
+    protected Modal? formModal;
+    private string? formSnapshot;
+
+    /// <summary>Form của hộp đang mở, null với hộp không nhập liệu.</summary>
     protected abstract object? FormState { get; }
 
-    // FormState null (hộp Xóa) → không so với ảnh chụp còn lại của form mở trước đó
+    protected virtual string DialogTitle => $"{(dialog == "delete" ? "Xóa" : editing ? "Sửa" : "Thêm")} {Noun}";
+
+    protected string SaveText => saving ? "Đang lưu…" : editing ? "Lưu thay đổi" : $"Thêm {Noun}";
+
+    /// <summary>Có dữ liệu chưa lưu → hộp hỏi lại trước khi đóng.</summary>
     protected bool FormChanged => FormState is { } form && FormSnapshot.Changed(formSnapshot, form);
 
-    /// <summary>Chụp form lúc vừa mở / vừa tải xong: từ đây mới tính là "đã sửa".</summary>
-    protected void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
-
-    /// <summary>Nút Hủy / Đóng trong hộp: đi qua Modal để cùng hỏi lại như Esc / ×.</summary>
-    protected Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
-
-    protected void Close()
+    /// <summary>Mở hộp <paramref name="name"/>; gán form của hộp trước khi gọi.</summary>
+    protected void OpenDialog(string name)
     {
-        if (saving) return;
+        HideDialog();
+        dialogCts.Dispose();
+        dialogCts = CancellationTokenSource.CreateLinkedTokenSource(pageCts.Token);
+        dialogLoading = false;
+        message = null;
+        dialog = name;
+        TakeSnapshot();
+    }
 
+    private void HideDialog()
+    {
+        dialogCts.Cancel();
         dialog = "";
         error = null;
     }
 
-    /// <summary>Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô.</summary>
+    protected void Close()
+    {
+        if (!saving) HideDialog();
+    }
+
+    /// <summary>Nút Hủy / Đóng trong hộp: cùng hỏi lại như Escape và ×.</summary>
+    protected Task CancelDialog() => formModal?.RequestCloseAsync() ?? Task.CompletedTask;
+
+    /// <summary>Ghi lại nội dung form làm mốc để biết người dùng đã sửa hay chưa.</summary>
+    private void TakeSnapshot() => formSnapshot = FormSnapshot.Of(FormState);
+
+    /// <summary>Điền dữ liệu vừa tải vào form mà không tính là người dùng đã sửa.</summary>
+    protected void FillForm(Action fill)
+    {
+        bool untouched = !FormChanged;
+        fill();
+        if (untouched) TakeSnapshot();
+    }
+
+    /// <summary>Tải dữ liệu cho hộp đang mở, trả câu lỗi; null = xong, hoặc hộp đã đóng nên lệnh tải bị hủy.</summary>
+    protected async Task<string?> LoadDialog(Func<CancellationToken, Task> action)
+    {
+        var ct = dialogCts.Token;
+        dialogLoading = true;
+
+        try
+        {
+            await action(ct);
+            return null;
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (ApiException ex)
+        {
+            return ex.Message;
+        }
+        finally
+        {
+            if (!ct.IsCancellationRequested) dialogLoading = false;
+        }
+    }
+
+    /// <summary>Bị hủy khi đóng hộp đang mở.</summary>
+    protected CancellationToken DialogToken => dialogCts.Token;
+
+    /// <summary>Tải lại dữ liệu phụ sau khi lưu lỗi; tải không được thì bỏ qua vì câu lỗi chính đã hiện.</summary>
+    protected async Task TryLoad(Func<CancellationToken, Task> action)
+    {
+        try
+        {
+            await action(pageCts.Token);
+        }
+        catch (ApiException)
+        {
+        }
+        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
+        {
+        }
+    }
+
+    /// <summary>Form không hợp lệ ở trình duyệt → bỏ lỗi của lần lưu trước.</summary>
     protected virtual void ClearError() => error = null;
 
     // ---------------------------------------------------------------- Lưu / xóa
 
-    /// <summary>false → chặn mọi lệnh ghi của trang (backend cũng trả 403).</summary>
+    /// <summary>false → chặn mọi lệnh ghi của trang.</summary>
     protected virtual bool CanWrite => true;
 
     /// <summary>
-    /// Gọi API ghi: khóa nút, báo lỗi trong hộp thoại; xong thì đóng hộp, hiện câu kết quả và tải lại danh sách.
-    /// <paramref name="action"/> trả về câu kết quả, hoặc null khi trang tự rời đi (không đóng hộp, không tải lại).
+    /// Gọi API ghi. Xong thì đóng hộp, hiện câu kết quả do <paramref name="action"/> trả về và tải lại danh sách;
+    /// trả về null nghĩa là trang đã tự rời đi.
     /// </summary>
     protected async Task Execute(Func<Task<string?>> action)
     {
@@ -125,13 +233,13 @@ public abstract class CrudPage : ComponentBase, IDisposable
         {
             if (await action() is not { } result) return;
 
+            HideDialog();
             message = result;
-            dialog = "";
             await Load();
         }
         catch (ApiException ex)
         {
-            OnWriteError(ex);
+            await OnWriteError(ex);
         }
         catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
         {
@@ -142,12 +250,17 @@ public abstract class CrudPage : ComponentBase, IDisposable
         }
     }
 
-    /// <summary>Lệnh ghi bị backend từ chối: mặc định hiện câu báo của máy chủ trong hộp thoại.</summary>
-    protected virtual void OnWriteError(ApiException ex) => error = ex.Message;
+    /// <summary>Backend từ chối lệnh ghi: mặc định hiện câu báo của máy chủ trong hộp.</summary>
+    protected virtual Task OnWriteError(ApiException ex)
+    {
+        error = ex.Message;
+        return Task.CompletedTask;
+    }
 
-    public virtual void Dispose()
+    public void Dispose()
     {
         pageCts.Cancel();
+        dialogCts.Dispose();
         pageCts.Dispose();
     }
 }

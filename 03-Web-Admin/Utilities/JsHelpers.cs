@@ -3,33 +3,52 @@ using Microsoft.JSInterop;
 
 namespace CoffeeShop.Admin.Utilities;
 
-/// <summary>Lời gọi JavaScript dùng ở nhiều nơi: đưa focus vào phần tử, âm báo đơn mới (wwwroot/js/app.js).</summary>
+/// <summary>Lời gọi JavaScript dùng ở nhiều nơi (các hàm nằm trong wwwroot/js/app.js).</summary>
 public static class JsHelpers
 {
-    /// <summary>Focus vào phần tử; bỏ qua nếu phần tử không còn trên màn hình (chưa vẽ / vừa bị gỡ) hoặc JS chưa sẵn sàng.</summary>
+    /// <summary>Focus vào phần tử, bỏ qua nếu phần tử không còn trên màn hình.</summary>
     public static async Task FocusSafelyAsync(this ElementReference element)
     {
         try
         {
             await element.FocusAsync();
         }
-        catch (JSException)
-        {
-        }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
         {
         }
     }
 
-    // Âm báo đơn mới (trang Đơn hàng và Components/NewOrderNotice). Âm báo chỉ là tiện ích: nơi gọi tự bắt JSException
-    // (trình duyệt chặn / còn app.js cũ trong bộ nhớ đệm).
+    /// <summary>Gọi một hàm phụ trợ (focus, cuộn, âm báo): lỗi thì bỏ qua, trang vẫn chạy bình thường.</summary>
+    public static async Task TryInvokeAsync(this IJSRuntime js, string function, params object?[] args)
+    {
+        try
+        {
+            await js.InvokeVoidAsync(function, args);
+        }
+        catch (JSException)
+        {
+        }
+    }
 
-    public static ValueTask PlayNewOrderSoundAsync(this IJSRuntime js) =>
-        js.InvokeVoidAsync("appHelpers.playNewOrderSound");
+    /// <summary>Hỏi một hàm trả true / false; lỗi thì coi là false.</summary>
+    public static async Task<bool> TryAskAsync(this IJSRuntime js, string function)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>(function);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
 
-    public static ValueTask<bool> IsNewOrderSoundMutedAsync(this IJSRuntime js) =>
-        js.InvokeAsync<bool>("appHelpers.isNewOrderSoundMuted");
+    // ---- Âm báo đơn mới (trang Đơn hàng và Components/NewOrderNotice) ----
 
-    public static ValueTask SetNewOrderSoundMutedAsync(this IJSRuntime js, bool muted) =>
-        js.InvokeVoidAsync("appHelpers.setNewOrderSoundMuted", muted);
+    public static Task PlayNewOrderSoundAsync(this IJSRuntime js) => js.TryInvokeAsync("appHelpers.playNewOrderSound");
+
+    public static Task SetNewOrderSoundMutedAsync(this IJSRuntime js, bool muted) =>
+        js.TryInvokeAsync("appHelpers.setNewOrderSoundMuted", muted);
+
+    public static Task<bool> IsNewOrderSoundMutedAsync(this IJSRuntime js) => js.TryAskAsync("appHelpers.isNewOrderSoundMuted");
 }

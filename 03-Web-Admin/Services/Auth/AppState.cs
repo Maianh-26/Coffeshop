@@ -1,41 +1,11 @@
 namespace CoffeeShop.Admin.Services.Auth;
 
-/// <summary>
-/// Quản lý trạng thái đăng nhập của ứng dụng.
-/// </summary>
+/// <summary>Phiên đăng nhập đang mở, null = chưa đăng nhập.</summary>
 public class AppState
 {
-    public bool IsLoggedIn { get; private set; }
-
-    public string? Token { get; private set; }
-
-    public string? FullName { get; private set; }
-
-    public string? Role { get; private set; }
-
-    /// <summary>Giờ hết hạn của token (UTC, từ claim <c>exp</c>); null = không đọc được.</summary>
-    public DateTime? ExpiresUtc { get; private set; }
-
-    public event Action? OnChange;
-
-    public void Login(string token, string fullName, string role, DateTime? expiresUtc = null)
-    {
-        Token = token;
-        FullName = fullName;
-        Role = role;
-        ExpiresUtc = expiresUtc;
-        IsLoggedIn = true;
-        OnChange?.Invoke();
-    }
-
-    public void Logout()
-    {
-        Token = null;
-        FullName = null;
-        Role = null;
-        ExpiresUtc = null;
-        IsLoggedIn = false;
-        OnChange?.Invoke();
-    }
+    public LoginSession? Session { get; set; }
 }
 
+/// <summary>Một phiên đăng nhập (cũng là nội dung lưu trong sessionStorage).</summary>
+/// <param name="ExpiresUtc">Giờ hết hạn của token, null = không xác định được.</param>
+public sealed record LoginSession(string Token, string FullName, string Role, DateTime? ExpiresUtc = null);

@@ -1,80 +1,63 @@
 namespace CoffeeShop.Admin.Models;
 
-// ==========================================================
-// Đơn hàng — api/v1/don-hang
-// Hai loại trạng thái độc lập: THANH TOÁN (PENDING → PAID, hoặc CANCELLED)
-// và PHỤC VỤ (WAITING → PREPARING → SERVED).
-// Backend còn trả maNguoiThu / tenNguoiThu nhưng web KHÔNG dùng (chủ quán: không hiện tên người).
-// ==========================================================
+// Đơn hàng — api/v1/don-hang. Hai trạng thái độc lập:
+//   thanh toán: PENDING → PAID, hoặc CANCELLED
+//   phục vụ:    WAITING → PREPARING → SERVED
 
 public class DonHang
 {
     public int MaDonHang { get; set; }
 
-    /// <summary>null = khách tự đặt trên tablet; có giá trị = nhân viên tạo tại quầy.</summary>
+    /// <summary>null = khách tự đặt trên Tablet.</summary>
     public int? MaNguoiDung { get; set; }
-    public string? TenNhanVien { get; set; }
 
     public decimal TongTien { get; set; }
 
     /// <summary>"CASH" | "QR_TRANSFER". Đơn chưa thu: lựa chọn của khách lúc đặt, null = chưa chọn.</summary>
     public string? PhuongThucThanhToan { get; set; }
 
-    /// <summary>"PENDING" | "PAID" | "CANCELLED"</summary>
     public string TrangThaiThanhToan { get; set; } = TrangThaiDon.Pending;
-
     public DateTime ThoiGianTao { get; set; }
     public string? LyDoHuy { get; set; }
     public bool DaHoanTien { get; set; }
     public DateTime? GioHoanTien { get; set; }
 
-    /// <summary>Lúc chuyển PAID (giờ thu tiền); null khi chưa thu. Báo cáo doanh thu tính theo mốc này.</summary>
+    /// <summary>Giờ thu tiền, null khi chưa thu.</summary>
     public DateTime? ThoiGianThanhToan { get; set; }
 
     public List<ChiTietDon>? ChiTiet { get; set; }
 
-    /// <summary>
-    /// Số trên bảng gỗ nhân viên đưa cho khách (1–50). null = chưa nhập.
-    /// Số bị khóa khi đơn chưa phục vụ xong; giải phóng khi đơn "Đã phục vụ" hoặc bị hủy (đơn vẫn giữ số để tra cứu).
-    /// </summary>
+    /// <summary>Số trên bảng gỗ đưa cho khách, null = chưa nhập.</summary>
     public int? SoNhanMon { get; set; }
 
-    /// <summary>
-    /// "WAITING" | "PREPARING" | "SERVED". null = coi là WAITING (phòng thủ).
-    /// </summary>
     public string? TrangThaiPhucVu { get; set; }
 
     public int SoPhan => ChiTiet?.Sum(c => c.SoLuong) ?? 0;
 
     public bool DaHuy => TrangThaiThanhToan == TrangThaiDon.Cancelled;
 
-    /// <summary>Trạng thái phục vụ thực tế (thiếu trường → coi là chờ phục vụ).</summary>
     public string PhucVu => TrangThaiPhucVu ?? TrangThaiPhucVus.Waiting;
 
-    /// <summary>Đơn còn đang phục vụ (chưa xong, chưa hủy) → số nhận món đang bị khóa.</summary>
+    /// <summary>Chưa phục vụ xong và chưa hủy → số nhận món đang bị giữ.</summary>
     public bool DangPhucVu => !DaHuy && PhucVu != TrangThaiPhucVus.Served;
 
-    /// <summary>Chỉ sửa món khi đơn chưa thanh toán và chưa bắt đầu pha (chủ quán P15: đơn đang pha đã bị trừ kho theo món cũ).</summary>
+    /// <summary>Chỉ sửa được món khi đơn chưa thu tiền và chưa bắt đầu pha.</summary>
     public bool CoTheSua => TrangThaiThanhToan == TrangThaiDon.Pending && PhucVu == TrangThaiPhucVus.Waiting;
 }
 
 public class ChiTietDon
 {
-    public int MaChiTietDon { get; set; }
     public int MaChiTietMon { get; set; }
 
-    /// <summary>Tên món + size lưu cố định lúc đặt, ví dụ "Bạc xỉu - Lớn".</summary>
+    /// <summary>Tên món + size lưu lúc đặt, ví dụ "Trà sữa - Size L".</summary>
     public string TenMonLuu { get; set; } = "";
 
-    /// <summary>Đơn giá đã áp khuyến mãi (chưa gồm topping).</summary>
+    /// <summary>Đơn giá đã trừ khuyến mãi, chưa gồm topping.</summary>
     public decimal DonGiaBan { get; set; }
 
     public int SoLuong { get; set; }
     public string? GhiChu { get; set; }
     public List<ToppingDaChon> Toppings { get; set; } = [];
-
-    /// <summary>(Đơn giá + topping) × số lượng.</summary>
-    public decimal ThanhTien { get; set; }
 }
 
 public class ToppingDaChon
@@ -84,7 +67,30 @@ public class ToppingDaChon
     public decimal DonGiaTopping { get; set; }
 }
 
-/// <summary>POST api/v1/don-hang</summary>
+/// <summary>Bộ lọc của GET api/v1/don-hang; để trống = không lọc theo mục đó.</summary>
+public sealed record LocDonHang
+{
+    // Cột sắp xếp; thêm "-" ở đầu là giảm dần
+    public const string TheoMa = "maDonHang";
+    public const string TheoTongTien = "tongTien";
+
+    public string? TrangThai { get; init; }
+    public string? TrangThaiPhucVu { get; init; }
+
+    /// <summary>Mốc bắt đầu, chính xác tới giờ phút.</summary>
+    public DateTime? TuNgay { get; init; }
+
+    /// <summary>Ngày kết thúc, tính trọn ngày.</summary>
+    public DateTime? DenNgay { get; init; }
+
+    /// <summary>Để trống = mới nhất trước.</summary>
+    public string? SapXep { get; init; }
+
+    /// <summary>Chữ số: mã đơn bắt đầu bằng, hoặc số nhận món đúng bằng chuỗi này.</summary>
+    public string? TimKiem { get; init; }
+}
+
+/// <summary>POST api/v1/don-hang (tạo đơn), PUT api/v1/don-hang/{id} (sửa đơn).</summary>
 public class DatMonRequest
 {
     public string? PhuongThucThanhToan { get; set; }
@@ -97,7 +103,7 @@ public class DongDatMonRequest
     public int? SoLuong { get; set; }
     public string? GhiChu { get; set; }
 
-    /// <summary>Mã topping gọi thêm (mỗi topping tối đa 1 phần/ly, tối đa 10).</summary>
+    /// <summary>Mã các topping gọi thêm, mỗi loại một phần.</summary>
     public List<int>? Toppings { get; set; }
 }
 
@@ -122,17 +128,15 @@ public class ThanhToanRequest
 public class ThanhToanResponse
 {
     public DonHang DonHang { get; set; } = new();
-    // API còn trả "tienThua" (web không có ô tiền khách đưa) và "canhBaoKho" (nguyên liệu sắp hết — web bỏ qua theo
-    // chủ quán P19, 01/12: xem sắp hết ở trang Kho)
 }
 
-/// <summary>POST api/v1/don-hang/{id}/huy (chỉ QuanLy)</summary>
+/// <summary>POST api/v1/don-hang/{id}/huy</summary>
 public class HuyDonRequest
 {
     public string LyDoHuy { get; set; } = "";
 }
 
-/// <summary>Chi tiết lỗi 422 HET_NGUYEN_LIEU khi đặt món.</summary>
+/// <summary>Một nguyên liệu thiếu trong lỗi 422 HET_NGUYEN_LIEU.</summary>
 public class ThieuNguyenLieu
 {
     public string TenNguyenLieu { get; set; } = "";
@@ -141,9 +145,7 @@ public class ThieuNguyenLieu
     public string DonViTinh { get; set; } = "";
 }
 
-/// <summary>
-/// Trạng thái đơn của backend và nhãn tiếng Việt — MỘT nơi duy nhất cho các chuỗi này.
-/// </summary>
+/// <summary>Trạng thái thanh toán của đơn.</summary>
 public static class TrangThaiDon
 {
     public const string Pending = "PENDING";
@@ -159,6 +161,7 @@ public static class TrangThaiDon
     };
 }
 
+/// <summary>Hình thức thanh toán, chữ và màu cho phần tiền của một đơn.</summary>
 public static class PhuongThucThanhToans
 {
     public const string Cash = "CASH";
@@ -171,52 +174,42 @@ public static class PhuongThucThanhToans
         _ => method ?? ""
     };
 
-    /// <summary>Nhãn ngắn trên bảng: Chưa thu / Đã thu / Đã hoàn tiền / Không thu.</summary>
-    public static string ShortLabel(DonHang d) => d.TrangThaiThanhToan switch
-    {
-        TrangThaiDon.Cancelled when d.DaHoanTien => "Đã hoàn tiền",
-        TrangThaiDon.Cancelled => "Không thu",
-        _ => TrangThaiDon.Label(d.TrangThaiThanhToan)
-    };
+    /// <summary>Nhãn trên bảng: Chưa thu / Đã thu / Đã hoàn tiền / Không thu.</summary>
+    public static string ShortLabel(DonHang d) =>
+        !d.DaHuy ? TrangThaiDon.Label(d.TrangThaiThanhToan)
+        : d.DaHoanTien ? "Đã hoàn tiền"
+        : "Không thu";
 
-    /// <summary>Sắc thái (class CSS <c>status-*</c>): due = vàng, paid = xanh lá, refund = đỏ, void = xám.</summary>
+    /// <summary>Màu của nhãn trên (Components/StatusBadge).</summary>
     public static string Tone(DonHang d) => d.TrangThaiThanhToan switch
     {
         TrangThaiDon.Paid => "paid",
-        TrangThaiDon.Cancelled when d.DaHoanTien => "refund",
-        TrangThaiDon.Cancelled => "void",
+        TrangThaiDon.Cancelled => d.DaHoanTien ? "refund" : "void",
         _ => "due"
     };
 
-    /// <summary>
-    /// Hình thức thanh toán đã là sự thật chưa: chỉ khi đơn đã thu (PAID) hoặc đã thu rồi hoàn tiền.
-    /// Đơn chưa thu thì <c>PhuongThucThanhToan</c> chỉ là lựa chọn của khách lúc đặt (null = chưa chọn)
-    /// nên không được hiển thị như hình thức đã trả.
-    /// </summary>
+    /// <summary>Tiền đã thu (kể cả thu rồi hoàn) → hình thức là thật, không còn là lựa chọn lúc đặt.</summary>
     public static bool DaChot(DonHang d) =>
         d.TrangThaiThanhToan == TrangThaiDon.Paid || (d.DaHuy && d.DaHoanTien);
 
-    /// <summary>Tình trạng tiền của đơn bằng một câu ngắn, ví dụ "Đã thu tiền mặt", "Chưa thu", "Đã hoàn tiền (chuyển khoản)".</summary>
-    public static string Summary(DonHang d) => d.TrangThaiThanhToan switch
+    /// <summary>Ví dụ "Đã thu tiền mặt", "Chưa thu", "Đã hoàn tiền (chuyển khoản)".</summary>
+    public static string Summary(DonHang d)
     {
-        TrangThaiDon.Paid when d.PhuongThucThanhToan == QrTransfer => "Đã nhận chuyển khoản",
-        TrangThaiDon.Paid => "Đã thu tiền mặt",
-        _ when !DaChot(d) => ShortLabel(d),
-        _ => $"{ShortLabel(d)} ({Label(d.PhuongThucThanhToan).ToLowerInvariant()})"
-    };
+        if (d.TrangThaiThanhToan == TrangThaiDon.Paid)
+            return d.PhuongThucThanhToan == QrTransfer ? "Đã nhận chuyển khoản" : "Đã thu tiền mặt";
+
+        return DaChot(d) ? $"{ShortLabel(d)} ({Label(d.PhuongThucThanhToan).ToLowerInvariant()})" : ShortLabel(d);
+    }
 }
 
-/// <summary>
-/// Trạng thái phục vụ món — MỘT nơi duy nhất cho các chuỗi này.
-/// "Đã hủy" lấy từ trạng thái thanh toán CANCELLED.
-/// </summary>
+/// <summary>Trạng thái phục vụ của đơn: chữ và màu. Đơn đã hủy lấy theo trạng thái thanh toán.</summary>
 public static class TrangThaiPhucVus
 {
     public const string Waiting = "WAITING";
     public const string Preparing = "PREPARING";
     public const string Served = "SERVED";
 
-    /// <summary>Giá trị lọc "Đã hủy" trên giao diện (gửi đi dưới dạng trangThai=CANCELLED).</summary>
+    /// <summary>Lựa chọn "Đã hủy" của ô lọc (gửi lên bằng trangThai=CANCELLED).</summary>
     public const string CancelledFilter = "CANCELLED";
 
     public static string Label(string? status) => status switch
@@ -228,12 +221,8 @@ public static class TrangThaiPhucVus
         _ => status ?? ""
     };
 
-    public static string Label(DonHang d) => d.DaHuy ? "Đã hủy" : Label(d.PhucVu);
+    public static string Label(DonHang d) => Label(d.DaHuy ? CancelledFilter : d.PhucVu);
 
-    /// <summary>
-    /// Sắc thái hiển thị (class CSS <c>status-*</c>), 4 màu: waiting = vàng, preparing = xanh dương,
-    /// served = xanh lá, cancelled = đỏ. Luôn kèm chữ, không chỉ dựa vào màu.
-    /// </summary>
     public static string Tone(DonHang d) => d.DaHuy ? "cancelled" : d.PhucVu switch
     {
         Waiting => "waiting",
@@ -249,7 +238,7 @@ public static class SoNhanMons
     public const int Min = 1;
     public const int Max = 50;
 
-    /// <summary>Câu lỗi khi số nằm ngoài bảng gỗ; null = hợp lệ (null = bỏ số, cũng hợp lệ).</summary>
+    /// <summary>Câu lỗi khi số nằm ngoài bảng gỗ, null = hợp lệ (bỏ trống cũng hợp lệ).</summary>
     public static string? KiemTra(int? so) =>
-        so is { } n && (n < Min || n > Max) ? $"Số nhận món phải từ {Min} đến {Max}." : null;
+        so is < Min or > Max ? $"Số nhận món phải từ {Min} đến {Max}." : null;
 }

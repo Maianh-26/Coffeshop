@@ -6,167 +6,103 @@ using Microsoft.JSInterop;
 namespace CoffeeShop.Admin.Services.Auth;
 
 /// <summary>
-/// Nguồn trạng thái đăng nhập cho Blazor (dùng bởi [Authorize], AuthorizeView, AuthorizeRouteView).
-/// Phiên đăng nhập (token, họ tên, vai trò) được lưu ở sessionStorage:
-/// F5 vẫn giữ đăng nhập, đóng tab là phải đăng nhập lại — phù hợp máy dùng chung tại quầy.
+/// Trạng thái đăng nhập cho Blazor ([Authorize], AuthorizeView). Phiên lưu ở sessionStorage:
+/// F5 vẫn giữ đăng nhập, đóng tab thì phải đăng nhập lại.
 /// </summary>
-public class TokenAuthenticationStateProvider : AuthenticationStateProvider
+public class TokenAuthenticationStateProvider(
+    IJSRuntime js, AppState appState, ILogger<TokenAuthenticationStateProvider> logger) : AuthenticationStateProvider
 {
     private const string StorageKey = "coffeeshop.session";
 
-    private static readonly AuthenticationState Anonymous =
-        new(new ClaimsPrincipal(new ClaimsIdentity()));
+    // Mọi lời gọi cùng chờ một lần đọc sessionStorage
+    private Task? restoreTask;
 
-    private readonly IJSRuntime _js;
-    private readonly AppState _appState;
-    private readonly ILogger<TokenAuthenticationStateProvider> _logger;
-
-    // Dùng chung một Task khôi phục: mọi lời gọi đồng thời đều chờ cùng một lần đọc sessionStorage
-    private Task? _restoreTask;
-
-    /// <summary>
-    /// true khi người dùng tự bấm Đăng xuất — trang đăng nhập không cần nhớ "trang đang mở" (returnUrl).
-    /// </summary>
+    /// <summary>true = người dùng tự bấm Đăng xuất: trang Đăng nhập không cần nhớ trang đang mở.</summary>
     public bool SignedOutByUser { get; set; }
 
-    public TokenAuthenticationStateProvider(
-        IJSRuntime js,
-        AppState appState,
-        ILogger<TokenAuthenticationStateProvider> logger)
-    {
-        _js = js;
-        _appState = appState;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Gọi một lần trong Program.cs trước RunAsync: đọc phiên từ sessionStorage
-    /// để trạng thái đăng nhập có sẵn ngay ở lần vẽ đầu tiên.
-    /// </summary>
-    public Task InitializeAsync() => _restoreTask ??= RestoreAsync();
+    /// <summary>Đọc phiên đã lưu. Program.cs gọi trước khi vẽ giao diện để F5 không chớp trang Đăng nhập.</summary>
+    public Task InitializeAsync() => restoreTask ??= RestoreAsync();
 
     public override async Task<AuthenticationState> GetAuthenticationStateAsync()
     {
-        // Lần đầu (mở trang / F5): khôi phục phiên từ sessionStorage
-        await (_restoreTask ??= RestoreAsync());
-
-        return _appState.IsLoggedIn
-            ? new AuthenticationState(BuildPrincipal())
-            : Anonymous;
+        await InitializeAsync();
+        return CurrentState();
     }
 
-    /// <summary>
-    /// Ghi nhận đăng nhập thành công và báo cho toàn bộ giao diện cập nhật.
-    /// </summary>
-    public async Task SignInAsync(string token, string fullName, string role)
+    public Task SignInAsync(string token, string fullName, string role)
     {
-        // Vai trò lấy từ chính token nếu đọc được (khớp với vai trò máy chủ dùng để phân quyền)
         var claims = TokenClaims.TryRead(token);
-        role = claims?.Role is { Length: > 0 } tokenRole ? tokenRole : role;
-
-        // Chỉ nhận giờ hết hạn khi đồng hồ máy khách hợp lý (xem TokenClaims.ReliableExpiresUtc); lưu lại để F5 dùng tiếp
-        DateTime? expiresUtc = claims?.ReliableExpiresUtc(DateTime.UtcNow);
-        _restoreTask ??= Task.CompletedTask;
+        restoreTask ??= Task.CompletedTask;
         SignedOutByUser = false;
 
-        await SetSessionAsync(token, fullName, role, expiresUtc);
+        return SetSessionAsync(new LoginSession(
+            token, fullName, claims?.Role ?? role, claims?.ReliableExpiresUtc(DateTime.UtcNow)));
     }
 
-    /// <summary>
-    /// Người đang đăng nhập vừa đổi tên của chính mình: cập nhật tên ở đầu trang và trong phiên đã lưu (F5 vẫn đúng).
-    /// </summary>
+    /// <summary>Người đang đăng nhập đổi tên của chính mình: cập nhật đầu trang và phiên đã lưu.</summary>
     public Task UpdateNameAsync(string fullName) =>
-        _appState is { IsLoggedIn: true, Token: { } token, Role: { } role }
-            ? SetSessionAsync(token, fullName, role, _appState.ExpiresUtc)
-            : Task.CompletedTask;
+        appState.Session is { } session ? SetSessionAsync(session with { FullName = fullName }) : Task.CompletedTask;
 
-    /// <summary>Ghi phiên vào AppState và sessionStorage rồi báo giao diện vẽ lại.</summary>
-    private async Task SetSessionAsync(string token, string fullName, string role, DateTime? expiresUtc)
-    {
-        _appState.Login(token, fullName, role, expiresUtc);
-
-        try
-        {
-            string json = JsonSerializer.Serialize(new StoredSession(token, fullName, role, expiresUtc));
-            await _js.InvokeVoidAsync("sessionStorage.setItem", StorageKey, json);
-        }
-        catch (JSException ex)
-        {
-            // Không lưu được (trình duyệt chặn storage) thì vẫn đăng nhập trong phiên hiện tại
-            _logger.LogWarning(ex, "Không lưu được phiên đăng nhập vào sessionStorage.");
-        }
-
-        NotifyAuthenticationStateChanged(Task.FromResult(new AuthenticationState(BuildPrincipal())));
-    }
-
-    /// <summary>
-    /// Đăng xuất: xóa phiên và báo giao diện (AuthorizeRouteView sẽ chuyển về trang Đăng nhập).
-    /// </summary>
-    /// <param name="byUser">true = người dùng bấm Đăng xuất; false = phiên hết hạn (401).</param>
-    public async Task SignOutAsync(bool byUser = true)
+    /// <param name="byUser">false = phiên hết hạn.</param>
+    public Task SignOutAsync(bool byUser = true)
     {
         SignedOutByUser = byUser;
-        _appState.Logout();
+        return SetSessionAsync(null);
+    }
+
+    /// <summary>Đổi phiên hiện tại, lưu (hoặc xóa) trong sessionStorage rồi báo giao diện vẽ lại.</summary>
+    private async Task SetSessionAsync(LoginSession? session)
+    {
+        appState.Session = session;
 
         try
         {
-            await _js.InvokeVoidAsync("sessionStorage.removeItem", StorageKey);
+            if (session is null) await js.InvokeVoidAsync("sessionStorage.removeItem", StorageKey);
+            else await js.InvokeVoidAsync("sessionStorage.setItem", StorageKey, JsonSerializer.Serialize(session));
         }
         catch (JSException ex)
         {
-            _logger.LogWarning(ex, "Không xóa được phiên đăng nhập trong sessionStorage.");
+            // Trình duyệt chặn storage: vẫn dùng được, chỉ không giữ đăng nhập khi F5
+            logger.LogWarning(ex, "Không ghi được phiên đăng nhập vào sessionStorage.");
         }
 
-        NotifyAuthenticationStateChanged(Task.FromResult(Anonymous));
+        NotifyAuthenticationStateChanged(Task.FromResult(CurrentState()));
     }
 
     private async Task RestoreAsync()
     {
         try
         {
-            string? json = await _js.InvokeAsync<string?>("sessionStorage.getItem", StorageKey);
-
+            string? json = await js.InvokeAsync<string?>("sessionStorage.getItem", StorageKey);
             if (string.IsNullOrEmpty(json)) return;
 
-            var session = JsonSerializer.Deserialize<StoredSession>(json);
+            if (JsonSerializer.Deserialize<LoginSession>(json) is not { Token.Length: > 0 } session) return;
 
-            if (session is not { Token.Length: > 0 }) return;
-
-            // Vai trò đọc lại từ token, không tin phần "Role" lưu ở sessionStorage (sửa tay được).
-            // Giờ hết hạn: chỉ dùng bản đã kiểm tra lúc đăng nhập (null = đồng hồ máy khách không tin được → không tự bỏ token).
+            // Vai trò và giờ hết hạn phải khớp với token: phần lưu trong sessionStorage người dùng sửa tay được
             var claims = TokenClaims.TryRead(session.Token);
-            DateTime? expiresUtc = session.ExpiresUtc is { } stored && claims?.ExpiresUtc == stored ? stored : null;
+            DateTime? expiresUtc = session.ExpiresUtc == claims?.ExpiresUtc ? session.ExpiresUtc : null;
 
-            if (expiresUtc is { } exp && exp <= DateTime.UtcNow)
+            if (expiresUtc <= DateTime.UtcNow)
             {
-                // Token đã hết hạn (mở lại tab sau ca làm) → coi như chưa đăng nhập, khỏi vẽ khung quản trị rồi mới bị 401
-                await _js.InvokeVoidAsync("sessionStorage.removeItem", StorageKey);
+                await js.InvokeVoidAsync("sessionStorage.removeItem", StorageKey);
                 return;
             }
 
-            string role = claims?.Role is { Length: > 0 } tokenRole ? tokenRole : session.Role;
-            _appState.Login(session.Token, session.FullName, role, expiresUtc);
+            appState.Session = session with { Role = claims?.Role ?? session.Role, ExpiresUtc = expiresUtc };
         }
         catch (Exception ex) when (ex is JSException or JsonException)
         {
-            _logger.LogWarning(ex, "Không khôi phục được phiên đăng nhập.");
+            logger.LogWarning(ex, "Không khôi phục được phiên đăng nhập.");
         }
     }
 
-    private ClaimsPrincipal BuildPrincipal()
+    private AuthenticationState CurrentState()
     {
-        var claims = new List<Claim>
-        {
-            new(ClaimTypes.Name, _appState.FullName ?? ""),
-        };
+        var identity = appState.Session is { } session
+            ? new ClaimsIdentity(
+                [new Claim(ClaimTypes.Name, session.FullName ?? ""), new Claim(ClaimTypes.Role, session.Role ?? "")], "Token")
+            : new ClaimsIdentity();
 
-        if (!string.IsNullOrEmpty(_appState.Role))
-        {
-            claims.Add(new Claim(ClaimTypes.Role, _appState.Role));
-        }
-
-        return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Token"));
+        return new AuthenticationState(new ClaimsPrincipal(identity));
     }
-
-    private sealed record StoredSession(string Token, string FullName, string Role, DateTime? ExpiresUtc = null);
 }

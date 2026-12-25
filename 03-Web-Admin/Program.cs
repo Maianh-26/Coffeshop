@@ -8,50 +8,30 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Radzen;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
-
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-// Configure HttpClient
-// Mọi request "api/v1/..." gọi backend thật tại Api:BaseUrl (wwwroot/appsettings.json).
-// Mọi request đi qua AuthHeaderHandler (gắn token, tự đăng xuất khi gặp 401) trước khi tới API.
-string? configuredBaseUrl = builder.Configuration["Api:BaseUrl"];
-string baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl)
-    ? builder.HostEnvironment.BaseAddress
-    : configuredBaseUrl.Trim();
-
-// Đường dẫn tương đối "api/v1/..." chỉ ghép đúng khi BaseAddress kết thúc bằng "/"
-if (!baseUrl.EndsWith('/')) baseUrl += "/";
-
-builder.Services.AddScoped(sp =>
+// API: địa chỉ ở wwwroot/appsettings.json; phải kết thúc bằng "/" thì đường dẫn "api/v1/…" mới ghép đúng
+string baseUrl = builder.Configuration["Api:BaseUrl"] is { Length: > 0 } url ? url : builder.HostEnvironment.BaseAddress;
+builder.Services.AddScoped(sp => new HttpClient(
+    new AuthHeaderHandler(sp.GetRequiredService<AppState>(), sp) { InnerHandler = new HttpClientHandler() })
 {
-    var authHandler = new AuthHeaderHandler(sp.GetRequiredService<AppState>(), sp)
-    {
-        InnerHandler = new HttpClientHandler()
-    };
-
-    return new HttpClient(authHandler) { BaseAddress = new Uri(baseUrl) };
+    BaseAddress = new Uri(baseUrl.TrimEnd('/') + "/")
 });
+builder.Services.AddScoped<ApiClient>();
 
-// Đơn Tablet đã báo ở trang khác, chờ trang Đơn hàng nhận (Components/NewOrderNotice)
-builder.Services.AddScoped<UnseenTabletOrders>();
-
-// Thư viện component Radzen.Blazor (biểu đồ doanh thu trang Tổng quan)
-builder.Services.AddRadzenComponents();
-
-// Đăng nhập & phân quyền ([Authorize], AuthorizeView, AuthorizeRouteView)
+// Đăng nhập và phân quyền
 builder.Services.AddAuthorizationCore();
 builder.Services.AddCascadingAuthenticationState();
-builder.Services.AddScoped<TokenAuthenticationStateProvider>();
-builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
-    sp.GetRequiredService<TokenAuthenticationStateProvider>());
-
-// Application State & Services
 builder.Services.AddSingleton<AppState>();
-builder.Services.AddScoped<ApiClient>();
+builder.Services.AddScoped<TokenAuthenticationStateProvider>();
+builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<TokenAuthenticationStateProvider>());
 builder.Services.AddScoped<AuthenticationService>();
+
+// Nghiệp vụ
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<UnseenTabletOrders>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<PromotionService>();
 builder.Services.AddScoped<AccountService>();
@@ -59,14 +39,12 @@ builder.Services.AddScoped<DashboardService>();
 builder.Services.AddScoped<ReportExporter>();
 builder.Services.AddSingleton<ThongTinQuan>();
 
-// Log phân quyền ("Authorization failed…") chỉ hiện khi là cảnh báo, cho Console gọn
+// Giao diện
+builder.Services.AddRadzenComponents();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Authorization", LogLevel.Warning);
 
 var host = builder.Build();
 
-// Khôi phục phiên đăng nhập (sessionStorage) TRƯỚC khi vẽ giao diện
-// → không có pha "đang kiểm tra" và không chớp khung quản trị khi F5 / khi chưa đăng nhập.
-var authProvider = host.Services.GetRequiredService<TokenAuthenticationStateProvider>();
-await authProvider.InitializeAsync();
-
+// Đọc phiên đăng nhập trước khi vẽ để F5 không chớp trang Đăng nhập
+await host.Services.GetRequiredService<TokenAuthenticationStateProvider>().InitializeAsync();
 await host.RunAsync();

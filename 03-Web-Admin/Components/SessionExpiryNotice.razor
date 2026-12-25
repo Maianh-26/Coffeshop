@@ -1,79 +1,54 @@
-﻿@implements IAsyncDisposable
+﻿@implements IDisposable
 @inject AppState AppState
 @inject TokenAuthenticationStateProvider AuthState
 
-@* Báo trước khi token đăng nhập hết hạn (backend cấp 12 giờ) để nhân viên lưu dở việc đang làm,
-   thay vì đang thu tiền / nhập form thì bị đẩy về trang Đăng nhập. Hết hạn thì tự đăng xuất (giữ trang đang mở). *@
-@if (minutesLeft is { } m)
+@* Báo trước khi phiên đăng nhập hết hạn để kịp lưu việc đang làm; hết hạn thì tự đăng xuất *@
+@if (minutesLeft is { } minutes)
 {
     <p class="alert alert-warning session-expiry" role="status">
         <i class="bi bi-lock" aria-hidden="true"></i>
         <span>
-            Phiên đăng nhập sẽ hết hạn @(m <= 1 ? "trong chưa đầy 1 phút" : $"sau khoảng {m} phút")
-            (lúc @expiresLocal?.ToString("HH:mm")). Hãy lưu việc đang làm, rồi đăng xuất và đăng nhập lại.
+            Phiên đăng nhập sẽ hết hạn @(minutes <= 1 ? "trong chưa đầy 1 phút" : $"sau khoảng {minutes} phút")
+            (lúc @expiresAt.ToString("HH:mm")). Hãy lưu việc đang làm, rồi đăng xuất và đăng nhập lại.
         </span>
     </p>
 }
 
 @code {
-    // Báo trước khi còn ≤ 10 phút; kiểm tra mỗi 15 giây
-    private static readonly TimeSpan WarnBefore = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(15);
+    private const int WarnBeforeMinutes = 10;
 
-    private readonly CancellationTokenSource cts = new();
-    private int? minutesLeft;
-    private DateTime? expiresLocal;
+    private readonly PeriodicTimer timer = new(TimeSpan.FromSeconds(15));
+    private int? minutesLeft;     // null = chưa tới lúc báo
+    private DateTime expiresAt;
 
     protected override async Task OnInitializedAsync()
     {
-        // Lấy token một lần: sau DisposeAsync không đọc lại cts.Token (CTS đã dispose → ObjectDisposedException)
-        CancellationToken token = cts.Token;
-
-        try
-        {
-            while (!token.IsCancellationRequested)
-            {
-                await CheckAsync();
-                await Task.Delay(CheckEvery, token);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // Layout bị gỡ (đăng xuất / chuyển sang trang Đăng nhập)
-        }
+        do await CheckAsync();
+        while (await timer.WaitForNextTickAsync());
     }
 
     private async Task CheckAsync()
     {
-        int? before = minutesLeft;
+        int? left = null;
 
-        if (!AppState.IsLoggedIn || AppState.ExpiresUtc is not { } exp)
+        if (AppState.Session?.ExpiresUtc is { } expiresUtc)
         {
-            minutesLeft = null;
-        }
-        else
-        {
-            TimeSpan left = exp - DateTime.UtcNow;
+            left = (int)Math.Ceiling((expiresUtc - DateTime.UtcNow).TotalMinutes);
+            expiresAt = GioViet.TuUtc(expiresUtc);
 
-            if (left <= TimeSpan.Zero)
+            if (expiresUtc <= DateTime.UtcNow)
             {
-                minutesLeft = null;
-                // Như khi máy chủ trả 401: không phải người dùng tự bấm → trang Đăng nhập nhớ trang đang mở
                 await AuthState.SignOutAsync(byUser: false);
                 return;
             }
-
-            expiresLocal = GioViet.TuUtc(exp);   // giờ Việt Nam, không theo múi giờ của máy
-            minutesLeft = left <= WarnBefore ? (int)Math.Ceiling(left.TotalMinutes) : null;
         }
 
-        if (before != minutesLeft) StateHasChanged();
+        if (left > WarnBeforeMinutes) left = null;
+        if (left == minutesLeft) return;
+
+        minutesLeft = left;
+        StateHasChanged();
     }
 
-    public ValueTask DisposeAsync()
-    {
-        // Chỉ Cancel (không Dispose): vòng lặp có thể còn đang ở giữa CheckAsync lúc layout bị gỡ
-        cts.Cancel();
-        return ValueTask.CompletedTask;
-    }
+    public void Dispose() => timer.Dispose();
 }

@@ -4,221 +4,135 @@ using CoffeeShop.Admin.Models;
 
 namespace CoffeeShop.Admin.Services;
 
-/// <summary>
-/// Lỗi khi gọi API. <see cref="Exception.Message"/> LUÔN là câu tiếng Việt dành cho người dùng
-/// (lấy từ error.message của backend hoặc câu cố định) — trang được phép hiển thị trực tiếp.
-/// </summary>
-public sealed class ApiException : Exception
+/// <summary>Lỗi khi gọi API. Message luôn là câu tiếng Việt cho người dùng, trang được hiển thị trực tiếp.</summary>
+public sealed class ApiException(
+    int status, string message, string? code = null, JsonElement? details = null, string? serverMessage = null)
+    : Exception(message)
 {
-    public ApiException(int status, string? code, string message, JsonElement? details = null, string? serverMessage = null)
-        : base(message)
-    {
-        Status = status;
-        Code = code;
-        Details = details;
-        ServerMessage = serverMessage;
-    }
+    /// <summary>Mã HTTP, 0 = không kết nối được máy chủ.</summary>
+    public int Status => status;
 
-    /// <summary>Mã HTTP (0 = không kết nối được máy chủ).</summary>
-    public int Status { get; }
+    /// <summary>error.code của backend, xem <see cref="ApiErrorCodes"/>.</summary>
+    public string? Code => code;
 
-    /// <summary>error.code của backend, ví dụ "CONFLICT", "HET_NGUYEN_LIEU".</summary>
-    public string? Code { get; }
+    public JsonElement? Details => details;
 
-    /// <summary>error.details của backend (nếu có).</summary>
-    public JsonElement? Details { get; }
-
-    /// <summary>error.message nguyên văn của backend; chỉ trang Đăng nhập cần (ở đó 401 là sai mật khẩu, không phải hết phiên).</summary>
-    public string? ServerMessage { get; }
+    /// <summary>error.message nguyên văn của backend (trang Đăng nhập dùng).</summary>
+    public string? ServerMessage => serverMessage;
 }
 
-/// <summary>
-/// Lớp gọi REST API dùng chung cho mọi service: gửi JSON, đọc JSON,
-/// đổi mọi lỗi (HTTP, mạng, hết thời gian, sai định dạng) thành <see cref="ApiException"/>.
-/// Định dạng lỗi của backend: { "error": { "code", "message", "details" } }.
-/// </summary>
-public class ApiClient
+/// <summary>Gọi REST API: gửi và đọc JSON, đổi mọi lỗi thành <see cref="ApiException"/>.</summary>
+public class ApiClient(HttpClient http, ILogger<ApiClient> logger)
 {
-    private readonly HttpClient _http;
-    private readonly ILogger<ApiClient> _logger;
+    /// <summary>Địa chỉ gốc của API (Api:BaseUrl).</summary>
+    public Uri? BaseAddress => http.BaseAddress;
 
-    public ApiClient(HttpClient http, ILogger<ApiClient> logger)
-    {
-        _http = http;
-        _logger = logger;
-    }
+    public Task<T> GetAsync<T>(string url, CancellationToken ct = default) =>
+        SendAsync<T>(HttpMethod.Get, url, null, ct);
 
-    /// <summary>Địa chỉ gốc của API (Api:BaseUrl) — để ghép đường dẫn ảnh tương đối của backend.</summary>
-    public Uri? BaseAddress => _http.BaseAddress;
+    public Task<T> PostAsync<T>(string url, object body, CancellationToken ct = default) =>
+        SendAsync<T>(HttpMethod.Post, url, body, ct);
 
-    public async Task<T> GetAsync<T>(string url, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Get, url, null, ct);
-        return await ReadAsync<T>(response, url, ct);
-    }
+    public Task<T> PutAsync<T>(string url, object body, CancellationToken ct = default) =>
+        SendAsync<T>(HttpMethod.Put, url, body, ct);
 
-    public async Task<T> PostAsync<T>(string url, object? body, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Post, url, body, ct);
-        return await ReadAsync<T>(response, url, ct);
-    }
+    public Task<T> PatchAsync<T>(string url, object body, CancellationToken ct = default) =>
+        SendAsync<T>(HttpMethod.Patch, url, body, ct);
 
-    public async Task PostAsync(string url, object? body, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Post, url, body, ct);
-    }
+    public async Task DeleteAsync(string url, CancellationToken ct = default) =>
+        (await SendAsync(HttpMethod.Delete, url, null, ct)).Dispose();
 
-    public async Task<T> PutAsync<T>(string url, object? body, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Put, url, body, ct);
-        return await ReadAsync<T>(response, url, ct);
-    }
-
-    public async Task<T> PatchAsync<T>(string url, object? body, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Patch, url, body, ct);
-        return await ReadAsync<T>(response, url, ct);
-    }
-
-    public async Task DeleteAsync(string url, CancellationToken ct = default)
-    {
-        using var response = await SendAsync(HttpMethod.Delete, url, null, ct);
-    }
-
-    /// <summary>
-    /// Đọc hết mọi trang của một danh sách phân trang (dùng cho danh sách nhỏ như thực đơn).
-    /// </summary>
+    /// <summary>Đọc hết mọi trang của một danh sách phân trang; <paramref name="url"/> phải có sẵn chuỗi truy vấn ("?…").</summary>
     public async Task<List<T>> GetAllPagesAsync<T>(string url, CancellationToken ct = default)
     {
-        const int limit = 100; // tối đa backend cho phép
-        string separator = url.Contains('?') ? "&" : "?";
         var all = new List<T>();
 
         for (int page = 1; ; page++)
         {
-            var result = await GetAsync<PagedResult<T>>($"{url}{separator}page={page}&limit={limit}", ct);
+            var result = await GetAsync<PagedResult<T>>($"{url}&page={page}&limit=100", ct);
             all.AddRange(result.Data);
 
-            if (page >= result.Meta.TotalPages || result.Data.Count == 0)
-            {
-                return all;
-            }
+            if (page >= result.Meta.TotalPages || result.Data.Count == 0) return all;
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(
-        HttpMethod method,
-        string url,
-        object? body,
-        CancellationToken ct)
+    private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct)
     {
-        HttpResponseMessage response;
+        using var response = await SendAsync(method, url, body, ct);
 
         try
         {
-            using var request = new HttpRequestMessage(method, url);
-
-            if (body is not null)
-            {
-                // Nội dung dựng sẵn (vd multipart khi tải ảnh) gửi nguyên; còn lại gửi JSON
-                request.Content = body as HttpContent ?? JsonContent.Create(body, body.GetType());
-            }
-
-            response = await _http.SendAsync(request, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            _logger.LogError(ex, "Không kết nối được máy chủ khi gọi {Method} {Url}.", method, url);
-            throw new ApiException(0, null, "Không thể kết nối máy chủ. Kiểm tra mạng hoặc máy chủ API.");
-        }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            // HttpClient hết thời gian chờ (không phải do người dùng rời trang)
-            _logger.LogWarning(ex, "{Method} {Url}: máy chủ phản hồi quá lâu.", method, url);
-            throw new ApiException(0, null, "Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
-        }
-
-        if (response.IsSuccessStatusCode)
-        {
-            return response;
-        }
-
-        using (response)
-        {
-            throw await ToExceptionAsync(response, method, url, ct);
-        }
-    }
-
-    private async Task<T> ReadAsync<T>(HttpResponseMessage response, string url, CancellationToken ct)
-    {
-        try
-        {
-            var data = await response.Content.ReadFromJsonAsync<T>(ct);
-            return data ?? throw new JsonException("Phản hồi rỗng.");
+            return await response.Content.ReadFromJsonAsync<T>(ct) ?? throw new JsonException("Phản hồi rỗng.");
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "Phản hồi của {Url} không đúng định dạng.", url);
-            throw new ApiException((int)response.StatusCode, null, "Không đọc được phản hồi từ máy chủ.");
+            logger.LogError(ex, "Phản hồi của {Url} không đúng định dạng.", url);
+            throw new ApiException((int)response.StatusCode, "Không đọc được phản hồi từ máy chủ.");
         }
     }
 
-    private async Task<ApiException> ToExceptionAsync(
-        HttpResponseMessage response,
-        HttpMethod method,
-        string url,
-        CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, CancellationToken ct)
     {
-        int status = (int)response.StatusCode;
-        ApiErrorInfo? error = await ReadErrorAsync(response, ct);
+        using var request = new HttpRequestMessage(method, url);
 
-        string message = MessageFor(status, error?.Message);
+        // Tải ảnh lên gửi nội dung multipart dựng sẵn, còn lại gửi JSON
+        if (body is not null) request.Content = body as HttpContent ?? JsonContent.Create(body, body.GetType());
 
-        if (status >= 500)
+        HttpResponseMessage response;
+        try
         {
-            _logger.LogWarning("{Method} {Url} lỗi máy chủ {Status}: {Code} {Message}.",
-                method, url, status, error?.Code, error?.Message);
+            response = await http.SendAsync(request, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            logger.LogError(ex, "Không kết nối được máy chủ khi gọi {Method} {Url}.", method, url);
+            throw new ApiException(0, "Không thể kết nối máy chủ. Kiểm tra mạng hoặc máy chủ API.");
+        }
+        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "{Method} {Url}: máy chủ phản hồi quá lâu.", method, url);
+            throw new ApiException(0, "Máy chủ phản hồi quá lâu. Vui lòng thử lại.");
         }
 
-        return new ApiException(status, error?.Code, message, error?.Details, error?.Message);
-    }
+        if (response.IsSuccessStatusCode) return response;
 
-    /// <summary>
-    /// Chọn câu thông báo theo mã trạng thái. Backend cam kết error.message tiếng Việt cho lỗi nghiệp vụ
-    /// (4xx) nên dùng luôn; lỗi máy chủ (5xx) và lỗi không có nội dung dùng câu cố định.
-    /// </summary>
-    private static string MessageFor(int status, string? serverMessage)
-    {
-        bool hasMessage = !string.IsNullOrWhiteSpace(serverMessage);
-
-        return status switch
+        using (response)
         {
-            401 => "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-            400 or 403 or 404 or 409 or 422 or 429 when hasMessage => serverMessage!,
-            400 or 422 => "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
-            403 => "Bạn không có quyền thực hiện thao tác này.",
-            404 => "Không tìm thấy dữ liệu trên máy chủ.",
-            409 => "Dữ liệu bị trùng hoặc đã thay đổi. Vui lòng tải lại.",
-            429 => "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
-            _ => "Máy chủ đang gặp sự cố. Vui lòng thử lại sau."
-        };
+            int status = (int)response.StatusCode;
+            var error = await ReadErrorAsync(response, ct);
+
+            if (status >= 500)
+            {
+                logger.LogWarning("{Method} {Url} lỗi máy chủ {Status}: {Code} {Message}.",
+                    method, url, status, error?.Code, error?.Message);
+            }
+
+            throw new ApiException(status, MessageFor(status, error?.Message), error?.Code, error?.Details, error?.Message);
+        }
     }
+
+    /// <summary>Lỗi nghiệp vụ (4xx) dùng câu của backend; hết phiên, lỗi máy chủ và lỗi không có nội dung dùng câu cố định.</summary>
+    private static string MessageFor(int status, string? serverMessage) => status switch
+    {
+        401 => "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+        400 or 403 or 404 or 409 or 422 or 429 when !string.IsNullOrWhiteSpace(serverMessage) => serverMessage,
+        400 or 422 => "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.",
+        403 => "Bạn không có quyền thực hiện thao tác này.",
+        404 => "Không tìm thấy dữ liệu trên máy chủ.",
+        409 => "Dữ liệu bị trùng hoặc đã thay đổi. Vui lòng tải lại.",
+        429 => "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+        _ => "Máy chủ đang gặp sự cố. Vui lòng thử lại sau."
+    };
 
     private static async Task<ApiErrorInfo?> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        if (response.Content.Headers.ContentLength is 0)
-        {
-            return null;
-        }
-
         try
         {
-            var body = await response.Content.ReadFromJsonAsync<ApiErrorBody>(ct);
-            return body?.Error;
+            return (await response.Content.ReadFromJsonAsync<ApiErrorBody>(ct))?.Error;
         }
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            return null;
+            return null;   // lỗi không có nội dung JSON
         }
     }
 }

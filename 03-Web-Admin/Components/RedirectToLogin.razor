@@ -2,31 +2,17 @@
 @inject TokenAuthenticationStateProvider AuthState
 
 @code {
-    /// <summary>
-    /// false = không nhớ trang đang mở (dùng khi đường dẫn không tồn tại, ví dụ link cũ /forgot-password, /my-account
-    /// — nếu nhớ thì đăng nhập xong lại rơi vào "Không tìm thấy trang").
-    /// </summary>
-    [Parameter]
-    public bool KeepReturnUrl { get; set; } = true;
+    /// <summary>false = không nhớ trang đang mở (đường dẫn không tồn tại).</summary>
+    [Parameter] public bool KeepReturnUrl { get; set; } = true;
 
-    /// <summary>
-    /// Chuyển về trang Đăng nhập. Nếu phiên hết hạn hoặc mở link khi chưa đăng nhập
-    /// thì nhớ trang đang mở để quay lại; nếu người dùng tự bấm Đăng xuất thì không nhớ
-    /// (người đăng nhập tiếp theo có thể là người khác, vai trò khác).
-    /// </summary>
+    // Nhớ trang đang mở để đăng nhập xong quay lại; người dùng tự bấm Đăng xuất thì không nhớ
     protected override void OnInitialized()
     {
         string current = Navigation.ToBaseRelativePath(Navigation.Uri);
-
-        bool skipReturnUrl = !KeepReturnUrl
-                             || AuthState.SignedOutByUser
-                             || string.IsNullOrEmpty(current)
-                             || current.StartsWith("login", StringComparison.OrdinalIgnoreCase);
+        bool remember = KeepReturnUrl && !AuthState.SignedOutByUser
+            && current != "" && !current.StartsWith("login", StringComparison.OrdinalIgnoreCase);
 
         AuthState.SignedOutByUser = false;
-
-        Navigation.NavigateTo(
-            skipReturnUrl ? "login" : $"login?returnUrl={Uri.EscapeDataString(current)}",
-            replace: true);
+        Navigation.NavigateTo(remember ? $"login?returnUrl={Uri.EscapeDataString(current)}" : "login", replace: true);
     }
 }

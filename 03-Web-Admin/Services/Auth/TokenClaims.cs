@@ -3,55 +3,48 @@ using System.Text.Json;
 namespace CoffeeShop.Admin.Services.Auth;
 
 /// <summary>
-/// Đọc phần payload của JWT do backend cấp (claim <c>role</c>, <c>exp</c>) — KHÔNG kiểm tra chữ ký
-/// (việc đó là của máy chủ). Dùng để vai trò hiển thị luôn lấy từ chính token (sửa tay sessionStorage không đổi được menu)
-/// và để biết giờ hết hạn phiên.
+/// Vai trò và giờ hết hạn đọc từ chính token (JWT) do backend cấp. Không kiểm tra chữ ký: việc đó của máy chủ.
 /// </summary>
+/// <param name="Role">null = token không ghi vai trò.</param>
 public sealed record TokenClaims(string? Role, DateTime? ExpiresUtc)
 {
-    /// <summary>Thời hạn token dài nhất coi là hợp lý (backend cấp 12 giờ) + dư 1 giờ.</summary>
+    /// <summary>Token của backend dài 12 giờ, cộng 1 giờ dự phòng.</summary>
     private static readonly TimeSpan MaxLifetime = TimeSpan.FromHours(13);
 
     /// <summary>
-    /// Giờ hết hạn chỉ dùng được khi đồng hồ máy khách khớp máy chủ: ngay lúc vừa đăng nhập, thời gian còn lại phải nằm trong
-    /// (0, 13 giờ]. Ngoài khoảng đó (máy quầy chạy sai giờ) → null: không báo / không tự đăng xuất theo giờ máy khách,
-    /// để lỗi 401 của máy chủ tự xử lý — tránh vừa đăng nhập đã bị đẩy ra.
+    /// Giờ hết hạn, chỉ khi thời gian còn lại hợp lý (0–13 giờ). Máy khách chạy sai giờ → null: không tự đăng xuất theo
+    /// đồng hồ máy khách, chờ máy chủ trả 401.
     /// </summary>
     public DateTime? ReliableExpiresUtc(DateTime nowUtc) =>
-        ExpiresUtc is { } exp && exp > nowUtc && exp - nowUtc <= MaxLifetime ? exp : null;
+        ExpiresUtc > nowUtc && ExpiresUtc - nowUtc <= MaxLifetime ? ExpiresUtc : null;
 
-    public static TokenClaims? TryRead(string? token)
+    /// <summary>null = không phải JWT đọc được.</summary>
+    public static TokenClaims? TryRead(string token)
     {
-        if (string.IsNullOrEmpty(token)) return null;
-
         string[] parts = token.Split('.');
         if (parts.Length != 3) return null;
 
         try
         {
-            using var doc = JsonDocument.Parse(DecodeBase64Url(parts[1]));
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object) return null;
+            using var payload = JsonDocument.Parse(DecodeBase64Url(parts[1]));
+            var root = payload.RootElement;
 
+            string? role = root.TryGetProperty("role", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() : null;
             DateTime? expires = root.TryGetProperty("exp", out var exp) && exp.TryGetInt64(out long seconds)
                 ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime
                 : null;
 
-            return new TokenClaims(ReadString(root, "role"), expires);
+            return new TokenClaims(string.IsNullOrEmpty(role) ? null : role, expires);
         }
-        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException)
+        catch (Exception ex) when (ex is JsonException or FormatException or ArgumentException or InvalidOperationException)
         {
             return null;
         }
     }
 
-    private static string? ReadString(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
     private static byte[] DecodeBase64Url(string value)
     {
-        string s = value.Replace('-', '+').Replace('_', '/');
-        s = s.PadRight(s.Length + (4 - s.Length % 4) % 4, '=');
-        return Convert.FromBase64String(s);
+        string base64 = value.Replace('-', '+').Replace('_', '/');
+        return Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '='));
     }
 }

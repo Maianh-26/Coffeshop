@@ -1,5 +1,4 @@
 using CoffeeShop.Admin.Components;
-using System.Globalization;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
@@ -12,221 +11,83 @@ using static CoffeeShop.Admin.Utilities.DinhDang;
 namespace CoffeeShop.Admin.Pages.Products;
 
 /// <summary>
-/// Quản lý thực đơn: món (giá gốc theo size), danh mục, topping và công thức (định mức nguyên liệu).
-/// Danh sách size (Size M / Size L) có sẵn trong CSDL, chỉ dùng để hiện ô giá trong form món — không quản lý ở đây.
-/// Khuyến mãi gắn cho món được quản lý ở trang Khuyến mãi — trang này chỉ hiện và lưu giá gốc.
-/// API: api/v1/mon, danh-muc, topping, kich-thuoc (chỉ đọc), chi-tiet-mon/{id}/cong-thuc, topping/{id}/cong-thuc.
+/// Trang Món, ba tab: Món (giá và công thức theo size), Danh mục, Topping (định lượng).
+/// Quản lý thêm / sửa / xóa, nhân viên chỉ xem. API mon, danh-muc, topping, kich-thuoc, chi-tiet-mon.
 /// </summary>
 public partial class Products : CrudPage
 {
     [Inject] private MenuService MenuApi { get; set; } = default!;
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
     [Inject] private ILogger<Products> Logger { get; set; } = default!;
+    [CascadingParameter] private Task<AuthenticationState> AuthState { get; set; } = default!;
 
-    [CascadingParameter]
-    private Task<AuthenticationState>? AuthState { get; set; }
+    private enum Tab { Products, Categories, Toppings }
 
-    /// <summary>Chủ quán: Thêm · Sửa · Xóa. Nhân viên: chỉ xem món / danh mục / topping và công thức.</summary>
-    private bool canManage;
+    private Tab tab;
+    private bool canManage;   // Quản lý; nhân viên chỉ xem
 
     private List<Mon> products = [];
     private List<DanhMuc> categories = [];
     private List<Topping> toppings = [];
     private List<KichThuoc> sizes = [];
-    private List<NguyenLieu> ingredients = [];
-
-    /// <summary>"products" | "categories" | "toppings"</summary>
-    private string activeTab = "products";
-    private bool ProductTab => activeTab == "products";
-    private bool CategoryTab => activeTab == "categories";
-    private bool ToppingTab => activeTab == "toppings";
-
-    private bool uploading;      // đang tải ảnh món lên máy chủ (khóa nút lưu)
-    private string? imageError;  // lỗi chọn / tải ảnh, hiện ngay dưới ô chọn file
-    private string? imageStatus; // "Đã tải ảnh … lên" (chưa lưu vào món đến khi bấm lưu)
-    private bool imageBroken;    // ảnh xem trước không mở được (file vừa tải hoặc link cũ của món)
-    private int imageInputKey;   // đổi để vẽ lại ô chọn file trống (xem ResetImageInput)
-    private bool focusImageInput;
-
-    private InputFile? imageFileInput;
-    private bool editing;
-
-    // Bảng của từng tab (DataTable / RadzenDataGrid: tự phân trang 10 dòng và sắp xếp theo cột)
-    private DataTable<Mon>? productTable;
-    private DataTable<DanhMuc>? categoryTable;
-    private DataTable<Topping>? toppingTable;
-    private bool sorted;   // bảng đang sắp xếp theo một cột (nút Làm mới đổi chữ gợi ý)
+    private List<NguyenLieu> ingredients = [];   // để chọn trong công thức, tải khi mở form
 
     private readonly FilteredView<Mon> productView = new();
     private readonly FilteredView<DanhMuc> categoryView = new();
     private readonly FilteredView<Topping> toppingView = new();
-
-    private string search = "";
+    private DataTable<Mon> productTable = default!;
+    private DataTable<DanhMuc> categoryTable = default!;
+    private DataTable<Topping> toppingTable = default!;
     private string categoryFilter = "";
     private string statusFilter = "";
-    private bool filtersOpen;    // màn hình hẹp: khung bộ lọc đang mở (giống trang Đơn hàng / Kho)
 
-    /// <summary>Khóa dòng đang chọn: mã món / danh mục / topping.</summary>
-    private string? selected;
-
-    // Hộp thoại (dialog): "product" | "category" | "topping" | "delete" | "recipe"
-
+    // Hộp thoại: "form" | "delete" | "recipe", nội dung tùy tab đang xem
     private ProductForm productModel = new();
-    private DanhMucForm nameModel = new();
+    private DanhMucForm categoryModel = new();
     private ToppingForm toppingModel = new();
+    private string? savedKind;       // kiểu món đang lưu của món đang sửa, null khi thêm món
+    private string? formLoadError;   // không tải được công thức vào form: khóa nút Lưu để không lưu đè công thức trống
+    private (int Id, string Name) dialogItem;   // mục của hộp Xóa / Công thức
+    private List<(string? Title, List<CongThucDong> Lines)> recipes = [];
 
-    // Nút Công thức / Định lượng: chỉ xem (nhập và sửa trong form Thêm / Sửa)
-    private bool recipeLoading;
-    private List<(string? Title, List<CongThucDong> Lines)> recipeView = [];
-    private bool formLoading;     // form món / topping đang tải nguyên liệu và công thức
-    private bool formLoadFailed;  // tải form lỗi → khóa nút Lưu (tránh lưu bảng công thức trống đè công thức thật)
-
-    /// <summary>Cờ của backend → lựa chọn trong form (món tạm hết vì kho không đủ hiện là Đang bán: chỉ cờ chọn tay).</summary>
-    private static string StatusOf(bool conHang, bool ngungBan) =>
-        ngungBan ? TrangThaiMon.NgungBan : !conHang ? TrangThaiMon.TamHet : TrangThaiMon.DangBan;
-
-    // =====================================================================
-    // DANH SÁCH & LỌC
-    // =====================================================================
-
-    /// <summary>
-    /// Chuỗi tìm đã bỏ dấu, chữ thường (xem <see cref="SearchText"/>): gõ "ba" ra "Bạc xỉu", "ca phe" ra "Cà phê".
-    /// Trước đây so từng ký tự nên "ạ"/"à" khác "a" → gõ không dấu không tìm ra món có dấu.
-    /// </summary>
-    private string Term => SearchText.Fold(search);
-
-    /// <summary>Khớp tên (không phân biệt dấu) hoặc mã (chuỗi số chứa chuỗi gõ).</summary>
-    private static bool Matches(int id, string name, string term) =>
-        term.Length == 0
-        || id.ToString(CultureInfo.InvariantCulture).Contains(term, StringComparison.Ordinal)
-        || SearchText.Contains(name, term);
-
-    private List<Mon> ProductMatches
+    protected override string Noun => tab switch
     {
-        get
-        {
-            string term = Term;
-            return productView.Get((products, term, categoryFilter, statusFilter), () => products.Where(p =>
-                Matches(p.MaTenMon, p.TenMon, term)
-                && (categoryFilter == "" || p.MaDanhMuc.ToString(CultureInfo.InvariantCulture) == categoryFilter)
-                && (statusFilter == "" || TrangThaiMon.Of(p) == statusFilter)));
-        }
-    }
-
-    private List<DanhMuc> CategoryMatches
-    {
-        get
-        {
-            string term = Term;
-            return categoryView.Get((categories, term), () => categories.Where(c => Matches(c.MaDanhMuc, c.TenDanhMuc, term)));
-        }
-    }
-
-    private List<Topping> ToppingMatches
-    {
-        get
-        {
-            string term = Term;
-            return toppingView.Get((toppings, term, statusFilter), () => toppings.Where(t =>
-                Matches(t.MaTopping, t.TenTopping, term)
-                && (statusFilter == "" || TrangThaiMon.Of(t) == statusFilter)));
-        }
-    }
-
-    // ---------------------------------------------------------------- Bộ lọc (đồng bộ trang Đơn hàng / Kho)
-
-    /// <summary>Tab có ô lọc ngoài ô tìm kiếm (Món: danh mục + trạng thái; Topping: trạng thái).</summary>
-    private bool HasFilters => ProductTab || ToppingTab;
-
-    private int ActiveFilterCount =>
-        (ProductTab && categoryFilter != "" ? 1 : 0) + (HasFilters && statusFilter != "" ? 1 : 0);
-
-    // Đang lọc / tìm / sắp xếp khác mặc định → nút Làm mới đổi chữ gợi ý (bấm sẽ đưa về mặc định)
-    private bool FiltersActive => Term != "" || ActiveFilterCount > 0 || sorted;
-
-    private string TabNoun => ToppingTab ? "topping" : CategoryTab ? "danh mục" : "món";
-
-    private string RefreshTitle => FiltersActive ? $"Làm mới và bỏ lọc, xem toàn bộ {TabNoun}" : $"Làm mới danh sách {TabNoun}";
-
-    private string SearchPlaceholder => $"Tìm theo tên hoặc mã {TabNoun}…";
-
-    private string EmptyText =>
-        loading ? "Đang tải dữ liệu…"
-        : FiltersActive ? $"Không có {TabNoun} khớp bộ lọc."
-        : $"Chưa có {TabNoun}.";
-
-    // Dòng đang chọn trong các dòng khớp bộ lọc: dòng vừa bị lọc mất (ví dụ sửa sang "Ngừng bán" khi đang lọc "Đang bán")
-    // không còn được chọn ngầm cho Sửa / Xóa / Công thức. Chuyển trang trong bảng thì bảng tự bỏ chọn.
-    private Mon? SelectedProduct => ProductTab ? ProductMatches.Find(p => p.MaTenMon.ToString() == selected) : null;
-    private DanhMuc? SelectedCategory => CategoryTab ? CategoryMatches.Find(c => c.MaDanhMuc.ToString() == selected) : null;
-    private Topping? SelectedTopping => ToppingTab ? ToppingMatches.Find(t => t.MaTopping.ToString() == selected) : null;
-
-    private bool HasSelection => SelectedProduct is not null || SelectedCategory is not null || SelectedTopping is not null;
-
-    /// <summary>Danh mục còn món (kể cả món ngừng bán) thì không xóa được — backend cũng chặn (409).</summary>
-    private string? DeleteBlockedReason =>
-        SelectedCategory is { } c && products.Count(p => p.MaDanhMuc == c.MaDanhMuc) is > 0 and var n
-            ? $"Danh mục còn {n} món"
-            : null;
-
-    /// <summary>Nút Công thức / Định lượng: cần chọn món (không phải bánh) hoặc topping.</summary>
-    private bool CanViewRecipe =>
-        ToppingTab ? SelectedTopping is not null : SelectedProduct is { } p && KieuMons.CoCongThuc(p.KieuMon);
-
-    private string SelectedName =>
-        SelectedProduct?.TenMon ?? SelectedCategory?.TenDanhMuc ?? SelectedTopping?.TenTopping ?? "";
-
-    private string DialogTitle => dialog switch
-    {
-        "product" => editing ? "Sửa món" : "Thêm món mới",
-        "category" => editing ? "Sửa danh mục" : "Thêm danh mục",
-        "topping" => editing ? "Sửa topping" : "Thêm topping",
-        "delete" => ProductTab ? "Xóa món" : ToppingTab ? "Xóa topping" : "Xóa danh mục",
-        "recipe" => ToppingTab ? $"Định lượng topping {SelectedTopping?.TenTopping}" : $"Công thức món {SelectedProduct?.TenMon}",
-        _ => ""
+        Tab.Categories => "danh mục",
+        Tab.Toppings => "topping",
+        _ => "món"
     };
 
-    /// <summary>Giá theo size đang bán, ví dụ "M 29.000 đ · L 35.000 đ".</summary>
-    private static IEnumerable<GiaTheoSize> ActiveSizes(Mon m) => m.KichThuoc.Where(s => s.DangApDung);
+    /// <summary>Công thức của món, định lượng của topping: chữ trên nút và tiêu đề hộp.</summary>
+    private string RecipeName => tab == Tab.Toppings ? "Định lượng" : "Công thức";
 
-    /// <summary>Kiểu món của danh mục đang chọn trong form món (null = chưa chọn danh mục).</summary>
-    private string? ProductKind => categories.FirstOrDefault(c => c.MaDanhMuc == productModel.MaDanhMuc)?.KieuMon;
+    protected override string DialogTitle =>
+        dialog == "recipe" ? $"{RecipeName} {Noun} {dialogItem.Name}"
+        : dialog == "form" && tab == Tab.Products && !editing ? "Thêm món mới"
+        : base.DialogTitle;
 
-    /// <summary>Giá của món một giá trong form (dòng size M ẩn tên size).</summary>
-    private SizePrice? SinglePrice => productModel.Prices.FirstOrDefault(p => p.BatBuoc);
-
-    /// <summary>Món một giá mà chưa tải được bảng size (không có size M): báo lỗi trong form và khóa nút lưu.</summary>
-    private bool ChuaCoBangGia => ProductKind is not null && KieuMons.MotGia(ProductKind) && SinglePrice is null;
-
-    /// <summary>
-    /// Danh mục chọn được trong form món. Sửa món: chỉ danh mục cùng cách quản lý kho (bánh ↔ đồ uống không đổi được — backend 409).
-    /// </summary>
-    private IEnumerable<DanhMuc> ProductCategoryOptions
+    protected override object? FormState => dialog != "form" ? null : tab switch
     {
-        get
-        {
-            if (!editing || products.FirstOrDefault(p => p.MaTenMon == productModel.MaTenMon) is not { } old) return categories;
-            bool banSan = !KieuMons.CoCongThuc(old.KieuMon);
-            return categories.Where(c => !KieuMons.CoCongThuc(c.KieuMon) == banSan);
-        }
-    }
+        Tab.Categories => categoryModel,
+        Tab.Toppings => toppingModel,
+        _ => productModel
+    };
+
+    protected override bool CanWrite => canManage;
+
+    // ---------------------------------------------------------------- Tải dữ liệu
 
     protected override async Task OnInitializedAsync()
     {
-        if (AuthState is not null)
-        {
-            canManage = (await AuthState).User.IsInRole(Roles.Admin);
-        }
-
+        canManage = (await AuthState).User.IsInRole(Roles.Admin);
         await Load();
     }
 
-    protected override Task Load() => LoadSafely(async () =>
+    protected override Task Load() => LoadSafely(async ct =>
     {
-        var productTask = MenuApi.GetProductsAsync(pageCts.Token);
-        var categoryTask = MenuApi.GetCategoriesAsync(pageCts.Token);
-        var toppingTask = MenuApi.GetToppingsAsync(includeStopped: true, pageCts.Token);
-        var sizeTask = MenuApi.GetSizesAsync(pageCts.Token);
+        var productTask = MenuApi.GetProductsAsync(ct);
+        var categoryTask = MenuApi.GetCategoriesAsync(ct);
+        var toppingTask = MenuApi.GetToppingsAsync(includeStopped: true, ct);
+        var sizeTask = MenuApi.GetSizesAsync(ct);
 
         products = await productTask;
         categories = await categoryTask;
@@ -234,375 +95,435 @@ public partial class Products : CrudPage
         sizes = await sizeTask;
     });
 
-    private void Select(int? id) => selected = id?.ToString(CultureInfo.InvariantCulture);
+    private async Task LoadIngredients(CancellationToken ct) =>
+        ingredients = (await InventoryApi.GetIngredientsAsync(ct)).OrderBy(i => i.TenNguyenLieu).ToList();
 
-    /// <summary>Đổi tìm kiếm / bộ lọc: bỏ chọn dòng, bảng về trang 1.</summary>
-    private async Task Filter()
+    private void SwitchTab(Tab next)
     {
-        selected = null;
-        await FirstPage();
+        if (tab == next) return;
+
+        tab = next;
+        message = null;
+        ClearFilters();
     }
 
-    private Task FirstPage() =>
-        ToppingTab ? toppingTable?.FirstPageAsync() ?? Task.CompletedTask
-        : CategoryTab ? categoryTable?.FirstPageAsync() ?? Task.CompletedTask
-        : productTable?.FirstPageAsync() ?? Task.CompletedTask;
+    // ---------------------------------------------------------------- Bộ lọc
 
-    /// <summary>Đưa bộ lọc, tìm kiếm và sắp xếp về mặc định, về trang 1.</summary>
-    private async Task ResetFilters()
+    protected override int ActiveFilterCount => (categoryFilter != "" ? 1 : 0) + (statusFilter != "" ? 1 : 0);
+
+    /// <summary>Khớp ô tìm: tên (không phân biệt dấu) hoặc mã.</summary>
+    private static bool Matches(int id, string name, string term) =>
+        SearchText.Contains(id, term) || SearchText.Contains(name, term);
+
+    private List<Mon> FilteredProducts
     {
-        search = "";
-        categoryFilter = "";
-        statusFilter = "";
+        get
+        {
+            string term = SearchText.Fold(search);
+
+            return productView.Get((products, term, categoryFilter, statusFilter), () => products.Where(p =>
+                Matches(p.MaTenMon, p.TenMon, term)
+                && (categoryFilter == "" || p.MaDanhMuc.ToString() == categoryFilter)
+                && (statusFilter == "" || TrangThaiMon.Of(p) == statusFilter)));
+        }
+    }
+
+    private List<DanhMuc> FilteredCategories
+    {
+        get
+        {
+            string term = SearchText.Fold(search);
+
+            return categoryView.Get((categories, term), () => categories.Where(c => Matches(c.MaDanhMuc, c.TenDanhMuc, term)));
+        }
+    }
+
+    private List<Topping> FilteredToppings
+    {
+        get
+        {
+            string term = SearchText.Fold(search);
+
+            return toppingView.Get((toppings, term, statusFilter), () => toppings.Where(t =>
+                Matches(t.MaTopping, t.TenTopping, term)
+                && (statusFilter == "" || TrangThaiMon.Of(t) == statusFilter)));
+        }
+    }
+
+    // Dòng đang chọn của tab đang xem, chỉ tính các dòng khớp bộ lọc
+    private Mon? SelectedProduct => tab == Tab.Products ? FilteredProducts.Find(p => p.MaTenMon == selected) : null;
+    private DanhMuc? SelectedCategory => tab == Tab.Categories ? FilteredCategories.Find(c => c.MaDanhMuc == selected) : null;
+    private Topping? SelectedTopping => tab == Tab.Toppings ? FilteredToppings.Find(t => t.MaTopping == selected) : null;
+
+    private (int Id, string Name)? SelectedItem =>
+        SelectedProduct is { } p ? (p.MaTenMon, p.TenMon)
+        : SelectedCategory is { } c ? (c.MaDanhMuc, c.TenDanhMuc)
+        : SelectedTopping is { } t ? (t.MaTopping, t.TenTopping)
+        : null;
+
+    private Task Filter()
+    {
         selected = null;
+
+        return tab switch
+        {
+            Tab.Categories => categoryTable.FirstPageAsync(),
+            Tab.Toppings => toppingTable.FirstPageAsync(),
+            _ => productTable.FirstPageAsync()
+        };
+    }
+
+    private void ClearFilters()
+    {
+        search = categoryFilter = statusFilter = "";
         sorted = false;
-
-        var table = ToppingTab ? toppingTable?.ResetAsync() : CategoryTab ? categoryTable?.ResetAsync() : productTable?.ResetAsync();
-        if (table is not null) await table;
-    }
-
-    // Mỗi tab một bảng riêng (vẽ mới khi đổi tab) → trang 1, không sắp xếp
-    private void SwitchTab(string tab)
-    {
-        if (activeTab == tab) return;
-
-        activeTab = tab;
-        message = null;
-        filtersOpen = false;
-        search = "";
-        categoryFilter = "";
-        statusFilter = "";
         selected = null;
-        sorted = false;
     }
 
-    /// <summary>Nút Làm mới: bỏ mọi bộ lọc / tìm kiếm / sắp xếp của tab đang xem, về trang 1 và tải lại dữ liệu mới nhất.</summary>
-    private async Task RefreshAll()
+    protected override Task ResetFilters()
     {
-        await ResetFilters();
+        ClearFilters();
 
-        // Đang có lượt tải khác (mở trang, sau khi lưu) → chỉ bỏ lọc, không gọi API thêm lần nữa
-        if (refreshing || loading) return;
-
-        message = null;
-        await Reload();
+        return tab switch
+        {
+            Tab.Categories => categoryTable.ResetAsync(),
+            Tab.Toppings => toppingTable.ResetAsync(),
+            _ => productTable.ResetAsync()
+        };
     }
 
-    private void Prepare()
+    // ---------------------------------------------------------------- Thêm / sửa
+
+    private Task Add()
     {
-        formSnapshot = null;   // chụp lại khi form mới mở / tải xong
-        error = null;
-        message = null;
-        uploading = false;
-        imageError = null;
-        imageStatus = null;
-        imageBroken = false;
-        focusImageInput = false;
-    }
-
-    protected override object? FormState => dialog switch
-    {
-        "product" => productModel,
-        "category" => nameModel,
-        "topping" => toppingModel,
-        _ => null,
-    };
-
-    // =====================================================================
-    // THÊM / SỬA
-    // =====================================================================
-
-    private async Task Add()
-    {
-        if (!canManage) return;
-
-        Prepare();
         editing = false;
 
-        switch (activeTab)
+        return tab switch
         {
-            case "categories":
-                nameModel = new DanhMucForm();
-                dialog = "category";
-                TakeSnapshot();
-                break;
-            case "toppings":
-                toppingModel = new ToppingForm { Recipe = [new()] };
-                dialog = "topping";
-                await LoadToppingForm(null);
-                break;
-            default:
-                productModel = new ProductForm
-                {
-                    // Không chọn sẵn danh mục: người dùng phải tự chọn (tránh lưu nhầm danh mục đầu danh sách)
-                    MaDanhMuc = 0,
-                    // Size M tick sẵn (bắt buộc), mở sẵn một dòng công thức để nhập
-                    Prices = sizes.Select(s => new SizePrice
-                    {
-                        MaKichThuoc = s.MaKichThuoc,
-                        TenKichThuoc = s.TenKichThuoc,
-                        Ban = s.MaKichThuoc == KichThuoc.MacDinh,
-                        Recipe = s.MaKichThuoc == KichThuoc.MacDinh ? [new()] : []
-                    }).ToList()
-                };
-                dialog = "product";
-                await LoadProductForm(null);
-                break;
-        }
+            Tab.Categories => OpenCategoryForm(null),
+            Tab.Toppings => OpenToppingForm(null),
+            _ => OpenProductForm(null)
+        };
     }
 
-    private async Task Edit()
+    private Task Edit()
     {
-        if (!canManage) return;
-
-        Prepare();
         editing = true;
 
-        if (SelectedProduct is { } p)
-        {
-            productModel = new ProductForm
+        return SelectedProduct is { } product ? OpenProductForm(product)
+            : SelectedCategory is { } category ? OpenCategoryForm(category)
+            : SelectedTopping is { } topping ? OpenToppingForm(topping)
+            : Task.CompletedTask;
+    }
+
+    /// <summary>Tải nguyên liệu và công thức đang lưu vào form vừa mở.</summary>
+    private async Task LoadForm(Func<CancellationToken, Task> loadRecipe)
+    {
+        formLoadError = null;
+
+        if (await LoadDialog(ct => Task.WhenAll(LoadIngredients(ct), loadRecipe(ct))) is { } problem)
+            formLoadError = $"{problem} Đóng và mở lại form để thử lại.";
+    }
+
+    /// <summary>Nguyên liệu vừa bị ngừng dùng / đổi loại ở trang Kho → tải lại để đánh dấu đúng dòng cần thay.</summary>
+    protected override async Task OnWriteError(ApiException ex)
+    {
+        error = ex.Message;
+
+        if (ex.Code is ApiErrorCodes.IngredientStopped or ApiErrorCodes.IngredientWrongType)
+            await TryLoad(LoadIngredients);
+    }
+
+    // ---- Danh mục ----
+
+    private Task OpenCategoryForm(DanhMuc? category)
+    {
+        categoryModel = category is null
+            ? new DanhMucForm()
+            : new DanhMucForm { Id = category.MaDanhMuc, Ten = category.TenDanhMuc, KieuMon = category.KieuMon };
+
+        OpenDialog("form");
+        return Task.CompletedTask;
+    }
+
+    private Task SaveCategory() => Execute(async () =>
+    {
+        var request = new DanhMucRequest { TenDanhMuc = categoryModel.Ten.Trim(), KieuMon = categoryModel.KieuMon };
+        var saved = editing
+            ? await MenuApi.UpdateCategoryAsync(categoryModel.Id, request, pageCts.Token)
+            : await MenuApi.CreateCategoryAsync(request, pageCts.Token);
+
+        selected = saved.MaDanhMuc;
+        return SavedMessage(saved.TenDanhMuc);
+    });
+
+    private string SavedMessage(string name) => $"Đã {(editing ? "cập nhật" : "thêm")} {Noun} {name}.";
+
+    // ---- Topping ----
+
+    private Task OpenToppingForm(Topping? topping)
+    {
+        toppingModel = topping is null
+            ? new ToppingForm()
+            : new ToppingForm
             {
-                MaTenMon = p.MaTenMon,
-                TenMon = p.TenMon,
-                MaDanhMuc = p.MaDanhMuc,
-                HinhAnh = p.HinhAnh,
-                TrangThai = StatusOf(p.ConHang, p.NgungBan),
-                Prices = sizes.Select(s =>
-                {
-                    var price = p.KichThuoc.FirstOrDefault(k => k.MaKichThuoc == s.MaKichThuoc);
-                    return new SizePrice
-                    {
-                        MaKichThuoc = s.MaKichThuoc,
-                        TenKichThuoc = s.TenKichThuoc,
-                        // Size M luôn bán: món cũ chưa có M thì tick sẵn để nhập giá
-                        Ban = (price?.DangApDung ?? false) || s.MaKichThuoc == KichThuoc.MacDinh,
-                        GiaBan = price?.GiaBan
-                    };
-                }).ToList()
+                MaTopping = topping.MaTopping,
+                TenTopping = topping.TenTopping,
+                GiaThem = topping.GiaThem,
+                TrangThai = TrangThaiMon.Of(topping.NgungBan, topping.ConHang)
             };
-            dialog = "product";
-            await LoadProductForm(p);
-        }
-        else if (SelectedCategory is { } c)
+
+        OpenDialog("form");
+
+        return LoadForm(async ct =>
         {
-            nameModel = new DanhMucForm { Id = c.MaDanhMuc, Ten = c.TenDanhMuc, KieuMon = c.KieuMon };
-            dialog = "category";
-            TakeSnapshot();
-        }
-        else if (SelectedTopping is { } t)
+            var lines = topping is null ? [] : await MenuApi.GetToppingRecipeAsync(topping.MaTopping, ct);
+            FillForm(() => toppingModel.Recipe = RecipeRows(lines));
+        });
+    }
+
+    /// <summary>Công thức đang lưu, chưa có dòng nào thì mở sẵn một dòng trống để nhập.</summary>
+    private static List<RecipeRow> RecipeRows(List<CongThucDong> lines) =>
+        lines.Count == 0 ? [new()] : RecipeRules.FromLines(lines);
+
+    private async Task SaveTopping()
+    {
+        // Topping gắn đúng một nguyên liệu pha chế
+        error = toppingModel.Recipe switch
         {
-            toppingModel = new ToppingForm
+            { Count: > 1 } => "Topping chỉ gắn 1 nguyên liệu pha chế — xóa bớt dòng.",
+            [] or [{ MaNguyenLieu: 0 }] => "Chọn nguyên liệu pha chế của topping.",
+            var recipe => RecipeRules.Validate(recipe, ingredients)
+        };
+        if (error is not null) return;
+
+        await Execute(async () =>
+        {
+            var current = toppings.Find(t => t.MaTopping == toppingModel.MaTopping);
+            var request = new ToppingRequest
             {
-                MaTopping = t.MaTopping, TenTopping = t.TenTopping, GiaThem = t.GiaThem, TrangThai = StatusOf(t.ConHang, t.NgungBan)
+                TenTopping = toppingModel.TenTopping.Trim(),
+                GiaThem = toppingModel.GiaThem,
+                ConHang = TrangThaiMon.ConHang(toppingModel.TrangThai) ?? current?.ConHang ?? true,
+                NgungBan = toppingModel.TrangThai == TrangThaiMon.NgungBan,
+                CongThuc = RecipeRules.ToRequest(toppingModel.Recipe)
             };
-            dialog = "topping";
-            await LoadToppingForm(t);
-        }
+            var saved = editing
+                ? await MenuApi.UpdateToppingAsync(toppingModel.MaTopping, request, pageCts.Token)
+                : await MenuApi.CreateToppingAsync(request, pageCts.Token);
+
+            selected = saved.MaTopping;
+            return SavedMessage(saved.TenTopping);
+        });
     }
 
-    /// <summary>
-    /// Tải những gì form món cần: danh sách nguyên liệu và (khi sửa) công thức hiện có của từng size —
-    /// kể cả size đang tắt, để bật lại thì công thức cũ hiện sẵn.
-    /// </summary>
-    private async Task LoadProductForm(Mon? product)
+    // ---- Món ----
+
+    /// <summary>Kiểu món của danh mục đang chọn trong form, null khi chưa chọn.</summary>
+    private string? ProductKind => categories.Find(c => c.MaDanhMuc == productModel.MaDanhMuc)?.KieuMon;
+
+    /// <summary>Món một giá: giá và công thức nằm ở dòng size M.</summary>
+    private SizePrice? SinglePrice => productModel.Prices.Find(p => p.BatBuoc);
+
+    /// <summary>Món một giá mà chưa tải được danh sách size: không có ô để nhập giá.</summary>
+    private bool PriceMissing => ProductKind is { } kind && KieuMons.MotGia(kind) && SinglePrice is null;
+
+    /// <summary>Danh mục chọn được: sửa món thì không đổi giữa bánh bán sẵn và đồ uống pha chế.</summary>
+    private IEnumerable<DanhMuc> CategoryChoices => categories.Where(c =>
+        savedKind is null || KieuMons.CoCongThuc(c.KieuMon) == KieuMons.CoCongThuc(savedKind));
+
+    private Task OpenProductForm(Mon? product)
     {
-        // Ghi vào đúng form đang mở lúc bắt đầu tải: đóng hộp thoại rồi mở món khác trong lúc chờ
-        // thì kết quả của lượt cũ chỉ rơi vào form cũ (đã bỏ), không đè công thức sang món mới
-        var form = productModel;
-        formLoading = true;
-        formLoadFailed = false;
-        TakeSnapshot();   // sửa trong lúc chờ tải vẫn được hỏi khi đóng, kể cả khi tải lỗi
-        // Hộp món vẫn mở đúng form này (form topping dùng chung cờ đang tải / lỗi)
-        bool Current() => ReferenceEquals(form, productModel) && dialog == "product";
-
-        try
-        {
-            await LoadIngredients();
-            bool untouched = !FormChanged;
-
-            if (product is not null)
+        savedKind = product?.KieuMon;
+        productModel = product is null
+            ? new ProductForm()
+            : new ProductForm
             {
-                var loads = product.KichThuoc
-                    .Select(async s => (s.MaKichThuoc, Lines: await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
-                    .ToList();
+                MaTenMon = product.MaTenMon,
+                TenMon = product.TenMon,
+                MaDanhMuc = product.MaDanhMuc,
+                HinhAnh = product.HinhAnh,
+                HinhAnhCu = product.HinhAnh,
+                TrangThai = TrangThaiMon.Of(product.NgungBan, product.ConHang)
+            };
 
-                var loaded = await Task.WhenAll(loads);
-                untouched = !FormChanged;
-                foreach (var (size, lines) in loaded)
+        GiaTheoSize? PriceOf(string size) => product?.KichThuoc.Find(k => k.MaKichThuoc == size);
+
+        productModel.Prices = sizes.Select(s => new SizePrice
+        {
+            MaKichThuoc = s.MaKichThuoc,
+            TenKichThuoc = s.TenKichThuoc,
+            Ban = s.MaKichThuoc == KichThuoc.MacDinh || PriceOf(s.MaKichThuoc) is { DangApDung: true },
+            GiaBan = PriceOf(s.MaKichThuoc)?.GiaBan
+        }).ToList();
+
+        uploading = imageBroken = false;
+        imageError = imageStatus = null;
+        OpenDialog("form");
+
+        // Tải cả công thức của size đang tắt, để bật lại thì công thức cũ hiện sẵn
+        return LoadForm(ct => Task.WhenAll(productModel.Prices.Select(p => LoadPriceRecipe(p, PriceOf(p.MaKichThuoc), ct))));
+    }
+
+    /// <summary>Điền công thức của một size vào form, <paramref name="saved"/> = null khi món chưa có size này.</summary>
+    private async Task LoadPriceRecipe(SizePrice price, GiaTheoSize? saved, CancellationToken ct)
+    {
+        var lines = saved is null ? [] : await MenuApi.GetProductRecipeAsync(saved.MaChiTietMon, ct);
+        FillForm(() => price.Recipe = price.Ban || lines.Count > 0 ? RecipeRows(lines) : []);
+    }
+
+    /// <summary>Tick bán một size chưa có công thức: mở sẵn một dòng trống.</summary>
+    private static void SizeToggled(SizePrice price)
+    {
+        if (price.Ban && price.Recipe.Count == 0) price.Recipe.Add(new());
+    }
+
+    /// <summary>Câu lỗi đầu tiên của giá, ảnh và công thức; null = lưu được.</summary>
+    private string? ProductProblem(List<SizePrice> prices)
+    {
+        if (ProductKind is null) return "Chọn danh mục của món.";
+
+        bool onePrice = KieuMons.MotGia(ProductKind);
+
+        if (!prices.Exists(p => p.BatBuoc))
+        {
+            return onePrice
+                ? "Chưa tải được bảng giá — đóng và mở lại form."
+                : "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
+        }
+
+        if (prices.Find(p => p.GiaBan is null or < 0) is { } noPrice)
+            return onePrice ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {noPrice.TenKichThuoc}.";
+
+        if (imageBroken) return BrokenImageError;
+
+        if (!KieuMons.CoCongThuc(ProductKind)) return null;
+
+        foreach (var price in prices)
+        {
+            if (RecipeRules.Validate(price.Recipe, ingredients) is { } problem)
+                return onePrice ? $"Công thức: {problem}" : $"Công thức {price.TenKichThuoc}: {problem}";
+        }
+
+        return null;
+    }
+
+    private async Task SaveProduct()
+    {
+        // Món một giá chỉ gửi dòng size M, món theo size gửi các size đang tick
+        var prices = productModel.Prices.Where(p => KieuMons.MotGia(ProductKind) ? p.BatBuoc : p.Ban).ToList();
+
+        error = ProductProblem(prices);
+        if (error is not null) return;
+
+        string name = productModel.TenMon.Trim();
+        string? image = NullIfBlank(productModel.HinhAnh);
+        var priceRequests = prices.Select(p => new GiaSizeRequest
+        {
+            MaKichThuoc = p.MaKichThuoc,
+            GiaBan = p.GiaBan,
+            CongThuc = KieuMons.CoCongThuc(ProductKind) ? RecipeRules.ToRequest(p.Recipe) : []
+        }).ToList();
+
+        await Execute(async () =>
+        {
+            var saved = editing
+                ? await MenuApi.UpdateProductAsync(productModel.MaTenMon, new MonCapNhatRequest
                 {
-                    if (form.Prices.FirstOrDefault(p => p.MaKichThuoc == size) is { } price)
-                        price.Recipe = RecipeRules.FromLines(lines);
-                }
-            }
+                    MaDanhMuc = productModel.MaDanhMuc,
+                    TenMon = name,
+                    // null = giữ ảnh cũ, chuỗi rỗng = bỏ ảnh
+                    HinhAnh = image == NullIfBlank(productModel.HinhAnhCu) ? null : image ?? "",
+                    NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
+                    ConHang = TrangThaiMon.ConHang(productModel.TrangThai),
+                    KichThuoc = priceRequests
+                }, pageCts.Token)
+                : await MenuApi.CreateProductAsync(new MonTaoRequest
+                {
+                    MaDanhMuc = productModel.MaDanhMuc,
+                    TenMon = name,
+                    HinhAnh = image,
+                    KichThuoc = priceRequests
+                }, pageCts.Token);
 
-            // Size đang bán mà chưa có công thức (món cũ): mở sẵn một dòng trống để nhập
-            foreach (var price in form.Prices.Where(p => p.Ban && p.Recipe.Count == 0)) price.Recipe.Add(new());
-
-            // Công thức vừa nạp nằm trong form nên chụp lại — trừ khi người dùng đã sửa trong lúc chờ (giữ để còn hỏi khi đóng)
-            if (untouched && Current()) TakeSnapshot();
-        }
-        catch (ApiException ex) when (Current())
-        {
-            error = $"{ex.Message} Đóng và mở lại form để thử lại.";
-            formLoadFailed = true;
-        }
-        catch (ApiException)
-        {
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (Current()) formLoading = false;
-        }
+            selected = saved.MaTenMon;
+            return SavedMessage(saved.TenMon);
+        });
     }
 
-    /// <summary>Tải nguyên liệu và (khi sửa) định lượng hiện có của topping vào form.</summary>
-    private async Task LoadToppingForm(Topping? topping)
-    {
-        var form = toppingModel;
-        formLoading = true;
-        formLoadFailed = false;
-        TakeSnapshot();
-        bool Current() => ReferenceEquals(form, toppingModel) && dialog == "topping";
-
-        try
-        {
-            await LoadIngredients();
-            bool untouched = !FormChanged;
-
-            if (topping is not null)
-            {
-                var lines = await MenuApi.GetToppingRecipeAsync(topping.MaTopping, pageCts.Token);
-                untouched = !FormChanged;
-                form.Recipe = RecipeRules.FromLines(lines);
-            }
-            if (form.Recipe.Count == 0) form.Recipe.Add(new());
-
-            if (untouched && Current()) TakeSnapshot();
-        }
-        catch (ApiException ex) when (Current())
-        {
-            error = $"{ex.Message} Đóng và mở lại form để thử lại.";
-            formLoadFailed = true;
-        }
-        catch (ApiException)
-        {
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (Current()) formLoading = false;
-        }
-    }
-
-    private async Task LoadIngredients() =>
-        ingredients = (await InventoryApi.GetIngredientsAsync(pageCts.Token)).OrderBy(i => i.TenNguyenLieu).ToList();
-
-    /// <summary>Tải lại nguyên liệu sau lỗi 422 — lỗi ở bước này bỏ qua (câu báo 422 đã nêu tên nguyên liệu).</summary>
-    private async Task TryReloadIngredients()
-    {
-        try
-        {
-            await LoadIngredients();
-        }
-        catch (ApiException)
-        {
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-    }
+    private static string? NullIfBlank(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
     // ---------------------------------------------------------------- Ảnh món
 
-    /// <summary>
-    /// Chọn file ảnh trong máy: kiểm tra loại / cỡ rồi tải lên máy chủ API ngay (POST mon/anh) và điền đường dẫn
-    /// vào form. Ảnh chỉ gắn vào món khi bấm Thêm món / Lưu thay đổi.
-    /// </summary>
+    private const string BrokenImageError = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
+
+    private InputFile? imageInput;
+    private int imageInputKey;      // đổi khóa để vẽ ô chọn file mới, trống
+    private bool focusImageInput;
+    private bool uploading;
+    private string? imageError;
+    private string? imageStatus;
+    private bool imageBroken;       // trình duyệt không mở được ảnh xem trước
+
+    /// <summary>Tải file vừa chọn lên máy chủ API. Ảnh chỉ gắn vào món khi bấm Lưu; đóng hộp thì ngừng tải.</summary>
     private async Task UploadImage(InputFileChangeEventArgs e)
     {
-        // Đóng hộp rồi mở form khác trong lúc chờ → kết quả không rơi sang form mới
-        if (uploading) return;   // đang tải ảnh trước: bỏ qua lần chọn thêm (ô file không khóa để giữ con trỏ trong hộp)
+        if (uploading) return;
 
-        var form = productModel;
         var file = e.File;
-        imageError = null;
+        var ct = DialogToken;
         imageStatus = null;
+        imageError = AnhMon.KiemTra(file.Size, file.ContentType);
 
-        if (AnhMon.KiemTra(file.Size, file.ContentType) is { } loi)
+        if (imageError is null)
         {
-            imageError = loi;
-            ResetImageInput(focus: true);
-            return;
-        }
+            uploading = true;
 
-        uploading = true;
-
-        try
-        {
-            await using var stream = file.OpenReadStream(AnhMon.KichThuocToiDa, pageCts.Token);
-            string path = await MenuApi.UploadImageAsync(stream, file.Name, file.ContentType, pageCts.Token);
-            if (!ReferenceEquals(form, productModel)) return;
-
-            form.HinhAnh = path;
-            DaXuLyAnhHong();
-            imageStatus = $"Đã tải ảnh {file.Name}.";
-        }
-        catch (ApiException ex) when (ReferenceEquals(form, productModel))
-        {
-            imageError = ex.Message;
-        }
-        catch (ApiException)
-        {
-        }
-        catch (Exception ex) when (ex is IOException or JSException && ReferenceEquals(form, productModel))
-        {
-            Logger.LogWarning(ex, "Không đọc được file ảnh {Name}.", file.Name);
-            imageError = "Không đọc được file ảnh này. Chọn lại file khác.";
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (ReferenceEquals(form, productModel))
+            try
             {
-                uploading = false;
-                ResetImageInput(focus: true);
+                await using var stream = file.OpenReadStream(AnhMon.KichThuocToiDa, ct);
+                SetImage(await MenuApi.UploadImageAsync(stream, file.Name, file.ContentType, ct));
+                imageStatus = $"Đã tải ảnh {file.Name}.";
             }
+            catch (Exception) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (ApiException ex)
+            {
+                imageError = ex.Message;
+            }
+            catch (Exception ex) when (ex is IOException or JSException)
+            {
+                Logger.LogWarning(ex, "Không đọc được file ảnh {Name}.", file.Name);
+                imageError = "Không đọc được file ảnh này. Chọn lại file khác.";
+            }
+
+            uploading = false;
         }
-    }
 
-    /// <summary>
-    /// Làm trống ô chọn file (đổi @key → vẽ ô mới): ô không còn ghi tên file cũ, chọn lại đúng file đó vẫn tải được.
-    /// <paramref name="focus"/>: đưa con trỏ về ô file sau khi vẽ (không để rơi ra ngoài hộp thoại).
-    /// </summary>
-    private void ResetImageInput(bool focus)
-    {
-        imageInputKey++;
-        focusImageInput |= focus;
-    }
-
-    private const string LoiAnhHong = "Ảnh không mở được — chọn file khác hoặc bấm Xóa ảnh rồi lưu lại.";
-
-    /// <summary>Đã chọn ảnh khác / Xóa ảnh: bỏ cờ ảnh hỏng và câu báo ảnh hỏng ở cuối form (giữ các câu báo khác).</summary>
-    private void DaXuLyAnhHong()
-    {
-        imageBroken = false;
-        if (error == LoiAnhHong) error = null;
+        ResetImageInput();
     }
 
     private void ClearImage()
     {
-        productModel.HinhAnh = null;
-        DaXuLyAnhHong();
-        imageStatus = null;
-        imageError = null;
-        ResetImageInput(focus: true);   // nút Xóa ảnh vừa biến mất
+        SetImage(null);
+        imageStatus = imageError = null;
+        ResetImageInput();
+    }
+
+    private void SetImage(string? path)
+    {
+        productModel.HinhAnh = path;
+        imageBroken = false;
+        if (error == BrokenImageError) error = null;
+    }
+
+    /// <summary>Vẽ ô chọn file mới (chọn lại đúng file cũ vẫn nhận) và đưa con trỏ về ô đó.</summary>
+    private void ResetImageInput()
+    {
+        imageInputKey++;
+        focusImageInput = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -610,282 +531,60 @@ public partial class Products : CrudPage
         if (!focusImageInput) return;
 
         focusImageInput = false;
-        if (imageFileInput?.Element is { } input) await input.FocusSafelyAsync();
+        if (imageInput?.Element is { } input) await input.FocusSafelyAsync();
     }
 
-    /// <summary>Tick chọn bán một size: chưa có công thức thì mở sẵn một dòng nguyên liệu.</summary>
-    private static void SizeToggled(SizePrice price)
-    {
-        if (price.Ban && price.Recipe.Count == 0) price.Recipe.Add(new());
-    }
+    // ---------------------------------------------------------------- Xóa
 
-    /// <summary>Nhân viên chỉ xem: chặn mọi lệnh ghi tại một chỗ (backend cũng trả 403).</summary>
-    protected override bool CanWrite => canManage;
-
-    // Form không hợp lệ ở trình duyệt → bỏ lỗi máy chủ của lần lưu trước, chỉ còn lỗi dưới từng ô.
-    // Giữ lỗi "không tải được form" vì nó hướng dẫn đóng / mở lại.
-    protected override void ClearError()
-    {
-        if (!formLoadFailed) error = null;
-    }
-
-    private async Task SaveProduct()
-    {
-        // Danh mục đã chọn (EditForm bắt chọn danh mục trước) → kiểu món quyết định gửi giá / công thức nào
-        if (ProductKind is not { } kind)
-        {
-            error = "Chọn danh mục của món.";
-            return;
-        }
-        bool motGia = KieuMons.MotGia(kind);
-        bool coCongThuc = KieuMons.CoCongThuc(kind);
-
-        // Món một giá (cà phê, trà, bánh): chỉ một giá, máy chủ lưu ở size M; món theo size: các size đang tick
-        var prices = productModel.Prices.Where(p => motGia ? p.BatBuoc : p.Ban).ToList();
-
-        if (!prices.Any(p => p.BatBuoc))
-        {
-            error = motGia
-                ? "Chưa tải được bảng giá — đóng và mở lại form."
-                : "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
-            return;
-        }
-
-        if (prices.FirstOrDefault(p => p.GiaBan is null or < 0) is { } badPrice)
-        {
-            error = motGia ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {badPrice.TenKichThuoc}.";
-            return;
-        }
-
-        // Ảnh đang chọn (mới hay ảnh cũ của món) không mở được thì không lưu: phải chọn file khác hoặc Xóa ảnh
-        // (chủ quán chốt 15/12/2026 — kể cả ảnh cũ hỏng, không để món lưu kèm ảnh hỏng)
-        if (imageBroken)
-        {
-            error = LoiAnhHong;
-            return;
-        }
-
-        // Món pha chế bắt buộc có công thức cho mọi size đang bán (chủ quán chốt Q1, P4) — backend cũng chặn.
-        // Bánh không có công thức: máy chủ tự tạo / gắn hàng kho cùng tên
-        if (coCongThuc)
-        {
-            foreach (var price in prices)
-            {
-                if (RecipeRules.Validate(price.Recipe, ingredients) is { } recipeError)
-                {
-                    error = motGia ? $"Công thức: {recipeError}" : $"Công thức {price.TenKichThuoc}: {recipeError}";
-                    return;
-                }
-            }
-        }
-
-        var priceRequests = prices
-            .Select(p => new GiaSizeRequest
-            {
-                MaKichThuoc = p.MaKichThuoc, GiaBan = p.GiaBan, DangApDung = true,
-                CongThuc = coCongThuc ? RecipeRules.ToRequest(p.Recipe) : []
-            })
-            .ToList();
-        string? image = string.IsNullOrWhiteSpace(productModel.HinhAnh) ? null : productModel.HinhAnh.Trim();
-
-        await Execute(async () =>
-        {
-            Mon saved;
-
-            try
-            {
-                saved = editing ? await UpdateProduct(priceRequests, image) : await CreateProduct(priceRequests, image);
-            }
-            catch (ApiException ex) when (ex.Code is ApiErrorCodes.IngredientStopped or ApiErrorCodes.IngredientWrongType)
-            {
-                // Nguyên liệu vừa bị ngừng dùng / đổi loại ở trang Kho → tải lại để đánh dấu đúng dòng cần thay
-                await TryReloadIngredients();
-                throw;
-            }
-
-            selected = saved.MaTenMon.ToString();
-            return editing ? $"Đã cập nhật món {saved.TenMon}." : $"Đã thêm món {saved.TenMon}.";
-        });
-    }
-
-    /// <summary>Sửa món: thông tin, trạng thái, giá + công thức từng size — backend lưu trong một lần.</summary>
-    private Task<Mon> UpdateProduct(List<GiaSizeRequest> priceRequests, string? image)
-    {
-        var original = products.First(p => p.MaTenMon == productModel.MaTenMon);
-
-        return MenuApi.UpdateProductAsync(productModel.MaTenMon, new MonCapNhatRequest
-        {
-            MaDanhMuc = productModel.MaDanhMuc,
-            TenMon = productModel.TenMon.Trim(),
-            // Backend giữ ảnh cũ khi gửi null: ảnh không đổi → null (ảnh cũ dạng "images/x.jpg" không qua được luật
-            // đường dẫn của backend nếu gửi lại), bỏ ảnh → chuỗi rỗng, chọn ảnh mới → đường dẫn mới
-            HinhAnh = string.Equals(image, original.HinhAnh?.Trim(), StringComparison.Ordinal) ? null
-                : image ?? (string.IsNullOrWhiteSpace(original.HinhAnh) ? null : ""),
-            NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
-            // Đang bán ↔ Tạm hết đổi cờ "còn hàng"; chọn Ngừng bán thì giữ nguyên cờ này (null)
-            ConHang = productModel.TrangThai switch
-            {
-                TrangThaiMon.DangBan => true,
-                TrangThaiMon.TamHet => false,
-                _ => null
-            },
-            KichThuoc = priceRequests
-        }, pageCts.Token);
-    }
-
-    /// <summary>Thêm món: luôn ở trạng thái Đang bán (backend mặc định còn hàng, chưa ngừng bán).</summary>
-    private Task<Mon> CreateProduct(List<GiaSizeRequest> priceRequests, string? image) =>
-        MenuApi.CreateProductAsync(new MonTaoRequest
-        {
-            MaDanhMuc = productModel.MaDanhMuc,
-            TenMon = productModel.TenMon.Trim(),
-            HinhAnh = image,
-            KichThuoc = priceRequests
-        }, pageCts.Token);
-
-    private Task SaveCategory() => Execute(async () =>
-    {
-        var request = new DanhMucRequest { TenDanhMuc = nameModel.Ten.Trim(), KieuMon = nameModel.KieuMon };
-        var saved = editing
-            ? await MenuApi.UpdateCategoryAsync(nameModel.Id, request, pageCts.Token)
-            : await MenuApi.CreateCategoryAsync(request, pageCts.Token);
-
-        selected = saved.MaDanhMuc.ToString();
-        return editing ? $"Đã cập nhật danh mục {saved.TenDanhMuc}." : $"Đã thêm danh mục {saved.TenDanhMuc}.";
-    });
-
-    private async Task SaveTopping()
-    {
-        // Topping gắn đúng 1 nguyên liệu pha chế + lượng cho 1 phần (chủ quán 07/12/2026 — backend cũng chặn)
-        if (toppingModel.Recipe.Count != 1 || toppingModel.Recipe[0].MaNguyenLieu == 0)
-        {
-            error = toppingModel.Recipe.Count > 1 ? "Topping chỉ gắn 1 nguyên liệu pha chế — xóa bớt dòng." : "Chọn nguyên liệu pha chế của topping.";
-            return;
-        }
-        if (RecipeRules.Validate(toppingModel.Recipe, ingredients) is { } recipeError)
-        {
-            error = recipeError;
-            return;
-        }
-
-        await Execute(async () =>
-        {
-            try
-            {
-                return await WriteTopping();
-            }
-            catch (ApiException ex) when (ex.Code is ApiErrorCodes.IngredientStopped or ApiErrorCodes.IngredientWrongType)
-            {
-                await TryReloadIngredients();
-                throw;
-            }
-        });
-    }
-
-    private async Task<string?> WriteTopping()
-    {
-        // Topping mới luôn Đang bán. Khi sửa: Ngừng bán giữ nguyên cờ "còn hàng" đang có.
-        var original = editing ? toppings.FirstOrDefault(t => t.MaTopping == toppingModel.MaTopping) : null;
-        string status = editing ? toppingModel.TrangThai : TrangThaiMon.DangBan;
-
-        var request = new ToppingRequest
-        {
-            TenTopping = toppingModel.TenTopping.Trim(),
-            GiaThem = toppingModel.GiaThem,
-            ConHang = status switch
-            {
-                TrangThaiMon.DangBan => true,
-                TrangThaiMon.TamHet => false,
-                _ => original?.ConHang ?? true
-            },
-            NgungBan = status == TrangThaiMon.NgungBan,
-            CongThuc = RecipeRules.ToRequest(toppingModel.Recipe)
-        };
-
-        var saved = editing
-            ? await MenuApi.UpdateToppingAsync(toppingModel.MaTopping, request, pageCts.Token)
-            : await MenuApi.CreateToppingAsync(request, pageCts.Token);
-
-        selected = saved.MaTopping.ToString();
-        return editing ? $"Đã cập nhật topping {saved.TenTopping}." : $"Đã thêm topping {saved.TenTopping}.";
-    }
-
-    // =====================================================================
-    // XÓA
-    // =====================================================================
+    private string? DeleteBlockedReason =>
+        SelectedCategory is { } category && products.Count(p => p.MaDanhMuc == category.MaDanhMuc) is > 0 and var count
+            ? $"Danh mục còn {count} món"
+            : null;
 
     private void AskDelete()
     {
-        if (!canManage || !HasSelection || DeleteBlockedReason is not null) return;
+        if (SelectedItem is not { } item) return;
 
-        Prepare();
-        dialog = "delete";
+        dialogItem = item;
+        OpenDialog("delete");
     }
 
     private Task Delete() => Execute(async () =>
     {
-        string name = SelectedName;
+        var (id, name) = dialogItem;
 
-        if (SelectedProduct is { } p) await MenuApi.DeleteProductAsync(p.MaTenMon, pageCts.Token);
-        else if (SelectedTopping is { } t) await MenuApi.DeleteToppingAsync(t.MaTopping, pageCts.Token);
-        else if (SelectedCategory is { } c) await MenuApi.DeleteCategoryAsync(c.MaDanhMuc, pageCts.Token);
+        await (tab switch
+        {
+            Tab.Categories => MenuApi.DeleteCategoryAsync(id, pageCts.Token),
+            Tab.Toppings => MenuApi.DeleteToppingAsync(id, pageCts.Token),
+            _ => MenuApi.DeleteProductAsync(id, pageCts.Token)
+        });
 
         selected = null;
-        return $"Đã xóa {TabNoun} {name}.";
+        return $"Đã xóa {Noun} {name}.";
     });
 
-    // =====================================================================
-    // CÔNG THỨC
-    // =====================================================================
+    // ---------------------------------------------------------------- Xem công thức / định lượng
 
-    /// <summary>Nút Công thức (món) / Định lượng (topping): chỉ xem, đọc song song các size đang bán.</summary>
+    private bool CanViewRecipe => SelectedTopping is not null || (SelectedProduct is { } p && KieuMons.CoCongThuc(p.KieuMon));
+
     private async Task OpenRecipe()
     {
-        if (!CanViewRecipe) return;
-
-        Prepare();
-        recipeView = [];
-        dialog = "recipe";
-        // Bật cờ đang tải ngay: trong lúc chờ không hiện nhầm "chưa có nguyên liệu"
-        recipeLoading = true;
+        if (SelectedItem is not { } item) return;
 
         var product = SelectedProduct;
-        var topping = SelectedTopping;
-        // Hộp đã đóng / đã mở cho dòng khác trong lúc chờ → bỏ kết quả của lượt cũ
-        bool Current() => dialog == "recipe" && SelectedProduct == product && SelectedTopping == topping;
+        dialogItem = item;
+        recipes = [];
+        OpenDialog("recipe");
 
-        try
+        error = await LoadDialog(async ct =>
         {
-            List<(string?, List<CongThucDong>)> view;
-            if (product is not null)
-            {
-                bool motGia = KieuMons.MotGia(product.KieuMon);
-                var loads = ActiveSizes(product)
-                    .Select(async s => ((string?)$"{(motGia ? "Giá bán" : s.TenKichThuoc)} · {Money(s.GiaBan)}",
-                                        await MenuApi.GetProductRecipeAsync(s.MaChiTietMon, pageCts.Token)))
-                    .ToList();
-                view = (await Task.WhenAll(loads)).ToList();
-            }
-            else
-            {
-                view = [(null, await MenuApi.GetToppingRecipeAsync(topping!.MaTopping, pageCts.Token))];
-            }
-
-            if (Current()) recipeView = view;
-        }
-        catch (ApiException ex) when (Current())
-        {
-            error = ex.Message;
-        }
-        catch (ApiException)
-        {
-        }
-        catch (OperationCanceledException) when (pageCts.IsCancellationRequested)
-        {
-        }
-        finally
-        {
-            if (Current()) recipeLoading = false;
-        }
+            if (product is null) recipes = [(null, await MenuApi.GetToppingRecipeAsync(item.Id, ct))];
+            else recipes = [.. await Task.WhenAll(product.SizeDangBan.Select(size => SizeRecipe(product, size, ct)))];
+        });
     }
+
+    private async Task<(string? Title, List<CongThucDong> Lines)> SizeRecipe(Mon product, GiaTheoSize size, CancellationToken ct) =>
+        ($"{(KieuMons.MotGia(product.KieuMon) ? "Giá bán" : size.TenKichThuoc)}: {Money(size.GiaBan)}",
+         await MenuApi.GetProductRecipeAsync(size.MaChiTietMon, ct));
 }

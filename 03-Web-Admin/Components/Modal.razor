@@ -1,45 +1,30 @@
 ﻿@implements IAsyncDisposable
+@inject IJSRuntime JS
 
-@* Hộp thoại dùng chung theo cấu trúc modal của Bootstrap (modal-backdrop · modal · modal-dialog · modal-content · modal-header · modal-body).
-   Blazor tự vẽ / gỡ hộp (không dùng bootstrap.js): mở = trang đặt điều kiện hiện component, đóng = OnClose. *@
+@* Hộp thoại theo cấu trúc modal của Bootstrap, do Blazor vẽ / gỡ (không dùng bootstrap.js):
+   trang mở bằng điều kiện @if, đóng qua OnClose *@
 <div class="modal-backdrop show"></div>
 
 <div class="modal d-block" @onclick="CloseFromBackdrop">
 
-    @* Chốt giữ focus: Tab / Shift+Tab ra khỏi hộp thì quay lại khung hộp (focus không lọt ra trang phía sau lớp nền tối,
-       Escape vẫn đóng được vì focus luôn ở trong khung) *@
-    <span class="visually-hidden" tabindex="0" @onfocus="KeepFocusInside"></span>
+    @* Tab ra khỏi hộp thì focus quay lại khung hộp *@
+    <span class="visually-hidden" tabindex="0" @onfocus="() => windowRef.FocusSafelyAsync()"></span>
 
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-
-        <section class="modal-content"
-                 role="dialog"
-                 aria-modal="true"
-                 aria-labelledby="@titleId"
-                 tabindex="-1"
-                 @ref="windowRef"
-                 @onclick:stopPropagation="true"
-                 @onkeydown="HandleKeyDown">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable @(Large ? "modal-lg" : "")">
+        <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="@titleId" tabindex="-1"
+                 @ref="windowRef" @onclick:stopPropagation="true" @onkeydown="OnKeyDown">
 
             <header class="modal-header">
                 <h2 class="modal-title" id="@titleId">@Title</h2>
-                <button type="button"
-                        class="btn-close"
-                        aria-label="Đóng cửa sổ"
-                        @onclick="RequestClose"></button>
+                <button type="button" class="btn-close" aria-label="Đóng cửa sổ" @onclick="RequestClose"></button>
             </header>
 
-            @* Esc / × / Hủy khi form có thay đổi chưa lưu: hỏi trước khi đóng (đặt ngay dưới tiêu đề — không bị cuộn khuất) *@
             @if (confirmingClose)
             {
                 <div class="alert alert-warning modal-discard" role="alertdialog" aria-labelledby="@discardId">
-                    <p class="mb-2" id="@discardId">
-                        <strong>Bỏ dữ liệu đang nhập?</strong>
-                    </p>
+                    <p class="mb-2" id="@discardId"><strong>Bỏ dữ liệu đang nhập?</strong></p>
                     <div class="d-flex flex-wrap gap-2 justify-content-end">
-                        <button type="button" class="btn btn-outline-secondary" @ref="keepEditingRef" @onclick="KeepEditing">
-                            Tiếp tục nhập
-                        </button>
+                        <button type="button" class="btn btn-outline-secondary" @ref="keepEditingRef" @onclick="KeepEditing">Tiếp tục nhập</button>
                         <button type="button" class="btn btn-outline-danger" @onclick="DiscardAndClose">Bỏ và đóng</button>
                     </div>
                 </div>
@@ -50,159 +35,58 @@
             </div>
 
         </section>
-
     </div>
 
-    <span class="visually-hidden" tabindex="0" @onfocus="KeepFocusInside"></span>
+    <span class="visually-hidden" tabindex="0" @onfocus="() => windowRef.FocusSafelyAsync()"></span>
 
 </div>
 
 @code {
-    [Parameter]
-    public string Title { get; set; } = "";
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
 
-    [Parameter]
-    public bool Busy { get; set; }
+    /// <summary>Đang lưu → không đóng được.</summary>
+    [Parameter] public bool Busy { get; set; }
 
-    [Parameter]
-    public RenderFragment? ChildContent { get; set; }
+    /// <summary>Rộng 800px cho form hai cột, mặc định 500px.</summary>
+    [Parameter] public bool Large { get; set; }
 
-    [Parameter]
-    public EventCallback OnClose { get; set; }
+    /// <summary>Bấm ra nền tối không đóng hộp: dùng cho hộp có form nhập liệu.</summary>
+    [Parameter] public bool StaticBackdrop { get; set; }
 
-    private readonly string titleId =
-        "modal-title-" + Guid.NewGuid().ToString("N");
+    /// <summary>Form có thay đổi chưa lưu → hỏi "Bỏ dữ liệu đang nhập?" trước khi đóng.</summary>
+    [Parameter] public bool HasChanges { get; set; }
+
+    private readonly string titleId = "modal-title-" + Guid.NewGuid().ToString("N");
+    private readonly string discardId = "modal-discard-" + Guid.NewGuid().ToString("N");
 
     private ElementReference windowRef;
-
-    /// <summary>
-    /// true: bấm ra lớp nền tối KHÔNG đóng hộp ("static backdrop" của Bootstrap) — dùng cho hộp có form nhập liệu,
-    /// để lỡ tay bấm ra ngoài không mất hết dữ liệu đang nhập. Vẫn đóng bằng nút ×, nút Hủy / Đóng, phím Escape.
-    /// </summary>
-    [Parameter]
-    public bool StaticBackdrop { get; set; }
-
-    /// <summary>
-    /// true: form trong hộp có thay đổi chưa lưu (trang tự tính, thường bằng <c>FormSnapshot</c>) → Esc / × / nút Hủy của trang
-    /// (gọi <see cref="RequestCloseAsync"/>) hỏi "Bỏ dữ liệu đang nhập?" trước khi đóng. Lưu xong trang tự đóng, không hỏi.
-    /// </summary>
-    [Parameter]
-    public bool HasChanges { get; set; }
-
-    [Inject]
-    private IJSRuntime JS { get; set; } = default!;
-
-    private readonly string discardId = "modal-discard-" + Guid.NewGuid().ToString("N");
-    private bool confirmingClose;
-    private bool focusKeepEditing;
     private ElementReference keepEditingRef;
+    private bool confirmingClose;
 
-    private bool wasBusy;
+    // Việc đưa focus chờ làm sau lần vẽ kế tiếp
+    private bool focusKeepEditing;
     private bool refocusAfterBusy;
+    private bool wasBusy;
 
-    protected override void OnParametersSet()
-    {
-        // Vừa lưu xong mà hộp vẫn mở (lưu lỗi): nút bấm đã bị khóa lúc lưu nên focus có thể đã rơi ra ngoài hộp
-        refocusAfterBusy |= wasBusy && !Busy;
-        wasBusy = Busy;
-    }
+    // ---- Đóng hộp ----
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await CallJs("appHelpers.rememberFocus");   // thường là nút đã mở hộp — trả focus về đó khi đóng
-            await windowRef.FocusAsync();               // Escape đóng được ngay, trình đọc màn hình đọc tiêu đề
-        }
-
-        if (focusKeepEditing)
-        {
-            focusKeepEditing = false;
-            await CallJs("appHelpers.holdFieldFocus", windowRef);   // nhớ ô đang gõ dở để "Tiếp tục nhập" trả về đó
-            await keepEditingRef.FocusSafelyAsync();
-        }
-
-        if (refocusAfterBusy)
-        {
-            refocusAfterBusy = false;
-            await KeepFocusInDialog();
-        }
-    }
-
-    /// <summary>Đưa focus về khung hộp nếu focus đang ở ngoài (Escape đóng được, Tab đi tiếp trong hộp).</summary>
-    private Task KeepFocusInDialog() => CallJs("appHelpers.focusIfOutside", windowRef);
-
-    /// <summary>
-    /// Hộp đóng: trả focus về nút đã mở hộp (bàn phím không phải Tab lại từ đầu trang). JS chỉ làm khi focus đang rơi về
-    /// &lt;body&gt; và nút còn bấm được — trang tự đưa focus đi chỗ khác sau khi đóng hộp thì giữ nguyên.
-    /// </summary>
-    public async ValueTask DisposeAsync() => await CallJs("appHelpers.restoreFocus");
-
-    private async Task<bool> PopupClosed()
-    {
-        try
-        {
-            return await JS.InvokeAsync<bool>("appHelpers.closeOpenPopup");
-        }
-        catch (JSException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Gọi hàm focus trong app.js; lỗi JS không quan trọng (hộp vừa bị gỡ, app.js cũ) — chỉ mất bước đưa focus.</summary>
-    private async Task CallJs(string fn, params object?[] args)
-    {
-        try
-        {
-            await JS.InvokeVoidAsync(fn, args);
-        }
-        catch (JSException)
-        {
-        }
-    }
-
-    /// <summary>Focus vừa rời khung hộp (Tab qua phần tử cuối / Shift+Tab qua phần tử đầu) → đưa về khung hộp.</summary>
-    private async Task KeepFocusInside() => await windowRef.FocusSafelyAsync();
-
-    /// <summary>Nút Hủy / Đóng của trang gọi hàm này (thay vì đóng thẳng) để cùng hỏi lại như Esc / ×.</summary>
+    /// <summary>Nút Hủy / Đóng của trang gọi hàm này để cùng hỏi lại như Escape và ×.</summary>
     public Task RequestCloseAsync()
     {
-        var task = RequestClose();
-        StateHasChanged();   // gọi từ sự kiện của trang: vẽ lại để hiện khung hỏi
-        return task;
+        var closing = RequestClose();
+        StateHasChanged();
+        return closing;
     }
 
     private Task RequestClose()
     {
         if (Busy) return Task.CompletedTask;
-        if (HasChanges)
-        {
-            // Bấm × / Hủy lần nữa khi đang hỏi: vẫn hỏi (chỉ "Bỏ và đóng" mới bỏ dữ liệu), focus về "Tiếp tục nhập"
-            confirmingClose = true;
-            focusKeepEditing = true;
-            return Task.CompletedTask;
-        }
-        return OnClose.InvokeAsync();
-    }
+        if (!HasChanges) return OnClose.InvokeAsync();
 
-    /// <summary>"Tiếp tục nhập": bỏ câu hỏi, focus về ô đang gõ dở (không còn thì về khung hộp).</summary>
-    private async Task KeepEditing()
-    {
-        confirmingClose = false;
-        await CallJs("appHelpers.returnFieldFocus", windowRef);
-    }
-
-    /// <summary>
-    /// Escape khi đang gõ dở: đẩy giá trị của ô đang focus vào form trước (sự kiện "change" — trang vẽ lại, HasChanges
-    /// cập nhật), rồi mới quyết định đóng thẳng hay hỏi lại.
-    /// </summary>
-    private async Task CloseOnEscape()
-    {
-        // Lịch của ô chọn ngày đang mở → Escape chỉ đóng lịch
-        if (await PopupClosed()) return;
-        if (HasChanges is false) await CallJs("appHelpers.commitActiveInput");
-        await RequestClose();
+        confirmingClose = focusKeepEditing = true;
+        return Task.CompletedTask;
     }
 
     private Task DiscardAndClose()
@@ -211,16 +95,67 @@
         return OnClose.InvokeAsync();
     }
 
-    private Task CloseFromBackdrop()
+    /// <summary>Bỏ câu hỏi, đưa focus về ô đang gõ dở.</summary>
+    private Task KeepEditing()
     {
-        // Hộp không đóng: bấm nền làm focus rơi về <body> → kéo focus về khung hộp để Escape / Tab vẫn dùng được
-        return StaticBackdrop ? KeepFocusInDialog() : RequestClose();
+        confirmingClose = false;
+        return JS.TryInvokeAsync("appHelpers.returnFieldFocus", windowRef);
     }
 
-    private Task HandleKeyDown(KeyboardEventArgs e)
+    private Task CloseFromBackdrop() => StaticBackdrop ? KeepFocusInside() : RequestClose();
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
     {
-        if (e.Key != "Escape") return Task.CompletedTask;
-        // Đang hỏi "Bỏ dữ liệu?" mà nhấn Escape = chọn "Tiếp tục nhập" (Escape không bao giờ làm mất dữ liệu)
-        return confirmingClose ? KeepEditing() : CloseOnEscape();
+        if (e.Key != "Escape") return;
+
+        if (confirmingClose)
+        {
+            await KeepEditing();
+            return;
+        }
+
+        // Lịch của ô chọn ngày đang mở → Escape chỉ đóng lịch
+        if (await JS.TryAskAsync("appHelpers.closeOpenPopup")) return;
+
+        // Ô đang gõ dở chưa kịp ghi vào form → ghi trước để HasChanges tính đúng
+        if (!HasChanges) await JS.TryInvokeAsync("appHelpers.commitActiveInput");
+        await RequestClose();
     }
+
+    // ---- Focus ----
+
+    protected override void OnParametersSet()
+    {
+        // Lưu lỗi, hộp vẫn mở: nút vừa bị khóa lúc lưu nên focus có thể đã rơi ra ngoài
+        refocusAfterBusy |= wasBusy && !Busy;
+        wasBusy = Busy;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.TryInvokeAsync("appHelpers.rememberFocus");   // nút đã mở hộp
+            await windowRef.FocusAsync();
+        }
+
+        if (focusKeepEditing)
+        {
+            focusKeepEditing = false;
+            await JS.TryInvokeAsync("appHelpers.holdFieldFocus", windowRef);
+            await keepEditingRef.FocusSafelyAsync();
+        }
+
+        if (refocusAfterBusy)
+        {
+            refocusAfterBusy = false;
+            await KeepFocusInside();
+        }
+    }
+
+    /// <summary>Focus đang ở ngoài hộp thì kéo về, để Escape và Tab vẫn dùng được.</summary>
+    private Task KeepFocusInside() => JS.TryInvokeAsync("appHelpers.focusIfOutside", windowRef);
+
+    /// <summary>Đóng hộp: trả focus về nút đã mở hộp.</summary>
+    public async ValueTask DisposeAsync() => await JS.TryInvokeAsync("appHelpers.restoreFocus");
 }

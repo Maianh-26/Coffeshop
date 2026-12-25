@@ -1,11 +1,5 @@
-﻿@* Nút Làm mới (biểu tượng) dùng chung thanh lọc các trang danh sách: bỏ mọi bộ lọc / tìm kiếm / sắp xếp,
-   về trang 1 và tải lại. Đang lọc thì chỉ đổi chữ gợi ý (title); đang tải do người dùng bấm thì hiện vòng xoay của Bootstrap. *@
-
-<button type="button"
-        class="btn btn-outline-secondary refresh-button"
-        title="@Title"
-        aria-label="@Title"
-        @onclick="OnClick">
+﻿@* Nút Làm mới của thanh lọc: bỏ mọi bộ lọc, tìm kiếm, sắp xếp rồi tải lại *@
+<button type="button" class="btn btn-outline-secondary refresh-button" title="@Title" aria-label="@Title" @onclick="OnClick">
     @if (Spinning)
     {
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
@@ -17,9 +11,7 @@
 </button>
 
 @code {
-    [Parameter] public bool Spinning { get; set; }
-
     [Parameter, EditorRequired] public string Title { get; set; } = "";
-
+    [Parameter] public bool Spinning { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
 }

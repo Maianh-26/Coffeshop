@@ -1,76 +1,47 @@
+@using System.Globalization
 @using System.Linq.Expressions
 @implements IDisposable
-@* Ô chọn ngày dùng chung: luôn hiện ngày/tháng/năm (dd/MM/yyyy) trên mọi máy — ô date của trình duyệt
-   hiện theo ngôn ngữ trình duyệt (tiếng Anh Mỹ → tháng/ngày/năm). Dùng được trong EditForm (ValueExpression → ValidationMessage). *@
 
+@* Ô chọn ngày: luôn hiện dd/MM/yyyy (ô date của trình duyệt hiện theo ngôn ngữ máy). Dùng được trong EditForm. *@
 <RadzenDatePicker TValue="DateTime?" @ref="picker"
-                  class="@CssClass"
+                  class="@(Invalid ? "date-input is-invalid" : "date-input")"
                   Value="Value" ValueChanged="OnValueChanged" ValueExpression="ValueExpression"
-                  DateFormat="dd/MM/yyyy" ParseInput="ParseNgay"
-                  DateRender="LamMoNgayNgoaiKhoang" Name="@Id"
-                  InputAttributes="InputAttrs" />
+                  DateFormat="dd/MM/yyyy" ParseInput="ParseTyped"
+                  DateRender="DisableOutOfRange" Name="@Id"
+                  InputAttributes="InputAttributes" />
 
 @code {
-    private RadzenDatePicker<DateTime?>? picker;
-
-    // Ô gõ tay luôn đọc ngày trước tháng sau (5/12/2026 = 5 tháng 12), không theo ngôn ngữ trình duyệt
-    private static readonly string[] NgayFormats = ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy"];
-
-    /// <summary>Ngày vừa gõ tay, chờ Radzen kiểm qua DateRender (xem LamMoNgayNgoaiKhoang)</summary>
-    private DateTime? ngayGoTay;
-
-    private DateTime? ParseNgay(string? text)
-    {
-        ngayGoTay = DateTime.TryParseExact(text?.Trim(), NgayFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-            ? d.Date : null;
-        return ngayGoTay;
-    }
-    private EditContext? subscribedContext;
-
-    /// <summary>Form chứa ô (nếu có): ô đang có lỗi kiểm tra → aria-invalid như InputDate</summary>
-    [CascadingParameter] private EditContext? EditContext { get; set; }
-
     [Parameter] public DateTime? Value { get; set; }
     [Parameter] public EventCallback<DateTime?> ValueChanged { get; set; }
     [Parameter] public Expression<Func<DateTime?>>? ValueExpression { get; set; }
 
-    /// <summary>id của ô nhập (cho label for)</summary>
+    /// <summary>id của ô nhập, cho label for.</summary>
     [Parameter] public string? Id { get; set; }
-    /// <summary>Ngày nhỏ nhất / lớn nhất: chỉ làm mờ ngày trong lịch; ngày gõ tay ngoài khoảng do form kiểm tra và báo lỗi</summary>
+
+    /// <summary>Ngày nhỏ nhất / lớn nhất: làm mờ trong lịch. Ngày gõ tay ngoài khoảng do form kiểm tra.</summary>
     [Parameter] public DateTime? Min { get; set; }
     [Parameter] public DateTime? Max { get; set; }
+
     [Parameter] public bool Invalid { get; set; }
     [Parameter] public string? DescribedBy { get; set; }
 
-    private bool HasFieldError => EditContext is not null && ValueExpression is not null
-                                  && EditContext.GetValidationMessages(FieldIdentifier.Create(ValueExpression)).Any();
+    [CascadingParameter] private EditContext? EditContext { get; set; }
 
-    private string CssClass => Invalid ? "date-input is-invalid" : "date-input";
+    // Gõ tay luôn là ngày trước, tháng sau
+    private static readonly string[] TypedFormats = ["d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "d/M/yy"];
 
-    protected override void OnParametersSet()
+    private RadzenDatePicker<DateTime?>? picker;
+    private EditContext? watchedContext;
+    private DateTime? typedDate;
+
+    public async Task FocusAsync()
     {
-        if (ReferenceEquals(EditContext, subscribedContext)) return;
-        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged -= OnValidationStateChanged;
-        subscribedContext = EditContext;
-        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged += OnValidationStateChanged;
-    }
-
-    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
-
-    public void Dispose()
-    {
-        if (subscribedContext is not null) subscribedContext.OnValidationStateChanged -= OnValidationStateChanged;
-    }
-
-    private Dictionary<string, object> InputAttrs
-    {
-        get
+        try
         {
-            var attrs = new Dictionary<string, object>();
-            if (Id is not null) attrs["id"] = Id;
-            if (Invalid || HasFieldError) attrs["aria-invalid"] = "true";
-            if (DescribedBy is not null) attrs["aria-describedby"] = DescribedBy;
-            return attrs;
+            if (picker is not null) await picker.FocusAsync();
+        }
+        catch (JSException)
+        {
         }
     }
 
@@ -80,19 +51,51 @@
         await ValueChanged.InvokeAsync(Value);
     }
 
-    // Min / Max chỉ làm mờ ngày trong lịch, không truyền cho Radzen. Radzen bỏ (xóa / giữ ngày cũ) ngày GÕ TAY nằm ngoài Min / Max
-    // hoặc bị DateRender khóa, trước khi form kiểm tra — người dùng không biết vì sao. Nên ngày vừa gõ tay được cho qua (một lần)
-    // để form nhận đúng ngày đã gõ và báo câu lỗi của nó; lịch vẫn khóa ngày ngoài khoảng.
-    // Dựa vào thứ tự Radzen 11.5 gọi: ParseInput rồi DateRender cho ngày vừa gõ — nâng bản Radzen thì thử lại việc gõ tay ngày ngoài khoảng.
-    private void LamMoNgayNgoaiKhoang(DateRenderEventArgs e)
+    private DateTime? ParseTyped(string? text)
     {
-        if (e.Date.Date == ngayGoTay)
-        {
-            ngayGoTay = null;
-            return;
-        }
-        if (e.Date.Date < Min?.Date || e.Date.Date > Max?.Date) e.Disabled = true;
+        bool ok = DateTime.TryParseExact(text?.Trim(), TypedFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date);
+        return typedDate = ok ? date.Date : null;
     }
 
-    public ValueTask FocusAsync() => picker?.FocusAsync() ?? ValueTask.CompletedTask;
+    // Radzen 11.5 gọi ParseInput rồi DateRender cho ngày vừa gõ, và tự xóa ngày bị khóa. Cho ngày vừa gõ đi qua một lần
+    // để form nhận đúng ngày đó và báo câu lỗi của mình. Nâng bản Radzen thì thử lại việc gõ tay ngày ngoài khoảng.
+    private void DisableOutOfRange(DateRenderEventArgs e)
+    {
+        if (e.Date.Date == typedDate) typedDate = null;
+        else if (e.Date.Date < Min?.Date || e.Date.Date > Max?.Date) e.Disabled = true;
+    }
+
+    private Dictionary<string, object> InputAttributes
+    {
+        get
+        {
+            var attributes = new Dictionary<string, object>();
+            if (Id is not null) attributes["id"] = Id;
+            if (Invalid || HasFieldError) attributes["aria-invalid"] = "true";
+            if (DescribedBy is not null) attributes["aria-describedby"] = DescribedBy;
+            return attributes;
+        }
+    }
+
+    private bool HasFieldError => EditContext is not null && ValueExpression is not null
+        && EditContext.GetValidationMessages(FieldIdentifier.Create(ValueExpression)).Any();
+
+    // Vẽ lại khi form kiểm tra xong để aria-invalid đúng
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(EditContext, watchedContext)) return;
+
+        StopWatching();
+        watchedContext = EditContext;
+        if (watchedContext is not null) watchedContext.OnValidationStateChanged += OnValidationStateChanged;
+    }
+
+    private void OnValidationStateChanged(object? sender, ValidationStateChangedEventArgs e) => StateHasChanged();
+
+    private void StopWatching()
+    {
+        if (watchedContext is not null) watchedContext.OnValidationStateChanged -= OnValidationStateChanged;
+    }
+
+    public void Dispose() => StopWatching();
 }

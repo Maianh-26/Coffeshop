@@ -5,73 +5,40 @@
 <PageTitle>Đăng nhập - Coffee Shop</PageTitle>
 
 <div class="auth-card">
-
     <h1>Đăng nhập</h1>
 
     @if (error is not null)
     {
-        <p class="alert alert-danger" role="alert">
-            @error
-        </p>
+        <p class="alert alert-danger mb-3" role="alert">@error</p>
     }
 
     <EditForm Model="model" OnValidSubmit="HandleLogin" OnInvalidSubmit="ClearError" novalidate>
-
         <DataAnnotationsValidator />
 
         <div class="form-stack">
-
             <div class="field">
-
                 <label class="form-label" for="username">Tên đăng nhập</label>
-
-                <InputTextLive class="form-control" id="username"
-                           @bind-Value="model.Username"
-                           placeholder="Nhập tên đăng nhập"
-                           autocomplete="username" />
-
+                <InputTextLive class="form-control" id="username" @bind-Value="model.Username"
+                               placeholder="Nhập tên đăng nhập" autocomplete="username" />
                 <ValidationMessage For="@(() => model.Username)" />
-
             </div>
 
             <div class="field">
-
                 <label class="form-label" for="password">Mật khẩu</label>
-
                 <div class="input-group">
-
-                    <InputTextLive class="form-control" id="password"
-                               type="@(showPassword ? "text" : "password")"
-                               @bind-Value="model.Password"
-                               placeholder="Nhập mật khẩu"
-                               autocomplete="current-password" />
-
-                    <button type="button"
-                            class="btn btn-outline-secondary"
-                            aria-label="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")"
-                            @onclick="() => showPassword = !showPassword">
-
+                    <InputTextLive class="form-control" id="password" type="@(showPassword ? "text" : "password")"
+                                   @bind-Value="model.Password" placeholder="Nhập mật khẩu" autocomplete="current-password" />
+                    <button type="button" class="btn btn-outline-secondary"
+                            aria-label="@(showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu")" @onclick="() => showPassword = !showPassword">
                         <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")" aria-hidden="true"></i>
-
                     </button>
-
                 </div>
-
                 <ValidationMessage For="@(() => model.Password)" />
-
             </div>
-
         </div>
 
-        <button type="submit"
-                class="btn btn-primary auth-submit"
-                disabled="@loading">
-
+        <button type="submit" class="btn btn-primary auth-submit" disabled="@loading">
             @(loading ? "Đang đăng nhập…" : "Đăng nhập")
-
         </button>
-
     </EditForm>
-
 </div>
-

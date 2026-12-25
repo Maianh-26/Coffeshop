@@ -1,17 +1,9 @@
-@* Nhãn trạng thái dùng chung (RadzenBadge, nền nhạt). Tone là mã màu các lớp Models trả về
-   (TrangThaiMon.Color, TinhTrangKho.Color, TrangThaiPhucVus.Tone, PhuongThucThanhToans.Tone…). *@
-
-<RadzenBadge BadgeStyle="@Style"
-             Shade="Shade.Lighter"
-             Text="@Text"
-             class="status-badge"
-             title="@Title" />
+@* Nhãn trạng thái (RadzenBadge). Tone là mã màu do các lớp trạng thái trong Models trả về. *@
+<RadzenBadge BadgeStyle="@Style" Shade="Shade.Lighter" Text="@Text" class="status-badge" title="@Title" />
 
 @code {
     [Parameter, EditorRequired] public string Text { get; set; } = "";
-
     [Parameter] public string? Tone { get; set; }
-
     [Parameter] public string? Title { get; set; }
 
     private BadgeStyle Style => Tone switch

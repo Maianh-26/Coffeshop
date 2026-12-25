@@ -1,59 +1,45 @@
-﻿@* Thanh thao tác chung của mọi trang quản lý: Thêm · Sửa · Xóa (cùng thứ tự, cùng kiểu nút),
-   sau đó là các nút riêng của từng trang (ChildContent: Công thức, Nhập / xuất hủy…).
-   Sửa / Xóa chỉ bật khi đã chọn một dòng trong bảng. *@
-
-<section class="panel action-bar crud-actions">
-
+﻿@* Thanh nút của mọi trang quản lý: Thêm · Sửa · Xóa, rồi tới nút riêng của trang (ChildContent) *@
+<div class="action-bar toolbar-actions crud-actions">
     <button type="button" class="btn btn-primary" @onclick="OnAdd">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        @AddLabel
+        @($"Thêm {ItemName}")
     </button>
 
-    <button type="button"
-            class="btn btn-outline-secondary"
-            disabled="@(!HasSelection)"
-            title="@(HasSelection ? null : $"Chọn một {ItemName} trong bảng để sửa")"
-            @onclick="OnEdit">
+    <button type="button" class="btn btn-outline-secondary" disabled="@(!HasSelection)"
+            title="@(HasSelection ? null : $"Chọn một {ItemName} trong bảng để sửa")" @onclick="OnEdit">
         <i class="bi bi-pencil-square" aria-hidden="true"></i>
         Sửa
     </button>
 
-    <button type="button"
-            class="btn btn-outline-danger"
-            disabled="@(!HasSelection || DeleteBlockedReason is not null)"
-            title="@(!HasSelection ? $"Chọn một {ItemName} trong bảng để xóa" : DeleteBlockedReason)"
-            aria-describedby="@(DeleteBlocked ? reasonId : null)"
-            @onclick="OnDelete">
+    <button type="button" class="btn btn-outline-danger" disabled="@(!HasSelection || DeleteBlocked)"
+            title="@(HasSelection ? DeleteBlockedReason : $"Chọn một {ItemName} trong bảng để xóa")"
+            aria-describedby="@(DeleteBlocked ? reasonId : null)" @onclick="OnDelete">
         <i class="bi bi-trash" aria-hidden="true"></i>
         Xóa
     </button>
 
     @ChildContent
 
-    @* Lý do nút Xóa đang khóa — chữ nhìn thấy được (title không đọc được trên điện thoại / tablet), như trang Đơn hàng *@
+    @* title không xem được trên màn hình cảm ứng nên ghi lý do ra thành chữ *@
     @if (DeleteBlocked)
     {
         <p id="@reasonId" class="crud-reason text-muted small mb-0">Không xóa được: @DeleteBlockedReason</p>
     }
-
-</section>
+</div>
 
 @code {
-    /// <summary>Chữ nút Thêm, ví dụ "Thêm món".</summary>
-    [Parameter, EditorRequired] public string AddLabel { get; set; } = "";
-
-    /// <summary>Tên loại bản ghi trong câu gợi ý: "món", "nguyên liệu", "tài khoản"…</summary>
+    /// <summary>Tên loại bản ghi: "món", "tài khoản"…</summary>
     [Parameter, EditorRequired] public string ItemName { get; set; } = "";
 
+    /// <summary>Đã chọn một dòng trong bảng → bật Sửa / Xóa.</summary>
     [Parameter] public bool HasSelection { get; set; }
 
-    /// <summary>Lý do không xóa được dòng đang chọn (hiện ở title, nút bị khóa); null = xóa được.</summary>
+    /// <summary>Lý do không xóa được dòng đang chọn, null = xóa được.</summary>
     [Parameter] public string? DeleteBlockedReason { get; set; }
 
     [Parameter] public EventCallback OnAdd { get; set; }
     [Parameter] public EventCallback OnEdit { get; set; }
     [Parameter] public EventCallback OnDelete { get; set; }
-
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private readonly string reasonId = "delete-reason-" + Guid.NewGuid().ToString("N");

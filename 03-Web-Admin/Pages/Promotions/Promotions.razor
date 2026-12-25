@@ -6,102 +6,45 @@
 
 <div class="promotions-page">
 
-    @* Thanh lọc chung (như Đơn hàng / Kho / Món): màn hình hẹp gom ô lọc vào nút "Bộ lọc (n)";
-       nút Làm mới bỏ lọc / tìm / sắp xếp, về trang 1 và tải lại *@
     <section class="panel filters-panel">
+        <FilterBar Id="promotion-filters" @bind-Search="search" @bind-Search:after="Filter" MaxLength="50"
+                   Placeholder="Tìm theo mã khuyến mãi…" SearchLabel="Tìm khuyến mãi theo mã"
+                   FilterCount="ActiveFilterCount" Refreshing="refreshing" RefreshTitle="@RefreshTitle" OnRefresh="RefreshAll">
+            <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
+                <option value="">Tất cả trạng thái</option>
+                @foreach (var status in TrangThaiKhuyenMai.Options)
+                {
+                    <option value="@status">@status</option>
+                }
+            </select>
+        </FilterBar>
 
-        <div class="filter-row">
-
-            <div class="search-field">
-
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
-
-                <input class="form-control" @bind="search"
-                       @bind:event="oninput"
-                       @bind:after="Filter"
-                       maxlength="50"
-                       placeholder="Tìm theo mã khuyến mãi…"
-                       aria-label="Tìm khuyến mãi theo mã" />
-                </div>
-
-            </div>
-
-            <button type="button"
-                    class="btn btn-outline-secondary filters-toggle"
-                    aria-expanded="@(filtersOpen ? "true" : "false")"
-                    aria-controls="promotion-filters"
-                    @onclick="() => filtersOpen = !filtersOpen">
-                <i class="bi bi-funnel" aria-hidden="true"></i>
-                Bộ lọc@(ActiveFilterCount > 0 ? $" ({ActiveFilterCount})" : "")
-            </button>
-
-            <RefreshButton Spinning="refreshing" Title="@RefreshTitle" OnClick="RefreshAll" />
-
-            <div id="promotion-filters" class="filter-extra @(filtersOpen ? "open" : "")">
-
-                <span class="filter-break" aria-hidden="true"></span>
-
-                <select class="form-select filter-half" aria-label="Lọc trạng thái" @bind="statusFilter" @bind:after="Filter">
-                    <option value="">Tất cả trạng thái</option>
-                    @foreach (var status in TrangThaiKhuyenMai.Options)
-                    {
-                        <option value="@status">@status</option>
-                    }
-                </select>
-
-            </div>
-
-        </div>
-
+        <CrudActions ItemName="@Noun" HasSelection="@(Selected is not null)" OnAdd="Add" OnEdit="Edit" OnDelete="AskDelete" />
     </section>
 
-    <CrudActions AddLabel="Thêm khuyến mãi"
-                 ItemName="khuyến mãi"
-                 HasSelection="@(Selected is not null)"
-                 OnAdd="Add"
-                 OnEdit="Edit"
-                 OnDelete="AskDelete" />
-
-    @if (message is not null)
-    {
-        <p class="small mb-3" role="status">
-            @message
-        </p>
-    }
-
-    @if (loadError is not null)
-    {
-        <p class="alert alert-danger" role="alert">
-            @loadError
-            <button type="button" class="btn btn-link" @onclick="Load">Thử lại</button>
-        </p>
-    }
+    <PageMessages Message="@message" Error="@loadError" OnRetry="Load" />
 
     <section class="panel list-panel">
-
-        <DataTable @ref="table" TItem="KhuyenMai" Data="FilteredPromotions" IsLoading="loading"
-                   ItemName="khuyến mãi" EmptyText="@EmptyText" ShowClear="@(!loading && FiltersActive)" OnClear="RefreshAll"
-                   Selected="Selected" SelectedChanged="p => selected = p?.MaKhuyenMai"
-                   SortedChanged="v => sorted = v">
+        <DataTable @ref="table" TItem="KhuyenMai" Data="FilteredPromotions" IsLoading="loading" ItemName="@Noun"
+                   EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                   Selected="Selected" SelectedChanged="p => selected = p?.MaKhuyenMai" SortedChanged="v => sorted = v">
             <Columns>
-                <DataColumn Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
+                <DataColumn Kind="ColumnKind.Name" Property="@nameof(KhuyenMai.Code)" Title="Mã KM">
                     <Template Context="item">
-                        @* Mã dài xuống dòng sau dấu _ / - (KHUYENMAI_ | TET_2027) thay vì cắt giữa chữ *@
                         <span class="text-break">@foreach (var part in CodeParts(item.Code)){@part<wbr />}</span>
                     </Template>
                 </DataColumn>
-                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
+                <DataColumn Kind="ColumnKind.Number" Property="@nameof(KhuyenMai.PhanTramGiam)" Title="@(Narrow ? "%" : "Giảm giá")">
                     <Template Context="item">@item.PhanTramGiam.ToString("0.##", Vi)%</Template>
                 </DataColumn>
-                <DataColumn Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
+                <DataColumn Kind="ColumnKind.Date" Property="@nameof(KhuyenMai.NgayBatDau)" Title="Bắt đầu" Visible="@(!Narrow)">
                     <Template Context="item">@item.NgayBatDau.ToString("dd/MM/yyyy")</Template>
                 </DataColumn>
-                <DataColumn Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
+                <DataColumn Kind="ColumnKind.Date" Property="@nameof(KhuyenMai.NgayKetThuc)" Title="Kết thúc">
                     <Template Context="item">@item.NgayKetThuc.ToString(Narrow ? "dd/MM/yy" : "dd/MM/yyyy")</Template>
                 </DataColumn>
-                <DataColumn TextAlign="TextAlign.Right" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
-                <DataColumn Title="Trạng thái" Sortable="false" Width="@W("160px")">
+                <DataColumn Kind="ColumnKind.Number" Property="@nameof(KhuyenMai.SoMonApDung)" Title="Số món" Visible="@(!Narrow)" Sortable="false" />
+                <DataColumn Kind="ColumnKind.Status" Title="Trạng thái" Sortable="false">
                     <Template Context="item">
                         @{ string status = TrangThaiKhuyenMai.Of(item, now); }
                         <StatusBadge Text="@status" Tone="@TrangThaiKhuyenMai.Color(status)" />
@@ -109,79 +52,55 @@
                 </DataColumn>
             </Columns>
         </DataTable>
-
     </section>
 
 </div>
 
 @if (dialog != "")
 {
-    @* Form khuyến mãi: bấm ra ngoài không đóng, tránh mất dữ liệu đang nhập *@
-    <Modal Title="@DialogTitle"
-           StaticBackdrop="@(dialog != "delete")"
-           OnClose="Close"
-           HasChanges="@FormChanged"
-           @ref="formModal"
-           Busy="@saving">
+    <Modal Title="@DialogTitle" Large="@(dialog == "form")" StaticBackdrop="@(dialog == "form")" OnClose="Close"
+           HasChanges="@FormChanged" @ref="formModal" Busy="@saving">
 
-        @if (dialog is "form")
+        @if (dialog == "form")
         {
-            <EditForm Model="model"
-                      OnValidSubmit="Save"
-                      OnInvalidSubmit="ClearError"
-                      novalidate>
+            string? dateErrorId = dateError is null ? null : "pm-date-error";
 
+            <EditForm Model="model" OnValidSubmit="Save" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-grid">
-
                     <div class="field">
                         <label class="form-label" for="pm-code">Mã khuyến mãi *</label>
-                        <InputText class="form-control" id="pm-code"
-                                   @bind-Value="model.Code"
-                                   placeholder="ví dụ: SALE2010" />
+                        <InputText class="form-control" id="pm-code" @bind-Value="model.Code" placeholder="ví dụ: SALE2010" />
                         <ValidationMessage For="@(() => model.Code)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="pm-discount">Giảm giá (%) *</label>
-                        <InputNumber class="form-control" id="pm-discount"
-                                     @bind-Value="model.PhanTramGiam"
-                                     ParsingErrorMessage="Nhập phần trăm giảm bằng số (0,01 đến 100)."
-                                     min="0"
-                                     max="100"
-                                     step="1" />
+                        <InputNumber class="form-control" id="pm-discount" @bind-Value="model.PhanTramGiam" min="0" max="100" step="1"
+                                     ParsingErrorMessage="Nhập phần trăm giảm bằng số (0,01 đến 100)." />
                         <ValidationMessage For="@(() => model.PhanTramGiam)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="pm-start">Ngày bắt đầu *</label>
-                        <DateInput Id="pm-start"
-                                   Invalid="@(dateError is not null)"
-                                   DescribedBy="@(dateError is null ? null : "pm-date-error")"
-                                   @bind-Value="model.NgayBatDau"
-                                   @bind-Value:after="ClearDateError" />
+                        <DateInput Id="pm-start" @bind-Value="model.NgayBatDau" @bind-Value:after="() => dateError = null"
+                                   Invalid="@(dateError is not null)" DescribedBy="@dateErrorId" />
                         <ValidationMessage For="@(() => model.NgayBatDau)" />
                     </div>
 
                     <div class="field">
                         <label class="form-label" for="pm-end">Ngày kết thúc *</label>
-                        <DateInput Id="pm-end"
-                                   @ref="endDateInput"
-                                   Invalid="@(dateError is not null)"
-                                   DescribedBy="@(dateError is null ? null : "pm-date-error")"
-                                   @bind-Value="model.NgayKetThuc"
-                                   @bind-Value:after="ClearDateError" />
+                        <DateInput Id="pm-end" @ref="endDateInput" @bind-Value="model.NgayKetThuc" @bind-Value:after="() => dateError = null"
+                                   Invalid="@(dateError is not null)" DescribedBy="@dateErrorId" />
                         <ValidationMessage For="@(() => model.NgayKetThuc)" />
                         @if (dateError is not null)
                         {
-                            <div id="pm-date-error" class="invalid-feedback d-block" role="alert">@dateError</div>
+                            <div id="@dateErrorId" class="invalid-feedback d-block" role="alert">@dateError</div>
                         }
                     </div>
-
                 </div>
 
-                @* Danh sách một cột, nhóm theo danh mục, bấm cả dòng để chọn (chủ quán 29/11, việc 4.8) — list-group + form-check-input của Bootstrap *@
                 <fieldset class="field promo-picker">
                     <legend class="form-label">Món áp dụng</legend>
 
@@ -191,7 +110,7 @@
                     }
                     else if (products.Count == 0)
                     {
-                        <p class="form-text mb-0">@(productsLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
+                        <p class="form-text mb-0">@(dialogLoading ? "Đang tải danh sách món…" : "Chưa có món nào.")</p>
                     }
                     else
                     {
@@ -202,7 +121,8 @@
                         <div class="list-group promo-picker-list">
                             @foreach (var group in products.GroupBy(m => m.MaDanhMuc))
                             {
-                                string title = GroupTitle(group.First());
+                                string category = group.First().TenDanhMuc;
+                                string title = string.IsNullOrWhiteSpace(category) ? "Chưa có danh mục" : category;
 
                                 <div role="group" aria-label="@title">
                                     <div class="list-group-item d-flex justify-content-between fw-semibold small promo-picker-group-title" aria-hidden="true">
@@ -212,13 +132,10 @@
 
                                     @foreach (var mon in group)
                                     {
-                                        bool chosen = model.MaTenMons.Contains(mon.MaTenMon);
-
                                         <label class="list-group-item d-flex flex-wrap align-items-center gap-2">
-                                            <input class="form-check-input m-0"
-                                                   type="checkbox"
-                                                   checked="@chosen"
-                                                   @onchange="e => ToggleProduct(mon.MaTenMon, e)" />
+                                            <input class="form-check-input m-0" type="checkbox"
+                                                   checked="@model.MaTenMons.Contains(mon.MaTenMon)"
+                                                   @onchange="e => ToggleProduct(mon.MaTenMon, e.Value is true)" />
                                             <span class="flex-grow-1">@mon.TenMon</span>
                                             <span class="text-muted small">@PriceRange(mon)</span>
                                         </label>
@@ -230,32 +147,24 @@
                 </fieldset>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                    <button type="submit" class="btn btn-primary" disabled="@(saving || productsLoading)">
-                        @(saving ? "Đang lưu…"
-                            : editing ? "Lưu thay đổi"
-                            : "Thêm khuyến mãi")
-                    </button>
+                    <button type="submit" class="btn btn-primary" disabled="@(saving || dialogLoading)">@SaveText</button>
                 </DialogFooter>
-
             </EditForm>
         }
-
-        @if (dialog == "delete" && Selected is { } target)
+        else if (deleting is not null)
         {
-            <p>Xóa khuyến mãi <strong>@target.Code</strong>?</p>
+            <p>Xóa khuyến mãi <strong>@deleting.Code</strong>?</p>
 
-            @if (target.DangApDung && target.SoMonApDung > 0)
+            @if (deleting.DangApDung && deleting.SoMonApDung > 0)
             {
                 <p>
-                    Khuyến mãi đang áp dụng: <strong>@target.SoMonApDung món</strong> của khuyến mãi về giá gốc ngay sau khi xóa.
+                    Khuyến mãi đang áp dụng: <strong>@deleting.SoMonApDung món</strong> của khuyến mãi về giá gốc ngay sau khi xóa.
                     Đơn đã đặt giữ nguyên giá.
                 </p>
             }
 
             <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
-                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">
-                    @(saving ? "Đang xóa…" : "Xóa")
-                </button>
+                <button type="button" class="btn btn-danger" disabled="@saving" @onclick="Delete">@(saving ? "Đang xóa…" : "Xóa")</button>
             </DialogFooter>
         }
 

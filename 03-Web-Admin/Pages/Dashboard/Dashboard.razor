@@ -3,146 +3,96 @@
 
 <PageTitle>Tổng quan - Coffee Shop</PageTitle>
 
-@* Bộ lọc thời gian (mặc định Hôm nay): mốc nhanh áp dụng ngay, "Chọn khoảng ngày…" chỉ lọc khi bấm Áp dụng — giống trang Đơn hàng / Kho *@
 <section class="panel filters-panel dashboard-filters-panel">
+    <div class="filter-row dashboard-filters">
+        <DateRangeFilter Range="dates" Label="Khoảng thời gian báo cáo" Loading="loading" OnApply="LoadAsync">
+            <RefreshButton Spinning="loading" Title="@(dates.Active ? "Làm mới và về hôm nay" : "Làm mới báo cáo")" OnClick="RefreshAll" />
 
-<div class="filter-row dashboard-filters">
+            <button type="button" class="btn btn-primary dashboard-export"
+                    disabled="@(report is null || loading || exporting)"
+                    aria-busy="@(exporting ? "true" : "false")"
+                    @onclick="ExportExcel">
+                <i class="bi bi-download" aria-hidden="true"></i>
+                @(exporting ? "Đang xuất…" : "Xuất Excel")
+            </button>
 
-    <DateRangeFilter Range="dates" Label="Khoảng thời gian báo cáo" Loading="loading" OnApply="LoadAsync">
-        <RefreshButton Spinning="loading" Title="@RefreshTitle" OnClick="RefreshAll" />
-
-        @* Tải ngay file Excel (.xlsx) đúng khoảng đang xem: tổng quan, doanh thu theo mốc, top 50 món, top 50 topping *@
-        <button type="button"
-                class="btn btn-primary dashboard-export"
-                disabled="@(report is null || loading || exporting)"
-                aria-busy="@(exporting ? "true" : "false")"
-                @onclick="ExportExcel">
-            <i class="bi bi-download" aria-hidden="true"></i>
-            @(exporting ? "Đang xuất…" : "Xuất Excel")
-        </button>
-
-        <span class="visually-hidden" role="status">@(exporting ? "Đang xuất file Excel…" : "")</span>
-    </DateRangeFilter>
-
-</div>
-
+            <span class="visually-hidden" role="status">@(exporting ? "Đang xuất file Excel…" : "")</span>
+        </DateRangeFilter>
+    </div>
 </section>
 
-@if (error is not null)
-{
-    <p class="alert alert-danger mb-3" role="alert">
-        @error
-    </p>
-}
+<PageMessages Error="@error" />
+<PageMessages Error="@exportError" />
 
-@if (exportError is not null)
-{
-    <p class="alert alert-danger mb-3" role="alert">
-        @exportError
-    </p>
-}
+<section class="panel figures">
+    <div>
+        <p class="small text-muted mb-1">Doanh thu thuần</p>
+        <div class="fs-4 fw-bold">@Figure(r => Money(r.DoanhThu))</div>
 
-<div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3 mb-3">
-
-    <div class="col">
-        <section class="card h-100">
-            <div class="card-body">
-
-            <p class="small text-muted mb-1">Doanh thu thuần</p>
-
-            <div class="fs-4 fw-bold">
-                @(report is null ? "—" : Money(report.DoanhThu))
-            </div>
-
-            @if (report is not null)
-            {
-                @* Q7: tiền hoàn trừ vào ngày hoàn — dòng này là tiền đã thu, thuần = đã thu − đã hoàn *@
-                <small class="d-block text-muted mt-1">Đã thu — <span class="text-nowrap">@PhuongThucThanhToans.Label(PhuongThucThanhToans.Cash): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.Cash))</span> <span class="text-nowrap">· @PhuongThucThanhToans.Label(PhuongThucThanhToans.QrTransfer): @Money(report.TheoPhuongThuc.GetValueOrDefault(PhuongThucThanhToans.QrTransfer))</span></small>
+        @if (report is not null)
+        {
+            @* Doanh thu thuần = tiền mặt + chuyển khoản − đã hoàn *@
+            <dl class="mt-2 mb-0">
+                @foreach (var method in new[] { PhuongThucThanhToans.Cash, PhuongThucThanhToans.QrTransfer })
+                {
+                    @FigureLine($"Thu {PhuongThucThanhToans.Label(method).ToLower()}", Money(report.TheoPhuongThuc.GetValueOrDefault(method)))
+                }
                 @if (report.SoDonHoanTien > 0)
                 {
-                    <small class="d-block text-muted mt-1">Đã hoàn tiền: −@Money(report.TienHoan) (@report.SoDonHoanTien đơn)</small>
+                    @FigureLine($"Đã hoàn tiền ({report.SoDonHoanTien} đơn)", $"−{Money(report.TienHoan)}")
                 }
-            }
-
-        </div>
-        </section>
+            </dl>
+        }
     </div>
 
-    <div class="col">
-        <section class="card h-100">
-            <div class="card-body">
+    <div>
+        <p class="small text-muted mb-1">Đơn đã thanh toán</p>
+        <div class="fs-4 fw-bold">@Figure(r => $"{r.SoDonDaThanhToan} đơn")</div>
 
-            <p class="small text-muted mb-1">Đơn đã thanh toán</p>
-
-            <div class="fs-4 fw-bold">
-                @(report is null ? "—" : report.SoDonDaThanhToan + " đơn")
-            </div>
-
-            @if (report is not null)
-            {
-                @* Không có cột giờ hủy (P18): chờ thanh toán / đã hủy đếm theo giờ tạo đơn *@
-                <small class="d-block text-muted mt-1">Đơn tạo trong kỳ: <span class="text-nowrap">chờ thanh toán @report.SoDonChoThanhToan</span> <span class="text-nowrap">· đã hủy @report.SoDonHuy</span></small>
-            }
-
-        </div>
-        </section>
+        @if (report is not null)
+        {
+            <p class="small fw-semibold mt-2 mb-0">Đơn tạo trong kỳ</p>
+            <dl class="mb-0">
+                @FigureLine("Chờ thanh toán", report.SoDonChoThanhToan.ToString())
+                @FigureLine("Đã hủy", report.SoDonHuy.ToString())
+            </dl>
+        }
     </div>
 
-    <div class="col">
-        <section class="card h-100">
-            <div class="card-body">
-
-            <p class="small text-muted mb-1">Giá trị đơn trung bình</p>
-
-            <div class="fs-4 fw-bold">
-                @(report is null ? "—" : Money(report.GiaTriDonTrungBinh))
-            </div>
-
-        </div>
-        </section>
+    <div>
+        <p class="small text-muted mb-1">Giá trị đơn trung bình</p>
+        <div class="fs-4 fw-bold">@Figure(r => Money(r.GiaTriDonTrungBinh))</div>
     </div>
 
-    <div class="col">
-        <section class="card h-100">
-            <div class="card-body">
+    <div>
+        <p class="small text-muted mb-1">Lãi gộp</p>
+        <div class="fs-4 fw-bold">@Figure(r => MoneyOrMissing(r.LaiGop))</div>
 
-            <p class="small text-muted mb-1">Lãi gộp</p>
-
-            <div class="fs-4 fw-bold">
-                @(report is null ? "—" : MoneyOrMissing(report.LaiGop))
-            </div>
-
-            @if (report is not null)
-            {
-                <small class="d-block text-muted mt-1"><span class="text-nowrap">Tiền nguyên liệu: @MoneyOrMissing(report.TienNguyenLieu)</span> <span class="text-nowrap">· Xuất hủy: @MoneyOrMissing(report.TienXuatHuy)</span></small>
-                <small class="d-block text-muted mt-1">Tiền nhập hàng: @MoneyOrMissing(report.TienNhapHang)</small>
-            }
-
-        </div>
-        </section>
+        @if (report is not null)
+        {
+            <dl class="mt-2 mb-0">
+                @FigureLine("Tiền nguyên liệu", MoneyOrMissing(report.TienNguyenLieu))
+                @FigureLine("Xuất hủy", MoneyOrMissing(report.TienXuatHuy))
+                @FigureLine("Tiền nhập hàng", MoneyOrMissing(report.TienNhapHang))
+            </dl>
+        }
     </div>
-
-</div>
+</section>
 
 <section class="panel chart-panel">
-
-    @* Tên cố định cho mọi khoảng lọc; đơn vị cột (giờ / ngày / tháng) thể hiện qua nhãn trục thời gian.
-       Khoảng ngày đang xem ghi gọn ngay cạnh tiêu đề (thay cho dòng "Đang xem…" dưới bộ lọc). *@
     <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
         <h2 class="mb-0">Biểu đồ doanh thu</h2>
         @if (range != "")
         {
             <span class="small text-muted">@range</span>
         }
-        @* Cột là tiền đã thu theo giờ thu (P16) — có hoàn tiền thì tổng cột lớn hơn thẻ Doanh thu thuần, ghi rõ để khỏi hiểu nhầm *@
+        @* Có hoàn tiền thì tổng các cột lớn hơn thẻ Doanh thu thuần *@
         @if (report is { SoDonHoanTien: > 0 })
         {
             <span class="small text-muted">Tiền đã thu, chưa trừ hoàn tiền</span>
         }
     </div>
 
-    @* Biểu đồ cột Radzen (thư viện Radzen.Blazor, MIT): trục, lưới, nhãn và chú thích khi rê chuột do thư viện vẽ.
-       Trục tiền chia mốc tròn theo AxisScale (0 · 200k · 400k…). *@
     @if (loading && points.Count == 0)
     {
         <p class="text-muted text-center small py-5 mb-0">Đang tải biểu đồ…</p>
@@ -153,13 +103,9 @@
     }
     else
     {
-                <RadzenChart class="revenue-chart" Style="font-family: sans-serif;">
-            <RadzenColumnSeries Data="@points"
-                                CategoryProperty="@nameof(DongBaoCao.Moc)"
-                                ValueProperty="@nameof(DongBaoCao.DoanhThu)"
-                                Title="Doanh thu"
-                                Fill="#89543a"
-                                Stroke="#89543a">
+        <RadzenChart class="revenue-chart">
+            <RadzenColumnSeries Data="@points" Title="Doanh thu" Fill="#89543a" Stroke="#89543a"
+                                CategoryProperty="@nameof(DongBaoCao.Moc)" ValueProperty="@nameof(DongBaoCao.DoanhThu)">
                 <TooltipTemplate Context="p">
                     <div class="d-flex flex-column small">
                         <span>@p.MocDayDu</span>
@@ -173,7 +119,7 @@
                 <RadzenAxisTitle Text="Thời gian" />
                 <RadzenTicks>
                     <Template>
-                        @* Như nhãn mặc định của Radzen (dưới vạch trục 6px), thêm dòng ngày dưới cột 00:00 khi biểu đồ theo giờ qua nửa đêm *@
+                        @* Như nhãn mặc định của Radzen, thêm dòng ngày dưới cột 00:00 *@
                         <text class="rz-tick-text" text-anchor="middle" x="@SvgSo(context.X)" y="@SvgSo(context.Y + 6)" dy="1em">
                             @context.Text
                             @if (MocPhu(context.Value) is { } ngay)
@@ -190,28 +136,32 @@
             </RadzenValueAxis>
             <RadzenLegend Visible="false" />
         </RadzenChart>
-
     }
-
 </section>
 
-<section class="panel report-panel">
-
+<section class="panel list-panel best-sellers">
     <h2>Món bán chạy</h2>
 
     <DataTable TItem="MonBanChay" Data="bestSellers" ItemName="món" AllowPaging="false" Selectable="false"
                EmptyText="Chưa có món nào được bán trong khoảng thời gian này.">
         <Columns>
-            <DataColumn Title="#" Sortable="false" Visible="@(!Narrow)" Width="@W("10%")">
+            <DataColumn Kind="ColumnKind.Id" Title="#" Sortable="false" Visible="@(!Narrow)">
                 <Template Context="item">@(bestSellers.IndexOf(item) + 1)</Template>
             </DataColumn>
-            <DataColumn Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
-            <DataColumn Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false" TextAlign="TextAlign.Right" Width="@W("22%")" />
-            <DataColumn Title="Doanh thu" Sortable="false" TextAlign="TextAlign.Right" Width="@W("28%")">
+            <DataColumn Kind="ColumnKind.Name" Property="@nameof(MonBanChay.TenMon)" Title="Món" Sortable="false" />
+            <DataColumn Kind="ColumnKind.Number" Property="@nameof(MonBanChay.SoLuong)" Title="Số lượng" Sortable="false" />
+            <DataColumn Kind="ColumnKind.Money" Title="Doanh thu" Sortable="false">
                 <Template Context="item">@Money(item.TongDoanhThu)</Template>
             </DataColumn>
         </Columns>
     </DataTable>
-
 </section>
 
+@code {
+    /// <summary>Dòng phụ dưới mỗi số liệu: tên bên trái, số bên phải.</summary>
+    private static RenderFragment FigureLine(string label, string value) =>
+        @<div class="d-flex justify-content-between gap-2 small text-muted">
+            <dt class="fw-normal">@label</dt>
+            <dd class="mb-0 text-nowrap">@value</dd>
+        </div>;
+}
