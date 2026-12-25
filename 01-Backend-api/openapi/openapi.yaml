@@ -584,7 +584,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT)
+          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (CONFLICT, gửi lại được)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -674,7 +674,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha
+          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha; hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (gửi lại được)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
