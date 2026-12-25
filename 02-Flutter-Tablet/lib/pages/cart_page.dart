@@ -202,7 +202,7 @@ class _LineTile extends StatelessWidget {
                       if (p.discount > 0) ...[
                         const SizedBox(width: 8),
                         Text(
-                          '-${p.discount}%',
+                          '-${formatSo(p.discount)}%',
                           style: const TextStyle(
                             color: AppColors.red,
                             fontSize: 11,
@@ -213,30 +213,32 @@ class _LineTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  InkWell(
-                    onTap: onEdit,
-                    borderRadius: BorderRadius.circular(4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            line.moTa,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.muted,
+                  // Bánh chỉ đổi được số lượng (nút bên dưới) -> không có dòng sửa
+                  if (line.moTa.isNotEmpty)
+                    InkWell(
+                      onTap: onEdit,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              line.moTa,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.muted,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        const Icon(
-                          Icons.edit_outlined,
-                          size: 13,
-                          color: AppColors.muted,
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          const Icon(
+                            Icons.edit_outlined,
+                            size: 13,
+                            color: AppColors.muted,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   if (toppingNames.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -420,7 +422,7 @@ class _Summary extends StatelessWidget {
                 row('Tạm tính (giá gốc)', formatVnd(cart.subtotal)),
                 if (cart.saved > 0)
                   row(
-                    'Khuyến mãi (tối đa -${cart.maxDiscount}%)',
+                    'Khuyến mãi (tối đa -${formatSo(cart.maxDiscount)}%)',
                     '-${formatVnd(cart.saved)}',
                     color: AppColors.red,
                   ),

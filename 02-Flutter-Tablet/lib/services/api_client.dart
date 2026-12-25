@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -74,10 +75,12 @@ class ApiClient {
         'TIMEOUT',
         'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
       );
-    } catch (_) {
-      throw ApiException(
+    } catch (e) {
+      // Khách chỉ cần biết mất kết nối; địa chỉ máy chủ ghi ra log cho người cài đặt
+      debugPrint('Không kết nối được $baseUrl: $e');
+      throw const ApiException(
         'NETWORK',
-        'Không kết nối được máy chủ ($baseUrl). Kiểm tra API đã chạy chưa.',
+        'Không kết nối được máy chủ. Vui lòng thử lại.',
       );
     }
 

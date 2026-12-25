@@ -106,12 +106,18 @@ const productDescriptions = {
 String describe(String tenMon) =>
     productDescriptions[tenMon.trim().toLowerCase()] ?? '';
 
-String formatVnd(int n) {
-  final s = n.abs().toString();
-  final buf = StringBuffer();
+String formatVnd(int n) => '${formatSo(n)}đ';
+
+/// Số kiểu Việt Nam, tối đa 3 số lẻ, bỏ số 0 thừa: 2.0 → "2", 12.5 → "12,5", 1500 → "1.500"
+String formatSo(num n) {
+  final phan = n.abs().toStringAsFixed(3).split('.');
+  final s = phan[0];
+  final buf = StringBuffer(n < 0 ? '-' : '');
   for (var i = 0; i < s.length; i++) {
     if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
     buf.write(s[i]);
   }
-  return '${n < 0 ? '-' : ''}${buf.toString()}đ';
+  final le = phan[1].replaceFirst(RegExp(r'0+$'), '');
+  if (le.isNotEmpty) buf.write(',$le');
+  return buf.toString();
 }

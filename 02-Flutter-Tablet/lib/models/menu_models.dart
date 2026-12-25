@@ -149,11 +149,14 @@ class Mon {
   String get image => resolveImageUrl(hinhAnh);
 
   /// % giảm đang áp dụng ngay lúc này (0 = không giảm)
-  int get discount =>
-      khuyenMai?.dangApDung == true ? khuyenMai!.phanTramGiam.round() : 0;
+  num get discount =>
+      khuyenMai?.dangApDung == true ? khuyenMai!.phanTramGiam : 0;
+
+  /// Món có giá theo size. Kiểu khác là món một giá (Backend luôn gửi 1 size M) -> không nói tới cỡ
+  bool get theoSize => kieuMon == kieuMonTheoSize;
 
   /// Chỉ danh mục THEO_SIZE được thêm topping (Backend chặn TOPPING_KHONG_AP_DUNG)
-  bool get choTopping => kieuMon == kieuMonTheoSize;
+  bool get choTopping => theoSize;
 
   /// Món bán sẵn (bánh) không có lượng đá / đường
   bool get choDaDuong => kieuMon != kieuMonBanSan;
