@@ -13,6 +13,8 @@ class FakeOrderApi extends OrderApi {
   List<Map<String, dynamic>>? lastBody;
   PhuongThuc? lastMethod;
   int? lastMaDonCu;
+  final List<String?> maGuis = [];
+  String? get lastMaGui => maGuis.last;
 
   /// Khác null -> datMon báo lỗi này
   ApiException? loi;
@@ -30,7 +32,9 @@ class FakeOrderApi extends OrderApi {
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
     int? maDonCu,
+    String? maGui,
   }) async {
+    maGuis.add(maGui);
     lastMaDonCu = maDonCu;
     if (choDat case final c?) await c.future;
     if (loi case final e?) throw e;
@@ -136,7 +140,11 @@ void main() {
       final a = await cart.checkout(api);
 
       cart.setQty(cart.lines.first.key, 3); // đã trả 2, thêm 1
-      api.loi = const ApiException('DON_CU_DA_THU', 'Đơn đã thanh toán');
+      api.loi = const ApiException(
+        'DON_CU_DA_THU',
+        'Đơn đã thanh toán',
+        status: 409,
+      );
       api.trangThaiDon = const TrangThaiDon(
         'PAID',
         PhuongThuc.cash,
@@ -155,6 +163,118 @@ void main() {
       await cart.checkout(api);
       expect(api.lastMaDonCu, isNull);
       expect(api.calls, 2);
+    },
+  );
+
+  test('Mất phản hồi rồi thử lại: gửi lại đúng mã cũ', () async {
+    final api = FakeOrderApi()
+      ..loi = const ApiException('TIMEOUT', 'Máy chủ phản hồi quá lâu.');
+    final cart = _cart();
+    await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+    final ma = api.lastMaGui;
+    expect(ma, hasLength(32));
+
+    api.loi = null;
+    await cart.checkout(api);
+    expect(api.lastMaGui, ma);
+
+    // Đơn mới sau đó là lần gửi mới
+    cart.setQty(cart.lines.first.key, 3);
+    await cart.checkout(api);
+    expect(api.lastMaGui, isNot(ma));
+  });
+
+  test(
+    'Mất phản hồi rồi sửa giỏ: lấy lại đơn cũ để thay, không bỏ sót',
+    () async {
+      final api = FakeOrderApi()
+        ..loi = const ApiException('NETWORK', 'Không kết nối được máy chủ.');
+      final cart = _cart();
+      await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+      final ma = api.lastMaGui;
+
+      api.loi = null;
+      cart.setQty(cart.lines.first.key, 3);
+      final b = await cart.checkout(api);
+      expect(api.maGuis, [ma, ma, isNot(ma)]);
+      expect(api.lastMaDonCu, 101);
+      expect(b.maDonHang, 102);
+      expect(cart.pendingOrder?.maDonHang, 102);
+    },
+  );
+
+  test('Server từ chối (4xx): lần sau là lần gửi mới', () async {
+    final api = FakeOrderApi()
+      ..loi = const ApiException('MON_HET_HANG', 'Hết hàng', status: 422);
+    final cart = _cart();
+    await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+    final ma = api.lastMaGui;
+    api.loi = null;
+    await cart.checkout(api);
+    expect(api.lastMaGui, isNot(ma));
+    expect(api.lastMaDonCu, isNull);
+  });
+
+  test(
+    'Mất phản hồi rồi "Xóa tất cả": khách mới không dính lần gửi cũ',
+    () async {
+      final api = FakeOrderApi()
+        ..loi = const ApiException('NETWORK', 'Không kết nối được máy chủ.');
+      final cart = _cart();
+      await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+      final ma = api.lastMaGui;
+      final l = cart.lines.first;
+      cart.clear();
+      cart.add(l);
+      api.loi = null;
+      await cart.checkout(api);
+      expect(api.maGuis, [ma, isNot(ma)]);
+      expect(api.lastMaDonCu, isNull);
+    },
+  );
+
+  test(
+    '"Xóa tất cả" lúc đang gửi rồi đặt lại đúng món cũ: đơn riêng',
+    () async {
+      final api = FakeOrderApi();
+      final cart = _cart();
+      final l = cart.lines.first;
+      final cham = api.choDat = Completer();
+      final dau = cart.checkout(api);
+      cart.clear();
+      cart.add(l);
+      final sau = cart.checkout(api);
+      cham.complete();
+
+      final a = await dau;
+      final b = await sau;
+      expect(b.maDonHang, isNot(a.maDonHang));
+      expect(api.lastMaDonCu, isNull);
+      cart.daThu(b);
+      expect(cart.lines, isEmpty);
+    },
+  );
+
+  test(
+    'Đổi giỏ mất phản hồi, quay về giỏ cũ và trả tiền: khách sau đặt bình thường',
+    () async {
+      final api = FakeOrderApi();
+      final cart = _cart();
+      final a = await cart.checkout(api);
+      final khoa = cart.lines.first.key;
+      api.loi = const ApiException('NETWORK', 'Không kết nối được máy chủ.');
+      cart.setQty(khoa, 3);
+      await expectLater(cart.checkout(api), throwsA(isA<ApiException>()));
+      api.loi = null;
+      cart.setQty(khoa, 2);
+      expect((await cart.checkout(api)).maDonHang, a.maDonHang);
+      final l = cart.lines.first;
+      cart.daThu(a);
+
+      cart.add(l.copyWith(qty: 5));
+      await cart.checkout(api);
+      expect(api.calls, 2);
+      expect(api.lastMaDonCu, isNull);
     },
   );
 

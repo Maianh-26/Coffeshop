@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'cart.dart';
+import 'models/menu_models.dart';
 import 'pages/cart_page.dart';
 import 'pages/menu_page.dart';
 import 'providers/menu_provider.dart';
@@ -47,6 +50,41 @@ class _HomeShellState extends State<HomeShell> {
   AppPage _page = AppPage.menu;
   CartLine? _editing;
 
+  /// Tự tải lại menu trong lúc mở app để giá, khuyến mãi, món hết hàng theo kịp web admin
+  static const lamMoiMoi = Duration(minutes: 1);
+  late final MenuProvider _menu = context.read<MenuProvider>();
+
+  /// Bản menu mà giỏ đang theo
+  List<Mon>? _daDung;
+  late final Timer _lamMoi;
+  late final AppLifecycleListener _vongDoi;
+
+  @override
+  void initState() {
+    super.initState();
+    _menu.addListener(_capNhatGio);
+    _lamMoi = Timer.periodic(lamMoiMoi, (_) => _menu.lamMoiNgam());
+    _vongDoi = AppLifecycleListener(onResume: _menu.lamMoiNgam);
+  }
+
+  @override
+  void dispose() {
+    _vongDoi.dispose();
+    _lamMoi.cancel();
+    _menu.removeListener(_capNhatGio);
+    super.dispose();
+  }
+
+  /// Menu vừa tải xong (không phải chỉ đổi bộ lọc) -> món trong giỏ lấy giá mới
+  void _capNhatGio() {
+    if (identical(_menu.products, _daDung)) return;
+    _daDung = _menu.products;
+    context.read<CartStore>().capNhatTheoMenu(
+      _menu.products,
+      _menu.allToppings,
+    );
+  }
+
   void _navigate(AppPage p) => setState(() {
     if (p != AppPage.menu) _editing = null;
     _page = p;
@@ -82,6 +120,8 @@ class _HomeShellState extends State<HomeShell> {
   /// bằng tiền mặt" -> bấm X -> về Danh mục (giỏ còn món thêm chưa trả tiền -> ở lại Giỏ hàng)
   Future<void> _checkout() async {
     final paid = await showPaymentDialog(context);
+    // Vừa có đơn (hoặc bị báo hết hàng) -> món còn / hết, giá có thể đã đổi
+    unawaited(_menu.lamMoiNgam());
     if (paid == null || !mounted) return; // khách đóng popup / đơn bị hủy
     await showPaymentSuccess(context, paid);
     if (mounted && context.read<CartStore>().lines.isEmpty) {

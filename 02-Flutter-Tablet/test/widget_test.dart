@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/data.dart';
+import 'package:coffee_app/main.dart';
 import 'package:coffee_app/models/menu_models.dart';
 import 'package:coffee_app/pages/menu_page.dart';
 import 'package:coffee_app/providers/menu_provider.dart';
 import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/menu_api.dart';
+import 'package:coffee_app/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -154,6 +156,142 @@ void main() {
       'ghiChu': 'Đá 50%, đường 50%',
       'toppings': [3],
     });
+  });
+
+  test('Menu đổi giá: giỏ theo giá mới, vẫn là đơn cũ', () {
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: bacXiu,
+          size: bacXiu.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          toppings: const [espresso],
+          qty: 2,
+        ),
+      );
+    final khoa = cart.lines.single.key;
+    final moi = Mon.fromJson({
+      ...bacXiuJson,
+      'khuyenMai': null,
+      'kichThuoc': [
+        {
+          ...bacXiuJson['kichThuoc'][0] as Map<String, dynamic>,
+          'giaSauGiam': 32000,
+        },
+      ],
+    });
+    cart.capNhatTheoMenu(
+      [moi],
+      const [ToppingItem(maTopping: 3, tenTopping: 'Shot', giaThem: 12000)],
+    );
+    expect(cart.total, (32000 + 12000) * 2);
+    expect(cart.saved, 0);
+    expect(cart.promoCodes, isEmpty);
+    expect(cart.lines.single.key, khoa);
+
+    // Món bị bỏ khỏi menu: giữ dòng cũ, server báo khi thanh toán
+    cart.capNhatTheoMenu(const [], const []);
+    expect(cart.total, (32000 + 12000) * 2);
+  });
+
+  test('Mỗi dòng trong giỏ tối đa 50 phần', () {
+    CartLine dong(int qty, {String ice = '50%'}) => CartLine(
+      product: bacXiu,
+      size: bacXiu.defaultSize!,
+      ice: ice,
+      sugar: '50%',
+      qty: qty,
+    );
+    final cart = CartStore();
+    expect(cart.add(dong(45)), 45);
+    expect(cart.add(dong(10)), 5);
+    expect(cart.lines.single.qty, 50);
+    cart.add(dong(20, ice: '100%'));
+    // Sửa thành trùng dòng đã đủ 50 -> gộp, không vượt
+    expect(cart.replace(dong(20, ice: '100%').key, dong(20)), 0);
+    expect(cart.lines.single.qty, 50);
+  });
+
+  testWidgets('Số lượng 50: nút cộng khóa', (t) async {
+    int? moi;
+    Widget o(int v) => MaterialApp(
+      home: Scaffold(
+        body: QtyStepper(value: v, onChanged: (x) => moi = x),
+      ),
+    );
+    await t.pumpWidget(o(49));
+    await t.tap(find.byIcon(Icons.add));
+    expect(moi, 50);
+    moi = null;
+    await t.pumpWidget(o(50));
+    await t.tap(find.byIcon(Icons.add));
+    expect(moi, isNull);
+  });
+
+  test('Tự làm mới menu: lỗi thì im lặng giữ menu cũ, giữ bộ lọc', () async {
+    final api = FakeMenuApi()..gate.complete();
+    final menu = MenuProvider(api: api);
+    await menu.load();
+    menu.selectCategory(1);
+    menu.setQuery('bạc');
+    var dangTai = false;
+    menu.addListener(() => dangTai |= menu.isLoading);
+
+    api.fail = true;
+    await menu.lamMoiNgam();
+    expect(menu.status, LoadStatus.success);
+    expect(menu.products, hasLength(1));
+
+    api
+      ..fail = false
+      ..mons = [bacXiu, bacXiu];
+    await menu.lamMoiNgam();
+    expect(menu.products, hasLength(2));
+    expect(menu.categoryId, 1);
+    expect(menu.query, 'bạc');
+    expect(dangTai, isFalse);
+  });
+
+  testWidgets('Mở app để đó: menu và giá trong giỏ tự cập nhật', (t) async {
+    final api = FakeMenuApi()..gate.complete();
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: bacXiu,
+          size: bacXiu.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          qty: 1,
+        ),
+      );
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => MenuProvider(api: api)..load()),
+          ChangeNotifierProvider.value(value: cart),
+        ],
+        child: const MaterialApp(home: HomeShell()),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(cart.total, 28800);
+
+    api.mons = [
+      Mon.fromJson({
+        ...bacXiuJson,
+        'khuyenMai': null,
+        'kichThuoc': [
+          {
+            ...bacXiuJson['kichThuoc'][0] as Map<String, dynamic>,
+            'giaSauGiam': 32000,
+          },
+        ],
+      }),
+    ];
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(cart.total, 32000);
   });
 
   test('MenuProvider: loading -> success', () async {

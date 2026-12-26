@@ -21,6 +21,9 @@ class ApiException implements Exception {
     this.details = const [],
   });
 
+  /// Server đã trả lời từ chối (4xx) -> chắc chắn chưa ghi gì. Mất mạng, quá giờ, 5xx thì không biết được.
+  bool get daTuChoi => status != null && status! >= 400 && status! < 500;
+
   @override
   String toString() => message;
 }
@@ -50,10 +53,11 @@ class ApiClient {
     'Content-Type': 'application/json; charset=utf-8',
   };
 
-  Future<dynamic> post(String path, Object body) => _send(
+  /// [maGui]: mã của lần gửi, giữ nguyên khi gửi lại để server không ghi hai lần
+  Future<dynamic> post(String path, Object body, {String? maGui}) => _send(
     () => _http.post(
       Uri.parse('$baseUrl$path'),
-      headers: _jsonHeaders,
+      headers: {..._jsonHeaders, 'Idempotency-Key': ?maGui},
       body: jsonEncode(body),
     ),
   );

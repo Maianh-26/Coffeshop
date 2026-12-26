@@ -2,12 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'data.dart';
 import 'models/menu_models.dart';
 import 'services/api_client.dart';
 import 'services/order_api.dart';
 
 class CartLine {
-  /// Ảnh chụp món + size + topping tại lúc thêm vào giỏ (giống TenMonLuu / DonGiaBan của đơn hàng)
+  /// Món + size + topping theo menu mới nhất (menu tải lại thì giá trong giỏ đổi theo — CartStore.capNhatTheoMenu)
   final Mon product;
   final GiaSize size;
   final String ice;
@@ -69,14 +70,36 @@ class CartLine {
       'toppings': [for (final t in toppings) t.maTopping],
   };
 
-  CartLine copyWith({int? qty}) => CartLine(
-    product: product,
-    size: size,
+  CartLine copyWith({
+    Mon? product,
+    GiaSize? size,
+    List<ToppingItem>? toppings,
+    int? qty,
+  }) => CartLine(
+    product: product ?? this.product,
+    size: size ?? this.size,
     ice: ice,
     sugar: sugar,
-    toppings: toppings,
+    toppings: toppings ?? this.toppings,
     qty: qty ?? this.qty,
   );
+}
+
+/// Một lần gửi POST /don-hang: gửi lại thì giữ nguyên mã và nội dung
+class _LanGui {
+  final String maGui = _maNgauNhien();
+
+  /// Dấu vết giỏ và các dòng của giỏ lúc gửi
+  final String sig;
+  final List<CartLine> dong;
+  final int? maDonCu;
+  _LanGui(this.sig, this.dong, this.maDonCu);
+
+  static final _random = Random.secure();
+  static String _maNgauNhien() => [
+    for (var i = 0; i < 16; i++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
 }
 
 /// Trạng thái giỏ hàng dùng chung cho toàn app (cung cấp qua Provider).
@@ -106,6 +129,9 @@ class CartStore extends ChangeNotifier {
   /// Các dòng của giỏ lúc tạo đơn
   List<CartLine> _orderLines = const [];
 
+  /// Lần gửi mất phản hồi: server có thể đã tạo đơn mà app chưa biết mã đơn
+  _LanGui? _chuaRo;
+
   /// Dấu vết nội dung giỏ: đổi món / số lượng -> đơn cũ không còn đúng
   String get _sig => _lines.map((l) => '${l.key}x${l.qty}').join(';');
 
@@ -117,6 +143,7 @@ class CartStore extends ChangeNotifier {
   /// Giỏ không đổi -> dùng lại đơn cũ, không tạo đơn trùng; hỏi lại server trước vì nhân viên có thể
   /// đã sửa đơn (lấy tổng tiền mới) hoặc hủy đơn (tạo đơn mới).
   /// Giỏ đã đổi sau khi đặt -> tạo đơn mới, server hủy luôn đơn cũ chưa thu tiền (không để đơn treo).
+  /// Lần trước mất phản hồi -> gửi lại cùng mã, server đã tạo đơn thì trả lại đúng đơn đó.
   /// Các lần gọi chạy lần lượt: cùng giỏ thì chờ chung lần đang chạy, khác giỏ thì chờ lần trước xong
   /// (để biết đơn cũ cần thay).
   Future<DonHang> checkout(OrderApi api) {
@@ -142,7 +169,6 @@ class CartStore extends ChangeNotifier {
     String sig,
     Future<DonHang>? truoc,
   ) async {
-    final dong = List.of(_lines);
     if (truoc != null) {
       try {
         await truoc;
@@ -157,29 +183,61 @@ class CartStore extends ChangeNotifier {
       if (st.trangThai != 'CANCELLED') return _order = cu.capNhat(st);
       quenDon(cu.maDonHang);
     }
+
+    try {
+      final treo = _chuaRo;
+      if (treo != null && treo.sig != sig) {
+        // Giỏ đã đổi sau lần gửi mất phản hồi: lấy lại đơn của lần đó trước để server hủy nó cùng lúc tạo đơn mới
+        try {
+          await _gui(api, treo);
+        } on ApiException catch (e) {
+          if (!e.daTuChoi || e.code == 'DON_CU_DA_THU') rethrow;
+          // Lần đó không tạo được đơn: không có gì để thay
+        }
+      }
+      _kiemGioChuaDoi(sig);
+      return await _gui(
+        api,
+        _chuaRo ?? _LanGui(sig, List.of(_lines), _order?.maDonHang),
+      );
+    } on ApiException catch (e) {
+      final cu = _order;
+      if (e.code != 'DON_CU_DA_THU' || cu == null) rethrow;
+      // Đơn cũ đã được thu -> báo đã thanh toán đơn đó, không tính tiền lại món đã trả
+      return _order = cu.capNhat(await api.trangThai(cu.maDonHang));
+    }
+  }
+
+  /// Gửi một lần đặt món rồi nhớ đơn vừa tạo. Không rõ server đã nhận chưa -> giữ lại [_chuaRo] để gửi lại đúng lần đó.
+  Future<DonHang> _gui(OrderApi api, _LanGui lan) async {
+    _chuaRo = lan;
+    try {
+      final order = await api.datMon(
+        [for (final l in lan.dong) l.toOrderJson()],
+        PhuongThuc.qr,
+        maDonCu: lan.maDonCu,
+        maGui: lan.maGui,
+      );
+      // Khách đã "Xóa tất cả" trong lúc chờ -> đơn này không thuộc giỏ hiện tại
+      if (!identical(_chuaRo, lan)) return order;
+      _chuaRo = null;
+      _order = order;
+      _orderSig = lan.sig;
+      _orderLines = lan.dong;
+      return order;
+    } on ApiException catch (e) {
+      if (e.daTuChoi && identical(_chuaRo, lan)) _chuaRo = null;
+      rethrow;
+    }
+  }
+
+  void _kiemGioChuaDoi(String sig) {
     // Khách đã đóng popup và sửa giỏ trong lúc chờ -> không đặt ngầm giỏ đang sửa dở
     if (_sig != sig) {
       throw const ApiException(
         'GIO_DA_DOI',
         'Giỏ hàng đã thay đổi. Vui lòng thử lại.',
       );
-    }
-
-    final maDonCu = _order?.maDonHang;
-    try {
-      final order = await api.datMon(
-        [for (final l in dong) l.toOrderJson()],
-        PhuongThuc.qr,
-        maDonCu: maDonCu,
-      );
-      _order = order;
-      _orderSig = sig;
-      _orderLines = dong;
-      return order;
-    } on ApiException catch (e) {
-      if (e.code != 'DON_CU_DA_THU' || cu == null) rethrow;
-      // Đơn cũ đã được thu -> báo đã thanh toán đơn đó, không tính tiền lại món đã trả
-      return _order = cu.capNhat(await api.trangThai(cu.maDonHang));
     }
   }
 
@@ -200,6 +258,8 @@ class CartStore extends ChangeNotifier {
         }
       }
       _lines.removeWhere((l) => l.qty == 0);
+      // Lần đổi giỏ còn treo là để thay đơn này: đơn đã thu thì không còn gì để thay
+      if (_chuaRo?.maDonCu == order.maDonHang) _chuaRo = null;
       quenDon(order.maDonHang);
     }
     notifyListeners();
@@ -212,24 +272,53 @@ class CartStore extends ChangeNotifier {
     _orderSig = null;
   }
 
-  void _merge(CartLine line) {
-    final i = _lines.indexWhere((l) => l.key == line.key);
-    if (i >= 0) {
-      _lines[i] = _lines[i].copyWith(qty: _lines[i].qty + line.qty);
-    } else {
-      _lines.add(line);
+  /// Menu vừa tải lại: món trong giỏ lấy giá, khuyến mãi mới. Mã món - size - topping giữ nguyên nên giỏ vẫn khớp đơn
+  /// đã đặt. Món / topping không còn trên menu thì để như cũ, server báo khi thanh toán.
+  void capNhatTheoMenu(List<Mon> menu, List<ToppingItem> toppings) {
+    if (_lines.isEmpty) return;
+    final mons = {for (final m in menu) m.maTenMon: m};
+    final tops = {for (final t in toppings) t.maTopping: t};
+    for (var i = 0; i < _lines.length; i++) {
+      final l = _lines[i];
+      final mon = mons[l.product.maTenMon];
+      final size = mon?.kichThuoc
+          .where((s) => s.maChiTietMon == l.size.maChiTietMon)
+          .firstOrNull;
+      _lines[i] = l.copyWith(
+        product: size == null ? null : mon,
+        size: size,
+        toppings: [for (final t in l.toppings) tops[t.maTopping] ?? t],
+      );
     }
-  }
-
-  void add(CartLine line) {
-    _merge(line);
     notifyListeners();
   }
 
-  void replace(String oldKey, CartLine line) {
+  /// Trả số phần thêm được: cùng món cùng tùy chọn thì gộp dòng, mỗi dòng tối đa [soLuongToiDa]
+  int _merge(CartLine line) {
+    final i = _lines.indexWhere((l) => l.key == line.key);
+    final daCo = i < 0 ? 0 : _lines[i].qty;
+    final them = min(line.qty, soLuongToiDa - daCo);
+    if (i < 0) {
+      _lines.add(line.copyWith(qty: them));
+    } else {
+      _lines[i] = line.copyWith(qty: daCo + them);
+    }
+    return them;
+  }
+
+  /// Trả số phần thêm được vào giỏ (ít hơn số yêu cầu khi dòng đã chạm mức tối đa)
+  int add(CartLine line) {
+    final them = _merge(line);
+    notifyListeners();
+    return them;
+  }
+
+  /// Trả số phần của món vừa sửa được giữ trong giỏ
+  int replace(String oldKey, CartLine line) {
     _lines.removeWhere((l) => l.key == oldKey);
-    _merge(line);
+    final them = _merge(line);
     notifyListeners();
+    return them;
   }
 
   void setQty(String key, int qty) {
@@ -249,6 +338,9 @@ class CartStore extends ChangeNotifier {
     _lines.clear();
     _order = null;
     _orderSig = null;
+    _chuaRo = null;
+    // Lần đặt đang chờ là của giỏ vừa xóa: đặt lại đúng món cũ cũng là đơn khác, không dùng chung
+    _dangDatSig = null;
     notifyListeners();
   }
 }

@@ -178,7 +178,8 @@ class _MenuPageState extends State<MenuPage> {
     );
 
   void _submit(Mon product) {
-    final size = product.sizeByCode(_size);
+    // Như ô tùy chỉnh đang hiện: size đã chọn vừa bị bỏ khỏi menu -> size mặc định
+    final size = product.sizeByCode(_size) ?? product.defaultSize;
     if (size == null) return;
     final line = CartLine(
       product: product,
@@ -191,13 +192,18 @@ class _MenuPageState extends State<MenuPage> {
     final cart = context.read<CartStore>();
     final editing = widget.editing;
     if (editing != null) {
-      cart.replace(editing.key, line);
+      final duoc = cart.replace(editing.key, line);
+      if (duoc < _qty) _showSnack('Mỗi món tối đa $soLuongToiDa phần');
       widget.onUpdated();
     } else {
-      cart.add(line);
+      final them = cart.add(line);
       _showSnack(
-        'Đã thêm $_qty × ${product.tenMon} vào giỏ',
-        duration: const Duration(milliseconds: 1400),
+        them == 0
+            ? 'Mỗi món tối đa $soLuongToiDa phần, trong giỏ đã đủ'
+            : them < _qty
+            ? 'Mỗi món tối đa $soLuongToiDa phần, đã thêm $them × ${product.tenMon}'
+            : 'Đã thêm $them × ${product.tenMon} vào giỏ',
+        duration: Duration(milliseconds: them < _qty ? 4000 : 1400),
       );
     }
   }

@@ -31,6 +31,7 @@ class FakeOrderApi extends OrderApi {
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
     int? maDonCu,
+    String? maGui,
   }) async {
     if (loi case final e?) throw e;
     createdWith = phuongThuc;

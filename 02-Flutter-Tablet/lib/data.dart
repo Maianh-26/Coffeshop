@@ -101,8 +101,6 @@ const productDescriptions = {
       'Đế bánh ngàn lớp giòn tan nâng đỡ phần nhân kem trứng nướng vàng óng, thơm béo ngậy.',
 };
 
-
-
 String describe(String tenMon) =>
     productDescriptions[tenMon.trim().toLowerCase()] ?? '';
 
@@ -121,3 +119,6 @@ String formatSo(num n) {
   if (le.isNotEmpty) buf.write(',$le');
   return buf.toString();
 }
+
+/// Số phần tối đa của một dòng trong giỏ — Backend chỉ nhận 1 đến 50
+const soLuongToiDa = 50;

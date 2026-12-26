@@ -225,12 +225,14 @@ class QtyStepper extends StatelessWidget {
   final int value;
   final ValueChanged<int> onChanged;
   final int min;
+  final int max;
 
   const QtyStepper({
     super.key,
     required this.value,
     required this.onChanged,
     this.min = 1,
+    this.max = soLuongToiDa,
   });
 
   @override
@@ -267,7 +269,7 @@ class QtyStepper extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
-          btn(Icons.add, () => onChanged(value + 1)),
+          btn(Icons.add, value < max ? () => onChanged(value + 1) : null),
         ],
       ),
     );

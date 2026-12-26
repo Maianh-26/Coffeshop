@@ -19,6 +19,7 @@ class MenuProvider extends ChangeNotifier {
   List<Mon> _products = const [];
   List<ToppingItem> _toppings = const [];
   Future<void>? _pending;
+  int _luotTai = 0;
 
   int? _categoryId; // null = Tất cả
   String _query = '';
@@ -35,6 +36,9 @@ class MenuProvider extends ChangeNotifier {
       (_status == LoadStatus.initial || _status == LoadStatus.loading);
   List<DanhMuc> get categories => _categories;
   List<Mon> get products => _products;
+
+  /// Mọi topping, kể cả đang hết hàng / ngừng bán
+  List<ToppingItem> get allToppings => _toppings;
   List<ToppingItem> get toppings =>
       _toppings.where((t) => t.conHang && !t.ngungBan).toList();
 
@@ -54,20 +58,44 @@ class MenuProvider extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final r = await Future.wait([_api.danhMuc(), _api.mon(), _api.topping()]);
-      _categories = (r[0] as List<DanhMuc>).where((c) => c.soMon > 0).toList();
-      _products = r[1] as List<Mon>;
-      _toppings = r[2] as List<ToppingItem>;
-      if (_categoryId != null &&
-          !_categories.any((c) => c.maDanhMuc == _categoryId)) {
-        _categoryId = null;
-      }
+      await _tai();
       _status = LoadStatus.success;
     } catch (e) {
       _error = e.toString();
       _status = LoadStatus.failure;
     }
     notifyListeners();
+  }
+
+  /// Tự cập nhật menu khi đang mở app (giá, khuyến mãi, món hết hàng): không hiện thanh tải, lỗi mạng thì giữ menu cũ
+  /// và lần sau thử lại. Chưa có menu nào thì tải như bình thường.
+  Future<void> lamMoiNgam() async {
+    if (_pending != null) return;
+    if (_products.isEmpty) return load();
+    try {
+      if (await _tai()) {
+        _error = null;
+        _status = LoadStatus.success;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Menu cũ vẫn dùng được
+    }
+  }
+
+  /// Đọc menu từ API. Có lượt tải mới hơn trong lúc chờ -> bỏ kết quả này, trả false.
+  Future<bool> _tai() async {
+    final luot = ++_luotTai;
+    final r = await Future.wait([_api.danhMuc(), _api.mon(), _api.topping()]);
+    if (luot != _luotTai) return false;
+    _categories = (r[0] as List<DanhMuc>).where((c) => c.soMon > 0).toList();
+    _products = r[1] as List<Mon>;
+    _toppings = r[2] as List<ToppingItem>;
+    if (_categoryId != null &&
+        !_categories.any((c) => c.maDanhMuc == _categoryId)) {
+      _categoryId = null;
+    }
+    return true;
   }
 
   // ---------------------------------------------------------------- Bộ lọc
