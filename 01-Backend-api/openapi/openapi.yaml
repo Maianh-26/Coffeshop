@@ -465,6 +465,7 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
@@ -998,6 +999,7 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/LichSuKho' } }
                   meta: { $ref: '#/components/schemas/PhanTrang' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
   # ================================================================ BÁO CÁO
   /bao-cao/doanh-thu:
     get:
@@ -1014,6 +1016,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BaoCaoDoanhThu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /bao-cao/mon-ban-chay:
@@ -1041,6 +1044,7 @@ paths:
                     doanhThuTopping: { type: number, description: 'Σ donGiaTopping × soLuong của các dòng món này' }
                     tongDoanhThu: { type: number, description: 'doanhThu + doanhThuTopping' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bao-cao/gio-cao-diem:
     get:
       tags: [Báo cáo]
@@ -1060,6 +1064,7 @@ paths:
                     soDon: { type: integer }
                     doanhThu: { type: number, description: 'Tiền đã thu trong khung giờ (chưa trừ hoàn tiền)' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
 # ================================================================== COMPONENTS
 components:
   securitySchemes:
@@ -1069,8 +1074,8 @@ components:
     Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-    TuNgay: { name: tuNgay, in: query, schema: { type: string, format: date-time }, example: '2026-11-01T00:00:00' }
-    DenNgay: { name: denNgay, in: query, schema: { type: string, format: date-time }, example: '2026-11-30T23:59:59' }
+    TuNgay: { name: tuNgay, in: query, description: 'Từ 2000-01-01 đến 9999-12-31; ngoài khoảng → 400', schema: { type: string, format: date-time }, example: '2026-11-01T00:00:00' }
+    DenNgay: { name: denNgay, in: query, description: 'Từ 2000-01-01 đến 9999-12-31; ngoài khoảng → 400', schema: { type: string, format: date-time }, example: '2026-11-30T23:59:59' }
 
   responses:
     BadRequest: { description: Dữ liệu không hợp lệ (VALIDATION_ERROR / BAD_REQUEST), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -1232,7 +1237,7 @@ components:
       description: 'THEO_SIZE: mỗi size bắt buộc có congThuc (≥ 1 dòng), bắt buộc có size M. Món một giá: gửi đúng 1 phần tử maKichThuoc M — CONG_THUC_CO_DINH bắt buộc congThuc, BAN_SAN không gửi congThuc (hoặc mảng rỗng). Sai → 400'
       properties:
         maKichThuoc: { type: string }
-        giaBan: { type: number, minimum: 0 }
+        giaBan: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
         dangApDung: { type: boolean, default: true }
         congThuc: { type: array, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
     MonTaoRequest:
@@ -1290,7 +1295,7 @@ components:
       required: [tenTopping, giaThem]
       properties:
         tenTopping: { type: string, maxLength: 100 }
-        giaThem: { type: number, minimum: 0 }
+        giaThem: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
         conHang: { type: boolean, default: true }
         ngungBan: { type: boolean, default: false }
         congThuc: { type: array, maxItems: 50, description: 'Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu PHA_CHE + lượng cho 1 phần; sai số dòng → 400', items: { $ref: '#/components/schemas/CongThucDongRequest' } }

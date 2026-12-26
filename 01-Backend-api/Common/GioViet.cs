@@ -1,3 +1,5 @@
+using System.Data.SqlTypes;
+
 namespace CoffeeShop.Api.Common;
 
 /// <summary>
@@ -20,4 +22,11 @@ public static class GioViet
 
     /// <summary>Mốc client gửi lên → giờ Việt Nam: không kèm múi giờ thì giữ nguyên, kèm múi (Z, +07:00…) thì đổi về giờ Việt Nam.</summary>
     public static DateTime TuClient(DateTime d) => d.Kind == DateTimeKind.Unspecified ? d : TuUtc(d.ToUniversalTime());
+
+    /// <summary>Mốc lọc tuNgay / denNgay từ năm 2000 (như ngày khuyến mãi) đến hết mức cột DATETIME chứa được; ngoài khoảng → 400.</summary>
+    public static void KiemTraKhoangLoc(DateTime? tuNgay, DateTime? denNgay)
+    {
+        static bool NgoaiKhoang(DateTime? d) => d?.Year < 2000 || d > SqlDateTime.MaxValue.Value;
+        if (NgoaiKhoang(tuNgay) || NgoaiKhoang(denNgay)) throw ApiException.BadRequest("Khoảng ngày lọc không hợp lệ");
+    }
 }

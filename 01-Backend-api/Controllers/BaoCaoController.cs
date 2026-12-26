@@ -101,6 +101,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     [HttpGet("doanh-thu")]
     public async Task<BaoCaoDoanhThuDto> DoanhThu([FromQuery] KhoangThoiGian r)
     {
+        GioViet.KiemTraKhoangLoc(r.TuNgay, r.DenNgay);
         var tao = await TaoTrongKhoang(r)
             .GroupBy(d => d.TrangThaiThanhToan)
             .Select(g => new { TrangThai = g.Key, SoDon = g.Count() })
@@ -146,6 +147,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     [HttpGet("mon-ban-chay")]
     public async Task<List<MonBanChayDto>> MonBanChay([FromQuery] KhoangThoiGian r, [FromQuery, Range(1, 50)] int soLuong = 10)
     {
+        GioViet.KiemTraKhoangLoc(r.TuNgay, r.DenNgay);
         var don = DaThuTrongKhoang(r).Select(d => d.MaDonHang);
         var top = await (from ct in db.ChiTietDonHangs.TagWith(RecompileInterceptor.Tag)
                          join cm in db.ChiTietMons on ct.MaChiTietMon equals cm.MaChiTietMon
@@ -177,6 +179,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
     [HttpGet("gio-cao-diem")]
     public async Task<List<GioCaoDiemDto>> GioCaoDiem([FromQuery] KhoangThoiGian r)
     {
+        GioViet.KiemTraKhoangLoc(r.TuNgay, r.DenNgay);
         var theoGio = (await DoanhThuTheoGio(r))
             .GroupBy(x => x.Gio)
             .ToDictionary(g => g.Key, g => new GioCaoDiemDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien)));

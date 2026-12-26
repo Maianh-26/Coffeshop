@@ -5,6 +5,7 @@ using CoffeeShop.Api.Data;
 // DTO = hình dạng JSON vào/ra. Khớp 1-1 với components/schemas trong openapi/openapi.yaml.
 // Tên trường = tên cột trong QuanCaPheDB ở dạng camelCase (MaTenMon → maTenMon).
 // Kiểu "int?" + [Required] để phân biệt "không gửi" với "gửi 0".
+// Trường decimal: [Range] viết cận dạng double (0d) — cận int thì giá trị gửi lên bị ép về int, từ 2.147.483.648 là lỗi 500.
 namespace CoffeeShop.Api.Dtos;
 
 // ================================================================== CHUNG
@@ -24,7 +25,7 @@ public class PageQuery
 {
     [Range(1, int.MaxValue)] public int Page { get; set; } = 1;
     [Range(1, 100)] public int Limit { get; set; } = 20;
-    public int Skip => (Page - 1) * Limit;
+    public int Skip => (int)Math.Min((Page - 1L) * Limit, int.MaxValue);
 }
 
 public class KhoangThoiGian
@@ -157,7 +158,7 @@ public class MonQuery : PageQuery
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
-    [Required, Range(0, 1_000_000_000)] public decimal? GiaBan { get; set; }
+    [Required, Range(0d, 1_000_000_000d)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
     /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
     [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
@@ -203,7 +204,7 @@ public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool
 public class ToppingRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenTopping { get; set; } = "";
-    [Required, Range(0, 1_000_000_000)] public decimal? GiaThem { get; set; }
+    [Required, Range(0d, 1_000_000_000d)] public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
     /// <summary>Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu pha chế + lượng cho 1 phần, như PUT topping/{id}/cong-thuc</summary>
@@ -214,7 +215,7 @@ public class ToppingRequest
 public class CongThucDongRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [Required, Range(1, 99_999_999)] public decimal? LuongSuDung { get; set; }
+    [Required, Range(1d, 99_999_999d)] public decimal? LuongSuDung { get; set; }
 }
 /// DonViTinh: đơn vị của LuongSuDung — đơn vị công thức (gam / ml), không phải đơn vị kho
 public record CongThucDongDto(int MaCongThuc, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, decimal LuongSuDung);
@@ -246,10 +247,10 @@ public class NguyenLieuRequest
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
     /// PHA_CHE | BAN_SAN
     [Required] public string? LoaiHang { get; set; }
-    [Range(0, 999_999_999)] public decimal SoLuongTon { get; set; }
+    [Range(0d, 999_999_999d)] public decimal SoLuongTon { get; set; }
     /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0
     public DateTime? HanSuDung { get; set; }
-    [Range(0, 999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
+    [Range(0d, 999_999_999d)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
 
@@ -259,7 +260,7 @@ public class NguyenLieuCapNhatRequest
     [StringLength(20, MinimumLength = 1)] public string? DonViTinh { get; set; }
     /// PHA_CHE | BAN_SAN — chỉ đổi được khi nguyên liệu chưa nằm trong công thức món / topping nào
     public string? LoaiHang { get; set; }
-    [Range(0, 999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
+    [Range(0d, 999_999_999d)] public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
     /// Sửa ngày hết hạn của hàng đang có (nhập sai hạn); null = giữ nguyên
     public DateTime? HanSuDung { get; set; }
@@ -368,7 +369,7 @@ public class ThanhToanRequest
 {
     [Required, AllowedValues("CASH", "QR_TRANSFER")] public string PhuongThucThanhToan { get; set; } = "CASH";
     /// <summary>Tiền khách đưa (tiền mặt) để tính tiền thừa</summary>
-    [Range(0, 1_000_000_000)] public decimal? TienKhachDua { get; set; }
+    [Range(0d, 1_000_000_000d)] public decimal? TienKhachDua { get; set; }
 }
 
 public record CanhBaoKhoDto(int MaNguyenLieu, string TenNguyenLieu, decimal SoLuongTon, decimal MucCanhBaoToiThieu, string DonViTinh);
@@ -378,7 +379,7 @@ public record ThanhToanResponse(DonHangDto DonHang, decimal TienThua, IReadOnlyL
 public class XacNhanTienMatRequest
 {
     /// <summary>Tiền khách đưa để tính tiền thừa (bỏ trống nếu khách đưa vừa đủ)</summary>
-    [Range(0, 1_000_000_000)] public decimal? TienKhachDua { get; set; }
+    [Range(0d, 1_000_000_000d)] public decimal? TienKhachDua { get; set; }
 }
 
 /// <summary>PUT /don-hang/{id}/phuong-thuc-thanh-toan — khách đổi QR ↔ tiền mặt trên tablet khi đơn còn PENDING</summary>

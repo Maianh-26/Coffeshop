@@ -30,6 +30,12 @@ public class MenuService(AppDbContext db)
         .Include(m => m.ChiTietMons).ThenInclude(c => c.CongThucs)
         .FirstOrDefaultAsync(m => m.MaTenMon == id);
 
+    /// <summary>Giá món / topping là số tiền nguyên: cột giá DECIMAL(18,0) tự làm tròn số lẻ.</summary>
+    public static void KiemTraGia(string ten, decimal gia)
+    {
+        if (gia != decimal.Truncate(gia)) throw ApiException.BadRequest($"{ten} là số tiền nguyên (đồng)");
+    }
+
     /// <summary>
     /// Ghi giá + công thức từng size (đã kiểm tra bằng KiemTraCongThuc): size gửi lên → thêm hoặc sửa giá và thay công thức;
     /// size không gửi → tắt (DangApDung = 0, không xóa vì đơn cũ tham chiếu). Cần ChiTietMons.CongThucs đã Include.

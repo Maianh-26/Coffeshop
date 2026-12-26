@@ -71,6 +71,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     {
         var list = kichThuoc.Select(k => k.MaKichThuoc.ToUpperInvariant()).ToList();
         if (list.Distinct().Count() != list.Count) throw ApiException.BadRequest("Mỗi kích thước chỉ khai báo một lần");
+        foreach (var k in kichThuoc) MenuService.KiemTraGia("Giá bán", k.GiaBan!.Value);
         var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
         var thieu = list.Except(coSan).ToList();
         if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");

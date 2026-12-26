@@ -198,6 +198,17 @@ Content-Type: application/json
   "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000 } ]
 }
 
+### Giá bán có số lẻ → 400 (số tiền nguyên); quá 1 tỷ → 400 VALIDATION_ERROR
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 3,
+  "tenMon": "Bánh giá lẻ",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000.5 } ]
+}
+
 ### Món cà phê gửi thêm Size L → 400 (danh mục chỉ có một giá)
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}
@@ -674,6 +685,10 @@ Authorization: Bearer {{tokenQL}}
 
 ### Sai định dạng ngày → 400 VALIDATION_ERROR
 GET {{host}}/bao-cao/doanh-thu?tuNgay=hom-qua
+Authorization: Bearer {{tokenQL}}
+
+### Mốc lọc trước năm 2000 → 400
+GET {{host}}/bao-cao/doanh-thu?tuNgay=1000-01-01T00:00:00
 Authorization: Bearer {{tokenQL}}
 
 ###

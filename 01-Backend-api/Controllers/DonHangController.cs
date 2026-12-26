@@ -42,6 +42,7 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
         if (q.TrangThai is not null) query = query.Where(d => d.TrangThaiThanhToan == q.TrangThai);
         if (q.TrangThaiPhucVu is not null)
             query = query.Where(d => d.TrangThaiPhucVu == q.TrangThaiPhucVu && d.TrangThaiThanhToan != TrangThais.Cancelled);
+        GioViet.KiemTraKhoangLoc(q.TuNgay, q.DenNgay);
         if (q.TuNgay is { } tu) query = query.Where(d => d.ThoiGianTao >= tu);
         if (q.DenNgay is { } den) query = query.Where(d => d.ThoiGianTao <= den);
         if (!string.IsNullOrEmpty(q.TimKiem)) query = query.Where(TimKiemDonHang.DieuKien(q.TimKiem));

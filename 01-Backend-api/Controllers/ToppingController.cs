@@ -46,8 +46,9 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(ToppingRequest req)
     {
+        MenuService.KiemTraGia("Giá thêm", req.GiaThem!.Value);
         await KiemTraTrungTen(req.TenTopping, null);
-        var t = new Topping { TenTopping = req.TenTopping, GiaThem = req.GiaThem!.Value, ConHang = req.ConHang, NgungBan = req.NgungBan };
+        var t = new Topping { TenTopping = req.TenTopping, GiaThem = req.GiaThem.Value, ConHang = req.ConHang, NgungBan = req.NgungBan };
         if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         db.Toppings.Add(t);
         await db.SaveChangesAsync();
@@ -57,11 +58,12 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<ToppingDto> Sua(int id, ToppingRequest req)
     {
+        MenuService.KiemTraGia("Giá thêm", req.GiaThem!.Value);
         var t = await Tim(id);
         if (req.TenTopping != t.TenTopping) await KiemTraTrungTen(req.TenTopping, id);
         // P8: mở bán lại với định lượng đang có; gửi kèm định lượng mới thì GhiDinhLuong kiểm định lượng đó
         if (!req.NgungBan && t.NgungBan && req.CongThuc is null) await menu.KiemTraMoBanLai(null, id);
-        (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
+        (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem.Value, req.ConHang, req.NgungBan);
         if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         await db.SaveChangesAsync();
         return await Dto(t);

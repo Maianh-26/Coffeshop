@@ -159,6 +159,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var query = db.LichSuKhos.AsNoTracking().IgnoreQueryFilters().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).AsQueryable();
         if (q.MaNguyenLieu is { } nl) query = query.Where(l => l.MaNguyenLieu == nl);
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
+        GioViet.KiemTraKhoangLoc(q.TuNgay, q.DenNgay);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);
         if (q.DenNgay is { } den) query = query.Where(l => l.ThoiGian <= den);
         // Plan lập cho "Hôm nay" dùng lại cho 1 năm: 1,25 s → 0,23 s (xem RecompileInterceptor)
