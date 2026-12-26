@@ -103,7 +103,7 @@ Content-Type: application/json
 ### ============================================================ 3. DANH MỤC & KÍCH THƯỚC
 GET {{host}}/danh-muc
 
-###
+### Tạo danh mục (trùng tên, kể cả khác hoa thường → 409)
 POST {{host}}/danh-muc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -284,7 +284,7 @@ Authorization: Bearer {{tokenQL}}
 ### ============================================================ 5. TOPPING
 GET {{host}}/topping
 
-###
+### Tạo topping (trùng tên, kể cả khác hoa thường → 409)
 POST {{host}}/topping
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json

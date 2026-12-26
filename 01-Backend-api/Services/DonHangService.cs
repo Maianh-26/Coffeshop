@@ -368,7 +368,7 @@ public class DonHangService(AppDbContext db)
         && d.TrangThaiThanhToan != TrangThais.Cancelled);
 
     private static ApiException SoDangDung(int so, int maDonGiu) => new(409, "SO_NHAN_MON_DANG_DUNG",
-        $"Số {so} đang được dùng cho đơn #{maDonGiu} (chưa phục vụ xong). Hãy chọn số khác.",
+        $"Số {so} đang được dùng cho đơn DH{maDonGiu} (chưa phục vụ xong). Hãy chọn số khác.",
         new { soNhanMon = so, maDonHangDangGiu = maDonGiu });
 
     /// <summary>

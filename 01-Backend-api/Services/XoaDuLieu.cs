@@ -21,7 +21,7 @@ public static class XoaDuLieu
     {
         var ma = await don.OrderBy(d => d.MaDonHang).Select(d => d.MaDonHang).Take(5).ToListAsync();
         if (ma.Count > 0)
-            throw ApiException.Conflict($"{ten} đang có trong đơn chưa xong: #{string.Join(", #", ma)}. Thu tiền và phục vụ, hoặc hủy các đơn đó trước khi xóa.");
+            throw ApiException.Conflict($"{ten} đang có trong đơn chưa xong: DH{string.Join(", DH", ma)}. Thu tiền và phục vụ, hoặc hủy các đơn đó trước khi xóa.");
     }
 
     /// <summary>

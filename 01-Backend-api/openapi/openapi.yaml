@@ -183,6 +183,7 @@ paths:
     post:
       tags: [Danh mục & Kích thước]
       summary: Tạo danh mục
+      description: Tên trùng danh mục khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
@@ -193,6 +194,7 @@ paths:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /danh-muc/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -206,11 +208,12 @@ paths:
     put:
       tags: [Danh mục & Kích thước]
       summary: Sửa danh mục
-      description: "Đổi `kieuMon` khi danh mục còn món (chưa xóa) → **409** — chuyển hoặc xóa món trước (quy trình 08/12/2026)."
+      description: "Đổi `kieuMon` khi danh mục còn món (chưa xóa) → **409** — chuyển hoặc xóa món trước (quy trình 08/12/2026). Tên trùng danh mục khác chưa xóa (không phân biệt hoa thường) → **409**."
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMucRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Danh mục & Kích thước]
       summary: Xóa danh mục — chỉ khi không còn món nào
@@ -434,6 +437,7 @@ paths:
     post:
       tags: [Topping]
       summary: Thêm topping
+      description: Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
@@ -443,6 +447,7 @@ paths:
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /topping/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -456,11 +461,12 @@ paths:
     put:
       tags: [Topping]
       summary: Sửa topping
-      description: Mở bán lại (`ngungBan` true → false) khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
+      description: Mở bán lại (`ngungBan` true → false) khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Topping]
@@ -821,7 +827,7 @@ paths:
               example:
                 error:
                   code: SO_NHAN_MON_DANG_DUNG
-                  message: 'Số 18 đang được dùng cho đơn #12 (chưa phục vụ xong). Hãy chọn số khác.'
+                  message: 'Số 18 đang được dùng cho đơn DH12 (chưa phục vụ xong). Hãy chọn số khác.'
                   details: { soNhanMon: 18, maDonHangDangGiu: 12 }
 
   /don-hang/{id}/trang-thai-phuc-vu:

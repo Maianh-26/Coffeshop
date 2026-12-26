@@ -36,9 +36,17 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     private async Task<ToppingDto> Dto(Topping t) =>
         t.ToDto(await db.TinhTonDungDuoc(t.CongThucs.Select(c => c.MaNguyenLieu).ToList()));
 
+    /// <summary>Tên topping không trùng topping khác chưa xóa (so không phân biệt hoa thường theo collation CSDL)</summary>
+    private async Task KiemTraTrungTen(string ten, int? boQua)
+    {
+        if (await db.Toppings.AnyAsync(t => t.TenTopping == ten.Trim() && t.MaTopping != boQua))
+            throw ApiException.Conflict($"Đã có topping tên \"{ten}\"");
+    }
+
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(ToppingRequest req)
     {
+        await KiemTraTrungTen(req.TenTopping, null);
         var t = new Topping { TenTopping = req.TenTopping, GiaThem = req.GiaThem!.Value, ConHang = req.ConHang, NgungBan = req.NgungBan };
         if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         db.Toppings.Add(t);
@@ -50,6 +58,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     public async Task<ToppingDto> Sua(int id, ToppingRequest req)
     {
         var t = await Tim(id);
+        if (req.TenTopping != t.TenTopping) await KiemTraTrungTen(req.TenTopping, id);
         if (!req.NgungBan && t.NgungBan) await menu.KiemTraMoBanLai(null, id);   // P8: mở bán lại
         (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
         if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
