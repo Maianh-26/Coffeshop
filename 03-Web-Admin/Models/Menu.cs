@@ -225,6 +225,19 @@ public class ProductForm
     public List<SizePrice> Prices { get; set; } = [];
 }
 
+/// <summary>Luật giá món và topping, như backend: từ 0 đến 1 tỷ, số tiền nguyên.</summary>
+public static class GiaTien
+{
+    /// <summary>Câu lỗi của giá đang nhập; null = hợp lệ (hoặc chưa nhập).</summary>
+    public static string? Loi(string ten, decimal? gia) => gia switch
+    {
+        < 0 => $"{ten} không được âm.",
+        > 1_000_000_000 => $"{ten} tối đa 1.000.000.000 đ.",
+        { } g when g % 1 != 0 => $"{ten} là số tiền nguyên (đồng).",
+        _ => null
+    };
+}
+
 /// <summary>Giá + công thức của một size trong form món.</summary>
 public class SizePrice
 {
@@ -280,8 +293,7 @@ public class ToppingForm : IKiemTraTruong
 
     public string? Loi(string truong) => truong switch
     {
-        nameof(GiaThem) when GiaThem < 0 => "Giá thêm không được âm.",
-        nameof(GiaThem) when GiaThem > 1_000_000_000 => "Giá thêm tối đa 1.000.000.000 đ.",
+        nameof(GiaThem) => GiaTien.Loi("Giá thêm", GiaThem),
         _ => null
     };
 }

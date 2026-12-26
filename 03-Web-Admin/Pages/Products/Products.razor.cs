@@ -395,6 +395,11 @@ public partial class Products : CrudPage
         if (prices.Find(p => p.GiaBan is null or < 0) is { } noPrice)
             return onePrice ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {noPrice.TenKichThuoc}.";
 
+        foreach (var price in prices)
+        {
+            if (GiaTien.Loi(onePrice ? "Giá bán" : $"Giá bán {price.TenKichThuoc}", price.GiaBan) is { } problem) return problem;
+        }
+
         if (imageBroken) return BrokenImageError;
 
         if (!KieuMons.CoCongThuc(ProductKind)) return null;
