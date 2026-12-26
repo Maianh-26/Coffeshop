@@ -130,8 +130,10 @@ public class KhoService(AppDbContext db)
             SoLuongThayDoi = soLuong, ThoiGian = GioViet.Now, GhiChu = ghiChu, ThanhTien = giaNhap,
         });
         await db.SaveChangesAsync();
+        // Đọc lại trước khi commit: đọc lỗi thì chưa lưu gì, gửi lại không thành hai phiếu
+        var kq = await Mot(id);
         if (tx is not null) await tx.CommitAsync();
-        return await Mot(id);
+        return kq;
     }
 
     /// <summary>
@@ -175,8 +177,9 @@ public class KhoService(AppDbContext db)
             SoLuongThayDoi = -soLuong, ThoiGian = GioViet.Now, GhiChu = ghiChu.Trim(), ThanhTien = TienCua(soLuong, nl.DonGiaNhap),
         });
         await db.SaveChangesAsync();
+        var kq = await Mot(id);   // trước khi commit, như NhapKho
         await tx.CommitAsync();
-        return await Mot(id);
+        return kq;
     }
 
     /// <summary>

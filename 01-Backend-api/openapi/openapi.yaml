@@ -576,6 +576,7 @@ paths:
       security:
         - {}
         - bearerAuth: []
+      parameters: [{ $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -591,7 +592,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (CONFLICT, gửi lại được)
+          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (CONFLICT, gửi lại được); hoặc `Idempotency-Key` đã dùng cho đơn nội dung khác (CONFLICT)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -943,7 +944,7 @@ paths:
         còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (thiếu giá cũ hoặc phiếu không có `giaNhap` → `donGiaNhap` null).
         Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Trong kho sau khi nhập vượt 999.999.999,999 (giới hạn lưu) → **400**, câu báo nêu số còn nhập thêm được.
         Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -963,7 +964,7 @@ paths:
       description: |
         Trong kho không đủ → **422 KHONG_DU_TON**; `ghiChu` (lý do) trống → 400.
         Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -1072,6 +1073,15 @@ components:
 
   parameters:
     Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    MaGui:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Chống lưu hai lần khi mất phản hồi. Client sinh một mã cho mỗi lần đặt / mỗi phiếu và giữ nguyên khi gửi lại:
+        lần trước đã lưu, nội dung như cũ → trả lại đúng kết quả đó, không ghi thêm; nội dung khác → **409**; lần trước lỗi → chạy như mới.
+        Máy chủ nhớ mã 24 giờ, khởi động lại API thì quên. Không gửi → không chống trùng.
+      schema: { type: string, maxLength: 64 }
+      example: 5f0c1b7e9a3d4c28b6d1e0f2a4c7d9e3
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     TuNgay: { name: tuNgay, in: query, description: 'Từ 2000-01-01 đến 9999-12-31; ngoài khoảng → 400', schema: { type: string, format: date-time }, example: '2026-11-01T00:00:00' }

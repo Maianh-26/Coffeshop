@@ -23,8 +23,9 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
     /// Khách tự order trên tablet: không cần token → MaNguoiDung = NULL.
     /// Nhân viên order hộ tại quầy: gửi token → MaNguoiDung = nhân viên.
     /// Khách đổi giỏ sau khi đã đặt: gửi kèm maDonCu → đơn cũ chưa thu tiền bị hủy cùng lúc.
+    /// Gửi lại vì mất phản hồi: cùng header Idempotency-Key → trả lại đơn đã tạo, không tạo đơn thứ hai.
     /// </summary>
-    [HttpPost, AllowAnonymous]
+    [HttpPost, AllowAnonymous, ServiceFilter<ChongGuiLap>]
     public async Task<IActionResult> DatMon(DatMonMoiRequest req)
     {
         var don = await service.DatMon(req, User.MaNguoiDung());

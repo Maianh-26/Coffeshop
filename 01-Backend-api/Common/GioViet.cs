@@ -20,8 +20,13 @@ public static class GioViet
     /// <summary>Đổi một mốc UTC sang giờ Việt Nam.</summary>
     public static DateTime TuUtc(DateTime utc) => DateTime.SpecifyKind(utc + LechUtc, DateTimeKind.Unspecified);
 
-    /// <summary>Mốc client gửi lên → giờ Việt Nam: không kèm múi giờ thì giữ nguyên, kèm múi (Z, +07:00…) thì đổi về giờ Việt Nam.</summary>
-    public static DateTime TuClient(DateTime d) => d.Kind == DateTimeKind.Unspecified ? d : TuUtc(d.ToUniversalTime());
+    /// <summary>Mốc client gửi lên → giờ Việt Nam: không kèm múi giờ thì giữ nguyên, kèm múi (Z, +07:00…) thì đổi về giờ Việt Nam; đổi xong quá năm 9999 → 400.</summary>
+    public static DateTime TuClient(DateTime d)
+    {
+        if (d.Kind == DateTimeKind.Unspecified) return d;
+        var utc = d.ToUniversalTime();
+        return utc <= DateTime.MaxValue - LechUtc ? TuUtc(utc) : throw ApiException.BadRequest("Ngày gửi lên không hợp lệ");
+    }
 
     /// <summary>Mốc lọc tuNgay / denNgay từ năm 2000 (như ngày khuyến mãi) đến hết mức cột DATETIME chứa được; ngoài khoảng → 400.</summary>
     public static void KiemTraKhoangLoc(DateTime? tuNgay, DateTime? denNgay)

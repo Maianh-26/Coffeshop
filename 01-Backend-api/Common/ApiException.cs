@@ -38,6 +38,10 @@ public static class DbErrors
     /// <summary>Bản cho SqlException ném trực tiếp (thủ tục gọi qua ExecuteSql…): tràn số 8115 khi tính trong câu lệnh.</summary>
     public static bool LaTranSo(Microsoft.Data.SqlClient.SqlException ex) => ex.Number == 8115;
 
+    /// <summary>Bị SQL Server chọn làm nạn nhân khóa chéo (deadlock 1205), kể cả khi EF bọc trong lỗi khác. Câu lệnh / transaction đã bị hủy trọn.</summary>
+    public static bool LaKhoaCheo(Exception? ex) =>
+        ex is Microsoft.Data.SqlClient.SqlException { Number: 1205 } || ex?.InnerException is { } trong && LaKhoaCheo(trong);
+
     /// <summary>
     /// Số lỗi của câu nghiệp vụ do thủ tục tự ném (<c>THROW 50000, N'…'</c>): nội dung là câu tiếng Việt cho người dùng.
     /// Lỗi SQL số khác là lỗi hệ thống — không đưa nguyên văn cho client.

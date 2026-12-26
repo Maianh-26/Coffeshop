@@ -67,8 +67,10 @@ public class DonHangService(AppDbContext db)
         }
         db.DonHangs.Add(donHang);
         await db.SaveChangesAsync();
+        // Đọc lại đơn trước khi commit: đọc lỗi thì chưa có đơn nào, khách gửi lại không thành hai đơn
+        var kq = await Tim(donHang.MaDonHang);
         await tx.CommitAsync();
-        return await Tim(donHang.MaDonHang);
+        return kq;
     }
 
     /// <summary>

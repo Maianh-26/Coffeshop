@@ -143,12 +143,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     }
 
     /// <summary>POST /nguyen-lieu/{id}/nhap-kho — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (quy trình kho 3.2)</summary>
-    [HttpPost("nguyen-lieu/{id:int}/nhap-kho")]
+    [HttpPost("nguyen-lieu/{id:int}/nhap-kho"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
         kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GiaNhap, req.GhiChu, User.MaNguoiDung());
 
     /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ Trong kho (hỏng, đổ vỡ, quá hạn), bắt buộc lý do, ghi một dòng LichSuKho 'XuatHuy' kèm tiền</summary>
-    [HttpPost("nguyen-lieu/{id:int}/xuat-huy")]
+    [HttpPost("nguyen-lieu/{id:int}/xuat-huy"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
         kho.XuatHuy(id, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
 
