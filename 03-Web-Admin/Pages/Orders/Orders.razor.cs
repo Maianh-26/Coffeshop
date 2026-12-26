@@ -867,6 +867,7 @@ public partial class Orders : IAsyncDisposable
 
             form.Menu = (await menu).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
             form.AvailableToppings = (await toppings).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();
+            form.KeepOrderedPrices();
             if (form.Menu.Count == 0) form.MenuError = "Hiện không có món nào bán được (hết hàng hoặc thiếu nguyên liệu).";
             form.ResetBuilder();
         }
@@ -1206,7 +1207,8 @@ public partial class Orders : IAsyncDisposable
                 SoLuong = l.SoLuong,
                 GhiChu = l.GhiChu,
                 Toppings = l.Toppings.Count == 0 ? null : l.Toppings.Select(t => t.MaTopping).ToList()
-            }).ToList()
+            }).ToList(),
+            ChiTietDaXem = EditOrder?.ChiTiet?.Select(l => l.MaChiTietDon).ToList()
         };
 
         /// <summary>
@@ -1250,6 +1252,21 @@ public partial class Orders : IAsyncDisposable
         public string PriceText => Size is not { } size ? ""
             : size.GiaSauGiam < size.GiaBan ? $"{Money(size.GiaSauGiam)} (gốc {Money(size.GiaBan)})"
             : Money(size.GiaSauGiam);
+
+        /// <summary>Món và topping đơn đang sửa đã có thì giữ giá lúc đặt như backend, không lấy giá thực đơn hiện tại.</summary>
+        public void KeepOrderedPrices()
+        {
+            foreach (var line in EditOrder?.ChiTiet ?? [])
+            {
+                var size = Menu.SelectMany(m => m.KichThuoc).FirstOrDefault(s => s.MaChiTietMon == line.MaChiTietMon);
+                if (size is not null && size.GiaSauGiam != line.DonGiaBan) size.GiaBan = size.GiaSauGiam = line.DonGiaBan;
+
+                foreach (var ordered in line.Toppings)
+                {
+                    if (AvailableToppings.Find(t => t.MaTopping == ordered.MaTopping) is { } topping) topping.GiaThem = ordered.DonGiaTopping;
+                }
+            }
+        }
 
         public void ResetBuilder()
         {
