@@ -1343,6 +1343,23 @@ textarea.form-control {
     gap: 18px;
 }
 
+/* Câu lỗi dưới ô nằm trọn trong khoảng hở giữa hai hàng (lề dưới âm đúng bằng phần nó chiếm): lỗi hiện / mất không đẩy
+   form xuống, nên bấm thẳng từ ô đang gõ sang ô tích hay nút bên dưới không bị trượt */
+.form-grid > .field > .validation-message:last-child,
+.form-grid > .field > .invalid-feedback:last-child,
+.form-stack > .field > .validation-message:last-child {
+    margin-top: -5px;
+    margin-bottom: calc(5px - 8px - 15px);
+    font-size: var(--fs-xs);
+    line-height: 15px;
+}
+
+/* Khung báo lỗi cuối hộp: chừa chỗ cho câu lỗi của ô cuối */
+.form-grid + .alert,
+.form-stack + .alert {
+    margin-top: 20px;
+}
+
 .field {
     display: flex;
     flex-direction: column;

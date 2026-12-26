@@ -896,7 +896,7 @@ public partial class Orders : IAsyncDisposable
         await Send(form.EditOrder?.MaDonHang, busy => form.Saving = busy, async ct =>
         {
             if (form.EditOrder is { } order) OnOrderUpdated(await OrderApi.UpdateAsync(order.MaDonHang, form.ToRequest(), ct));
-            else await OnOrderCreated(await OrderApi.CreateAsync(form.ToRequest(), ct));
+            else await OnOrderCreated(await OrderApi.CreateAsync(form.ToRequest(), form.MaGui, ct));
         }, ex =>
         {
             form.SaveError = ex.Message;
@@ -1184,6 +1184,9 @@ public partial class Orders : IAsyncDisposable
 
         /// <summary>Đơn đang sửa, null = tạo đơn mới.</summary>
         public DonHang? EditOrder { get; }
+
+        /// <summary>Mã của đơn đang tạo: mất mạng rồi bấm lại vẫn là mã này nên không tạo đơn thứ hai.</summary>
+        public string MaGui { get; } = Guid.NewGuid().ToString("N");
 
         public string PaymentMethod { get; set; } = PhuongThucThanhToans.Cash;
         public List<DraftLine> Lines { get; } = [];

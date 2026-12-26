@@ -21,9 +21,9 @@ public class OrderService(ApiClient api)
     public Task<DonHang> GetAsync(int id, CancellationToken ct = default) =>
         api.GetAsync<DonHang>($"api/v1/don-hang/{id}", ct);
 
-    /// <summary>422 khi hết món / nguyên liệu.</summary>
-    public Task<DonHang> CreateAsync(DatMonRequest request, CancellationToken ct = default) =>
-        api.PostAsync<DonHang>("api/v1/don-hang", request, ct);
+    /// <summary>422 khi hết món / nguyên liệu. Cùng <paramref name="maGui"/> đã tạo đơn → trả lại đơn đó.</summary>
+    public Task<DonHang> CreateAsync(DatMonRequest request, string maGui, CancellationToken ct = default) =>
+        api.PostAsync<DonHang>("api/v1/don-hang", request, ct, maGui);
 
     /// <summary>Thay toàn bộ món của đơn chưa thu tiền và chưa bắt đầu pha.</summary>
     public Task<DonHang> UpdateAsync(int id, DatMonRequest request, CancellationToken ct = default) =>
