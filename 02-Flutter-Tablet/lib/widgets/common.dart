@@ -198,7 +198,7 @@ class PriceText extends StatelessWidget {
 }
 
 class DiscountBadge extends StatelessWidget {
-  final int discount;
+  final num discount;
   const DiscountBadge(this.discount, {super.key});
 
   @override
@@ -210,7 +210,7 @@ class DiscountBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(
-        '-$discount%',
+        '-${formatSo(discount)}%',
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11,

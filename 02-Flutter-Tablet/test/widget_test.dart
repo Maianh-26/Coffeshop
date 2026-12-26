@@ -9,6 +9,8 @@ import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/menu_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 /// JSON đúng như README / openapi.yaml của CoffeeShop.Api
@@ -91,6 +93,35 @@ void main() {
   test('Định dạng giá VND', () {
     expect(formatVnd(149000), '149.000đ');
     expect(formatVnd(28800), '28.800đ');
+  });
+
+  test('Định dạng số: dấu phẩy thập phân, bỏ số 0 thừa', () {
+    expect(formatSo(2.0), '2');
+    expect(formatSo(12.5), '12,5');
+    expect(formatSo(0.25), '0,25');
+    expect(formatSo(1500.0), '1.500');
+  });
+
+  test('Khuyến mãi 12,5% giữ nguyên số lẻ, không làm tròn thành 13%', () {
+    final m = Mon.fromJson({
+      ...bacXiuJson,
+      'khuyenMai': {
+        ...bacXiuJson['khuyenMai'] as Map<String, dynamic>,
+        'phanTramGiam': 12.5,
+      },
+    });
+    expect(m.discount, 12.5);
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: m,
+          size: m.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          qty: 1,
+        ),
+      );
+    expect(cart.maxDiscount, 12.5);
   });
 
   test('Đọc JSON món từ API', () {
@@ -234,6 +265,74 @@ void main() {
     expect(line('', '30%').ghiChu, 'Đường 30%');
     expect(line('100%', '').moTa, 'Cỡ M · 100% đá');
     expect(line('50%', '50%').toOrderJson().containsKey('ghiChu'), true);
+  });
+
+  test('Giỏ hàng: món một giá không ghi cỡ', () {
+    String moTa(String kieuMon, String ice, String sugar) {
+      final m = Mon.fromJson({...bacXiuJson, 'kieuMon': kieuMon});
+      return CartLine(
+        product: m,
+        size: m.defaultSize!,
+        ice: ice,
+        sugar: sugar,
+        qty: 1,
+      ).moTa;
+    }
+
+    expect(moTa('THEO_SIZE', '50%', '30%'), 'Cỡ M · 50% đá · 30% đường');
+    expect(moTa('CONG_THUC_CO_DINH', '50%', '30%'), '50% đá · 30% đường');
+    expect(moTa('BAN_SAN', '', ''), '');
+  });
+
+  test('Mất kết nối: báo khách không kèm địa chỉ máy chủ', () async {
+    final api = ApiClient(
+      client: MockClient((_) => throw http.ClientException('từ chối kết nối')),
+      baseUrl: 'http://192.168.1.10:3000/api/v1',
+    );
+    await expectLater(
+      api.get('/mon'),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.code, 'code', 'NETWORK')
+            .having((e) => e.message, 'message', isNot(contains('192.168'))),
+      ),
+    );
+  });
+
+  testWidgets('Tải lại menu lỗi: báo cho khách, menu cũ vẫn dùng được', (
+    t,
+  ) async {
+    final api = FakeMenuApi();
+    final menu = MenuProvider(api: api);
+    api.gate.complete();
+    await menu.load();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider(create: (_) => CartStore()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.byTooltip('Tải lại menu'));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    api.fail = true;
+    await t.tap(find.byTooltip('Tải lại menu'));
+    await t.pumpAndSettle();
+    expect(find.text('Không tải được menu. Mất kết nối'), findsOneWidget);
+    expect(find.text('Bạc xỉu'), findsOneWidget);
   });
 
   testWidgets('Tùy chỉnh món: chỉ hiện mục món có, bánh không có đá / đường', (

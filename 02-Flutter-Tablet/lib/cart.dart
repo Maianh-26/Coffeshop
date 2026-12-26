@@ -53,9 +53,9 @@ class CartLine {
     return s[0].toUpperCase() + s.substring(1);
   }
 
-  /// Dòng mô tả ngắn trong giỏ: "Cỡ M · 50% đá · 50% đường"
+  /// Dòng mô tả ngắn trong giỏ: "Cỡ M · 50% đá · 50% đường". Món một giá không ghi cỡ, bánh -> ''.
   String get moTa => [
-    'Cỡ ${size.maKichThuoc}',
+    if (product.theoSize) 'Cỡ ${size.maKichThuoc}',
     if (ice.isNotEmpty) '$ice đá',
     if (sugar.isNotEmpty) '$sugar đường',
   ].join(' · ');
@@ -88,8 +88,10 @@ class CartStore extends ChangeNotifier {
   int get subtotal => _lines.fold(0, (s, l) => s + l.oldPrice * l.qty);
   int get total => _lines.fold(0, (s, l) => s + l.price * l.qty);
   int get saved => subtotal - total;
-  int get maxDiscount =>
-      _lines.fold(0, (m, l) => l.product.discount > m ? l.product.discount : m);
+  num get maxDiscount => _lines.fold<num>(
+    0,
+    (m, l) => l.product.discount > m ? l.product.discount : m,
+  );
 
   /// Mã khuyến mãi đang được áp dụng cho các món trong giỏ
   List<String> get promoCodes => {

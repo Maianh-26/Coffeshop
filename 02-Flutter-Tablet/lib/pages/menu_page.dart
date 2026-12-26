@@ -150,6 +150,33 @@ class _MenuPageState extends State<MenuPage> {
     });
   }
 
+  /// Bấm "Tải lại menu" mà lỗi: menu cũ vẫn dùng được nên chỉ báo ngắn (chưa có menu thì đã có khung LoadError)
+  Future<void> _reload() async {
+    final menu = context.read<MenuProvider>();
+    await menu.load();
+    if (!mounted ||
+        menu.status != LoadStatus.failure ||
+        menu.products.isEmpty) {
+      return;
+    }
+    _showSnack('Không tải được menu. ${menu.error}');
+  }
+
+  void _showSnack(
+    String text, {
+    Duration duration = const Duration(seconds: 4),
+  }) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: AppColors.brown900,
+        behavior: SnackBarBehavior.floating,
+        width: isPhone(context) ? null : 360,
+        duration: duration,
+      ),
+    );
+
   void _submit(Mon product) {
     final size = product.sizeByCode(_size);
     if (size == null) return;
@@ -168,17 +195,10 @@ class _MenuPageState extends State<MenuPage> {
       widget.onUpdated();
     } else {
       cart.add(line);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Đã thêm $_qty × ${product.tenMon} vào giỏ'),
-            backgroundColor: AppColors.brown900,
-            behavior: SnackBarBehavior.floating,
-            width: isPhone(context) ? null : 360,
-            duration: const Duration(milliseconds: 1400),
-          ),
-        );
+      _showSnack(
+        'Đã thêm $_qty × ${product.tenMon} vào giỏ',
+        duration: const Duration(milliseconds: 1400),
+      );
     }
   }
 
@@ -217,7 +237,7 @@ class _MenuPageState extends State<MenuPage> {
                     const SizedBox(width: 6),
                     IconButton(
                       tooltip: 'Tải lại menu',
-                      onPressed: menu.isLoading ? null : menu.load,
+                      onPressed: menu.isLoading ? null : _reload,
                       icon: const Icon(
                         Icons.refresh,
                         size: 20,
@@ -444,7 +464,7 @@ class _MenuPageState extends State<MenuPage> {
                 ? {
                     for (final s in product.kichThuoc)
                       s.maKichThuoc:
-                          '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -$discount%\n'
+                          '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -${formatSo(discount)}%\n'
                           'Giá gốc: ${formatVnd(s.giaBan)}',
                   }
                 : null,
@@ -475,11 +495,13 @@ class _MenuPageState extends State<MenuPage> {
             }),
           ),
         if (discount > 0)
-          _Note('Giá đã được áp dụng ưu đãi -$discount% (mã ${km!.code})')
+          _Note(
+            'Giá đã được áp dụng ưu đãi -${formatSo(discount)}% (mã ${km!.code})',
+          )
         else if (km != null && km.khungGio != null)
           // Khuyến mãi theo khung giờ chưa tới giờ áp dụng
           _Note(
-            'Giảm ${km.phanTramGiam}% trong khung giờ ${km.khungGio} (mã ${km.code})',
+            'Giảm ${formatSo(km.phanTramGiam)}% trong khung giờ ${km.khungGio} (mã ${km.code})',
           ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -497,7 +519,9 @@ class _MenuPageState extends State<MenuPage> {
           icon: editing ? Icons.check : Icons.add,
           label: canSubmit
               ? '${editing ? 'Cập nhật món' : 'Thêm vào giỏ'} · ${formatVnd(unitTotal * _qty)}'
-              : 'Size này tạm hết',
+              : product.theoSize
+              ? 'Size này tạm hết'
+              : 'Món này tạm hết',
           onPressed: canSubmit
               ? () {
                   _submit(product);

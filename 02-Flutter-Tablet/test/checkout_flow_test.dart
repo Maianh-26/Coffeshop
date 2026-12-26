@@ -3,6 +3,7 @@ import 'package:coffee_app/main.dart';
 import 'package:coffee_app/pages/cart_page.dart';
 import 'package:coffee_app/pages/menu_page.dart';
 import 'package:coffee_app/providers/menu_provider.dart';
+import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,12 +23,16 @@ class FakeOrderApi extends OrderApi {
   bool cancelled = false;
   int created = 0;
 
+  /// Khác null -> datMon báo lỗi này
+  ApiException? loi;
+
   @override
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
     int? maDonCu,
   }) async {
+    if (loi case final e?) throw e;
     createdWith = phuongThuc;
     cancelled = false;
     return DonHang(
@@ -102,6 +107,53 @@ Future<_Setup> _openCart(WidgetTester t) async {
 }
 
 void main() {
+  testWidgets('Lỗi khác có details dạng khác: chỉ hiện câu báo', (t) async {
+    final s = await _openCart(t);
+    s.orderApi.loi = const ApiException(
+      'VALIDATION_ERROR',
+      'Dữ liệu không hợp lệ',
+      details: [
+        {'path': 'chiTiet[0].soLuong', 'message': 'từ 1 đến 50'},
+      ],
+    );
+    await t.tap(find.text('Thanh toán'));
+    await t.pumpAndSettle();
+    expect(find.text('Dữ liệu không hợp lệ'), findsOneWidget);
+    expect(find.text('Quay lại giỏ hàng'), findsOneWidget);
+  });
+
+  testWidgets('Thiếu hàng: ghi số gọn, có đơn vị ở cả hai số', (t) async {
+    final s = await _openCart(t);
+    s.orderApi.loi = const ApiException(
+      'HET_NGUYEN_LIEU',
+      'Không đủ nguyên liệu để pha chế đơn này',
+      details: [
+        {
+          'tenNguyenLieu': 'Bánh Tiramisu',
+          'canDung': 3.0,
+          'conTon': 2.0,
+          'donViTinh': 'cái',
+        },
+        {
+          'tenNguyenLieu': 'Sữa đặc',
+          'canDung': 1500,
+          'conTon': 12.5,
+          'donViTinh': 'gam',
+        },
+      ],
+    );
+    await t.tap(find.text('Thanh toán'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Không đủ nguyên liệu để pha chế đơn này\n'
+        '• Bánh Tiramisu: cần 3 cái, còn 2 cái\n'
+        '• Sữa đặc: cần 1.500 gam, còn 12,5 gam',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'QR -> server báo PAID -> Thanh toán thành công -> X -> Danh mục',
     (t) async {

@@ -36,6 +36,8 @@ public class DonHangService(AppDbContext db)
     {
         var now = GioViet.Now;
         var maDonCu = await DonCuCanHuy(req.MaDonCu);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await XepHangNhanDon();
         // Tồn kho: không tính phần đơn cũ đang giữ, vì đơn đó sắp hủy
         var chiTiets = await DungChiTiet(req, now, maDonSua: maDonCu);
         var donHang = new DonHang
@@ -47,7 +49,6 @@ public class DonHangService(AppDbContext db)
             ChiTiets = chiTiets,
             TongTien = TinhTongTien(chiTiets),
         };
-        await using var tx = await db.Database.BeginTransactionAsync();
         // Có điều kiện: nhân viên vừa thu tiền / bắt đầu pha đơn cũ → 409, tx tự rollback, không tạo đơn mới
         if (maDonCu is { } cu)
         {
@@ -87,6 +88,28 @@ public class DonHangService(AppDbContext db)
         if (don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw new ApiException(409, "DON_CU_DANG_PHA", $"Đơn DH{maDonCu} đang được pha. Vui lòng gọi nhân viên để đổi món.");
         return maDonCu;
+    }
+
+    /// <summary>
+    /// Nhận đơn lần lượt: đặt món / sửa món giữ khóa này từ lúc kiểm tồn tới khi transaction kết thúc, để hai máy đặt cùng lúc
+    /// không cùng lấy phần hàng cuối. Gọi trong transaction, trước khi đọc tồn.
+    /// Khóa riêng chứ không khóa dòng NguyenLieu: sp_BatDauPhaVaTruKho giữ DonHang rồi mới khóa NguyenLieu, còn kiểm tồn thì đọc
+    /// DonHang — khóa NguyenLieu trước ở đây sẽ khóa chéo với thủ tục.
+    /// </summary>
+    private async Task XepHangNhanDon()
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                DECLARE @KetQua INT;
+                EXEC @KetQua = sp_getapplock @Resource = N'NhanDon', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+                IF @KetQua < 0 THROW 50000, N'Quán đang nhận nhiều đơn cùng lúc, hãy thử lại', 1;
+                """);
+        }
+        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
+        {
+            throw ApiException.Conflict(ex.Message);
+        }
     }
 
     private static decimal TinhTongTien(IEnumerable<ChiTietDonHang> chiTiets) =>
@@ -252,6 +275,8 @@ public class DonHangService(AppDbContext db)
     /// </summary>
     public async Task<DonHang> SuaMon(int id, DatMonRequest req)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await XepHangNhanDon();
         var don = await Tim(id);
         // Chỉ đơn Chờ phục vụ (chủ quán P15): đơn đã bắt đầu pha đã bị trừ kho theo món cũ
         if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
@@ -268,7 +293,6 @@ public class DonHangService(AppDbContext db)
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();
 
-        await using var tx = await db.Database.BeginTransactionAsync();
         // Câu ghi ĐẦU TIÊN là cập nhật có điều kiện trên dòng DonHang: vừa kiểm tra lại trạng thái, vừa giữ khóa dòng
         // tới khi commit → thu tiền / bắt đầu pha chạy cùng lúc phải chờ (bắt đầu pha sau đó trừ kho theo món MỚI), hoặc ta nhận 409 nếu chúng xong trước.
         await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose

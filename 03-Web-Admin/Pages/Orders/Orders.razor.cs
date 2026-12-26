@@ -1209,10 +1209,13 @@ public partial class Orders : IAsyncDisposable
             }).ToList()
         };
 
-        /// <summary>Dòng món của đơn đang sửa → dòng đang lên. Tên lưu trong đơn có dạng "Tên món - Size".</summary>
+        /// <summary>
+        /// Dòng món của đơn đang sửa → dòng đang lên. Tên lưu trong đơn là "Tên món - Size L" (món theo size) hoặc chỉ tên món
+        /// (món một giá), nên chỉ tách khi đuôi đúng là size: "Bánh kem dâu - Noel" giữ nguyên cả tên.
+        /// </summary>
         private static DraftLine ToDraftLine(ChiTietDon line)
         {
-            int cut = line.TenMonLuu.LastIndexOf(" - ", StringComparison.Ordinal);
+            int cut = line.TenMonLuu.LastIndexOf(" - Size ", StringComparison.Ordinal);
             var (name, size) = cut > 0 ? (line.TenMonLuu[..cut], line.TenMonLuu[(cut + 3)..]) : (line.TenMonLuu, "");
             var toppings = line.Toppings
                 .Select(t => new Topping { MaTopping = t.MaTopping, TenTopping = t.TenToppingLuu, GiaThem = t.DonGiaTopping })

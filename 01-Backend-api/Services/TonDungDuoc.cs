@@ -23,13 +23,14 @@ public static class TonDungDuoc
         this AppDbContext db, ICollection<int>? maNls = null, bool giuChoDonCho = true, int? boQuaDon = null)
     {
         var homNay = GioViet.Today;
+        // Đọc phần đang giữ TRƯỚC, Trong kho SAU: đơn khác bắt đầu pha xen giữa (nhả phần giữ, trừ kho) thì không bị tính dư
+        var dangGiu = giuChoDonCho ? await DangGiu(db, maNls, homNay, boQuaDon) : [];
         var nls = db.NguyenLieus.Where(n => n.SoLuongTon > 0 && (n.HanSuDung == null || n.HanSuDung >= homNay));
         if (maNls is not null) nls = nls.Where(n => maNls.Contains(n.MaNguyenLieu));
         var ton = await nls.Select(n => new { n.MaNguyenLieu, Tong = n.SoLuongTon * n.HeSoCongThuc })
             .ToDictionaryAsync(x => x.MaNguyenLieu, x => decimal.Round(x.Tong, 3));
-        if (!giuChoDonCho) return ton;
 
-        foreach (var (maNl, luong) in await DangGiu(db, maNls, homNay, boQuaDon))
+        foreach (var (maNl, luong) in dangGiu)
             ton[maNl] = ton.GetValueOrDefault(maNl) - luong;
         return ton;
     }
