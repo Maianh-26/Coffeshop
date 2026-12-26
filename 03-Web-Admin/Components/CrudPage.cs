@@ -95,6 +95,7 @@ public abstract class CrudPage : ComponentBase, IDisposable
 
         refreshing = true;
         message = null;
+        selected = null;   // còn dòng đang chọn thì bảng nhảy tới trang của dòng đó, không về trang 1
 
         try
         {
