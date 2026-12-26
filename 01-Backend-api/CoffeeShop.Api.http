@@ -515,7 +515,8 @@ GET {{host}}/don-hang?trangThaiPhucVu=PREPARING
 Authorization: Bearer {{tokenNV}}
 
 ### ------------------------------------------------------------ SỬA MÓN, SẮP XẾP, TÌM KIẾM
-### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại, giá KM theo giờ tạo đơn.
+### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại; món đã có giữ giá lúc đặt,
+###      món thêm mới lấy giá hiện tại (KM theo giờ tạo đơn).
 ###      phuongThucThanhToan = null → giữ nguyên. Đơn đã thanh toán / hủy / đã bắt đầu pha → 409; món hết → 422.
 PUT {{host}}/don-hang/9
 Authorization: Bearer {{tokenNV}}
@@ -539,6 +540,16 @@ Content-Type: application/json
     { "maChiTietMon": 3, "soLuong": 2, "ghiChu": "Nhiều đá", "toppings": [3] },
     { "maChiTietMon": 1, "soLuong": 1 }
   ]
+}
+
+### 8.15c Máy khác vừa sửa món của đơn 9: chiTietDaXem không khớp các maChiTietDon hiện tại → 409, đơn giữ nguyên
+PUT {{host}}/don-hang/9
+Authorization: Bearer {{tokenNV}}
+Content-Type: application/json
+
+{
+  "chiTietDaXem": [1],
+  "chiTiet": [ { "maChiTietMon": 3, "soLuong": 1 } ]
 }
 
 ### 8.16 Sửa đơn đã thanh toán → 409 CONFLICT
@@ -620,6 +631,13 @@ Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
 { "hanSuDung": "2026-12-30" }
+
+### Đổi đơn vị tính khi nguyên liệu đang có trong công thức, còn hàng hoặc đã có lịch sử kho → 409
+PATCH {{host}}/nguyen-lieu/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "donViTinh": "cái" }
 
 ### Xóa nguyên liệu (còn trong công thức hoặc còn hàng trong kho → 409)
 DELETE {{host}}/nguyen-lieu/12

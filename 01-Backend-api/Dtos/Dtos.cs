@@ -318,6 +318,13 @@ public class DatMonMoiRequest : DatMonRequest
     [Range(1, int.MaxValue)] public int? MaDonCu { get; set; }
 }
 
+/// <summary>Body của PUT /don-hang/{id} = DatMonRequest + các dòng món người sửa đã thấy</summary>
+public class SuaMonRequest : DatMonRequest
+{
+    /// <summary>MaChiTietDon của đơn lúc mở ra sửa; mỗi lần sửa món các dòng có mã mới nên khác nhau = máy khác vừa sửa → 409. null = không kiểm</summary>
+    [MaxLength(50)] public List<int>? ChiTietDaXem { get; set; }
+}
+
 public record ToppingDaChonDto(int MaTopping, string TenToppingLuu, decimal DonGiaTopping);
 
 public record ChiTietDonDto(

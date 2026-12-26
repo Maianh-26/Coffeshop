@@ -271,9 +271,13 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraKichThuoc(await KieuMonCua(m.MaDanhMuc), req);
+        var kieuMon = await KieuMonCua(m.MaDanhMuc);
+        await KiemTraKichThuoc(kieuMon, req);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (kieuMon == KieuMons.BanSan) await GanHangKhoBanSan(m, req);
         menu.GhiKichThuoc(m, req);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return await menu.LayMonDto(id);
     }
 

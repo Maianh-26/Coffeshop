@@ -119,7 +119,8 @@ public class DonHangService(AppDbContext db)
     /// Dựng danh sách chi tiết đơn từ request (dùng chung cho đặt món và sửa món). Không ghi DB.
     ///  - kiểm tra món/size/topping còn bán → 404 / 422 (MON_NGUNG_BAN, MON_HET_HANG, SIZE_KHONG_AP_DUNG, TOPPING_HET_HANG,
     ///    TOPPING_KHONG_AP_DUNG = topping cho món không thuộc danh mục THEO_SIZE),
-    ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn),
+    ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn);
+    ///    sửa món: món - size và topping có trong <paramref name="dongCu"/> giữ giá lúc đặt, chỉ món / topping thêm mới lấy giá hiện tại,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon → 422 HET_NGUYEN_LIEU,
     ///  - snapshot tên món + size, tên & giá topping.
     /// Sửa món (<paramref name="daCo"/> khác null, chủ quán D4): phần số lượng đơn đã có sẵn (cùng món - size, cùng bộ topping)
@@ -128,7 +129,7 @@ public class DonHangService(AppDbContext db)
     /// giữ (<paramref name="maDonSua"/>), so với lượng cần của TOÀN BỘ đơn mới, nhưng chỉ báo thiếu ở nguyên liệu có phần thêm mới.
     /// </summary>
     private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia,
-        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null)
+        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null, IReadOnlyCollection<ChiTietDonHang>? dongCu = null)
     {
         var maCtms = req.ChiTiet.Select(c => c.MaChiTietMon!.Value).Distinct().ToList();
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
@@ -143,6 +144,11 @@ public class DonHangService(AppDbContext db)
             .ToDictionaryAsync(c => c.MaChiTietMon);
         var toppings = await db.Toppings.Include(t => t.CongThucs)
             .Where(t => maToppings.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping);
+
+        // Giá lúc đặt của món - size / topping đơn đã có (sửa món): đổi giá hay khuyến mãi sau đó không làm đổi tiền của khách
+        dongCu ??= [];
+        var giaMonCu = dongCu.GroupBy(c => c.MaChiTietMon).ToDictionary(g => g.Key, g => g.First().DonGiaBan);
+        var giaToppingCu = dongCu.SelectMany(c => c.Toppings).GroupBy(t => t.MaTopping).ToDictionary(g => g.Key, g => g.First().DonGiaTopping);
 
         var canDung = new Dictionary<int, decimal>();    // MaNguyenLieu → lượng cần của phần mới / tăng thêm
         var canDungTong = new Dictionary<int, decimal>(); // MaNguyenLieu → lượng cần của cả đơn (sửa món)
@@ -193,7 +199,9 @@ public class DonHangService(AppDbContext db)
                 MaChiTietMon = ctm.MaChiTietMon,
                 // Món một giá không có size → hóa đơn / bếp chỉ ghi tên món
                 TenMonLuu = KieuMons.MotGia(kieuMon) ? mon.TenMon : $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
-                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
+                DonGiaBan = giaMonCu.TryGetValue(ctm.MaChiTietMon, out var giaCu)
+                    ? giaCu
+                    : Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
@@ -204,7 +212,11 @@ public class DonHangService(AppDbContext db)
                 if (!toppings.TryGetValue(maTp, out var tp)) throw ApiException.NotFound($"Topping #{maTp}");
                 if (themMoi > 0 && (tp.NgungBan || !tp.ConHang || tp.CongThucs.Count == 0))
                     throw ApiException.Unprocessable("TOPPING_HET_HANG", $"Topping \"{tp.TenTopping}\" hiện không phục vụ");
-                chiTiet.Toppings.Add(new ChiTietDonHangTopping { MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping, DonGiaTopping = tp.GiaThem });
+                chiTiet.Toppings.Add(new ChiTietDonHangTopping
+                {
+                    MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping,
+                    DonGiaTopping = giaToppingCu.GetValueOrDefault(tp.MaTopping, tp.GiaThem),
+                });
                 Cong(tp.CongThucs, themMoi, soLuong);
             }
             chiTiets.Add(chiTiet);
@@ -270,10 +282,10 @@ public class DonHangService(AppDbContext db)
     /// <summary>
     /// PUT /don-hang/{id}: thay TOÀN BỘ món của đơn PENDING chưa SERVED, tính lại TongTien.
     /// Kiểm tra giống đặt món nhưng chỉ cho phần mới / tăng thêm (phần đã có trong đơn không kiểm lại — D4);
-    /// giá khuyến mãi theo giờ tạo đơn; không trừ kho;
+    /// món / topping đã có giữ giá lúc đặt, món thêm mới lấy giá hiện tại với khuyến mãi theo giờ tạo đơn; không trừ kho;
     /// giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
     /// </summary>
-    public async Task<DonHang> SuaMon(int id, DatMonRequest req)
+    public async Task<DonHang> SuaMon(int id, SuaMonRequest req)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         await XepHangNhanDon();
@@ -281,6 +293,9 @@ public class DonHangService(AppDbContext db)
         // Chỉ đơn Chờ phục vụ (chủ quán P15): đơn đã bắt đầu pha đã bị trừ kho theo món cũ
         if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw ApiException.Conflict(KhongSuaDuoc);
+        // Máy khác vừa sửa món của đơn này → không ghi đè lên bản người sửa chưa thấy
+        if (req.ChiTietDaXem is { } daXem && !daXem.Order().SequenceEqual(don.ChiTiets.Select(c => c.MaChiTietDon).Order()))
+            throw ApiException.Conflict(DonVuaDoi);
 
         // Số lượng đơn đang có theo (món - size, bộ topping): phần này không kiểm lại còn bán / tồn kho (D4)
         var daCo = don.ChiTiets
@@ -288,7 +303,7 @@ public class DonHangService(AppDbContext db)
             .ToDictionary(g => g.Key, g => g.Sum(c => c.SoLuong));
 
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
-        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo, id);
+        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo, id, don.ChiTiets);
         var tongTien = TinhTongTien(chiTiets);
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();

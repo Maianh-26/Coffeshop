@@ -71,9 +71,9 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
     [HttpGet("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<DonHangDto> ChiTiet(int id) => (await service.Tim(id)).ToDto();
 
-    /// <summary>PUT /don-hang/{id} — sửa món của đơn chưa thanh toán, chưa phục vụ (body giống POST /don-hang)</summary>
+    /// <summary>PUT /don-hang/{id} — sửa món của đơn chưa thanh toán, chưa phục vụ (body giống POST /don-hang, thêm chiTietDaXem)</summary>
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
-    public async Task<DonHangDto> SuaMon(int id, DatMonRequest req) => await DaDoi(await service.SuaMon(id, req));
+    public async Task<DonHangDto> SuaMon(int id, SuaMonRequest req) => await DaDoi(await service.SuaMon(id, req));
 
     /// <summary>POST /don-hang/{id}/thanh-toan — gọi sp_ThanhToan (PAID + hình thức + giờ/người thu tiền; không trừ kho)</summary>
     [HttpPost("{id:int}/thanh-toan"), Authorize(Roles = VaiTros.TatCa)]

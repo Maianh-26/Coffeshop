@@ -59,7 +59,8 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     {
         var t = await Tim(id);
         if (req.TenTopping != t.TenTopping) await KiemTraTrungTen(req.TenTopping, id);
-        if (!req.NgungBan && t.NgungBan) await menu.KiemTraMoBanLai(null, id);   // P8: mở bán lại
+        // P8: mở bán lại với định lượng đang có; gửi kèm định lượng mới thì GhiDinhLuong kiểm định lượng đó
+        if (!req.NgungBan && t.NgungBan && req.CongThuc is null) await menu.KiemTraMoBanLai(null, id);
         (t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan) = (req.TenTopping, req.GiaThem!.Value, req.ConHang, req.NgungBan);
         if (req.CongThuc is not null) await GhiDinhLuong(t, req.CongThuc);
         await db.SaveChangesAsync();

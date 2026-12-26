@@ -74,6 +74,11 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (donViTinh != nl.DonViTinh
             && (nl.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
+        // Công thức ghi theo gam / ml / cái của đơn vị kho: "kg" thành "cái" thì 20 gam thành 20 cái
+        if (donViTinh != nl.DonViTinh && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
+            throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
+                ? $"{nl.TenNguyenLieu} là hàng của món bán sẵn — không đổi được đơn vị tính"
+                : $"{nl.TenNguyenLieu} đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
