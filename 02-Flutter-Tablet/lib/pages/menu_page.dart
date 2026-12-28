@@ -8,6 +8,35 @@ import '../providers/menu_provider.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+/// Nút tải lại và logo quán: về lại menu ban đầu (bỏ tìm kiếm, danh mục, trang) rồi đọc menu mới.
+/// Tải lỗi: menu cũ vẫn dùng được nên chỉ báo ngắn (chưa có menu thì đã có khung LoadError)
+Future<void> taiLaiMenu(BuildContext context) async {
+  final menu = context.read<MenuProvider>()..veDau();
+  await menu.load();
+  if (!context.mounted ||
+      menu.status != LoadStatus.failure ||
+      menu.products.isEmpty) {
+    return;
+  }
+  _showSnack(context, 'Không tải được menu. ${menu.error}');
+}
+
+void _showSnack(
+  BuildContext context,
+  String text, {
+  Duration duration = const Duration(seconds: 4),
+}) => ScaffoldMessenger.of(context)
+  ..hideCurrentSnackBar()
+  ..showSnackBar(
+    SnackBar(
+      content: Text(text),
+      backgroundColor: AppColors.brown900,
+      behavior: SnackBarBehavior.floating,
+      width: isPhone(context) ? null : 360,
+      duration: duration,
+    ),
+  );
+
 class MenuPage extends StatefulWidget {
   /// Món đang sửa từ giỏ hàng (null = thêm mới)
   final CartLine? editing;
@@ -151,32 +180,10 @@ class _MenuPageState extends State<MenuPage> {
     });
   }
 
-  /// Bấm "Tải lại menu" mà lỗi: menu cũ vẫn dùng được nên chỉ báo ngắn (chưa có menu thì đã có khung LoadError)
-  Future<void> _reload() async {
-    final menu = context.read<MenuProvider>();
-    await menu.load();
-    if (!mounted ||
-        menu.status != LoadStatus.failure ||
-        menu.products.isEmpty) {
-      return;
-    }
-    _showSnack('Không tải được menu. ${menu.error}');
+  Future<void> _reload() {
+    _search.clear();
+    return taiLaiMenu(context);
   }
-
-  void _showSnack(
-    String text, {
-    Duration duration = const Duration(seconds: 4),
-  }) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(text),
-        backgroundColor: AppColors.brown900,
-        behavior: SnackBarBehavior.floating,
-        width: isPhone(context) ? null : 360,
-        duration: duration,
-      ),
-    );
 
   void _submit(Mon product) {
     // Như ô tùy chỉnh đang hiện: size đã chọn vừa bị bỏ khỏi menu -> size mặc định
@@ -194,11 +201,12 @@ class _MenuPageState extends State<MenuPage> {
     final editing = widget.editing;
     if (editing != null) {
       final duoc = cart.replace(editing.key, line);
-      if (duoc < _qty) _showSnack('Mỗi món tối đa $soLuongToiDa phần');
+      if (duoc < _qty) _showSnack(context, 'Mỗi món tối đa $soLuongToiDa phần');
       widget.onUpdated();
     } else {
       final them = cart.add(line);
       _showSnack(
+        context,
         them == 0
             ? 'Mỗi món tối đa $soLuongToiDa phần, trong giỏ đã đủ'
             : them < _qty

@@ -1,5 +1,6 @@
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/main.dart';
+import 'package:coffee_app/models/menu_models.dart';
 import 'package:coffee_app/pages/cart_page.dart';
 import 'package:coffee_app/pages/menu_page.dart';
 import 'package:coffee_app/providers/menu_provider.dart';
@@ -10,7 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import 'widget_test.dart' show FakeMenuApi, bacXiu;
+import 'widget_test.dart' show FakeMenuApi, bacXiu, bacXiuJson;
 
 /// Server giả: đơn PENDING, đến khi [paidBy] != null thì trả PAID bằng cách đó
 class FakeOrderApi extends OrderApi {
@@ -59,7 +60,8 @@ class FakeOrderApi extends OrderApi {
 class _Setup {
   final FakeOrderApi orderApi;
   final CartStore cart;
-  _Setup(this.orderApi, this.cart);
+  final FakeMenuApi menuApi;
+  _Setup(this.orderApi, this.cart, this.menuApi);
 }
 
 Future<_Setup> _openCart(WidgetTester t) async {
@@ -104,10 +106,39 @@ Future<_Setup> _openCart(WidgetTester t) async {
   await t.tap(find.text('Giỏ hàng').first);
   await t.pumpAndSettle();
   expect(find.byType(CartPage), findsOneWidget);
-  return _Setup(orderApi, cart);
+  return _Setup(orderApi, cart, menuApi);
 }
 
 void main() {
+  testWidgets('Bấm logo khi đang sửa món: thoát sửa, giỏ giữ nguyên', (
+    t,
+  ) async {
+    final s = await _openCart(t);
+    s.menuApi.mons = [
+      bacXiu,
+      for (var i = 10; i < 17; i++)
+        Mon.fromJson({...bacXiuJson, 'maTenMon': i, 'tenMon': 'Món $i'}),
+    ];
+    final menu = t.element(find.byType(CartPage)).read<MenuProvider>();
+    await menu.load();
+    await t.tap(find.text(s.cart.lines.single.moTa));
+    await t.pumpAndSettle();
+    expect(find.text('Sửa món'), findsOneWidget);
+    menu.setPage(1);
+    await t.tap(find.byType(TextField));
+    await t.pumpAndSettle();
+    expect(t.testTextInput.hasAnyClients, isTrue);
+
+    await t.tap(find.text('Coffee Shop'));
+    await t.pump();
+    expect(t.testTextInput.hasAnyClients, isFalse);
+    await t.pumpAndSettle();
+    expect(find.text('Sửa món'), findsNothing);
+    expect(find.text('Tùy chỉnh món'), findsNothing);
+    expect(menu.page, 0);
+    expect(s.cart.lines.single.qty, 2);
+  });
+
   testWidgets('Lỗi khác có details dạng khác: chỉ hiện câu báo', (t) async {
     final s = await _openCart(t);
     s.orderApi.loi = const ApiException(

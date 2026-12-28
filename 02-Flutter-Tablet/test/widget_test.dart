@@ -253,6 +253,81 @@ void main() {
     expect(dangTai, isFalse);
   });
 
+  test('Tìm món: có dấu tìm đúng dấu, không dấu vẫn ra món', () async {
+    Mon mon(int id, String ten) =>
+        Mon.fromJson({...bacXiuJson, 'maTenMon': id, 'tenMon': ten});
+    final api = FakeMenuApi()
+      ..gate.complete()
+      ..mons = [
+        mon(1, 'Trà sữa Matcha'),
+        mon(2, 'Bánh Tart Trứng'),
+        mon(3, 'Cà phê đen đá'),
+        mon(4, 'Trà táo xanh'),
+        mon(5, 'Trái cây tô'),
+      ];
+    final menu = MenuProvider(api: api);
+    await menu.load();
+    List<int> tim(String q) {
+      menu.setQuery(q);
+      return [for (final m in menu.filtered) m.maTenMon];
+    }
+
+    expect(tim('trà'), [1, 4]);
+    expect(tim('tra'), [1, 4, 5]);
+    expect(tim('TRÀ SỮA'), [1]);
+    expect(tim('tra sua'), [1]);
+    expect(tim('tra sữa'), [1]); // có dấu nửa chừng
+    expect(tim('den da'), [3]);
+    expect(tim('trứng'), [2]);
+    expect(tim('  '), [1, 2, 3, 4, 5]);
+    expect(tim('xyz'), isEmpty);
+  });
+
+  testWidgets('Bấm tải lại / logo: về menu ban đầu, đọc menu mới', (t) async {
+    final api = FakeMenuApi()..gate.complete();
+    final menu = MenuProvider(api: api);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu..load()),
+          ChangeNotifierProvider(create: (_) => CartStore()),
+        ],
+        child: const MaterialApp(home: HomeShell()),
+      ),
+    );
+    await t.pumpAndSettle();
+    for (final nut in [find.byIcon(Icons.refresh), find.text('Coffee Shop')]) {
+      menu.selectCategory(1);
+      await t.enterText(find.byType(TextField), 'xyz');
+      await t.pumpAndSettle();
+      expect(find.text('Bạc xỉu'), findsNothing);
+
+      api.mons = [
+        bacXiu,
+        Mon.fromJson({...bacXiuJson, 'maTenMon': 9, 'tenMon': 'Món mới'}),
+      ];
+      await t.tap(nut);
+      await t.pumpAndSettle();
+      expect(find.text('Món mới'), findsOneWidget);
+      expect(menu.query, isEmpty);
+      expect(menu.categoryId, isNull);
+      expect(find.text('xyz'), findsNothing);
+      expect(find.text('Bạc xỉu'), findsOneWidget);
+
+      // Tải lỗi: báo ngắn, menu cũ vẫn còn
+      api.fail = true;
+      await t.tap(nut);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Không tải được menu.'), findsOneWidget);
+      expect(find.text('Món mới'), findsOneWidget);
+      api
+        ..fail = false
+        ..mons = [bacXiu];
+      await menu.load();
+      await t.pumpAndSettle();
+    }
+  });
+
   testWidgets('Mở app để đó: menu và giá trong giỏ tự cập nhật', (t) async {
     final api = FakeMenuApi()..gate.complete();
     final cart = CartStore()

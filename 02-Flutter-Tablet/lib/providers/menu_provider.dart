@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../data.dart';
 import '../models/menu_models.dart';
 import '../services/menu_api.dart';
 
@@ -119,15 +120,31 @@ class MenuProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Món sau khi lọc danh mục + từ khóa
+  /// Bỏ mọi bộ lọc: "Tất cả", không tìm kiếm, trang 1
+  void veDau() {
+    _categoryId = null;
+    _query = '';
+    _page = 0;
+    notifyListeners();
+  }
+
+  /// Món sau khi lọc danh mục + từ khóa. Gõ có dấu -> tìm đúng dấu;
+  /// gõ không dấu, hoặc đúng dấu mà không có món nào -> tìm không phân biệt dấu
   List<Mon> get filtered {
+    final mons = _products
+        .where((m) => _categoryId == null || m.maDanhMuc == _categoryId)
+        .toList();
     final q = _query.trim().toLowerCase();
-    return _products
-        .where(
-          (m) =>
-              (_categoryId == null || m.maDanhMuc == _categoryId) &&
-              (q.isEmpty || m.tenMon.toLowerCase().contains(q)),
-        )
+    if (q.isEmpty) return mons;
+    final khongDau = boDau(q);
+    if (q != khongDau) {
+      final dungDau = mons
+          .where((m) => m.tenMon.toLowerCase().contains(q))
+          .toList();
+      if (dungDau.isNotEmpty) return dungDau;
+    }
+    return mons
+        .where((m) => boDau(m.tenMon.toLowerCase()).contains(khongDau))
         .toList();
   }
 
