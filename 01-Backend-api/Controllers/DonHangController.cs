@@ -16,21 +16,22 @@ namespace CoffeeShop.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/don-hang")]
-public class DonHangController(DonHangService service, DonHangNotifier notifier) : ControllerBase
+public class DonHangController(DonHangService service, DonHangNotifier notifier, TokenService tokens) : ControllerBase
 {
     /// <summary>
     /// POST /don-hang — đặt món.
     /// Khách tự order trên tablet: không cần token → MaNguoiDung = NULL.
     /// Nhân viên order hộ tại quầy: gửi token → MaNguoiDung = nhân viên.
-    /// Khách đổi giỏ sau khi đã đặt: gửi kèm maDonCu → đơn cũ chưa thu tiền bị hủy cùng lúc.
+    /// Khách đổi giỏ sau khi đã đặt: gửi kèm maDonCu và maDoiDon của đơn đó → đơn cũ chưa thu tiền bị hủy cùng lúc.
+    /// Gửi lại vì mất phản hồi: cùng header Idempotency-Key → trả lại đơn đã tạo, không tạo đơn thứ hai.
     /// </summary>
-    [HttpPost, AllowAnonymous]
+    [HttpPost, AllowAnonymous, ServiceFilter<ChongGuiLap>]
     public async Task<IActionResult> DatMon(DatMonMoiRequest req)
     {
         var don = await service.DatMon(req, User.MaNguoiDung());
         if (req.MaDonCu is { } maDonCu) await notifier.DaDoi(maDonCu);
         await notifier.DonMoi(don);
-        return StatusCode(201, don.ToDto());
+        return StatusCode(201, don.ToDto() with { MaDoiDon = don.MaNguoiDung is null ? tokens.MaDoiDon(don.MaDonHang) : null });
     }
 
     /// <summary>GET /don-hang — danh sách đơn (lọc trạng thái, thời gian, tìm mã đơn / số nhận món, sắp xếp)</summary>
@@ -42,6 +43,7 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
         if (q.TrangThai is not null) query = query.Where(d => d.TrangThaiThanhToan == q.TrangThai);
         if (q.TrangThaiPhucVu is not null)
             query = query.Where(d => d.TrangThaiPhucVu == q.TrangThaiPhucVu && d.TrangThaiThanhToan != TrangThais.Cancelled);
+        GioViet.KiemTraKhoangLoc(q.TuNgay, q.DenNgay);
         if (q.TuNgay is { } tu) query = query.Where(d => d.ThoiGianTao >= tu);
         if (q.DenNgay is { } den) query = query.Where(d => d.ThoiGianTao <= den);
         if (!string.IsNullOrEmpty(q.TimKiem)) query = query.Where(TimKiemDonHang.DieuKien(q.TimKiem));
@@ -71,9 +73,9 @@ public class DonHangController(DonHangService service, DonHangNotifier notifier)
     [HttpGet("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
     public async Task<DonHangDto> ChiTiet(int id) => (await service.Tim(id)).ToDto();
 
-    /// <summary>PUT /don-hang/{id} — sửa món của đơn chưa thanh toán, chưa phục vụ (body giống POST /don-hang)</summary>
+    /// <summary>PUT /don-hang/{id} — sửa món của đơn chưa thanh toán, chưa phục vụ (body giống POST /don-hang, thêm chiTietDaXem)</summary>
     [HttpPut("{id:int}"), Authorize(Roles = VaiTros.TatCa)]
-    public async Task<DonHangDto> SuaMon(int id, DatMonRequest req) => await DaDoi(await service.SuaMon(id, req));
+    public async Task<DonHangDto> SuaMon(int id, SuaMonRequest req) => await DaDoi(await service.SuaMon(id, req));
 
     /// <summary>POST /don-hang/{id}/thanh-toan — gọi sp_ThanhToan (PAID + hình thức + giờ/người thu tiền; không trừ kho)</summary>
     [HttpPost("{id:int}/thanh-toan"), Authorize(Roles = VaiTros.TatCa)]

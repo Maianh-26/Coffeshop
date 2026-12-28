@@ -230,9 +230,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   Widget _error(Object e, {bool canRetry = true}) {
     var msg = e.toString();
     // 422 HET_NGUYEN_LIEU: liệt kê nguyên liệu thiếu
-    if (e is ApiException && e.details.isNotEmpty) {
-      msg +=
-          '\n${e.details.whereType<Map>().map((d) => '• ${d['tenNguyenLieu']}: cần ${d['canDung']}, còn ${d['conTon']} ${d['donViTinh']}').join('\n')}';
+    if (e is ApiException && e.code == 'HET_NGUYEN_LIEU') {
+      for (final d in e.details.whereType<Map>()) {
+        final donVi = d['donViTinh'];
+        msg +=
+            '\n• ${d['tenNguyenLieu']}: cần ${formatSo(d['canDung'] as num)} $donVi, '
+            'còn ${formatSo(d['conTon'] as num)} $donVi';
+      }
     }
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -470,7 +474,7 @@ class _SuccessDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Cảm ơn bạn! Quán đang pha chế, nhân viên sẽ mang món ra tận bàn.',
+                        'Cảm ơn bạn! Nhân viên sẽ mang món ra tận bàn.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,

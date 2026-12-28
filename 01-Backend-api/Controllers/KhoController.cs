@@ -74,6 +74,11 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (donViTinh != nl.DonViTinh
             && (nl.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
+        // Công thức ghi theo gam / ml / cái của đơn vị kho: "kg" thành "cái" thì 20 gam thành 20 cái
+        if (donViTinh != nl.DonViTinh && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
+            throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
+                ? $"{nl.TenNguyenLieu} là hàng của món bán sẵn — không đổi được đơn vị tính"
+                : $"{nl.TenNguyenLieu} đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi đơn vị tính");
         // Đổi loại khi đang nằm trong công thức sẽ làm công thức đó lẫn loại (bánh trong đồ uống, nguyên liệu pha chế gắn cho bánh)
         if (loaiHang != nl.LoaiHang && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict("Nguyên liệu đang có trong công thức món / định lượng topping — bỏ khỏi đó trước khi đổi loại");
@@ -138,12 +143,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     }
 
     /// <summary>POST /nguyen-lieu/{id}/nhap-kho — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (quy trình kho 3.2)</summary>
-    [HttpPost("nguyen-lieu/{id:int}/nhap-kho")]
+    [HttpPost("nguyen-lieu/{id:int}/nhap-kho"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
         kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GiaNhap, req.GhiChu, User.MaNguoiDung());
 
     /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ Trong kho (hỏng, đổ vỡ, quá hạn), bắt buộc lý do, ghi một dòng LichSuKho 'XuatHuy' kèm tiền</summary>
-    [HttpPost("nguyen-lieu/{id:int}/xuat-huy")]
+    [HttpPost("nguyen-lieu/{id:int}/xuat-huy"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
         kho.XuatHuy(id, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
 
@@ -154,6 +159,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var query = db.LichSuKhos.AsNoTracking().IgnoreQueryFilters().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).AsQueryable();
         if (q.MaNguyenLieu is { } nl) query = query.Where(l => l.MaNguyenLieu == nl);
         if (q.LoaiGiaoDich is not null) query = query.Where(l => l.LoaiGiaoDich == q.LoaiGiaoDich);
+        GioViet.KiemTraKhoangLoc(q.TuNgay, q.DenNgay);
         if (q.TuNgay is { } tu) query = query.Where(l => l.ThoiGian >= tu);
         if (q.DenNgay is { } den) query = query.Where(l => l.ThoiGian <= den);
         // Plan lập cho "Hôm nay" dùng lại cho 1 năm: 1,25 s → 0,23 s (xem RecompileInterceptor)

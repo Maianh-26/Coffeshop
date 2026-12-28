@@ -101,11 +101,12 @@ class _MenuPageState extends State<MenuPage> {
   }
 
   /// Topping đã chọn, theo thứ tự danh sách từ API (chỉ món THEO_SIZE có topping)
+  /// Tối đa [toppingToiDa]: topping đã chọn vừa hết rồi có lại thì có thể dư một món
   List<ToppingItem> _chosenToppings(Mon product) => product.choTopping
       ? [
           for (final t in context.read<MenuProvider>().toppings)
             if (_toppings.contains(t.maTopping) && t.duNguyenLieu) t,
-        ]
+        ].take(toppingToiDa).toList()
       : const [];
 
   /// Trên điện thoại: chọn món -> mở bottom sheet tùy chỉnh
@@ -150,8 +151,36 @@ class _MenuPageState extends State<MenuPage> {
     });
   }
 
+  /// Bấm "Tải lại menu" mà lỗi: menu cũ vẫn dùng được nên chỉ báo ngắn (chưa có menu thì đã có khung LoadError)
+  Future<void> _reload() async {
+    final menu = context.read<MenuProvider>();
+    await menu.load();
+    if (!mounted ||
+        menu.status != LoadStatus.failure ||
+        menu.products.isEmpty) {
+      return;
+    }
+    _showSnack('Không tải được menu. ${menu.error}');
+  }
+
+  void _showSnack(
+    String text, {
+    Duration duration = const Duration(seconds: 4),
+  }) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: AppColors.brown900,
+        behavior: SnackBarBehavior.floating,
+        width: isPhone(context) ? null : 360,
+        duration: duration,
+      ),
+    );
+
   void _submit(Mon product) {
-    final size = product.sizeByCode(_size);
+    // Như ô tùy chỉnh đang hiện: size đã chọn vừa bị bỏ khỏi menu -> size mặc định
+    final size = product.sizeByCode(_size) ?? product.defaultSize;
     if (size == null) return;
     final line = CartLine(
       product: product,
@@ -164,21 +193,19 @@ class _MenuPageState extends State<MenuPage> {
     final cart = context.read<CartStore>();
     final editing = widget.editing;
     if (editing != null) {
-      cart.replace(editing.key, line);
+      final duoc = cart.replace(editing.key, line);
+      if (duoc < _qty) _showSnack('Mỗi món tối đa $soLuongToiDa phần');
       widget.onUpdated();
     } else {
-      cart.add(line);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('Đã thêm $_qty × ${product.tenMon} vào giỏ'),
-            backgroundColor: AppColors.brown900,
-            behavior: SnackBarBehavior.floating,
-            width: isPhone(context) ? null : 360,
-            duration: const Duration(milliseconds: 1400),
-          ),
-        );
+      final them = cart.add(line);
+      _showSnack(
+        them == 0
+            ? 'Mỗi món tối đa $soLuongToiDa phần, trong giỏ đã đủ'
+            : them < _qty
+            ? 'Mỗi món tối đa $soLuongToiDa phần, đã thêm $them × ${product.tenMon}'
+            : 'Đã thêm $them × ${product.tenMon} vào giỏ',
+        duration: Duration(milliseconds: them < _qty ? 4000 : 1400),
+      );
     }
   }
 
@@ -217,7 +244,7 @@ class _MenuPageState extends State<MenuPage> {
                     const SizedBox(width: 6),
                     IconButton(
                       tooltip: 'Tải lại menu',
-                      onPressed: menu.isLoading ? null : menu.load,
+                      onPressed: menu.isLoading ? null : _reload,
                       icon: const Icon(
                         Icons.refresh,
                         size: 20,
@@ -444,7 +471,7 @@ class _MenuPageState extends State<MenuPage> {
                 ? {
                     for (final s in product.kichThuoc)
                       s.maKichThuoc:
-                          '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -$discount%\n'
+                          '${s.tenKichThuoc} – giá đã áp dụng ưu đãi -${formatSo(discount)}%\n'
                           'Giá gốc: ${formatVnd(s.giaBan)}',
                   }
                 : null,
@@ -469,17 +496,20 @@ class _MenuPageState extends State<MenuPage> {
           _ToppingGroup(
             toppings: toppings,
             selected: _toppings,
+            full: _chosenToppings(product).length >= toppingToiDa,
             onToggle: (id) => rebuild(() {
               _toppings = {..._toppings};
               if (!_toppings.remove(id)) _toppings.add(id);
             }),
           ),
         if (discount > 0)
-          _Note('Giá đã được áp dụng ưu đãi -$discount% (mã ${km!.code})')
+          _Note(
+            'Giá đã được áp dụng ưu đãi -${formatSo(discount)}% (mã ${km!.code})',
+          )
         else if (km != null && km.khungGio != null)
           // Khuyến mãi theo khung giờ chưa tới giờ áp dụng
           _Note(
-            'Giảm ${km.phanTramGiam}% trong khung giờ ${km.khungGio} (mã ${km.code})',
+            'Giảm ${formatSo(km.phanTramGiam)}% trong khung giờ ${km.khungGio} (mã ${km.code})',
           ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -497,7 +527,9 @@ class _MenuPageState extends State<MenuPage> {
           icon: editing ? Icons.check : Icons.add,
           label: canSubmit
               ? '${editing ? 'Cập nhật món' : 'Thêm vào giỏ'} · ${formatVnd(unitTotal * _qty)}'
-              : 'Size này tạm hết',
+              : product.theoSize
+              ? 'Size này tạm hết'
+              : 'Món này tạm hết',
           onPressed: canSubmit
               ? () {
                   _submit(product);
@@ -904,11 +936,15 @@ class _OptionGroup extends StatelessWidget {
 class _ToppingGroup extends StatefulWidget {
   final List<ToppingItem> toppings;
   final Set<int> selected;
+
+  /// Đã chọn đủ số topping tối đa: chỉ còn bỏ chọn được
+  final bool full;
   final ValueChanged<int> onToggle;
 
   const _ToppingGroup({
     required this.toppings,
     required this.selected,
+    required this.full,
     required this.onToggle,
   });
 
@@ -938,7 +974,8 @@ class _ToppingGroupState extends State<_ToppingGroup> {
         const SizedBox(height: 6),
         ...visibleList.map((t) {
           final isSelected = widget.selected.contains(t.maTopping);
-          final disabled = !t.conHang || t.ngungBan || !t.duNguyenLieu;
+          final hetHang = !t.conHang || t.ngungBan || !t.duNguyenLieu;
+          final disabled = hetHang || (widget.full && !isSelected);
           return Padding(
             padding: const EdgeInsets.only(bottom: 5),
             child: InkWell(
@@ -977,9 +1014,7 @@ class _ToppingGroupState extends State<_ToppingGroup> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          disabled
-                              ? '${t.tenTopping} (Hết hàng)'
-                              : t.tenTopping,
+                          hetHang ? '${t.tenTopping} (Hết hàng)' : t.tenTopping,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: isSelected
@@ -1046,69 +1081,6 @@ class _ToppingGroupState extends State<_ToppingGroup> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _ToppingTile extends StatelessWidget {
-  final ToppingItem topping;
-  final bool active;
-
-  /// null = topping hết nguyên liệu
-  final VoidCallback? onTap;
-
-  const _ToppingTile({
-    required this.topping,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = active ? Colors.white : AppColors.text;
-    return Opacity(
-      opacity: onTap == null ? 0.45 : 1,
-      child: Material(
-        color: active ? AppColors.brown900 : AppColors.cream100,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              children: [
-                Icon(
-                  active ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 17,
-                  color: fg,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    onTap == null
-                        ? '${topping.tenTopping} (tạm hết)'
-                        : topping.tenTopping,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: fg,
-                    ),
-                  ),
-                ),
-                Text(
-                  '+${formatVnd(topping.giaThem)}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

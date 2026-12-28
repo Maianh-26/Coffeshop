@@ -23,7 +23,7 @@
 | A1 | `soNhanMon`, `trangThaiPhucVu` trên đơn | Chưa có cột, entity, DTO | Model đã có 2 trường; ẩn UI khi null | SQL, `Entities.DonHang`, `DonHangDto`, `Mapping` |
 | A2 | `PUT don-hang/{id}/so-nhan-mon` | Chưa có route → 404 | `OrderService.SetPickupNumberAsync` đã gọi | `DonHangController`, `DonHangService`, DTO `SoNhanMonRequest` |
 | A3 | `PUT don-hang/{id}/trang-thai-phuc-vu` | Chưa có route → 404 | `SetServingStatusAsync` đã gọi | như A2, DTO `TrangThaiPhucVuRequest` |
-| A4 | `PUT don-hang/{id}` sửa món | Chưa có route → 404. Phần dựng chi tiết đang nằm gọn trong `DatMon`, chưa tách được để dùng lại | `UpdateAsync` đã gọi | Tách `DungChiTiet(...)` từ `DatMon`; giá KM theo `ThoiGianTao` |
+| A4 | `PUT don-hang/{id}` sửa món | Chưa có route → 404. Phần dựng chi tiết đang nằm gọn trong `DatMon`, chưa tách được để dùng lại | `UpdateAsync` đã gọi | Tách `DungChiTiet(...)` từ `DatMon`; món đã có giữ giá lúc đặt, món thêm mới lấy giá và khuyến mãi hiện tại |
 | A5 | `GET don-hang`: `trangThaiPhucVu`, `sapXep`, `timKiem` | `DonHangQuery` chỉ có `TrangThai/TuNgay/DenNgay`. Tham số lạ **bị bỏ qua lặng lẽ** (200) | Đã gửi `trangThaiPhucVu`, `sapXep`; web tự sắp xếp | `DonHangQuery`, `DonHangController.DanhSach` |
 | A6 | Giờ thu tiền, người thu | Chỉ có `ThoiGianTao`. `sp_ThanhToanVaTruKho` chỉ nhận `@MaDonHang` | Chưa có trường | SQL + sp (thêm `@MaNguoiThu`), entity, `AppDbContext` (FK thứ hai tới `NguoiDung`), `Query()` Include `NguoiThu` |
 | B1 | `DELETE nguoi-dung/{id}` (xóa mềm) | Chưa có route, chưa có cột `DaXoa` | `AccountService.DeleteAsync` dùng tạm `PATCH trangThai=false` → không tạo lại được tên đăng nhập | SQL, entity, `NguoiDungController` (lọc `DaXoa`), `AuthController` |
@@ -96,7 +96,7 @@ Thứ tự theo mục 11 của hợp đồng, thêm **Đợt 0** cho phần nề
 **Kiểm thử:** xóa `nv1` rồi tạo lại `nv1` → 201. Token cũ của `nv1` gọi `GET don-hang` → 401. Tạo hai tài khoản không có email → đều 201. Hai tài khoản cùng email → 409 (không phải 500).
 
 ### Đợt 4: Cải thiện (A4, A5 `sapXep`/`timKiem`, C2, C3) (≈ 1 ngày)
-1. Tách `DungChiTiet(req, thoiDiemGia)` từ `DatMon` (gồm kiểm tra món/size/topping/tồn kho). `DatMon` dùng `now`, `SuaMon` dùng `don.ThoiGianTao`.
+1. Tách `DungChiTiet(req, thoiDiemGia)` từ `DatMon` (gồm kiểm tra món/size/topping/tồn kho). Cả hai dùng giá và khuyến mãi lúc gọi; `SuaMon` giữ giá lúc đặt cho món đã có trong đơn.
 2. `PUT don-hang/{id}`: chỉ khi `PENDING` và chưa `SERVED`. Một transaction: xóa `ChiTietDonHang_Topping` → `ChiTietDonHang` → thêm mới → tính lại `TongTien`. Không trừ kho. Giữ `phuongThucThanhToan` khi gửi `null`.
 3. `sapXep` (sắp trước `Skip/Take`, hòa thì `MaDonHang` giảm dần), `timKiem` (mã đơn bắt đầu bằng / `soNhanMon` bằng).
 4. C2a: thêm `DoanhThuTopping`, `TongDoanhThu`. C2b: `GET bao-cao/topping-ban-chay`.

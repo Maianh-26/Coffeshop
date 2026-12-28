@@ -30,8 +30,9 @@ public class ApiClient(HttpClient http, ILogger<ApiClient> logger)
     public Task<T> GetAsync<T>(string url, CancellationToken ct = default) =>
         SendAsync<T>(HttpMethod.Get, url, null, ct);
 
-    public Task<T> PostAsync<T>(string url, object body, CancellationToken ct = default) =>
-        SendAsync<T>(HttpMethod.Post, url, body, ct);
+    /// <summary><paramref name="maGui"/>: mã của lần tạo (đơn, phiếu kho), giữ nguyên khi bấm lưu lại để máy chủ không lưu hai lần.</summary>
+    public Task<T> PostAsync<T>(string url, object body, CancellationToken ct = default, string? maGui = null) =>
+        SendAsync<T>(HttpMethod.Post, url, body, ct, maGui);
 
     public Task<T> PutAsync<T>(string url, object body, CancellationToken ct = default) =>
         SendAsync<T>(HttpMethod.Put, url, body, ct);
@@ -56,9 +57,9 @@ public class ApiClient(HttpClient http, ILogger<ApiClient> logger)
         }
     }
 
-    private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct)
+    private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body, CancellationToken ct, string? maGui = null)
     {
-        using var response = await SendAsync(method, url, body, ct);
+        using var response = await SendAsync(method, url, body, ct, maGui);
 
         try
         {
@@ -71,9 +72,11 @@ public class ApiClient(HttpClient http, ILogger<ApiClient> logger)
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, object? body, CancellationToken ct)
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method, string url, object? body, CancellationToken ct, string? maGui = null)
     {
         using var request = new HttpRequestMessage(method, url);
+        if (maGui is not null) request.Headers.Add("Idempotency-Key", maGui);
 
         // Tải ảnh lên gửi nội dung multipart dựng sẵn, còn lại gửi JSON
         if (body is not null) request.Content = body as HttpContent ?? JsonContent.Create(body, body.GetType());

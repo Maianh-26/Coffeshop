@@ -21,7 +21,8 @@ const string DuongDanHub = "/hubs/don-hang";
 
 // ---------------------------------------------------------------- Database: SQL Server — QuanCaPheDB
 builder.Services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(config.GetConnectionString("QuanCaPheDB"))
+    o.UseSqlServer(config.GetConnectionString("QuanCaPheDB"),
+            sql => sql.ExecutionStrategy(d => new ThuLaiKhiKhoaCheo(d)))   // tự chạy lại câu đọc bị khóa chéo
      .AddInterceptors(new RecompileInterceptor()));   // OPTION (RECOMPILE) cho truy vấn đánh dấu TagWith
 
 // ---------------------------------------------------------------- Services
@@ -30,6 +31,8 @@ builder.Services.AddScoped<MenuService>();
 builder.Services.AddScoped<DonHangService>();
 builder.Services.AddScoped<KhoService>();
 builder.Services.AddScoped<AnhMonService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ChongGuiLap>();   // [ServiceFilter] trên các lệnh tạo đơn, nhập kho, xuất hủy
 
 // ---------------------------------------------------------------- Kênh đẩy SignalR (chuông "đơn vừa đổi", Hubs/DonHangHub.cs)
 builder.Services.AddSignalR();

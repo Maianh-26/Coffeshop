@@ -103,7 +103,7 @@ Content-Type: application/json
 ### ============================================================ 3. DANH MỤC & KÍCH THƯỚC
 GET {{host}}/danh-muc
 
-###
+### Tạo danh mục (trùng tên, kể cả khác hoa thường → 409)
 POST {{host}}/danh-muc
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -198,6 +198,17 @@ Content-Type: application/json
   "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000 } ]
 }
 
+### Giá bán có số lẻ → 400 (số tiền nguyên); quá 1 tỷ → 400 VALIDATION_ERROR
+POST {{host}}/mon
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "maDanhMuc": 3,
+  "tenMon": "Bánh giá lẻ",
+  "kichThuoc": [ { "maKichThuoc": "M", "giaBan": 25000.5 } ]
+}
+
 ### Món cà phê gửi thêm Size L → 400 (danh mục chỉ có một giá)
 POST {{host}}/mon
 Authorization: Bearer {{tokenQL}}
@@ -284,7 +295,7 @@ Authorization: Bearer {{tokenQL}}
 ### ============================================================ 5. TOPPING
 GET {{host}}/topping
 
-###
+### Tạo topping (trùng tên, kể cả khác hoa thường → 409)
 POST {{host}}/topping
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -386,14 +397,15 @@ Content-Type: application/json
   "chiTiet": [ { "maChiTietMon": 2, "soLuong": 1, "toppings": [1] } ]
 }
 
-### 8.2b Khách đổi giỏ trên tablet: hủy đơn cũ chưa thu tiền + tạo đơn mới (sửa maDonCu thành mã đơn ở 8.1)
-###      đơn cũ đã thu → 409 DON_CU_DA_THU; đang pha → 409 DON_CU_DANG_PHA
+### 8.2b Khách đổi giỏ trên tablet: hủy đơn cũ chưa thu tiền + tạo đơn mới (sửa maDonCu và maDoiDon theo phản hồi của 8.1)
+###      thiếu / sai maDoiDon → 403 SAI_MA_DOI_DON; đơn cũ đã thu → 409 DON_CU_DA_THU; đang pha → 409 DON_CU_DANG_PHA
 POST {{host}}/don-hang
 Content-Type: application/json
 
 {
   "phuongThucThanhToan": "QR_TRANSFER",
   "maDonCu": 1,
+  "maDoiDon": "mã riêng trong phản hồi 8.1",
   "chiTiet": [ { "maChiTietMon": 2, "soLuong": 2 } ]
 }
 
@@ -515,7 +527,8 @@ GET {{host}}/don-hang?trangThaiPhucVu=PREPARING
 Authorization: Bearer {{tokenNV}}
 
 ### ------------------------------------------------------------ SỬA MÓN, SẮP XẾP, TÌM KIẾM
-### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại, giá KM theo giờ tạo đơn.
+### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại; món đã có giữ giá lúc đặt,
+###      món thêm mới lấy giá và khuyến mãi hiện tại.
 ###      phuongThucThanhToan = null → giữ nguyên. Đơn đã thanh toán / hủy / đã bắt đầu pha → 409; món hết → 422.
 PUT {{host}}/don-hang/9
 Authorization: Bearer {{tokenNV}}
@@ -539,6 +552,16 @@ Content-Type: application/json
     { "maChiTietMon": 3, "soLuong": 2, "ghiChu": "Nhiều đá", "toppings": [3] },
     { "maChiTietMon": 1, "soLuong": 1 }
   ]
+}
+
+### 8.15c Máy khác vừa sửa món của đơn 9: chiTietDaXem không khớp các maChiTietDon hiện tại → 409, đơn giữ nguyên
+PUT {{host}}/don-hang/9
+Authorization: Bearer {{tokenNV}}
+Content-Type: application/json
+
+{
+  "chiTietDaXem": [1],
+  "chiTiet": [ { "maChiTietMon": 3, "soLuong": 1 } ]
 }
 
 ### 8.16 Sửa đơn đã thanh toán → 409 CONFLICT
@@ -621,6 +644,13 @@ Content-Type: application/json
 
 { "hanSuDung": "2026-12-30" }
 
+### Đổi đơn vị tính khi nguyên liệu đang có trong công thức, còn hàng hoặc đã có lịch sử kho → 409
+PATCH {{host}}/nguyen-lieu/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "donViTinh": "cái" }
+
 ### Xóa nguyên liệu (còn trong công thức hoặc còn hàng trong kho → 409)
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
@@ -656,6 +686,10 @@ Authorization: Bearer {{tokenQL}}
 
 ### Sai định dạng ngày → 400 VALIDATION_ERROR
 GET {{host}}/bao-cao/doanh-thu?tuNgay=hom-qua
+Authorization: Bearer {{tokenQL}}
+
+### Mốc lọc trước năm 2000 → 400
+GET {{host}}/bao-cao/doanh-thu?tuNgay=1000-01-01T00:00:00
 Authorization: Bearer {{tokenQL}}
 
 ###

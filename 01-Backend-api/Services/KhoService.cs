@@ -130,20 +130,22 @@ public class KhoService(AppDbContext db)
             SoLuongThayDoi = soLuong, ThoiGian = GioViet.Now, GhiChu = ghiChu, ThanhTien = giaNhap,
         });
         await db.SaveChangesAsync();
+        // Đọc lại trước khi commit: đọc lỗi thì chưa lưu gì, gửi lại không thành hai phiếu
+        var kq = await Mot(id);
         if (tx is not null) await tx.CommitAsync();
-        return await Mot(id);
+        return kq;
     }
 
     /// <summary>
     /// Giá 1 đơn vị sau khi thêm <paramref name="soLuongThem"/> trị giá <paramref name="tienThem"/> vào kho đang còn
     /// <paramref name="ton"/> giá <paramref name="giaCu"/> (quy trình kho 3.2): kho hết → tiền ÷ số lượng; còn hàng → bình quân.
-    /// Thiếu một trong hai giá → null (chưa đủ giá), không đoán.
+    /// Chủ quán chốt 28/12/2026: phiếu không ghi giá → giữ giá cũ; hàng đang còn chưa có giá → cả kho lấy giá của phiếu.
+    /// null chỉ khi chưa từng có giá nào.
     /// </summary>
     public static decimal? GiaBinhQuan(decimal ton, decimal? giaCu, decimal soLuongThem, decimal? tienThem) =>
-        tienThem is not { } tien ? null
-        : ton <= 0 ? Tron(tien / soLuongThem)
-        : giaCu is { } gia ? Tron((ton * gia + tien) / (ton + soLuongThem))
-        : null;
+        tienThem is not { } tien ? giaCu
+        : ton > 0 && giaCu is { } gia ? Tron((ton * gia + tien) / (ton + soLuongThem))
+        : Tron(tien / soLuongThem);
 
     /// <summary>Lớn nhất của NguyenLieu.DonGiaNhap DECIMAL(14,2).</summary>
     private const decimal GiaToiDa = 999_999_999_999.99m;
@@ -175,8 +177,9 @@ public class KhoService(AppDbContext db)
             SoLuongThayDoi = -soLuong, ThoiGian = GioViet.Now, GhiChu = ghiChu.Trim(), ThanhTien = TienCua(soLuong, nl.DonGiaNhap),
         });
         await db.SaveChangesAsync();
+        var kq = await Mot(id);   // trước khi commit, như NhapKho
         await tx.CommitAsync();
-        return await Mot(id);
+        return kq;
     }
 
     /// <summary>

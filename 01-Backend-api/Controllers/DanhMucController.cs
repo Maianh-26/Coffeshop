@@ -27,9 +27,17 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     [HttpGet("danh-muc/{id:int}"), AllowAnonymous]
     public async Task<DanhMucDto> ChiTiet(int id) => await Dto(await Tim(id));
 
+    /// <summary>Tên danh mục không trùng danh mục khác chưa xóa (so không phân biệt hoa thường theo collation CSDL)</summary>
+    private async Task KiemTraTrungTen(string ten, int? boQua)
+    {
+        if (await db.DanhMucs.AnyAsync(d => d.TenDanhMuc == ten.Trim() && d.MaDanhMuc != boQua))
+            throw ApiException.Conflict($"Đã có danh mục tên \"{ten}\"");
+    }
+
     [HttpPost("danh-muc"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(DanhMucRequest req)
     {
+        await KiemTraTrungTen(req.TenDanhMuc, null);
         var d = new DanhMuc { TenDanhMuc = req.TenDanhMuc, KieuMon = req.KieuMon! };
         db.DanhMucs.Add(d);
         await db.SaveChangesAsync();
@@ -40,6 +48,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     public async Task<DanhMucDto> Sua(int id, DanhMucRequest req)
     {
         var d = await Tim(id);
+        if (req.TenDanhMuc != d.TenDanhMuc) await KiemTraTrungTen(req.TenDanhMuc, id);
         d.TenDanhMuc = req.TenDanhMuc;
         // Kiểu món quyết định giá / công thức / kho của mọi món trong danh mục → chỉ đổi khi danh mục chưa có món (quy trình 08/12/2026)
         if (d.KieuMon != req.KieuMon && await db.Mons.CountAsync(m => m.MaDanhMuc == id) is > 0 and var n)

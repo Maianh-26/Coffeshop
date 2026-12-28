@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/data.dart';
+import 'package:coffee_app/main.dart';
 import 'package:coffee_app/models/menu_models.dart';
 import 'package:coffee_app/pages/menu_page.dart';
 import 'package:coffee_app/providers/menu_provider.dart';
 import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/menu_api.dart';
+import 'package:coffee_app/widgets/common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
 /// JSON đúng như README / openapi.yaml của CoffeeShop.Api
@@ -93,6 +97,35 @@ void main() {
     expect(formatVnd(28800), '28.800đ');
   });
 
+  test('Định dạng số: dấu phẩy thập phân, bỏ số 0 thừa', () {
+    expect(formatSo(2.0), '2');
+    expect(formatSo(12.5), '12,5');
+    expect(formatSo(0.25), '0,25');
+    expect(formatSo(1500.0), '1.500');
+  });
+
+  test('Khuyến mãi 12,5% giữ nguyên số lẻ, không làm tròn thành 13%', () {
+    final m = Mon.fromJson({
+      ...bacXiuJson,
+      'khuyenMai': {
+        ...bacXiuJson['khuyenMai'] as Map<String, dynamic>,
+        'phanTramGiam': 12.5,
+      },
+    });
+    expect(m.discount, 12.5);
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: m,
+          size: m.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          qty: 1,
+        ),
+      );
+    expect(cart.maxDiscount, 12.5);
+  });
+
   test('Đọc JSON món từ API', () {
     expect(bacXiu.tenMon, 'Bạc xỉu');
     expect(bacXiu.discount, 10);
@@ -123,6 +156,142 @@ void main() {
       'ghiChu': 'Đá 50%, đường 50%',
       'toppings': [3],
     });
+  });
+
+  test('Menu đổi giá: giỏ theo giá mới, vẫn là đơn cũ', () {
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: bacXiu,
+          size: bacXiu.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          toppings: const [espresso],
+          qty: 2,
+        ),
+      );
+    final khoa = cart.lines.single.key;
+    final moi = Mon.fromJson({
+      ...bacXiuJson,
+      'khuyenMai': null,
+      'kichThuoc': [
+        {
+          ...bacXiuJson['kichThuoc'][0] as Map<String, dynamic>,
+          'giaSauGiam': 32000,
+        },
+      ],
+    });
+    cart.capNhatTheoMenu(
+      [moi],
+      const [ToppingItem(maTopping: 3, tenTopping: 'Shot', giaThem: 12000)],
+    );
+    expect(cart.total, (32000 + 12000) * 2);
+    expect(cart.saved, 0);
+    expect(cart.promoCodes, isEmpty);
+    expect(cart.lines.single.key, khoa);
+
+    // Món bị bỏ khỏi menu: giữ dòng cũ, server báo khi thanh toán
+    cart.capNhatTheoMenu(const [], const []);
+    expect(cart.total, (32000 + 12000) * 2);
+  });
+
+  test('Mỗi dòng trong giỏ tối đa 50 phần', () {
+    CartLine dong(int qty, {String ice = '50%'}) => CartLine(
+      product: bacXiu,
+      size: bacXiu.defaultSize!,
+      ice: ice,
+      sugar: '50%',
+      qty: qty,
+    );
+    final cart = CartStore();
+    expect(cart.add(dong(45)), 45);
+    expect(cart.add(dong(10)), 5);
+    expect(cart.lines.single.qty, 50);
+    cart.add(dong(20, ice: '100%'));
+    // Sửa thành trùng dòng đã đủ 50 -> gộp, không vượt
+    expect(cart.replace(dong(20, ice: '100%').key, dong(20)), 0);
+    expect(cart.lines.single.qty, 50);
+  });
+
+  testWidgets('Số lượng 50: nút cộng khóa', (t) async {
+    int? moi;
+    Widget o(int v) => MaterialApp(
+      home: Scaffold(
+        body: QtyStepper(value: v, onChanged: (x) => moi = x),
+      ),
+    );
+    await t.pumpWidget(o(49));
+    await t.tap(find.byIcon(Icons.add));
+    expect(moi, 50);
+    moi = null;
+    await t.pumpWidget(o(50));
+    await t.tap(find.byIcon(Icons.add));
+    expect(moi, isNull);
+  });
+
+  test('Tự làm mới menu: lỗi thì im lặng giữ menu cũ, giữ bộ lọc', () async {
+    final api = FakeMenuApi()..gate.complete();
+    final menu = MenuProvider(api: api);
+    await menu.load();
+    menu.selectCategory(1);
+    menu.setQuery('bạc');
+    var dangTai = false;
+    menu.addListener(() => dangTai |= menu.isLoading);
+
+    api.fail = true;
+    await menu.lamMoiNgam();
+    expect(menu.status, LoadStatus.success);
+    expect(menu.products, hasLength(1));
+
+    api
+      ..fail = false
+      ..mons = [bacXiu, bacXiu];
+    await menu.lamMoiNgam();
+    expect(menu.products, hasLength(2));
+    expect(menu.categoryId, 1);
+    expect(menu.query, 'bạc');
+    expect(dangTai, isFalse);
+  });
+
+  testWidgets('Mở app để đó: menu và giá trong giỏ tự cập nhật', (t) async {
+    final api = FakeMenuApi()..gate.complete();
+    final cart = CartStore()
+      ..add(
+        CartLine(
+          product: bacXiu,
+          size: bacXiu.defaultSize!,
+          ice: '50%',
+          sugar: '50%',
+          qty: 1,
+        ),
+      );
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => MenuProvider(api: api)..load()),
+          ChangeNotifierProvider.value(value: cart),
+        ],
+        child: const MaterialApp(home: HomeShell()),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(cart.total, 28800);
+
+    api.mons = [
+      Mon.fromJson({
+        ...bacXiuJson,
+        'khuyenMai': null,
+        'kichThuoc': [
+          {
+            ...bacXiuJson['kichThuoc'][0] as Map<String, dynamic>,
+            'giaSauGiam': 32000,
+          },
+        ],
+      }),
+    ];
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    expect(cart.total, 32000);
   });
 
   test('MenuProvider: loading -> success', () async {
@@ -236,6 +405,74 @@ void main() {
     expect(line('50%', '50%').toOrderJson().containsKey('ghiChu'), true);
   });
 
+  test('Giỏ hàng: món một giá không ghi cỡ', () {
+    String moTa(String kieuMon, String ice, String sugar) {
+      final m = Mon.fromJson({...bacXiuJson, 'kieuMon': kieuMon});
+      return CartLine(
+        product: m,
+        size: m.defaultSize!,
+        ice: ice,
+        sugar: sugar,
+        qty: 1,
+      ).moTa;
+    }
+
+    expect(moTa('THEO_SIZE', '50%', '30%'), 'Cỡ M · 50% đá · 30% đường');
+    expect(moTa('CONG_THUC_CO_DINH', '50%', '30%'), '50% đá · 30% đường');
+    expect(moTa('BAN_SAN', '', ''), '');
+  });
+
+  test('Mất kết nối: báo khách không kèm địa chỉ máy chủ', () async {
+    final api = ApiClient(
+      client: MockClient((_) => throw http.ClientException('từ chối kết nối')),
+      baseUrl: 'http://192.168.1.10:3000/api/v1',
+    );
+    await expectLater(
+      api.get('/mon'),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.code, 'code', 'NETWORK')
+            .having((e) => e.message, 'message', isNot(contains('192.168'))),
+      ),
+    );
+  });
+
+  testWidgets('Tải lại menu lỗi: báo cho khách, menu cũ vẫn dùng được', (
+    t,
+  ) async {
+    final api = FakeMenuApi();
+    final menu = MenuProvider(api: api);
+    api.gate.complete();
+    await menu.load();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider(create: (_) => CartStore()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await t.tap(find.byTooltip('Tải lại menu'));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    api.fail = true;
+    await t.tap(find.byTooltip('Tải lại menu'));
+    await t.pumpAndSettle();
+    expect(find.text('Không tải được menu. Mất kết nối'), findsOneWidget);
+    expect(find.text('Bạc xỉu'), findsOneWidget);
+  });
+
   testWidgets('Tùy chỉnh món: chỉ hiện mục món có, bánh không có đá / đường', (
     t,
   ) async {
@@ -346,6 +583,75 @@ void main() {
     expect(find.text('Tùy chỉnh món'), findsOneWidget);
     expect(find.text('Topping'), findsNothing);
   });
+
+  testWidgets('Chọn đủ 10 topping thì không chọn thêm được, bỏ bớt thì được', (
+    t,
+  ) async {
+    final api = _NhieuToppingApi()
+      ..mons = [
+        Mon.fromJson({
+          ...bacXiuJson,
+          'tenMon': 'Trà sữa test',
+          'kieuMon': 'THEO_SIZE',
+        }),
+      ];
+    final menu = MenuProvider(api: api);
+    final cart = CartStore();
+    api.gate.complete();
+    await menu.load();
+    t.view.physicalSize = const Size(1280, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider.value(value: cart),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Trà sữa test'));
+    await t.pump();
+    await t.tap(find.textContaining('Xem thêm'));
+    await t.pump();
+    for (var i = 1; i <= 12; i++) {
+      await t.tap(find.text('Topping số $i'), warnIfMissed: false);
+      await t.pump();
+    }
+    expect(find.byIcon(Icons.check_box), findsNWidgets(10));
+    expect(find.textContaining('Hết hàng'), findsNothing);
+
+    await t.tap(find.text('Topping số 1'));
+    await t.pump();
+    await t.tap(find.text('Topping số 12'));
+    await t.pump();
+    await t.tap(find.textContaining('Thêm vào giỏ'));
+    await t.pumpAndSettle();
+    expect(cart.lines.single.toOrderJson()['toppings'], [
+      for (var i = 2; i <= 10; i++) i,
+      12,
+    ]);
+  });
+}
+
+class _NhieuToppingApi extends FakeMenuApi {
+  @override
+  Future<List<ToppingItem>> topping() async {
+    await gate.future;
+    return [
+      for (var i = 1; i <= 12; i++)
+        ToppingItem(maTopping: i, tenTopping: 'Topping số $i', giaThem: 5000),
+    ];
+  }
 }
 
 class _NoToppingApi extends FakeMenuApi {

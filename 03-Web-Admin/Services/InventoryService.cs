@@ -19,13 +19,13 @@ public class InventoryService(ApiClient api)
     public Task DeleteAsync(int id, CancellationToken ct = default) =>
         api.DeleteAsync($"api/v1/nguyen-lieu/{id}", ct);
 
-    /// <summary>Nhập hàng.</summary>
-    public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, CancellationToken ct = default) =>
-        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct);
+    /// <summary>Nhập hàng. Cùng <paramref name="maGui"/> đã lưu → trả lại kết quả cũ, không nhập thêm.</summary>
+    public Task<NguyenLieu> ImportAsync(int id, NhapKhoRequest request, string maGui, CancellationToken ct = default) =>
+        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/nhap-kho", request, ct, maGui);
 
-    /// <summary>Xuất hủy.</summary>
-    public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, CancellationToken ct = default) =>
-        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct);
+    /// <summary>Xuất hủy. Cùng <paramref name="maGui"/> đã lưu → trả lại kết quả cũ, không trừ thêm.</summary>
+    public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, string maGui, CancellationToken ct = default) =>
+        api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct, maGui);
 
     /// <summary>Lịch sử kho, mới nhất trước. <paramref name="denNgay"/> tính trọn ngày.</summary>
     public Task<PagedResult<LichSuKho>> GetHistoryAsync(

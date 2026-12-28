@@ -262,6 +262,9 @@ public class NguyenLieuForm : IKiemTraTruong
 /// <summary>Form phiếu nhập hàng / xuất hủy.</summary>
 public class GiaoDichKhoForm : IKiemTraTruong
 {
+    /// <summary>Mã của phiếu đang mở: mất mạng rồi bấm lưu lại vẫn là mã này nên kho không cộng / trừ hai lần.</summary>
+    public string MaGui { get; } = Guid.NewGuid().ToString("N");
+
     /// <summary>LoaiGiaoDichKho.NhapHang hoặc XuatHuy.</summary>
     public string Loai { get; set; } = LoaiGiaoDichKho.NhapHang;
 

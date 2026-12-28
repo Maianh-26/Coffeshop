@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CoffeeShop.Admin.Models;
 
 // Đơn hàng — api/v1/don-hang. Hai trạng thái độc lập:
@@ -47,6 +49,9 @@ public class DonHang
 
 public class ChiTietDon
 {
+    /// <summary>Mã dòng món, đổi sau mỗi lần sửa đơn.</summary>
+    public int MaChiTietDon { get; set; }
+
     public int MaChiTietMon { get; set; }
 
     /// <summary>Tên món + size lưu lúc đặt, ví dụ "Trà sữa - Size L".</summary>
@@ -95,6 +100,11 @@ public class DatMonRequest
 {
     public string? PhuongThucThanhToan { get; set; }
     public List<DongDatMonRequest> ChiTiet { get; set; } = [];
+
+    /// <summary>Sửa đơn: mã các dòng món lúc mở hộp. Máy khác vừa sửa đơn thì backend trả 409, không ghi đè.
+    /// Tạo đơn: null và không được gửi, vì backend từ chối trường lạ (400).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? ChiTietDaXem { get; set; }
 }
 
 public class DongDatMonRequest

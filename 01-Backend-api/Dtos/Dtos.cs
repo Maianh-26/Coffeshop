@@ -5,6 +5,7 @@ using CoffeeShop.Api.Data;
 // DTO = hình dạng JSON vào/ra. Khớp 1-1 với components/schemas trong openapi/openapi.yaml.
 // Tên trường = tên cột trong QuanCaPheDB ở dạng camelCase (MaTenMon → maTenMon).
 // Kiểu "int?" + [Required] để phân biệt "không gửi" với "gửi 0".
+// Trường decimal: [Range] viết cận dạng double (0d) — cận int thì giá trị gửi lên bị ép về int, từ 2.147.483.648 là lỗi 500.
 namespace CoffeeShop.Api.Dtos;
 
 // ================================================================== CHUNG
@@ -24,7 +25,7 @@ public class PageQuery
 {
     [Range(1, int.MaxValue)] public int Page { get; set; } = 1;
     [Range(1, 100)] public int Limit { get; set; } = 20;
-    public int Skip => (Page - 1) * Limit;
+    public int Skip => (int)Math.Min((Page - 1L) * Limit, int.MaxValue);
 }
 
 public class KhoangThoiGian
@@ -55,6 +56,16 @@ public sealed class EmailHoacTrongAttribute : ValidationAttribute
     public override bool IsValid(object? value) =>
         value is null || value is string s && (string.IsNullOrWhiteSpace(s) || Email.IsValid(s.Trim()));
 }
+
+/// <summary>Danh sách gửi lên không được có dòng null (<c>"chiTiet": [null]</c>): [Required] trên từng trường không bắt được dòng null.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class KhongDongRongAttribute : ValidationAttribute
+{
+    public KhongDongRongAttribute() : base("Danh sách có dòng trống") { }
+    public override bool IsValid(object? value) =>
+        value is not System.Collections.IEnumerable dongs || dongs.Cast<object?>().All(d => d is not null);
+}
+
 public record DangNhapResponse(string Token, DateTime HetHan, NguoiDungDto NguoiDung);
 
 public class DoiMatKhauRequest
@@ -157,10 +168,10 @@ public class MonQuery : PageQuery
 public class GiaSizeRequest
 {
     [Required, StringLength(10, MinimumLength = 1)] public string MaKichThuoc { get; set; } = "";
-    [Required, Range(0, 1_000_000_000)] public decimal? GiaBan { get; set; }
+    [Required, Range(0d, 1_000_000_000d)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
     /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
-    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50), KhongDongRong] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 /// <summary>Luật đường dẫn ảnh món: URL http(s) hoặc đường dẫn tương đối trên server (/images/…); rỗng = không có ảnh.</summary>
@@ -175,7 +186,7 @@ public class MonTaoRequest
     [Required, Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [Required, StringLength(150, MinimumLength = 1)] public string TenMon { get; set; } = "";
     [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
-    [Required, MinLength(1), MaxLength(10)] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
+    [Required, MinLength(1), MaxLength(10), KhongDongRong] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
 }
 
 /// <summary>PATCH: trường nào không gửi thì giữ nguyên.</summary>
@@ -188,7 +199,7 @@ public class MonCapNhatRequest
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
     public bool? ConHang { get; set; }
     /// <summary>Giá + công thức từng size, như PUT mon/{id}/kich-thuoc; lưu cùng các trường trên trong một lần</summary>
-    [MinLength(1), MaxLength(10)] public List<GiaSizeRequest>? KichThuoc { get; set; }
+    [MinLength(1), MaxLength(10), KhongDongRong] public List<GiaSizeRequest>? KichThuoc { get; set; }
 }
 
 public class ConHangRequest
@@ -203,18 +214,18 @@ public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool
 public class ToppingRequest
 {
     [Required, StringLength(100, MinimumLength = 1)] public string TenTopping { get; set; } = "";
-    [Required, Range(0, 1_000_000_000)] public decimal? GiaThem { get; set; }
+    [Required, Range(0d, 1_000_000_000d)] public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
     /// <summary>Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu pha chế + lượng cho 1 phần, như PUT topping/{id}/cong-thuc</summary>
-    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50), KhongDongRong] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 // ================================================================== CÔNG THỨC
 public class CongThucDongRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [Required, Range(1, 99_999_999)] public decimal? LuongSuDung { get; set; }
+    [Required, Range(1d, 99_999_999d)] public decimal? LuongSuDung { get; set; }
 }
 /// DonViTinh: đơn vị của LuongSuDung — đơn vị công thức (gam / ml), không phải đơn vị kho
 public record CongThucDongDto(int MaCongThuc, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, decimal LuongSuDung);
@@ -246,10 +257,10 @@ public class NguyenLieuRequest
     [Required, StringLength(20, MinimumLength = 1)] public string DonViTinh { get; set; } = "";
     /// PHA_CHE | BAN_SAN
     [Required] public string? LoaiHang { get; set; }
-    [Range(0, 999_999_999)] public decimal SoLuongTon { get; set; }
+    [Range(0d, 999_999_999d)] public decimal SoLuongTon { get; set; }
     /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0
     public DateTime? HanSuDung { get; set; }
-    [Range(0, 999_999_999)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
+    [Range(0d, 999_999_999d)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
 
@@ -259,7 +270,7 @@ public class NguyenLieuCapNhatRequest
     [StringLength(20, MinimumLength = 1)] public string? DonViTinh { get; set; }
     /// PHA_CHE | BAN_SAN — chỉ đổi được khi nguyên liệu chưa nằm trong công thức món / topping nào
     public string? LoaiHang { get; set; }
-    [Range(0, 999_999_999)] public decimal? MucCanhBaoToiThieu { get; set; }
+    [Range(0d, 999_999_999d)] public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
     /// Sửa ngày hết hạn của hàng đang có (nhập sai hạn); null = giữ nguyên
     public DateTime? HanSuDung { get; set; }
@@ -308,7 +319,7 @@ public class DongDatMonRequest
 public class DatMonRequest
 {
     [AllowedValues("CASH", "QR_TRANSFER", null)] public string? PhuongThucThanhToan { get; set; }
-    [Required, MinLength(1), MaxLength(50)] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
+    [Required, MinLength(1), MaxLength(50), KhongDongRong] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
 }
 
 /// <summary>Body của POST /don-hang = DatMonRequest + đơn cũ cần thay (sửa món PUT không nhận trường này)</summary>
@@ -316,6 +327,15 @@ public class DatMonMoiRequest : DatMonRequest
 {
     /// <summary>Khách đổi giỏ sau khi đã đặt trên tablet: mã đơn cũ chưa thu tiền → hủy cùng lúc tạo đơn mới</summary>
     [Range(1, int.MaxValue)] public int? MaDonCu { get; set; }
+    /// <summary>Mã riêng của đơn cũ (maDoiDon nhận được lúc đặt đơn đó), bắt buộc khi gửi MaDonCu</summary>
+    [StringLength(64)] public string? MaDoiDon { get; set; }
+}
+
+/// <summary>Body của PUT /don-hang/{id} = DatMonRequest + các dòng món người sửa đã thấy</summary>
+public class SuaMonRequest : DatMonRequest
+{
+    /// <summary>MaChiTietDon của đơn lúc mở ra sửa; mỗi lần sửa món các dòng có mã mới nên khác nhau = máy khác vừa sửa → 409. null = không kiểm</summary>
+    [MaxLength(50)] public List<int>? ChiTietDaXem { get; set; }
 }
 
 public record ToppingDaChonDto(int MaTopping, string TenToppingLuu, decimal DonGiaTopping);
@@ -330,7 +350,11 @@ public record DonHangDto(
     string? LyDoHuy, bool DaHoanTien, DateTime? GioHoanTien,
     int? SoNhanMon, string TrangThaiPhucVu,
     DateTime? ThoiGianThanhToan, int? MaNguoiThu, string? TenNguoiThu,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ChiTietDonDto>? ChiTiet);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ChiTietDonDto>? ChiTiet)
+{
+    /// <summary>Mã riêng để khách thay đơn này khi đổi giỏ; chỉ có trong phản hồi của POST /don-hang khách tự đặt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? MaDoiDon { get; init; }
+}
 
 public class DonHangQuery : PageQuery
 {
@@ -361,7 +385,7 @@ public class ThanhToanRequest
 {
     [Required, AllowedValues("CASH", "QR_TRANSFER")] public string PhuongThucThanhToan { get; set; } = "CASH";
     /// <summary>Tiền khách đưa (tiền mặt) để tính tiền thừa</summary>
-    [Range(0, 1_000_000_000)] public decimal? TienKhachDua { get; set; }
+    [Range(0d, 1_000_000_000d)] public decimal? TienKhachDua { get; set; }
 }
 
 public record CanhBaoKhoDto(int MaNguyenLieu, string TenNguyenLieu, decimal SoLuongTon, decimal MucCanhBaoToiThieu, string DonViTinh);
@@ -371,7 +395,7 @@ public record ThanhToanResponse(DonHangDto DonHang, decimal TienThua, IReadOnlyL
 public class XacNhanTienMatRequest
 {
     /// <summary>Tiền khách đưa để tính tiền thừa (bỏ trống nếu khách đưa vừa đủ)</summary>
-    [Range(0, 1_000_000_000)] public decimal? TienKhachDua { get; set; }
+    [Range(0d, 1_000_000_000d)] public decimal? TienKhachDua { get; set; }
 }
 
 /// <summary>PUT /don-hang/{id}/phuong-thuc-thanh-toan — khách đổi QR ↔ tiền mặt trên tablet khi đơn còn PENDING</summary>

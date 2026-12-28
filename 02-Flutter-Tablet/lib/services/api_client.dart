@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
@@ -19,6 +20,9 @@ class ApiException implements Exception {
     this.status,
     this.details = const [],
   });
+
+  /// Server đã trả lời từ chối (4xx) -> chắc chắn chưa ghi gì. Mất mạng, quá giờ, 5xx thì không biết được.
+  bool get daTuChoi => status != null && status! >= 400 && status! < 500;
 
   @override
   String toString() => message;
@@ -49,10 +53,11 @@ class ApiClient {
     'Content-Type': 'application/json; charset=utf-8',
   };
 
-  Future<dynamic> post(String path, Object body) => _send(
+  /// [maGui]: mã của lần gửi, giữ nguyên khi gửi lại để server không ghi hai lần
+  Future<dynamic> post(String path, Object body, {String? maGui}) => _send(
     () => _http.post(
       Uri.parse('$baseUrl$path'),
-      headers: _jsonHeaders,
+      headers: {..._jsonHeaders, 'Idempotency-Key': ?maGui},
       body: jsonEncode(body),
     ),
   );
@@ -74,10 +79,12 @@ class ApiClient {
         'TIMEOUT',
         'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
       );
-    } catch (_) {
-      throw ApiException(
+    } catch (e) {
+      // Khách chỉ cần biết mất kết nối; địa chỉ máy chủ ghi ra log cho người cài đặt
+      debugPrint('Không kết nối được $baseUrl: $e');
+      throw const ApiException(
         'NETWORK',
-        'Không kết nối được máy chủ ($baseUrl). Kiểm tra API đã chạy chưa.',
+        'Không kết nối được máy chủ. Vui lòng thử lại.',
       );
     }
 

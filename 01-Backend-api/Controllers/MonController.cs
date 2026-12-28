@@ -61,7 +61,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>
     /// Kiểm danh sách giá gửi lên theo kiểu món của danh mục (chủ quán chốt 03/12/2026):
-    ///  - THEO_SIZE (trà sữa): bắt buộc Size M đang bán, Size L tùy món, mỗi size có công thức;
+    ///  - THEO_SIZE (trà sữa): bắt buộc Size M đang bán, Size L tùy món và không rẻ hơn Size M, mỗi size có công thức;
     ///  - CONG_THUC_CO_DINH (cà phê, trà): đúng 1 giá (lưu ở size M), có công thức;
     ///  - BAN_SAN (bánh): đúng 1 giá (size M), không gửi công thức — hệ thống tự gắn hàng kho riêng của món
     ///    (<see cref="GanHangKhoBanSan"/>, quy trình 08/12/2026).
@@ -71,6 +71,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     {
         var list = kichThuoc.Select(k => k.MaKichThuoc.ToUpperInvariant()).ToList();
         if (list.Distinct().Count() != list.Count) throw ApiException.BadRequest("Mỗi kích thước chỉ khai báo một lần");
+        foreach (var k in kichThuoc) MenuService.KiemTraGia("Giá bán", k.GiaBan!.Value);
         var coSan = await db.KichThuocs.Select(k => k.MaKichThuoc).ToListAsync();
         var thieu = list.Except(coSan).ToList();
         if (thieu.Count > 0) throw ApiException.NotFound($"Kích thước {string.Join(", ", thieu)}");
@@ -81,8 +82,13 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
             if (kichThuoc.Count != 1 || !LaM(kichThuoc[0]) || !kichThuoc[0].DangApDung)
                 throw ApiException.BadRequest("Món của danh mục này chỉ có một giá, không chọn size — gửi đúng 1 giá (size M)");
         }
-        else if (!kichThuoc.Any(k => k.DangApDung && LaM(k)))
-            throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
+        else
+        {
+            var giaM = kichThuoc.Find(k => k.DangApDung && LaM(k))?.GiaBan
+                ?? throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
+            if (kichThuoc.Find(k => k.DangApDung && k.GiaBan < giaM) is { } reHon)
+                throw ApiException.BadRequest($"Giá size {reHon.MaKichThuoc.ToUpperInvariant()} không được thấp hơn giá size M");
+        }
 
         if (kieuMon == KieuMons.BanSan) return;
         if (kichThuoc.Any(k => k.CongThuc is not { Count: > 0 }))
@@ -268,12 +274,16 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size (theo kiểu món của danh mục). Size không gửi lên sẽ bị tắt (DangApDung = 0),
     /// không xóa vật lý vì ChiTietDonHang tham chiếu tới.</summary>
     [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
+    public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10), KhongDongRong] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
-        await KiemTraKichThuoc(await KieuMonCua(m.MaDanhMuc), req);
+        var kieuMon = await KieuMonCua(m.MaDanhMuc);
+        await KiemTraKichThuoc(kieuMon, req);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if (kieuMon == KieuMons.BanSan) await GanHangKhoBanSan(m, req);
         menu.GhiKichThuoc(m, req);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return await menu.LayMonDto(id);
     }
 
@@ -288,7 +298,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>PUT /chi-tiet-mon/{id}/cong-thuc — thay toàn bộ định mức của 1 món-size</summary>
     [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50)] List<CongThucDongRequest> req)
+    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50), KhongDongRong] List<CongThucDongRequest> req)
     {
         var ct = await db.ChiTietMons.Include(c => c.CongThucs).Include(c => c.Mon!.DanhMuc)
                      .FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)

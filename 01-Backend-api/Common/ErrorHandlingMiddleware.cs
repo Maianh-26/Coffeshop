@@ -27,6 +27,12 @@ public class ErrorHandlingMiddleware(RequestDelegate next, ILogger<ErrorHandling
             logger.LogWarning(ex, "Số vượt giới hạn lưu");
             await Write(ctx, 400, "BAD_REQUEST", "Số quá lớn, vượt giới hạn lưu của hệ thống");
         }
+        catch (Exception ex) when (DbErrors.LaKhoaCheo(ex))
+        {
+            // Trong transaction thì cả lệnh ghi đã bị hủy trọn; ngoài transaction thì đã tự chạy lại mấy lần (ThuLaiKhiKhoaCheo) mà vẫn đụng
+            logger.LogWarning(ex, "Khóa chéo SQL");
+            await Write(ctx, 409, "CONFLICT", "Hệ thống đang bận, hãy thử lại");
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled error");

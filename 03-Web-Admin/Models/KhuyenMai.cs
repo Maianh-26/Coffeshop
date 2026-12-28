@@ -59,7 +59,7 @@ public class KhuyenMaiForm : IValidatableObject
 
     [Required(ErrorMessage = "Nhập mã khuyến mãi.")]
     [RegularExpression("^[A-Za-z0-9_-]{3,20}$",
-        ErrorMessage = "Mã 3–20 ký tự, chỉ gồm chữ không dấu, số, gạch ngang, gạch dưới.")]
+        ErrorMessage = "3–20 ký tự: chữ không dấu, số, gạch ngang, gạch dưới.")]
     public string Code { get; set; } = "";
 
     [Required(ErrorMessage = "Nhập phần trăm giảm.")]

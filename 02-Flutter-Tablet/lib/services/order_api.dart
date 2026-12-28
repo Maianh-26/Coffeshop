@@ -22,12 +22,16 @@ class DonHang {
   final PhuongThuc phuongThuc;
   final DateTime? thoiGianTao;
 
+  /// Mã riêng của đơn, chỉ máy đã đặt nhận được: phải gửi lại khi đổi giỏ để server hủy đơn này
+  final String? maDoiDon;
+
   const DonHang({
     required this.maDonHang,
     required this.tongTien,
     required this.trangThaiThanhToan,
     required this.phuongThuc,
     this.thoiGianTao,
+    this.maDoiDon,
   });
 
   factory DonHang.fromJson(Map<String, dynamic> j) => DonHang(
@@ -36,6 +40,7 @@ class DonHang {
     trangThaiThanhToan: j['trangThaiThanhToan'] as String,
     phuongThuc: PhuongThuc.parse(j['phuongThucThanhToan'] as String?),
     thoiGianTao: DateTime.tryParse('${j['thoiGianTao']}'),
+    maDoiDon: j['maDoiDon'] as String?,
   );
 
   DonHang copyWith({
@@ -48,6 +53,7 @@ class DonHang {
     trangThaiThanhToan: trangThaiThanhToan ?? this.trangThaiThanhToan,
     phuongThuc: phuongThuc ?? this.phuongThuc,
     thoiGianTao: thoiGianTao,
+    maDoiDon: maDoiDon,
   );
 
   /// Đơn này theo trạng thái server vừa trả (nhân viên có thể sửa món trên web admin -> tổng tiền đổi)
@@ -87,17 +93,20 @@ class OrderApi {
 
   /// POST /don-hang — khách tự đặt trên tablet (không cần token). Tablet luôn gửi QR_TRANSFER;
   /// đơn trả tiền mặt được nhân viên đổi sang CASH khi xác nhận trên web admin.
-  /// [maDonCu]: khách đổi giỏ sau khi đã đặt -> server hủy đơn cũ chưa thu cùng lúc tạo đơn mới.
+  /// [donCu]: khách đổi giỏ sau khi đã đặt -> server hủy đơn cũ chưa thu cùng lúc tạo đơn mới.
+  /// [maGui]: gửi lại cùng mã -> server trả lại đơn đã tạo, không tạo đơn thứ hai.
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
-    int? maDonCu,
+    DonHang? donCu,
+    String? maGui,
   }) async {
     final res = await _client.post('/don-hang', {
       'phuongThucThanhToan': phuongThuc.code,
       'chiTiet': chiTiet,
-      'maDonCu': ?maDonCu,
-    });
+      'maDonCu': ?donCu?.maDonHang,
+      'maDoiDon': ?donCu?.maDoiDon,
+    }, maGui: maGui);
     return DonHang.fromJson(res as Map<String, dynamic>);
   }
 

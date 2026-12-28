@@ -183,6 +183,7 @@ paths:
     post:
       tags: [Danh mục & Kích thước]
       summary: Tạo danh mục
+      description: Tên trùng danh mục khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
@@ -193,6 +194,7 @@ paths:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /danh-muc/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -206,11 +208,12 @@ paths:
     put:
       tags: [Danh mục & Kích thước]
       summary: Sửa danh mục
-      description: "Đổi `kieuMon` khi danh mục còn món (chưa xóa) → **409** — chuyển hoặc xóa món trước (quy trình 08/12/2026)."
+      description: "Đổi `kieuMon` khi danh mục còn món (chưa xóa) → **409** — chuyển hoặc xóa món trước (quy trình 08/12/2026). Tên trùng danh mục khác chưa xóa (không phân biệt hoa thường) → **409**."
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMucRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DanhMuc' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       tags: [Danh mục & Kích thước]
       summary: Xóa danh mục — chỉ khi không còn món nào
@@ -286,7 +289,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có và không rẻ hơn size M (400); **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
       requestBody:
         required: true
         content:
@@ -382,7 +385,7 @@ paths:
     put:
       tags: [Món]
       summary: Cập nhật giá + công thức theo size
-      description: Danh sách theo `kieuMon` của danh mục (như POST /mon; sai → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu).
+      description: Danh sách theo `kieuMon` của danh mục (như POST /mon; sai → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu). Món bán sẵn vẫn giữ hàng kho riêng của món.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -434,6 +437,7 @@ paths:
     post:
       tags: [Topping]
       summary: Thêm topping
+      description: Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
@@ -443,6 +447,7 @@ paths:
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /topping/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -456,11 +461,13 @@ paths:
     put:
       tags: [Topping]
       summary: Sửa topping
-      description: Mở bán lại (`ngungBan` true → false) khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
+      description: Mở bán lại (`ngungBan` true → false) không kèm `congThuc` khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Topping]
@@ -565,10 +572,11 @@ paths:
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
-        7. Khách đổi giỏ sau khi đã đặt trên tablet: gửi kèm `maDonCu` → đơn cũ (khách tự đặt, chưa thu tiền, chưa pha) bị hủy **cùng lúc** tạo đơn mới, nguyên liệu nó giữ được dùng cho đơn mới. Đơn mới lỗi thì đơn cũ giữ nguyên. Đơn cũ đã hủy / không còn → bỏ qua.
+        7. Khách đổi giỏ sau khi đã đặt trên tablet: gửi kèm `maDonCu` và `maDoiDon` (mã riêng nhận được lúc đặt đơn đó; thiếu / sai → **403 SAI_MA_DOI_DON**, đơn cũ giữ nguyên) → đơn cũ (khách tự đặt, chưa thu tiền, chưa pha) bị hủy **cùng lúc** tạo đơn mới, nguyên liệu nó giữ được dùng cho đơn mới. Đơn mới lỗi thì đơn cũ giữ nguyên. Đơn cũ đã hủy / không còn → bỏ qua.
       security:
         - {}
         - bearerAuth: []
+      parameters: [{ $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -582,9 +590,15 @@ paths:
       responses:
         '201': { description: Đã tạo đơn, content: { application/json: { schema: { $ref: '#/components/schemas/DonHang' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: Gửi `maDonCu` mà thiếu hoặc sai `maDoiDon` của đơn đó (SAI_MA_DOI_DON)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: SAI_MA_DOI_DON, message: Không đổi được đơn DH15 từ máy này. Vui lòng gọi nhân viên. } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT)
+          description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (CONFLICT, gửi lại được); hoặc `Idempotency-Key` đã dùng cho đơn nội dung khác (CONFLICT)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -648,14 +662,17 @@ paths:
       tags: [Đơn hàng]
       summary: Sửa món của đơn chưa thanh toán, chưa bắt đầu pha (NhanVien, QuanLy)
       description: |
-        Body **giống hệt** `POST /don-hang`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
+        Body giống `POST /don-hang`, thêm `chiTietDaXem`. `chiTiet` **thay toàn bộ** danh sách món cũ; `phuongThucThanhToan = null` → giữ nguyên.
         - Chỉ khi đơn `PENDING` và `trangThaiPhucVu = WAITING` (chưa bắt đầu pha — đơn đã pha đã bị trừ kho theo món cũ), ngược lại **409**.
         - Kiểm tra món / size / topping / tồn kho **giống lúc đặt món**, cùng mã lỗi (404, 422) — **chỉ cho phần mới**: dòng thêm mới
           hoặc phần số lượng tăng thêm. Phần đơn đã có sẵn (cùng `maChiTietMon`, cùng bộ topping, số lượng không vượt số cũ) không bị
           kiểm lại, nên món cũ vừa tạm hết / ngừng bán / thiếu nguyên liệu không chặn việc sửa các dòng khác (tồn kho vẫn kiểm đủ lúc bắt đầu pha).
           Tồn kho lúc sửa chỉ so với nhu cầu của **phần thêm** (vd đơn 2 ly, kho vừa đủ 2 ly, sửa lên 3 ly vẫn lưu được — thiếu
           thì báo `HET_NGUYEN_LIEU` lúc bắt đầu pha).
-        - Giá khuyến mãi áp theo **giờ tạo đơn** (`thoiGianTao`), không theo giờ sửa.
+        - Món - size và topping đơn đã có giữ **giá lúc đặt** (kể cả khi tăng số lượng), dù quán vừa đổi giá hoặc sửa / xóa khuyến mãi.
+          Món / topping thêm mới lấy giá và khuyến mãi **hiện tại**.
+        - `chiTietDaXem` = các `maChiTietDon` của đơn lúc mở ra sửa. Máy khác vừa sửa món của đơn (mã dòng đã khác) → **409**, không ghi đè.
+          Không gửi → không kiểm tra.
         - Không trừ kho (kho trừ lúc bắt đầu pha). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
         - Sửa và bắt đầu pha cùng lúc: bắt đầu pha chờ sửa xong rồi trừ kho theo món mới.
       parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -663,9 +680,10 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/DatMonRequest' }
+            schema: { $ref: '#/components/schemas/SuaMonRequest' }
             example:
               phuongThucThanhToan: null
+              chiTietDaXem: [21, 22]
               chiTiet:
                 - { maChiTietMon: 3, soLuong: 1, ghiChu: 'Ít đá', toppings: [3] }
       responses:
@@ -674,7 +692,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha
+          description: Đơn đã thanh toán / đã hủy / đã bắt đầu pha; máy khác vừa sửa món của đơn (`chiTietDaXem` không khớp); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (gửi lại được)
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -821,7 +839,7 @@ paths:
               example:
                 error:
                   code: SO_NHAN_MON_DANG_DUNG
-                  message: 'Số 18 đang được dùng cho đơn #12 (chưa phục vụ xong). Hãy chọn số khác.'
+                  message: 'Số 18 đang được dùng cho đơn DH12 (chưa phục vụ xong). Hãy chọn số khác.'
                   details: { soNhanMon: 18, maDonHangDangGiu: 12 }
 
   /don-hang/{id}/trang-thai-phuc-vu:
@@ -902,7 +920,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin + ngày hết hạn — không sửa tồn / giá trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng hoặc đã có lịch sử kho → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng, đã có lịch sử kho hoặc đang nằm trong bất kỳ công thức / định lượng topping nào (kể cả hàng riêng của món bánh) → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
       requestBody:
         required: true
         content:
@@ -929,10 +947,10 @@ paths:
       summary: Nhập hàng — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (thanhTien = giaNhap)
       description: |
         Không lô (BoLoGiaNhap_20261210). `hanSuDung` bắt buộc, không trước hôm nay (400). Kho đang hết → hạn và giá của phiếu;
-        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (thiếu giá cũ hoặc phiếu không có `giaNhap` → `donGiaNhap` null).
+        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (hàng đang còn chưa có giá → cả kho lấy giá của phiếu). Phiếu không có `giaNhap` → giữ `donGiaNhap` cũ.
         Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Trong kho sau khi nhập vượt 999.999.999,999 (giới hạn lưu) → **400**, câu báo nêu số còn nhập thêm được.
         Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -952,7 +970,7 @@ paths:
       description: |
         Trong kho không đủ → **422 KHONG_DU_TON**; `ghiChu` (lý do) trống → 400.
         Nguyên liệu đã ngừng sử dụng vẫn xuất hủy được (chỉ nhập hàng bị chặn).
-      parameters: [{ $ref: '#/components/parameters/Id' }]
+      parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
       requestBody:
         required: true
         content:
@@ -988,6 +1006,7 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/LichSuKho' } }
                   meta: { $ref: '#/components/schemas/PhanTrang' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
   # ================================================================ BÁO CÁO
   /bao-cao/doanh-thu:
     get:
@@ -1004,6 +1023,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/TuNgay' }, { $ref: '#/components/parameters/DenNgay' }]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BaoCaoDoanhThu' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /bao-cao/mon-ban-chay:
@@ -1031,6 +1051,7 @@ paths:
                     doanhThuTopping: { type: number, description: 'Σ donGiaTopping × soLuong của các dòng món này' }
                     tongDoanhThu: { type: number, description: 'doanhThu + doanhThuTopping' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
   /bao-cao/gio-cao-diem:
     get:
       tags: [Báo cáo]
@@ -1050,6 +1071,7 @@ paths:
                     soDon: { type: integer }
                     doanhThu: { type: number, description: 'Tiền đã thu trong khung giờ (chưa trừ hoàn tiền)' }
 
+        '400': { $ref: '#/components/responses/BadRequest' }
 # ================================================================== COMPONENTS
 components:
   securitySchemes:
@@ -1057,10 +1079,19 @@ components:
 
   parameters:
     Id: { name: id, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    MaGui:
+      name: Idempotency-Key
+      in: header
+      description: |
+        Chống lưu hai lần khi mất phản hồi. Client sinh một mã cho mỗi lần đặt / mỗi phiếu và giữ nguyên khi gửi lại:
+        lần trước đã lưu, nội dung như cũ → trả lại đúng kết quả đó, không ghi thêm; nội dung khác → **409**; lần trước lỗi → chạy như mới.
+        Máy chủ nhớ mã 24 giờ, khởi động lại API thì quên. Không gửi → không chống trùng.
+      schema: { type: string, maxLength: 64 }
+      example: 5f0c1b7e9a3d4c28b6d1e0f2a4c7d9e3
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
-    TuNgay: { name: tuNgay, in: query, schema: { type: string, format: date-time }, example: '2026-11-01T00:00:00' }
-    DenNgay: { name: denNgay, in: query, schema: { type: string, format: date-time }, example: '2026-11-30T23:59:59' }
+    TuNgay: { name: tuNgay, in: query, description: 'Từ 2000-01-01 đến 9999-12-31; ngoài khoảng → 400', schema: { type: string, format: date-time }, example: '2026-11-01T00:00:00' }
+    DenNgay: { name: denNgay, in: query, description: 'Từ 2000-01-01 đến 9999-12-31; ngoài khoảng → 400', schema: { type: string, format: date-time }, example: '2026-11-30T23:59:59' }
 
   responses:
     BadRequest: { description: Dữ liệu không hợp lệ (VALIDATION_ERROR / BAD_REQUEST), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -1222,7 +1253,7 @@ components:
       description: 'THEO_SIZE: mỗi size bắt buộc có congThuc (≥ 1 dòng), bắt buộc có size M. Món một giá: gửi đúng 1 phần tử maKichThuoc M — CONG_THUC_CO_DINH bắt buộc congThuc, BAN_SAN không gửi congThuc (hoặc mảng rỗng). Sai → 400'
       properties:
         maKichThuoc: { type: string }
-        giaBan: { type: number, minimum: 0 }
+        giaBan: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
         dangApDung: { type: boolean, default: true }
         congThuc: { type: array, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
     MonTaoRequest:
@@ -1280,7 +1311,7 @@ components:
       required: [tenTopping, giaThem]
       properties:
         tenTopping: { type: string, maxLength: 100 }
-        giaThem: { type: number, minimum: 0 }
+        giaThem: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
         conHang: { type: boolean, default: true }
         ngungBan: { type: boolean, default: false }
         congThuc: { type: array, maxItems: 50, description: 'Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu PHA_CHE + lượng cho 1 phần; sai số dòng → 400', items: { $ref: '#/components/schemas/CongThucDongRequest' } }
@@ -1324,13 +1355,20 @@ components:
               maChiTietMon: { type: integer, description: 'Mã món-size lấy từ GET /mon → kichThuoc[].maChiTietMon' }
               soLuong: { type: integer, minimum: 1, maximum: 50 }
               ghiChu: { type: string, maxLength: 255 }
-              toppings: { type: array, items: { type: integer }, description: 'Mã topping, mỗi loại tối đa 1 phần/ly' }
+              toppings: { type: array, maxItems: 10, items: { type: integer }, description: 'Mã topping, mỗi loại tối đa 1 phần/ly' }
     DatMonMoiRequest:
       allOf:
         - $ref: '#/components/schemas/DatMonRequest'
         - type: object
           properties:
             maDonCu: { type: integer, minimum: 1, nullable: true, description: 'Mã đơn cũ cần thay (khách đổi giỏ trên tablet); chỉ dùng cho POST' }
+            maDoiDon: { type: string, maxLength: 64, nullable: true, description: 'Mã riêng của đơn cũ (`maDoiDon` nhận được lúc đặt đơn đó); bắt buộc khi gửi maDonCu' }
+    SuaMonRequest:
+      allOf:
+        - $ref: '#/components/schemas/DatMonRequest'
+        - type: object
+          properties:
+            chiTietDaXem: { type: array, maxItems: 50, nullable: true, items: { type: integer }, description: 'maChiTietDon của các dòng món lúc mở đơn ra sửa; khác với đơn hiện tại → 409. Chỉ dùng cho PUT' }
     DonHang:
       type: object
       properties:
@@ -1349,6 +1387,7 @@ components:
         thoiGianThanhToan: { type: string, format: date-time, nullable: true, example: '2026-11-18T08:25:41', description: 'Lúc chuyển PAID; null khi chưa thu. Hủy đơn đã PAID (hoàn tiền) vẫn giữ' }
         maNguoiThu: { type: integer, nullable: true, example: 2, description: 'Người bấm thu tiền; null với đơn cũ hoặc thu tự động' }
         tenNguoiThu: { type: string, nullable: true, example: Nguyễn Văn Nhân Viên }
+        maDoiDon: { type: string, description: 'Mã riêng của đơn, để khách thay đơn này khi đổi giỏ (gửi lại kèm maDonCu). Chỉ có trong phản hồi POST /don-hang của khách tự đặt' }
         chiTiet:
           type: array
           items:

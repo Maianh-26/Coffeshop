@@ -286,9 +286,9 @@ public partial class Inventory : CrudPage
 
         var saved = form.XuatHuy
             ? await InventoryApi.DisposeAsync(form.MaNguyenLieu,
-                new XuatHuyRequest { SoLuong = form.SoLuong, GhiChu = note! }, pageCts.Token)
+                new XuatHuyRequest { SoLuong = form.SoLuong, GhiChu = note! }, form.MaGui, pageCts.Token)
             : await InventoryApi.ImportAsync(form.MaNguyenLieu,
-                new NhapKhoRequest { SoLuong = form.SoLuong, GiaNhap = form.GiaNhap, HanSuDung = form.HanSuDung?.Date, GhiChu = note }, pageCts.Token);
+                new NhapKhoRequest { SoLuong = form.SoLuong, GiaNhap = form.GiaNhap, HanSuDung = form.HanSuDung?.Date, GhiChu = note }, form.MaGui, pageCts.Token);
 
         return $"Đã {(form.XuatHuy ? "xuất hủy" : "nhập")} {Number(form.SoLuong ?? 0)} {saved.DonViTinh} {saved.TenNguyenLieu}. "
             + $"Trong kho: {Number(saved.SoLuongTon)} {saved.DonViTinh}.";
@@ -299,8 +299,8 @@ public partial class Inventory : CrudPage
         error = ex.Message;
         deleteBlocked = dialog == "delete" && ex.Status == 409;
 
-        // Xuất hủy bị từ chối: hàng có thể vừa bị trừ khi pha → cập nhật số "trong kho" ở ô chọn
-        if (dialog == "transaction" && transactionModel.XuatHuy) await TryLoad(LoadIngredients);
+        // Phiếu bị từ chối: hàng có thể vừa bị trừ khi pha, hoặc lần gửi trước đã lưu → cập nhật số "trong kho" ở ô chọn
+        if (dialog == "transaction") await TryLoad(LoadIngredients);
     }
 
     // ---------------------------------------------------------------- Xóa

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace CoffeeShop.Api.Services;
 
-public class DonHangService(AppDbContext db)
+public class DonHangService(AppDbContext db, TokenService tokens)
 {
     public IQueryable<DonHang> Query() => db.DonHangs
         .Include(d => d.NguoiDung)
@@ -29,13 +29,15 @@ public class DonHangService(AppDbContext db)
     ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ lúc bắt đầu pha bằng sp_BatDauPhaVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
-    /// Có MaDonCu (khách đổi giỏ sau khi đã đặt trên tablet): hủy đơn cũ và tạo đơn mới trong CÙNG transaction — không còn đơn
+    /// Có MaDonCu (khách đổi giỏ sau khi đã đặt trên tablet), phải kèm đúng MaDoiDon của đơn đó: hủy đơn cũ và tạo đơn mới trong CÙNG transaction — không còn đơn
     /// treo giữ nguyên liệu; món mới lỗi (404 / 422) thì đơn cũ giữ nguyên.
     /// </summary>
     public async Task<DonHang> DatMon(DatMonMoiRequest req, int? maNhanVien)
     {
         var now = GioViet.Now;
-        var maDonCu = await DonCuCanHuy(req.MaDonCu);
+        var maDonCu = await DonCuCanHuy(req.MaDonCu, req.MaDoiDon);
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await XepHangNhanDon();
         // Tồn kho: không tính phần đơn cũ đang giữ, vì đơn đó sắp hủy
         var chiTiets = await DungChiTiet(req, now, maDonSua: maDonCu);
         var donHang = new DonHang
@@ -47,7 +49,6 @@ public class DonHangService(AppDbContext db)
             ChiTiets = chiTiets,
             TongTien = TinhTongTien(chiTiets),
         };
-        await using var tx = await db.Database.BeginTransactionAsync();
         // Có điều kiện: nhân viên vừa thu tiền / bắt đầu pha đơn cũ → 409, tx tự rollback, không tạo đơn mới
         if (maDonCu is { } cu)
         {
@@ -60,23 +61,27 @@ public class DonHangService(AppDbContext db)
             }
             catch (ApiException)
             {
-                await DonCuCanHuy(cu); // đọc lại để trả đúng mã DON_CU_DA_THU / DON_CU_DANG_PHA
+                await DonCuCanHuy(cu, req.MaDoiDon); // đọc lại để trả đúng mã DON_CU_DA_THU / DON_CU_DANG_PHA
                 throw;
             }
         }
         db.DonHangs.Add(donHang);
         await db.SaveChangesAsync();
+        // Đọc lại đơn trước khi commit: đọc lỗi thì chưa có đơn nào, khách gửi lại không thành hai đơn
+        var kq = await Tim(donHang.MaDonHang);
         await tx.CommitAsync();
-        return await Tim(donHang.MaDonHang);
+        return kq;
     }
 
     /// <summary>
     /// Kiểm tra đơn cũ mà khách muốn thay: trả mã đơn cần hủy, null = không có gì để hủy (không gửi, không còn đơn đó, đã hủy).
     ///  - đã thu tiền → 409 DON_CU_DA_THU: tablet báo khách đã trả, không tính tiền lại món đã trả,
     ///  - đang pha / đã phục vụ → 409 DON_CU_DANG_PHA: nguyên liệu đã dùng, để nhân viên xử lý,
-    ///  - đơn nhân viên đặt hộ → 409: chỉ đơn khách tự đặt mới thay được (API công khai).
+    ///  - đơn nhân viên đặt hộ → 409: chỉ đơn khách tự đặt mới thay được (API công khai),
+    ///  - thiếu / sai mã riêng của đơn → 403 SAI_MA_DOI_DON. Kiểm sau cùng: đơn đã hủy hoặc đã thu thì không còn gì để hủy trộm,
+    ///    máy không có mã vẫn đặt tiếp / biết đơn đã thu.
     /// </summary>
-    private async Task<int?> DonCuCanHuy(int? maDonCu)
+    private async Task<int?> DonCuCanHuy(int? maDonCu, string? maDoiDon)
     {
         if (maDonCu is null) return null;
         var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == maDonCu);
@@ -86,7 +91,31 @@ public class DonHangService(AppDbContext db)
             throw new ApiException(409, "DON_CU_DA_THU", $"Đơn DH{maDonCu} đã thanh toán");
         if (don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw new ApiException(409, "DON_CU_DANG_PHA", $"Đơn DH{maDonCu} đang được pha. Vui lòng gọi nhân viên để đổi món.");
+        if (!tokens.DungMaDoiDon(don.MaDonHang, maDoiDon))
+            throw new ApiException(403, "SAI_MA_DOI_DON", $"Không đổi được đơn DH{maDonCu} từ máy này. Vui lòng gọi nhân viên.");
         return maDonCu;
+    }
+
+    /// <summary>
+    /// Nhận đơn lần lượt: đặt món / sửa món giữ khóa này từ lúc kiểm tồn tới khi transaction kết thúc, để hai máy đặt cùng lúc
+    /// không cùng lấy phần hàng cuối. Gọi trong transaction, trước khi đọc tồn.
+    /// Khóa riêng chứ không khóa dòng NguyenLieu: sp_BatDauPhaVaTruKho giữ DonHang rồi mới khóa NguyenLieu, còn kiểm tồn thì đọc
+    /// DonHang — khóa NguyenLieu trước ở đây sẽ khóa chéo với thủ tục.
+    /// </summary>
+    private async Task XepHangNhanDon()
+    {
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("""
+                DECLARE @KetQua INT;
+                EXEC @KetQua = sp_getapplock @Resource = N'NhanDon', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
+                IF @KetQua < 0 THROW 50000, N'Quán đang nhận nhiều đơn cùng lúc, hãy thử lại', 1;
+                """);
+        }
+        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
+        {
+            throw ApiException.Conflict(ex.Message);
+        }
     }
 
     private static decimal TinhTongTien(IEnumerable<ChiTietDonHang> chiTiets) =>
@@ -96,7 +125,8 @@ public class DonHangService(AppDbContext db)
     /// Dựng danh sách chi tiết đơn từ request (dùng chung cho đặt món và sửa món). Không ghi DB.
     ///  - kiểm tra món/size/topping còn bán → 404 / 422 (MON_NGUNG_BAN, MON_HET_HANG, SIZE_KHONG_AP_DUNG, TOPPING_HET_HANG,
     ///    TOPPING_KHONG_AP_DUNG = topping cho món không thuộc danh mục THEO_SIZE),
-    ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn),
+    ///  - giá và khuyến mãi lấy tại <paramref name="now"/>; sửa món: món - size và topping có trong <paramref name="dongCu"/> giữ giá
+    ///    lúc đặt, chỉ món / topping thêm mới lấy giá hiện tại,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon → 422 HET_NGUYEN_LIEU,
     ///  - snapshot tên món + size, tên & giá topping.
     /// Sửa món (<paramref name="daCo"/> khác null, chủ quán D4): phần số lượng đơn đã có sẵn (cùng món - size, cùng bộ topping)
@@ -104,8 +134,8 @@ public class DonHangService(AppDbContext db)
     /// Kho vẫn được kiểm đủ lúc bắt đầu pha (sp_BatDauPhaVaTruKho). Tồn kho khi sửa: tồn dùng được KHÔNG tính phần đơn này đang
     /// giữ (<paramref name="maDonSua"/>), so với lượng cần của TOÀN BỘ đơn mới, nhưng chỉ báo thiếu ở nguyên liệu có phần thêm mới.
     /// </summary>
-    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia,
-        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null)
+    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime now,
+        Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null, IReadOnlyCollection<ChiTietDonHang>? dongCu = null)
     {
         var maCtms = req.ChiTiet.Select(c => c.MaChiTietMon!.Value).Distinct().ToList();
         var maToppings = req.ChiTiet.SelectMany(c => c.Toppings ?? new()).Distinct().ToList();
@@ -120,6 +150,11 @@ public class DonHangService(AppDbContext db)
             .ToDictionaryAsync(c => c.MaChiTietMon);
         var toppings = await db.Toppings.Include(t => t.CongThucs)
             .Where(t => maToppings.Contains(t.MaTopping)).ToDictionaryAsync(t => t.MaTopping);
+
+        // Giá lúc đặt của món - size / topping đơn đã có (sửa món): đổi giá hay khuyến mãi sau đó không làm đổi tiền của khách
+        dongCu ??= [];
+        var giaMonCu = dongCu.GroupBy(c => c.MaChiTietMon).ToDictionary(g => g.Key, g => g.First().DonGiaBan);
+        var giaToppingCu = dongCu.SelectMany(c => c.Toppings).GroupBy(t => t.MaTopping).ToDictionary(g => g.Key, g => g.First().DonGiaTopping);
 
         var canDung = new Dictionary<int, decimal>();    // MaNguyenLieu → lượng cần của phần mới / tăng thêm
         var canDungTong = new Dictionary<int, decimal>(); // MaNguyenLieu → lượng cần của cả đơn (sửa món)
@@ -170,7 +205,9 @@ public class DonHangService(AppDbContext db)
                 MaChiTietMon = ctm.MaChiTietMon,
                 // Món một giá không có size → hóa đơn / bếp chỉ ghi tên món
                 TenMonLuu = KieuMons.MotGia(kieuMon) ? mon.TenMon : $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
-                DonGiaBan = Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
+                DonGiaBan = giaMonCu.TryGetValue(ctm.MaChiTietMon, out var giaCu)
+                    ? giaCu
+                    : Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(now), now),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
@@ -181,7 +218,11 @@ public class DonHangService(AppDbContext db)
                 if (!toppings.TryGetValue(maTp, out var tp)) throw ApiException.NotFound($"Topping #{maTp}");
                 if (themMoi > 0 && (tp.NgungBan || !tp.ConHang || tp.CongThucs.Count == 0))
                     throw ApiException.Unprocessable("TOPPING_HET_HANG", $"Topping \"{tp.TenTopping}\" hiện không phục vụ");
-                chiTiet.Toppings.Add(new ChiTietDonHangTopping { MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping, DonGiaTopping = tp.GiaThem });
+                chiTiet.Toppings.Add(new ChiTietDonHangTopping
+                {
+                    MaTopping = tp.MaTopping, TenToppingLuu = tp.TenTopping,
+                    DonGiaTopping = giaToppingCu.GetValueOrDefault(tp.MaTopping, tp.GiaThem),
+                });
                 Cong(tp.CongThucs, themMoi, soLuong);
             }
             chiTiets.Add(chiTiet);
@@ -247,15 +288,20 @@ public class DonHangService(AppDbContext db)
     /// <summary>
     /// PUT /don-hang/{id}: thay TOÀN BỘ món của đơn PENDING chưa SERVED, tính lại TongTien.
     /// Kiểm tra giống đặt món nhưng chỉ cho phần mới / tăng thêm (phần đã có trong đơn không kiểm lại — D4);
-    /// giá khuyến mãi theo giờ tạo đơn; không trừ kho;
+    /// món / topping đã có giữ giá lúc đặt, món thêm mới lấy giá và khuyến mãi hiện tại; không trừ kho;
     /// giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
     /// </summary>
-    public async Task<DonHang> SuaMon(int id, DatMonRequest req)
+    public async Task<DonHang> SuaMon(int id, SuaMonRequest req)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await XepHangNhanDon();
         var don = await Tim(id);
         // Chỉ đơn Chờ phục vụ (chủ quán P15): đơn đã bắt đầu pha đã bị trừ kho theo món cũ
         if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw ApiException.Conflict(KhongSuaDuoc);
+        // Máy khác vừa sửa món của đơn này → không ghi đè lên bản người sửa chưa thấy
+        if (req.ChiTietDaXem is { } daXem && !daXem.Order().SequenceEqual(don.ChiTiets.Select(c => c.MaChiTietDon).Order()))
+            throw ApiException.Conflict(DonVuaDoi);
 
         // Số lượng đơn đang có theo (món - size, bộ topping): phần này không kiểm lại còn bán / tồn kho (D4)
         var daCo = don.ChiTiets
@@ -263,12 +309,11 @@ public class DonHangService(AppDbContext db)
             .ToDictionary(g => g.Key, g => g.Sum(c => c.SoLuong));
 
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
-        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo, id);
+        var chiTiets = await DungChiTiet(req, GioViet.Now, daCo, id, don.ChiTiets);
         var tongTien = TinhTongTien(chiTiets);
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();
 
-        await using var tx = await db.Database.BeginTransactionAsync();
         // Câu ghi ĐẦU TIÊN là cập nhật có điều kiện trên dòng DonHang: vừa kiểm tra lại trạng thái, vừa giữ khóa dòng
         // tới khi commit → thu tiền / bắt đầu pha chạy cùng lúc phải chờ (bắt đầu pha sau đó trừ kho theo món MỚI), hoặc ta nhận 409 nếu chúng xong trước.
         await CapNhatCoDieuKien(id, // 409 thì tx chưa commit → tự rollback khi dispose
@@ -368,7 +413,7 @@ public class DonHangService(AppDbContext db)
         && d.TrangThaiThanhToan != TrangThais.Cancelled);
 
     private static ApiException SoDangDung(int so, int maDonGiu) => new(409, "SO_NHAN_MON_DANG_DUNG",
-        $"Số {so} đang được dùng cho đơn #{maDonGiu} (chưa phục vụ xong). Hãy chọn số khác.",
+        $"Số {so} đang được dùng cho đơn DH{maDonGiu} (chưa phục vụ xong). Hãy chọn số khác.",
         new { soNhanMon = so, maDonHangDangGiu = maDonGiu });
 
     /// <summary>
