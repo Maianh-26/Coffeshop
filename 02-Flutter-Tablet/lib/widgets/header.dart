@@ -21,6 +21,9 @@ const navTabs = [
 class AppHeader extends StatelessWidget implements PreferredSizeWidget {
   final AppPage page;
   final ValueChanged<AppPage> onNavigate;
+
+  /// Bấm logo quán
+  final VoidCallback onHome;
   final int cartCount;
   final bool showTabs;
 
@@ -28,6 +31,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     super.key,
     required this.page,
     required this.onNavigate,
+    required this.onHome,
     required this.cartCount,
     required this.showTabs,
   });
@@ -53,7 +57,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: InkWell(
-                    onTap: () => onNavigate(AppPage.menu),
+                    onTap: onHome,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

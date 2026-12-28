@@ -104,6 +104,23 @@ const productDescriptions = {
 String describe(String tenMon) =>
     productDescriptions[tenMon.trim().toLowerCase()] ?? '';
 
+const _chuCoDau = {
+  'a': 'àáảãạăằắẳẵặâầấẩẫậ',
+  'd': 'đ',
+  'e': 'èéẻẽẹêềếểễệ',
+  'i': 'ìíỉĩị',
+  'o': 'òóỏõọôồốổỗộơờớởỡợ',
+  'u': 'ùúủũụưừứửữự',
+  'y': 'ỳýỷỹỵ',
+};
+final _boDau = {
+  for (final e in _chuCoDau.entries)
+    for (final c in e.value.split('')) c: e.key,
+};
+
+/// Bỏ dấu tiếng Việt của chữ thường: "trà sữa" → "tra sua"
+String boDau(String s) => s.split('').map((c) => _boDau[c] ?? c).join();
+
 String formatVnd(int n) => '${formatSo(n)}đ';
 
 /// Số kiểu Việt Nam, tối đa 3 số lẻ, bỏ số 0 thừa: 2.0 → "2", 12.5 → "12,5", 1500 → "1.500"

@@ -50,6 +50,9 @@ class _HomeShellState extends State<HomeShell> {
   AppPage _page = AppPage.menu;
   CartLine? _editing;
 
+  /// Số lần bấm logo: đổi key để trang Danh mục mở lại từ đầu
+  int _lanTaiLai = 0;
+
   /// Tự tải lại menu trong lúc mở app để giá, khuyến mãi, món hết hàng theo kịp web admin
   static const lamMoiMoi = Duration(minutes: 1);
   late final MenuProvider _menu = context.read<MenuProvider>();
@@ -90,6 +93,18 @@ class _HomeShellState extends State<HomeShell> {
     _page = p;
   });
 
+  /// Bấm logo quán: tải lại từ đầu như mở lại app (bỏ cả món đang chọn dở), giữ giỏ hàng
+  void _taiLai() {
+    // Trang cũ còn mờ dần trong giây lát: không để ô tìm của nó nhận chữ gõ tiếp
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _editing = null;
+      _page = AppPage.menu;
+      _lanTaiLai++;
+    });
+    taiLaiMenu(context);
+  }
+
   @override
   Widget build(BuildContext context) {
     final cartCount = context.select<CartStore, int>((c) => c.count);
@@ -98,6 +113,7 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppHeader(
         page: _page,
         onNavigate: _navigate,
+        onHome: _taiLai,
         cartCount: cartCount,
         showTabs: !phone,
       ),
@@ -110,7 +126,7 @@ class _HomeShellState extends State<HomeShell> {
           : null,
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 180),
-        child: KeyedSubtree(key: ValueKey(_page), child: _body()),
+        child: KeyedSubtree(key: ValueKey((_page, _lanTaiLai)), child: _body()),
       ),
     );
   }
