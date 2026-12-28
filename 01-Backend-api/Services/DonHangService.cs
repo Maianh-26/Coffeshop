@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace CoffeeShop.Api.Services;
 
-public class DonHangService(AppDbContext db)
+public class DonHangService(AppDbContext db, TokenService tokens)
 {
     public IQueryable<DonHang> Query() => db.DonHangs
         .Include(d => d.NguoiDung)
@@ -29,13 +29,13 @@ public class DonHangService(AppDbContext db)
     ///  - áp khuyến mãi đang áp dụng hôm nay của món → lưu vào DonGiaBan,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon (chưa trừ kho — trừ lúc bắt đầu pha bằng sp_BatDauPhaVaTruKho),
     ///  - snapshot tên món + size, tên & giá topping.
-    /// Có MaDonCu (khách đổi giỏ sau khi đã đặt trên tablet): hủy đơn cũ và tạo đơn mới trong CÙNG transaction — không còn đơn
+    /// Có MaDonCu (khách đổi giỏ sau khi đã đặt trên tablet), phải kèm đúng MaDoiDon của đơn đó: hủy đơn cũ và tạo đơn mới trong CÙNG transaction — không còn đơn
     /// treo giữ nguyên liệu; món mới lỗi (404 / 422) thì đơn cũ giữ nguyên.
     /// </summary>
     public async Task<DonHang> DatMon(DatMonMoiRequest req, int? maNhanVien)
     {
         var now = GioViet.Now;
-        var maDonCu = await DonCuCanHuy(req.MaDonCu);
+        var maDonCu = await DonCuCanHuy(req.MaDonCu, req.MaDoiDon);
         await using var tx = await db.Database.BeginTransactionAsync();
         await XepHangNhanDon();
         // Tồn kho: không tính phần đơn cũ đang giữ, vì đơn đó sắp hủy
@@ -61,7 +61,7 @@ public class DonHangService(AppDbContext db)
             }
             catch (ApiException)
             {
-                await DonCuCanHuy(cu); // đọc lại để trả đúng mã DON_CU_DA_THU / DON_CU_DANG_PHA
+                await DonCuCanHuy(cu, req.MaDoiDon); // đọc lại để trả đúng mã DON_CU_DA_THU / DON_CU_DANG_PHA
                 throw;
             }
         }
@@ -77,9 +77,11 @@ public class DonHangService(AppDbContext db)
     /// Kiểm tra đơn cũ mà khách muốn thay: trả mã đơn cần hủy, null = không có gì để hủy (không gửi, không còn đơn đó, đã hủy).
     ///  - đã thu tiền → 409 DON_CU_DA_THU: tablet báo khách đã trả, không tính tiền lại món đã trả,
     ///  - đang pha / đã phục vụ → 409 DON_CU_DANG_PHA: nguyên liệu đã dùng, để nhân viên xử lý,
-    ///  - đơn nhân viên đặt hộ → 409: chỉ đơn khách tự đặt mới thay được (API công khai).
+    ///  - đơn nhân viên đặt hộ → 409: chỉ đơn khách tự đặt mới thay được (API công khai),
+    ///  - thiếu / sai mã riêng của đơn → 403 SAI_MA_DOI_DON. Kiểm sau cùng: đơn đã hủy hoặc đã thu thì không còn gì để hủy trộm,
+    ///    máy không có mã vẫn đặt tiếp / biết đơn đã thu.
     /// </summary>
-    private async Task<int?> DonCuCanHuy(int? maDonCu)
+    private async Task<int?> DonCuCanHuy(int? maDonCu, string? maDoiDon)
     {
         if (maDonCu is null) return null;
         var don = await db.DonHangs.AsNoTracking().FirstOrDefaultAsync(d => d.MaDonHang == maDonCu);
@@ -89,6 +91,8 @@ public class DonHangService(AppDbContext db)
             throw new ApiException(409, "DON_CU_DA_THU", $"Đơn DH{maDonCu} đã thanh toán");
         if (don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)
             throw new ApiException(409, "DON_CU_DANG_PHA", $"Đơn DH{maDonCu} đang được pha. Vui lòng gọi nhân viên để đổi món.");
+        if (!tokens.DungMaDoiDon(don.MaDonHang, maDoiDon))
+            throw new ApiException(403, "SAI_MA_DOI_DON", $"Không đổi được đơn DH{maDonCu} từ máy này. Vui lòng gọi nhân viên.");
         return maDonCu;
     }
 

@@ -572,7 +572,7 @@ paths:
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
-        7. Khách đổi giỏ sau khi đã đặt trên tablet: gửi kèm `maDonCu` → đơn cũ (khách tự đặt, chưa thu tiền, chưa pha) bị hủy **cùng lúc** tạo đơn mới, nguyên liệu nó giữ được dùng cho đơn mới. Đơn mới lỗi thì đơn cũ giữ nguyên. Đơn cũ đã hủy / không còn → bỏ qua.
+        7. Khách đổi giỏ sau khi đã đặt trên tablet: gửi kèm `maDonCu` và `maDoiDon` (mã riêng nhận được lúc đặt đơn đó; thiếu / sai → **403 SAI_MA_DOI_DON**, đơn cũ giữ nguyên) → đơn cũ (khách tự đặt, chưa thu tiền, chưa pha) bị hủy **cùng lúc** tạo đơn mới, nguyên liệu nó giữ được dùng cho đơn mới. Đơn mới lỗi thì đơn cũ giữ nguyên. Đơn cũ đã hủy / không còn → bỏ qua.
       security:
         - {}
         - bearerAuth: []
@@ -590,6 +590,12 @@ paths:
       responses:
         '201': { description: Đã tạo đơn, content: { application/json: { schema: { $ref: '#/components/schemas/DonHang' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '403':
+          description: Gửi `maDonCu` mà thiếu hoặc sai `maDoiDon` của đơn đó (SAI_MA_DOI_DON)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: { code: SAI_MA_DOI_DON, message: Không đổi được đơn DH15 từ máy này. Vui lòng gọi nhân viên. } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Không thay được đơn `maDonCu` — đã thu tiền (DON_CU_DA_THU), đang pha / đã phục vụ (DON_CU_DANG_PHA), đơn nhân viên đặt hộ hoặc đơn vừa đổi ở máy khác (CONFLICT); hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (CONFLICT, gửi lại được); hoặc `Idempotency-Key` đã dùng cho đơn nội dung khác (CONFLICT)
@@ -1356,6 +1362,7 @@ components:
         - type: object
           properties:
             maDonCu: { type: integer, minimum: 1, nullable: true, description: 'Mã đơn cũ cần thay (khách đổi giỏ trên tablet); chỉ dùng cho POST' }
+            maDoiDon: { type: string, maxLength: 64, nullable: true, description: 'Mã riêng của đơn cũ (`maDoiDon` nhận được lúc đặt đơn đó); bắt buộc khi gửi maDonCu' }
     SuaMonRequest:
       allOf:
         - $ref: '#/components/schemas/DatMonRequest'
@@ -1380,6 +1387,7 @@ components:
         thoiGianThanhToan: { type: string, format: date-time, nullable: true, example: '2026-11-18T08:25:41', description: 'Lúc chuyển PAID; null khi chưa thu. Hủy đơn đã PAID (hoàn tiền) vẫn giữ' }
         maNguoiThu: { type: integer, nullable: true, example: 2, description: 'Người bấm thu tiền; null với đơn cũ hoặc thu tự động' }
         tenNguoiThu: { type: string, nullable: true, example: Nguyễn Văn Nhân Viên }
+        maDoiDon: { type: string, description: 'Mã riêng của đơn, để khách thay đơn này khi đổi giỏ (gửi lại kèm maDonCu). Chỉ có trong phản hồi POST /don-hang của khách tự đặt' }
         chiTiet:
           type: array
           items:

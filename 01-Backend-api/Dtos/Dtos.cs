@@ -317,6 +317,8 @@ public class DatMonMoiRequest : DatMonRequest
 {
     /// <summary>Khách đổi giỏ sau khi đã đặt trên tablet: mã đơn cũ chưa thu tiền → hủy cùng lúc tạo đơn mới</summary>
     [Range(1, int.MaxValue)] public int? MaDonCu { get; set; }
+    /// <summary>Mã riêng của đơn cũ (maDoiDon nhận được lúc đặt đơn đó), bắt buộc khi gửi MaDonCu</summary>
+    [StringLength(64)] public string? MaDoiDon { get; set; }
 }
 
 /// <summary>Body của PUT /don-hang/{id} = DatMonRequest + các dòng món người sửa đã thấy</summary>
@@ -338,7 +340,11 @@ public record DonHangDto(
     string? LyDoHuy, bool DaHoanTien, DateTime? GioHoanTien,
     int? SoNhanMon, string TrangThaiPhucVu,
     DateTime? ThoiGianThanhToan, int? MaNguoiThu, string? TenNguoiThu,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ChiTietDonDto>? ChiTiet);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ChiTietDonDto>? ChiTiet)
+{
+    /// <summary>Mã riêng để khách thay đơn này khi đổi giỏ; chỉ có trong phản hồi của POST /don-hang khách tự đặt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? MaDoiDon { get; init; }
+}
 
 public class DonHangQuery : PageQuery
 {

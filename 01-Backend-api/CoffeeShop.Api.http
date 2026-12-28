@@ -397,14 +397,15 @@ Content-Type: application/json
   "chiTiet": [ { "maChiTietMon": 2, "soLuong": 1, "toppings": [1] } ]
 }
 
-### 8.2b Khách đổi giỏ trên tablet: hủy đơn cũ chưa thu tiền + tạo đơn mới (sửa maDonCu thành mã đơn ở 8.1)
-###      đơn cũ đã thu → 409 DON_CU_DA_THU; đang pha → 409 DON_CU_DANG_PHA
+### 8.2b Khách đổi giỏ trên tablet: hủy đơn cũ chưa thu tiền + tạo đơn mới (sửa maDonCu và maDoiDon theo phản hồi của 8.1)
+###      thiếu / sai maDoiDon → 403 SAI_MA_DOI_DON; đơn cũ đã thu → 409 DON_CU_DA_THU; đang pha → 409 DON_CU_DANG_PHA
 POST {{host}}/don-hang
 Content-Type: application/json
 
 {
   "phuongThucThanhToan": "QR_TRANSFER",
   "maDonCu": 1,
+  "maDoiDon": "mã riêng trong phản hồi 8.1",
   "chiTiet": [ { "maChiTietMon": 2, "soLuong": 2 } ]
 }
 

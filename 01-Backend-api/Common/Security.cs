@@ -35,6 +35,17 @@ public class TokenService(JwtOptions opt)
             signingCredentials: new SigningCredentials(opt.Key, SecurityAlgorithms.HmacSha256));
         return (new JwtSecurityTokenHandler().WriteToken(token), GioViet.TuUtc(hetHanUtc));
     }
+
+    /// <summary>
+    /// Mã riêng của một đơn khách tự đặt: chỉ máy đã đặt đơn nhận được (POST /don-hang trả về), phải gửi lại khi muốn thay đơn đó.
+    /// Mã đơn thì ai cũng đoán được (số tăng dần), nên API công khai không thể hủy đơn chỉ bằng mã đơn.
+    /// Tính từ khóa bí mật của máy chủ nên không cần lưu vào CSDL.
+    /// </summary>
+    public string MaDoiDon(int maDonHang) =>
+        Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(opt.Secret), Encoding.UTF8.GetBytes($"doi-don:{maDonHang}")))[..32];
+
+    public bool DungMaDoiDon(int maDonHang, string? ma) =>
+        ma is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(ma), Encoding.UTF8.GetBytes(MaDoiDon(maDonHang)));
 }
 
 /// <summary>Băm mật khẩu bằng BCrypt (đúng như ghi chú cột NguoiDung.MatKhau).</summary>
