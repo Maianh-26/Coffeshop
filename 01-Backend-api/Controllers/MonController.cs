@@ -61,7 +61,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>
     /// Kiểm danh sách giá gửi lên theo kiểu món của danh mục (chủ quán chốt 03/12/2026):
-    ///  - THEO_SIZE (trà sữa): bắt buộc Size M đang bán, Size L tùy món, mỗi size có công thức;
+    ///  - THEO_SIZE (trà sữa): bắt buộc Size M đang bán, Size L tùy món và không rẻ hơn Size M, mỗi size có công thức;
     ///  - CONG_THUC_CO_DINH (cà phê, trà): đúng 1 giá (lưu ở size M), có công thức;
     ///  - BAN_SAN (bánh): đúng 1 giá (size M), không gửi công thức — hệ thống tự gắn hàng kho riêng của món
     ///    (<see cref="GanHangKhoBanSan"/>, quy trình 08/12/2026).
@@ -82,8 +82,13 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
             if (kichThuoc.Count != 1 || !LaM(kichThuoc[0]) || !kichThuoc[0].DangApDung)
                 throw ApiException.BadRequest("Món của danh mục này chỉ có một giá, không chọn size — gửi đúng 1 giá (size M)");
         }
-        else if (!kichThuoc.Any(k => k.DangApDung && LaM(k)))
-            throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
+        else
+        {
+            var giaM = kichThuoc.Find(k => k.DangApDung && LaM(k))?.GiaBan
+                ?? throw ApiException.BadRequest("Món phải có giá size M (size cố định của quán); size L thêm nếu món có");
+            if (kichThuoc.Find(k => k.DangApDung && k.GiaBan < giaM) is { } reHon)
+                throw ApiException.BadRequest($"Giá size {reHon.MaKichThuoc.ToUpperInvariant()} không được thấp hơn giá size M");
+        }
 
         if (kieuMon == KieuMons.BanSan) return;
         if (kichThuoc.Any(k => k.CongThuc is not { Count: > 0 }))

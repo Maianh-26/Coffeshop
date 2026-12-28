@@ -289,7 +289,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có; **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có và không rẻ hơn size M (400); **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
       requestBody:
         required: true
         content:
