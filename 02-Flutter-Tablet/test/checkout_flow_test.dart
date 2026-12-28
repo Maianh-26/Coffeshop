@@ -30,7 +30,7 @@ class FakeOrderApi extends OrderApi {
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
-    int? maDonCu,
+    DonHang? donCu,
     String? maGui,
   }) async {
     if (loi case final e?) throw e;

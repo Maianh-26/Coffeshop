@@ -122,3 +122,6 @@ String formatSo(num n) {
 
 /// Số phần tối đa của một dòng trong giỏ — Backend chỉ nhận 1 đến 50
 const soLuongToiDa = 50;
+
+/// Mỗi phần tối đa từng này topping, giống Backend (DongDatMonRequest.Toppings)
+const toppingToiDa = 10;

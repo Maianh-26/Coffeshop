@@ -92,8 +92,8 @@ class _LanGui {
   /// Dấu vết giỏ và các dòng của giỏ lúc gửi
   final String sig;
   final List<CartLine> dong;
-  final int? maDonCu;
-  _LanGui(this.sig, this.dong, this.maDonCu);
+  final DonHang? donCu;
+  _LanGui(this.sig, this.dong, this.donCu);
 
   static final _random = Random.secure();
   static String _maNgauNhien() => [
@@ -198,7 +198,7 @@ class CartStore extends ChangeNotifier {
       _kiemGioChuaDoi(sig);
       return await _gui(
         api,
-        _chuaRo ?? _LanGui(sig, List.of(_lines), _order?.maDonHang),
+        _chuaRo ?? _LanGui(sig, List.of(_lines), _order),
       );
     } on ApiException catch (e) {
       final cu = _order;
@@ -215,7 +215,7 @@ class CartStore extends ChangeNotifier {
       final order = await api.datMon(
         [for (final l in lan.dong) l.toOrderJson()],
         PhuongThuc.qr,
-        maDonCu: lan.maDonCu,
+        donCu: lan.donCu,
         maGui: lan.maGui,
       );
       // Khách đã "Xóa tất cả" trong lúc chờ -> đơn này không thuộc giỏ hiện tại
@@ -259,7 +259,7 @@ class CartStore extends ChangeNotifier {
       }
       _lines.removeWhere((l) => l.qty == 0);
       // Lần đổi giỏ còn treo là để thay đơn này: đơn đã thu thì không còn gì để thay
-      if (_chuaRo?.maDonCu == order.maDonHang) _chuaRo = null;
+      if (_chuaRo?.donCu?.maDonHang == order.maDonHang) _chuaRo = null;
       quenDon(order.maDonHang);
     }
     notifyListeners();

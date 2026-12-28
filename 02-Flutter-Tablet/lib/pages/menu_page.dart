@@ -101,11 +101,12 @@ class _MenuPageState extends State<MenuPage> {
   }
 
   /// Topping đã chọn, theo thứ tự danh sách từ API (chỉ món THEO_SIZE có topping)
+  /// Tối đa [toppingToiDa]: topping đã chọn vừa hết rồi có lại thì có thể dư một món
   List<ToppingItem> _chosenToppings(Mon product) => product.choTopping
       ? [
           for (final t in context.read<MenuProvider>().toppings)
             if (_toppings.contains(t.maTopping) && t.duNguyenLieu) t,
-        ]
+        ].take(toppingToiDa).toList()
       : const [];
 
   /// Trên điện thoại: chọn món -> mở bottom sheet tùy chỉnh
@@ -495,6 +496,7 @@ class _MenuPageState extends State<MenuPage> {
           _ToppingGroup(
             toppings: toppings,
             selected: _toppings,
+            full: _chosenToppings(product).length >= toppingToiDa,
             onToggle: (id) => rebuild(() {
               _toppings = {..._toppings};
               if (!_toppings.remove(id)) _toppings.add(id);
@@ -934,11 +936,15 @@ class _OptionGroup extends StatelessWidget {
 class _ToppingGroup extends StatefulWidget {
   final List<ToppingItem> toppings;
   final Set<int> selected;
+
+  /// Đã chọn đủ số topping tối đa: chỉ còn bỏ chọn được
+  final bool full;
   final ValueChanged<int> onToggle;
 
   const _ToppingGroup({
     required this.toppings,
     required this.selected,
+    required this.full,
     required this.onToggle,
   });
 
@@ -968,7 +974,8 @@ class _ToppingGroupState extends State<_ToppingGroup> {
         const SizedBox(height: 6),
         ...visibleList.map((t) {
           final isSelected = widget.selected.contains(t.maTopping);
-          final disabled = !t.conHang || t.ngungBan || !t.duNguyenLieu;
+          final hetHang = !t.conHang || t.ngungBan || !t.duNguyenLieu;
+          final disabled = hetHang || (widget.full && !isSelected);
           return Padding(
             padding: const EdgeInsets.only(bottom: 5),
             child: InkWell(
@@ -1007,9 +1014,7 @@ class _ToppingGroupState extends State<_ToppingGroup> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          disabled
-                              ? '${t.tenTopping} (Hết hàng)'
-                              : t.tenTopping,
+                          hetHang ? '${t.tenTopping} (Hết hàng)' : t.tenTopping,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: isSelected
@@ -1076,69 +1081,6 @@ class _ToppingGroupState extends State<_ToppingGroup> {
           ),
         ],
       ],
-    );
-  }
-}
-
-class _ToppingTile extends StatelessWidget {
-  final ToppingItem topping;
-  final bool active;
-
-  /// null = topping hết nguyên liệu
-  final VoidCallback? onTap;
-
-  const _ToppingTile({
-    required this.topping,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = active ? Colors.white : AppColors.text;
-    return Opacity(
-      opacity: onTap == null ? 0.45 : 1,
-      child: Material(
-        color: active ? AppColors.brown900 : AppColors.cream100,
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Row(
-              children: [
-                Icon(
-                  active ? Icons.check_box : Icons.check_box_outline_blank,
-                  size: 17,
-                  color: fg,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    onTap == null
-                        ? '${topping.tenTopping} (tạm hết)'
-                        : topping.tenTopping,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: fg,
-                    ),
-                  ),
-                ),
-                Text(
-                  '+${formatVnd(topping.giaThem)}',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

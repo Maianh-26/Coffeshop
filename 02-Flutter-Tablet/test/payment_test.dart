@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:coffee_app/cart.dart';
 import 'package:coffee_app/payment/vietqr.dart';
 import 'package:coffee_app/services/api_client.dart';
 import 'package:coffee_app/services/order_api.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'widget_test.dart' show bacXiu;
 
@@ -31,11 +34,11 @@ class FakeOrderApi extends OrderApi {
   Future<DonHang> datMon(
     List<Map<String, dynamic>> chiTiet,
     PhuongThuc phuongThuc, {
-    int? maDonCu,
+    DonHang? donCu,
     String? maGui,
   }) async {
     maGuis.add(maGui);
-    lastMaDonCu = maDonCu;
+    lastMaDonCu = donCu?.maDonHang;
     if (choDat case final c?) await c.future;
     if (loi case final e?) throw e;
     calls++;
@@ -108,6 +111,37 @@ void main() {
     final order = await _cart().checkout(api);
     expect(api.lastMethod, PhuongThuc.qr);
     expect(order.phuongThuc, PhuongThuc.qr);
+  });
+
+  test('Đổi giỏ sau khi đặt: gửi mã đơn cũ kèm mã riêng của đơn đó', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final api = OrderApi(
+      client: ApiClient(
+        client: MockClient((req) async {
+          bodies.add(jsonDecode(req.body) as Map<String, dynamic>);
+          final id = 100 + bodies.length;
+          return http.Response(
+            jsonEncode({
+              'maDonHang': id,
+              'tongTien': 57600,
+              'trangThaiThanhToan': 'PENDING',
+              'phuongThucThanhToan': 'QR_TRANSFER',
+              'maDoiDon': 'MA-$id',
+            }),
+            201,
+          );
+        }),
+      ),
+    );
+    final cart = _cart();
+    await cart.checkout(api);
+    expect(bodies.last.containsKey('maDonCu'), false);
+    expect(bodies.last.containsKey('maDoiDon'), false);
+
+    cart.setQty(cart.lines.first.key, 3);
+    await cart.checkout(api);
+    expect(bodies.last['maDonCu'], 101);
+    expect(bodies.last['maDoiDon'], 'MA-101');
   });
 
   test(

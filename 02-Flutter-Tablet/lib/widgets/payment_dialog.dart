@@ -474,7 +474,7 @@ class _SuccessDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       const Text(
-                        'Cảm ơn bạn! Quán đang pha chế, nhân viên sẽ mang món ra tận bàn.',
+                        'Cảm ơn bạn! Nhân viên sẽ mang món ra tận bàn.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,

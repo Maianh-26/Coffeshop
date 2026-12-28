@@ -583,6 +583,75 @@ void main() {
     expect(find.text('Tùy chỉnh món'), findsOneWidget);
     expect(find.text('Topping'), findsNothing);
   });
+
+  testWidgets('Chọn đủ 10 topping thì không chọn thêm được, bỏ bớt thì được', (
+    t,
+  ) async {
+    final api = _NhieuToppingApi()
+      ..mons = [
+        Mon.fromJson({
+          ...bacXiuJson,
+          'tenMon': 'Trà sữa test',
+          'kieuMon': 'THEO_SIZE',
+        }),
+      ];
+    final menu = MenuProvider(api: api);
+    final cart = CartStore();
+    api.gate.complete();
+    await menu.load();
+    t.view.physicalSize = const Size(1280, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: menu),
+          ChangeNotifierProvider.value(value: cart),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MenuPage(
+              editing: null,
+              onCancelEdit: () {},
+              onUpdated: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Trà sữa test'));
+    await t.pump();
+    await t.tap(find.textContaining('Xem thêm'));
+    await t.pump();
+    for (var i = 1; i <= 12; i++) {
+      await t.tap(find.text('Topping số $i'), warnIfMissed: false);
+      await t.pump();
+    }
+    expect(find.byIcon(Icons.check_box), findsNWidgets(10));
+    expect(find.textContaining('Hết hàng'), findsNothing);
+
+    await t.tap(find.text('Topping số 1'));
+    await t.pump();
+    await t.tap(find.text('Topping số 12'));
+    await t.pump();
+    await t.tap(find.textContaining('Thêm vào giỏ'));
+    await t.pumpAndSettle();
+    expect(cart.lines.single.toOrderJson()['toppings'], [
+      for (var i = 2; i <= 10; i++) i,
+      12,
+    ]);
+  });
+}
+
+class _NhieuToppingApi extends FakeMenuApi {
+  @override
+  Future<List<ToppingItem>> topping() async {
+    await gate.future;
+    return [
+      for (var i = 1; i <= 12; i++)
+        ToppingItem(maTopping: i, tenTopping: 'Topping số $i', giaThem: 5000),
+    ];
+  }
 }
 
 class _NoToppingApi extends FakeMenuApi {
