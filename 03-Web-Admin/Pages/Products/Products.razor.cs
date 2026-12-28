@@ -400,6 +400,10 @@ public partial class Products : CrudPage
             if (GiaTien.Loi(onePrice ? "Giá bán" : $"Giá bán {price.TenKichThuoc}", price.GiaBan) is { } problem) return problem;
         }
 
+        var sizeM = prices.Find(p => p.BatBuoc)!;
+        if (prices.Find(p => p.GiaBan < sizeM.GiaBan) is { } cheaper)
+            return $"Giá bán {cheaper.TenKichThuoc} không được thấp hơn {sizeM.TenKichThuoc}.";
+
         if (imageBroken) return BrokenImageError;
 
         if (!KieuMons.CoCongThuc(ProductKind)) return null;
