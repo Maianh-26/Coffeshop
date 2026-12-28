@@ -41,14 +41,14 @@
             }
         </div>
 
-        @if (ShowStaleNotice && staleOldest is { } oldest)
+        @foreach (var stale in ShownStale)
         {
-            <div class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 page-alert" role="status">
+            <div @key="stale.Kind" class="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2 page-alert" role="status">
                 <span>
-                    <strong>Còn @staleCount đơn chưa thu</strong> từ trước hôm nay (cũ nhất ngày @oldest.ToString("dd/MM/yyyy")).
-                    Hãy thu tiền hoặc @(isAdmin ? "hủy" : "báo quản lý hủy") các đơn này.
+                    <strong>Còn @stale.Count đơn @stale.Kind.Label</strong> từ trước hôm nay (cũ nhất ngày @stale.Oldest.ToString("dd/MM/yyyy")).
+                    Hãy @stale.Kind.NextStep hoặc @(isAdmin ? "hủy" : "báo quản lý hủy") các đơn này.
                 </span>
-                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="ShowStalePending">Xem các đơn này</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="() => ShowStale(stale)">Xem các đơn này</button>
             </div>
         }
 
@@ -513,6 +513,7 @@
                                 <label class="list-group-item d-flex align-items-center gap-2" for="@id">
                                     <input class="form-check-input m-0" type="checkbox" id="@id"
                                            checked="@f.SelectedToppingIds.Contains(top.MaTopping)"
+                                           disabled="@(f.ToppingsFull && !f.SelectedToppingIds.Contains(top.MaTopping))"
                                            @onchange="e => f.ToggleTopping(top.MaTopping, e)" />
                                     <span class="flex-grow-1">@top.TenTopping</span>
                                     <span class="text-nowrap">+@Money(top.GiaThem)</span>

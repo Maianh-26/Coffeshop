@@ -39,6 +39,7 @@ public partial class Orders : IAsyncDisposable
 
     private const int PageSize = 20;
     private const int SoLuongToiDa = 50;   // mỗi dòng món 1–50 phần, giống backend
+    private const int ToppingToiDa = 10;   // mỗi dòng món tối đa 10 topping, giống backend
 
     private readonly CancellationTokenSource pageCts = new();   // hủy mọi lệnh gọi API khi rời trang
     private bool isAdmin;
@@ -125,10 +126,13 @@ public partial class Orders : IAsyncDisposable
         StateHasChanged();
     });
 
-    /// <summary>Đang nối kênh trực tiếp thì chỉ tải khi có tin báo, hoặc sau mỗi 30 giây phòng khi rơi tin.</summary>
+    /// <summary>
+    /// Đang nối kênh trực tiếp thì chỉ tải khi có tin báo, hoặc sau mỗi 30 giây phòng khi rơi tin. Lượt trước lỗi thì tải lại ngay
+    /// ở nhịp sau: mất mạng tới 30 giây SignalR mới biết, chờ nó thì có mạng lại rồi dòng báo lỗi vẫn còn.
+    /// </summary>
     private Task OnRefreshTick()
     {
-        bool upToDate = liveConnected && !bellPending && DateTime.UtcNow - lastRefresh < LiveRefreshEvery;
+        bool upToDate = liveConnected && !bellPending && loadError is null && DateTime.UtcNow - lastRefresh < LiveRefreshEvery;
         return upToDate ? Task.CompletedTask : AutoRefresh();
     }
 
@@ -232,7 +236,7 @@ public partial class Orders : IAsyncDisposable
         else if (!pageCoversNew) newest = await ScanNewest(ct);
 
         await CheckNewOrders(newest);
-        await CheckStalePending(ct);
+        await CheckStale(ct);
     }
 
     /// <summary>Một trang đơn. Vừa có lệnh ghi trong lúc chờ thì hỏi lại, vì trang nhận về có thể còn bản cũ của đơn đó.</summary>
@@ -547,36 +551,51 @@ public partial class Orders : IAsyncDisposable
     }
 
     // =========================================================================
-    // ĐƠN TREO (tạo trước hôm nay mà chưa thu tiền)
+    // ĐƠN TREO (tạo trước hôm nay mà chưa thu tiền, hoặc đã thu mà chưa phục vụ xong)
     // =========================================================================
 
     private static readonly TimeSpan StaleCheckEvery = TimeSpan.FromSeconds(60);
-    private int staleCount;
-    private DateTime? staleOldest;                       // giờ tạo của đơn treo cũ nhất
     private DateTime staleCheckedAt = DateTime.MinValue; // MinValue = đếm lại ngay ở lượt tải sau
+    private List<StaleOrders> staleOrders = [];
 
-    private bool ShowStaleNotice =>
-        staleCount > 0 && !filters.ViewingStale && filters.PaymentFilter != TrangThaiDon.Paid;
+    /// <summary>Loại đơn treo: thanh toán và bước phục vụ ("" = mọi bước) đúng như hai ô lọc, để "Xem các đơn này" ra đúng số đã đếm.</summary>
+    private sealed record StaleKind(string Payment, string Serving, string Label, string NextStep);
 
-    /// <summary>Đếm đơn treo, tối đa mỗi 60 giây một lần.</summary>
-    private async Task CheckStalePending(CancellationToken ct)
+    private sealed record StaleOrders(StaleKind Kind, int Count, DateTime Oldest);
+
+    private static readonly StaleKind[] StaleKinds =
+    [
+        new(TrangThaiDon.Pending, "", "chưa thu", "thu tiền"),
+        new(TrangThaiDon.Paid, TrangThaiPhucVus.Waiting, "đã thu nhưng chưa phục vụ", "phục vụ"),
+        new(TrangThaiDon.Paid, TrangThaiPhucVus.Preparing, "đã thu nhưng còn đang chuẩn bị", "phục vụ")
+    ];
+
+    /// <summary>Dải nhắc đang hiện: bỏ loại đang xem đúng danh sách đó, và loại khác với ô lọc thanh toán đang chọn.</summary>
+    private IEnumerable<StaleOrders> ShownStale => staleOrders.Where(s =>
+        !filters.ViewingStale(s.Kind) && (filters.PaymentFilter == "" || filters.PaymentFilter == s.Kind.Payment));
+
+    /// <summary>Đếm đơn treo từng loại, tối đa mỗi 60 giây một lần.</summary>
+    private async Task CheckStale(CancellationToken ct)
     {
         if (DateTime.UtcNow - staleCheckedAt < StaleCheckEvery) return;
 
         try
         {
             int writes = orderWrites;
-            var oldest = await OrderApi.GetPageAsync(1, 1, new()
+            var pages = await Task.WhenAll(StaleKinds.Select(kind => OrderApi.GetPageAsync(1, 1, new()
             {
-                TrangThai = TrangThaiDon.Pending,
+                TrangThai = kind.Payment,
+                TrangThaiPhucVu = kind.Serving,
                 DenNgay = GioViet.Today.AddDays(-1),
                 SapXep = LocDonHang.TheoMa
-            }, ct);
+            }, ct)));
 
-            if (writes != orderWrites) return;   // vừa thu tiền / hủy trong lúc chờ, lượt sau đếm lại
+            if (writes != orderWrites) return;   // vừa có lệnh ghi trong lúc chờ, lượt sau đếm lại
 
-            staleCount = oldest.Meta.Total;
-            staleOldest = oldest.Data.FirstOrDefault()?.ThoiGianTao;
+            staleOrders = StaleKinds.Zip(pages)
+                .Where(x => x.Second.Data.Count > 0)
+                .Select(x => new StaleOrders(x.First, x.Second.Meta.Total, x.Second.Data[0].ThoiGianTao))
+                .ToList();
             staleCheckedAt = DateTime.UtcNow;
         }
         catch (ApiException ex)
@@ -585,12 +604,10 @@ public partial class Orders : IAsyncDisposable
         }
     }
 
-    private Task ShowStalePending()
+    private Task ShowStale(StaleOrders stale)
     {
-        if (staleOldest is not { } oldest) return Task.CompletedTask;
-
         CancelPendingSearch();
-        filters.ShowPendingBetween(oldest.Date, GioViet.Today.AddDays(-1));
+        filters.ShowStale(stale.Kind, stale.Oldest.Date, GioViet.Today.AddDays(-1));
         return LoadFirstPage();
     }
 
@@ -775,6 +792,7 @@ public partial class Orders : IAsyncDisposable
         {
             var updated = await OrderApi.SetServingStatusAsync(order.MaDonHang, status, ct);
             Replace(updated);
+            staleCheckedAt = DateTime.MinValue;
             FocusDetail(updated.MaDonHang);
 
             int ma = updated.MaDonHang;
@@ -1244,6 +1262,7 @@ public partial class Orders : IAsyncDisposable
         public string? QuantityError { get; set; }
         public string Note { get; set; } = "";
         public HashSet<int> SelectedToppingIds { get; } = [];
+        public bool ToppingsFull => SelectedToppingIds.Count >= ToppingToiDa;
 
         public Mon? Product => Menu.Find(m => m.MaTenMon == ProductId);
         public List<GiaTheoSize> Sizes => Product?.SizeDangBan.Where(s => s.DuNguyenLieu).ToList() ?? [];
@@ -1394,9 +1413,10 @@ public partial class Orders : IAsyncDisposable
         public bool NewestFirst => Search == "" && StatusFilter == "" && PaymentFilter == "" && Sort == "" && !Dates.IsCustom
             && (Dates.Applied != DatePresets.Today || GioViet.Now.TimeOfDay >= TimeSpan.FromMinutes(30));
 
-        /// <summary>Đang xem đúng danh sách đơn treo.</summary>
-        public bool ViewingStale =>
-            PaymentFilter == TrangThaiDon.Pending && Dates.IsCustom && Dates.To is { } to && to.Date < GioViet.Today;
+        /// <summary>Đang xem đúng danh sách đơn treo loại này.</summary>
+        public bool ViewingStale(StaleKind kind) =>
+            PaymentFilter == kind.Payment && (kind.Serving == "" || StatusFilter == kind.Serving)
+            && Dates.IsCustom && Dates.To is { } to && to.Date < GioViet.Today;
 
         public LocDonHang ToQuery()
         {
@@ -1426,11 +1446,11 @@ public partial class Orders : IAsyncDisposable
             SearchHint = false;
         }
 
-        public void ShowPendingBetween(DateTime from, DateTime to)
+        public void ShowStale(StaleKind kind, DateTime from, DateTime to)
         {
             ClearSearch();
-            StatusFilter = "";
-            PaymentFilter = TrangThaiDon.Pending;
+            StatusFilter = kind.Serving;
+            PaymentFilter = kind.Payment;
             Dates.SetCustom(from, to);
         }
     }
