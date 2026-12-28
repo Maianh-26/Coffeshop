@@ -941,7 +941,7 @@ paths:
       summary: Nhập hàng — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (thanhTien = giaNhap)
       description: |
         Không lô (BoLoGiaNhap_20261210). `hanSuDung` bắt buộc, không trước hôm nay (400). Kho đang hết → hạn và giá của phiếu;
-        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (thiếu giá cũ hoặc phiếu không có `giaNhap` → `donGiaNhap` null).
+        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (hàng đang còn chưa có giá → cả kho lấy giá của phiếu). Phiếu không có `giaNhap` → giữ `donGiaNhap` cũ.
         Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Trong kho sau khi nhập vượt 999.999.999,999 (giới hạn lưu) → **400**, câu báo nêu số còn nhập thêm được.
         Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
       parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
