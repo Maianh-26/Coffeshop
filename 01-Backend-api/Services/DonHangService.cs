@@ -125,8 +125,8 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     /// Dựng danh sách chi tiết đơn từ request (dùng chung cho đặt món và sửa món). Không ghi DB.
     ///  - kiểm tra món/size/topping còn bán → 404 / 422 (MON_NGUNG_BAN, MON_HET_HANG, SIZE_KHONG_AP_DUNG, TOPPING_HET_HANG,
     ///    TOPPING_KHONG_AP_DUNG = topping cho món không thuộc danh mục THEO_SIZE),
-    ///  - áp khuyến mãi của món tại <paramref name="thoiDiemGia"/> (đặt món: bây giờ; sửa món: giờ tạo đơn);
-    ///    sửa món: món - size và topping có trong <paramref name="dongCu"/> giữ giá lúc đặt, chỉ món / topping thêm mới lấy giá hiện tại,
+    ///  - giá và khuyến mãi lấy tại <paramref name="now"/>; sửa món: món - size và topping có trong <paramref name="dongCu"/> giữ giá
+    ///    lúc đặt, chỉ món / topping thêm mới lấy giá hiện tại,
     ///  - kiểm tra đủ nguyên liệu theo CongThucMon → 422 HET_NGUYEN_LIEU,
     ///  - snapshot tên món + size, tên & giá topping.
     /// Sửa món (<paramref name="daCo"/> khác null, chủ quán D4): phần số lượng đơn đã có sẵn (cùng món - size, cùng bộ topping)
@@ -134,7 +134,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     /// Kho vẫn được kiểm đủ lúc bắt đầu pha (sp_BatDauPhaVaTruKho). Tồn kho khi sửa: tồn dùng được KHÔNG tính phần đơn này đang
     /// giữ (<paramref name="maDonSua"/>), so với lượng cần của TOÀN BỘ đơn mới, nhưng chỉ báo thiếu ở nguyên liệu có phần thêm mới.
     /// </summary>
-    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime thoiDiemGia,
+    private async Task<List<ChiTietDonHang>> DungChiTiet(DatMonRequest req, DateTime now,
         Dictionary<(int MaChiTietMon, string Toppings), int>? daCo = null, int? maDonSua = null, IReadOnlyCollection<ChiTietDonHang>? dongCu = null)
     {
         var maCtms = req.ChiTiet.Select(c => c.MaChiTietMon!.Value).Distinct().ToList();
@@ -207,7 +207,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
                 TenMonLuu = KieuMons.MotGia(kieuMon) ? mon.TenMon : $"{mon.TenMon} - {ctm.KichThuoc?.TenKichThuoc ?? ctm.MaKichThuoc}",
                 DonGiaBan = giaMonCu.TryGetValue(ctm.MaChiTietMon, out var giaCu)
                     ? giaCu
-                    : Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(thoiDiemGia), thoiDiemGia),
+                    : Mapping.GiaSauGiam(ctm.GiaBan, mon.KhuyenMaiTai(now), now),
                 SoLuong = soLuong,
                 GhiChu = dong.GhiChu,
             };
@@ -288,7 +288,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     /// <summary>
     /// PUT /don-hang/{id}: thay TOÀN BỘ món của đơn PENDING chưa SERVED, tính lại TongTien.
     /// Kiểm tra giống đặt món nhưng chỉ cho phần mới / tăng thêm (phần đã có trong đơn không kiểm lại — D4);
-    /// món / topping đã có giữ giá lúc đặt, món thêm mới lấy giá hiện tại với khuyến mãi theo giờ tạo đơn; không trừ kho;
+    /// món / topping đã có giữ giá lúc đặt, món thêm mới lấy giá và khuyến mãi hiện tại; không trừ kho;
     /// giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.
     /// </summary>
     public async Task<DonHang> SuaMon(int id, SuaMonRequest req)
@@ -309,7 +309,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
             .ToDictionary(g => g.Key, g => g.Sum(c => c.SoLuong));
 
         // Kiểm tra & dựng món mới TRƯỚC khi ghi: lỗi 404/422 thì đơn cũ giữ nguyên
-        var chiTiets = await DungChiTiet(req, don.ThoiGianTao, daCo, id, don.ChiTiets);
+        var chiTiets = await DungChiTiet(req, GioViet.Now, daCo, id, don.ChiTiets);
         var tongTien = TinhTongTien(chiTiets);
         var phuongThuc = req.PhuongThucThanhToan ?? don.PhuongThucThanhToan;
         db.ChangeTracker.Clear();

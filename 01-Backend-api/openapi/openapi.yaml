@@ -670,7 +670,7 @@ paths:
           Tồn kho lúc sửa chỉ so với nhu cầu của **phần thêm** (vd đơn 2 ly, kho vừa đủ 2 ly, sửa lên 3 ly vẫn lưu được — thiếu
           thì báo `HET_NGUYEN_LIEU` lúc bắt đầu pha).
         - Món - size và topping đơn đã có giữ **giá lúc đặt** (kể cả khi tăng số lượng), dù quán vừa đổi giá hoặc sửa / xóa khuyến mãi.
-          Món / topping thêm mới lấy giá hiện tại; khuyến mãi của món thêm mới áp theo **giờ tạo đơn** (`thoiGianTao`), không theo giờ sửa.
+          Món / topping thêm mới lấy giá và khuyến mãi **hiện tại**.
         - `chiTietDaXem` = các `maChiTietDon` của đơn lúc mở ra sửa. Máy khác vừa sửa món của đơn (mã dòng đã khác) → **409**, không ghi đè.
           Không gửi → không kiểm tra.
         - Không trừ kho (kho trừ lúc bắt đầu pha). Giữ nguyên người tạo, giờ tạo, số nhận món, trạng thái phục vụ.

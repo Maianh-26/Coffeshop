@@ -528,7 +528,7 @@ Authorization: Bearer {{tokenNV}}
 
 ### ------------------------------------------------------------ SỬA MÓN, SẮP XẾP, TÌM KIẾM
 ### 8.15 Sửa món đơn 9 (PENDING, WAITING — chưa bắt đầu pha): thay TOÀN BỘ món, tổng tiền tính lại; món đã có giữ giá lúc đặt,
-###      món thêm mới lấy giá hiện tại (KM theo giờ tạo đơn).
+###      món thêm mới lấy giá và khuyến mãi hiện tại.
 ###      phuongThucThanhToan = null → giữ nguyên. Đơn đã thanh toán / hủy / đã bắt đầu pha → 409; món hết → 422.
 PUT {{host}}/don-hang/9
 Authorization: Bearer {{tokenNV}}
