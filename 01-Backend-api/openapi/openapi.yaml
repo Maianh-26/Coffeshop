@@ -1355,7 +1355,7 @@ components:
               maChiTietMon: { type: integer, description: 'Mã món-size lấy từ GET /mon → kichThuoc[].maChiTietMon' }
               soLuong: { type: integer, minimum: 1, maximum: 50 }
               ghiChu: { type: string, maxLength: 255 }
-              toppings: { type: array, items: { type: integer }, description: 'Mã topping, mỗi loại tối đa 1 phần/ly' }
+              toppings: { type: array, maxItems: 10, items: { type: integer }, description: 'Mã topping, mỗi loại tối đa 1 phần/ly' }
     DatMonMoiRequest:
       allOf:
         - $ref: '#/components/schemas/DatMonRequest'

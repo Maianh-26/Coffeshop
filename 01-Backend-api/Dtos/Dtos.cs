@@ -56,6 +56,16 @@ public sealed class EmailHoacTrongAttribute : ValidationAttribute
     public override bool IsValid(object? value) =>
         value is null || value is string s && (string.IsNullOrWhiteSpace(s) || Email.IsValid(s.Trim()));
 }
+
+/// <summary>Danh sách gửi lên không được có dòng null (<c>"chiTiet": [null]</c>): [Required] trên từng trường không bắt được dòng null.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
+public sealed class KhongDongRongAttribute : ValidationAttribute
+{
+    public KhongDongRongAttribute() : base("Danh sách có dòng trống") { }
+    public override bool IsValid(object? value) =>
+        value is not System.Collections.IEnumerable dongs || dongs.Cast<object?>().All(d => d is not null);
+}
+
 public record DangNhapResponse(string Token, DateTime HetHan, NguoiDungDto NguoiDung);
 
 public class DoiMatKhauRequest
@@ -161,7 +171,7 @@ public class GiaSizeRequest
     [Required, Range(0d, 1_000_000_000d)] public decimal? GiaBan { get; set; }
     public bool DangApDung { get; set; } = true;
     /// <summary>Thay toàn bộ định mức nguyên liệu của size này</summary>
-    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50), KhongDongRong] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 /// <summary>Luật đường dẫn ảnh món: URL http(s) hoặc đường dẫn tương đối trên server (/images/…); rỗng = không có ảnh.</summary>
@@ -176,7 +186,7 @@ public class MonTaoRequest
     [Required, Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
     [Required, StringLength(150, MinimumLength = 1)] public string TenMon { get; set; } = "";
     [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
-    [Required, MinLength(1), MaxLength(10)] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
+    [Required, MinLength(1), MaxLength(10), KhongDongRong] public List<GiaSizeRequest> KichThuoc { get; set; } = new();
 }
 
 /// <summary>PATCH: trường nào không gửi thì giữ nguyên.</summary>
@@ -189,7 +199,7 @@ public class MonCapNhatRequest
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
     public bool? ConHang { get; set; }
     /// <summary>Giá + công thức từng size, như PUT mon/{id}/kich-thuoc; lưu cùng các trường trên trong một lần</summary>
-    [MinLength(1), MaxLength(10)] public List<GiaSizeRequest>? KichThuoc { get; set; }
+    [MinLength(1), MaxLength(10), KhongDongRong] public List<GiaSizeRequest>? KichThuoc { get; set; }
 }
 
 public class ConHangRequest
@@ -208,7 +218,7 @@ public class ToppingRequest
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
     /// <summary>Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu pha chế + lượng cho 1 phần, như PUT topping/{id}/cong-thuc</summary>
-    [MaxLength(50)] public List<CongThucDongRequest>? CongThuc { get; set; }
+    [MaxLength(50), KhongDongRong] public List<CongThucDongRequest>? CongThuc { get; set; }
 }
 
 // ================================================================== CÔNG THỨC
@@ -309,7 +319,7 @@ public class DongDatMonRequest
 public class DatMonRequest
 {
     [AllowedValues("CASH", "QR_TRANSFER", null)] public string? PhuongThucThanhToan { get; set; }
-    [Required, MinLength(1), MaxLength(50)] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
+    [Required, MinLength(1), MaxLength(50), KhongDongRong] public List<DongDatMonRequest> ChiTiet { get; set; } = new();
 }
 
 /// <summary>Body của POST /don-hang = DatMonRequest + đơn cũ cần thay (sửa món PUT không nhận trường này)</summary>

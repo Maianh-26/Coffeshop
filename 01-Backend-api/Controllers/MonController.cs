@@ -274,7 +274,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size (theo kiểu món của danh mục). Size không gửi lên sẽ bị tắt (DangApDung = 0),
     /// không xóa vật lý vì ChiTietDonHang tham chiếu tới.</summary>
     [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10)] List<GiaSizeRequest> req)
+    public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10), KhongDongRong] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
         var kieuMon = await KieuMonCua(m.MaDanhMuc);
@@ -298,7 +298,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>PUT /chi-tiet-mon/{id}/cong-thuc — thay toàn bộ định mức của 1 món-size</summary>
     [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50)] List<CongThucDongRequest> req)
+    public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50), KhongDongRong] List<CongThucDongRequest> req)
     {
         var ct = await db.ChiTietMons.Include(c => c.CongThucs).Include(c => c.Mon!.DanhMuc)
                      .FirstOrDefaultAsync(c => c.MaChiTietMon == maChiTietMon)

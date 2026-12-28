@@ -105,7 +105,7 @@ public class ToppingController(AppDbContext db, MenuService menu) : ControllerBa
     /// lượng dùng cho 1 phần khách thêm, theo đơn vị đo được của nguyên liệu đó (gam, ml…). Chưa gắn thì không bán được.
     /// </summary>
     [HttpPut("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
-    public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50)] List<CongThucDongRequest> req)
+    public async Task<List<CongThucDongDto>> LuuCongThuc(int id, [MaxLength(50), KhongDongRong] List<CongThucDongRequest> req)
     {
         var t = await Tim(id);
         await GhiDinhLuong(t, req);
