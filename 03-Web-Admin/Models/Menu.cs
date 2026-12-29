@@ -146,14 +146,15 @@ public class Topping
     public bool DuNguyenLieu { get; set; } = true;
 }
 
-/// <summary>POST / PUT api/v1/topping. CongThuc: đúng một dòng định lượng.</summary>
+/// <summary>POST / PUT api/v1/topping. Hàng kho cùng tên do backend tự gắn.</summary>
 public class ToppingRequest
 {
     public string TenTopping { get; set; } = "";
     public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
-    public List<CongThucDongRequest>? CongThuc { get; set; }
+    public decimal? LuongMotPhan { get; set; }
+    public string DonViCongThuc { get; set; } = "";
 }
 
 /// <summary>Một dòng công thức của món theo size, hoặc định lượng của topping.</summary>
@@ -288,12 +289,21 @@ public class ToppingForm : IKiemTraTruong
     /// <summary>Chỉ chọn được khi sửa.</summary>
     public string TrangThai { get; set; } = TrangThaiMon.DangBan;
 
-    /// <summary>Định lượng: đúng một dòng.</summary>
-    public List<RecipeRow> Recipe { get; set; } = [];
+    /// <summary>Lượng dùng cho 1 phần khách thêm.</summary>
+    [Required(ErrorMessage = "Nhập lượng cho 1 phần.")]
+    [KiemTraTruong]
+    public decimal? LuongMotPhan { get; set; }
+
+    /// <summary>Một trong <see cref="DonViKho.Topping"/>.</summary>
+    [Required(ErrorMessage = "Chọn đơn vị.")]
+    public string DonViCongThuc { get; set; } = "";
 
     public string? Loi(string truong) => truong switch
     {
         nameof(GiaThem) => GiaTien.Loi("Giá thêm", GiaThem),
+        nameof(LuongMotPhan) when LuongMotPhan <= 0 => "Lượng cho 1 phần phải lớn hơn 0.",
+        nameof(LuongMotPhan) when LuongMotPhan % 1 != 0 => "Lượng cho 1 phần nhập số nguyên.",
+        nameof(LuongMotPhan) when LuongMotPhan > DonViKho.LuongToiDa => "Lượng cho 1 phần quá lớn.",
         _ => null
     };
 }

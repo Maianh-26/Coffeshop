@@ -23,7 +23,7 @@ public class MenuService(ApiClient api)
     public Task<Mon> UpdateProductAsync(int id, MonCapNhatRequest request, CancellationToken ct = default) =>
         api.PatchAsync<Mon>($"api/v1/mon/{id}", request, ct);
 
-    /// <summary>409 khi món đang có trong đơn chưa xong.</summary>
+    /// <summary>409 khi món đang có trong đơn chưa xong, hoặc bánh còn hàng trong kho.</summary>
     public Task DeleteProductAsync(int id, CancellationToken ct = default) =>
         api.DeleteAsync($"api/v1/mon/{id}", ct);
 
@@ -73,7 +73,7 @@ public class MenuService(ApiClient api)
     public Task<Topping> UpdateToppingAsync(int id, ToppingRequest request, CancellationToken ct = default) =>
         api.PutAsync<Topping>($"api/v1/topping/{id}", request, ct);
 
-    /// <summary>409 khi topping đang có trong đơn chưa xong.</summary>
+    /// <summary>409 khi topping đang có trong đơn chưa xong, hoặc còn hàng trong kho.</summary>
     public Task DeleteToppingAsync(int id, CancellationToken ct = default) =>
         api.DeleteAsync($"api/v1/topping/{id}", ct);
 
