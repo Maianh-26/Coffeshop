@@ -138,6 +138,15 @@ class CartStore extends ChangeNotifier {
   /// Đơn đã tạo cho ĐÚNG giỏ hiện tại (để mở lại không sinh thêm đơn trùng)
   DonHang? get pendingOrder => _orderSig == _sig ? _order : null;
 
+  /// Đơn đã đặt cho giỏ TRƯỚC khi khách sửa, server báo vẫn chưa thu: [checkout] sẽ hủy đơn này, nên phải hỏi khách
+  /// đã chuyển khoản cho nó chưa. null = không có gì để hỏi (chưa đặt, giỏ không đổi, đơn 0đ, đã thu, đã hủy).
+  Future<DonHang?> donCuChuaThu(OrderApi api) async {
+    final cu = _order;
+    if (cu == null || _orderSig == _sig) return null;
+    final now = cu.capNhat(await api.trangThai(cu.maDonHang));
+    return now.trangThaiThanhToan == 'PENDING' && now.tongTien > 0 ? now : null;
+  }
+
   /// Tạo đơn trên server (POST /don-hang). Tablet không cho chọn cách trả: đơn luôn tạo kèm QR;
   /// nếu khách trả tiền mặt thì nhân viên xác nhận trên web admin (đơn đổi sang CASH lúc đó).
   /// Giỏ không đổi -> dùng lại đơn cũ, không tạo đơn trùng; hỏi lại server trước vì nhân viên có thể
