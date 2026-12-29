@@ -64,7 +64,7 @@ public class MenuService(AppDbContext db)
     /// Kiểm tra các công thức gửi lên (một hoặc nhiều — ví dụ mỗi size một công thức):
     /// không trùng nguyên liệu trong một công thức, nguyên liệu phải tồn tại và còn đang sử dụng
     /// (nguyên liệu ngừng dùng → 422 NGUYEN_LIEU_NGUNG_DUNG, details = các nguyên liệu bị từ chối),
-    /// và đúng loại hàng <paramref name="loaiHang"/> (LoaiHangKhos: đồ uống / topping dùng nguyên liệu pha chế, món bán sẵn
+    /// và đúng loại hàng <paramref name="loaiHang"/> (LoaiHangKhos: đồ uống dùng nguyên liệu pha chế, món bán sẵn
     /// gắn hàng bán sẵn — sai loại → 422 NGUYEN_LIEU_SAI_LOAI).
     /// </summary>
     public async Task KiemTraCongThuc(IEnumerable<List<CongThucDongRequest>> congThucs, string loaiHang)
@@ -100,17 +100,15 @@ public class MenuService(AppDbContext db)
     }
 
     /// <summary>
-    /// Chủ quán chốt P8: mở bán lại món (các size đang bán) / topping mà công thức còn nguyên liệu đã ngừng sử dụng
+    /// Chủ quán chốt P8: mở bán lại món (các size đang bán) mà công thức còn nguyên liệu đã ngừng sử dụng
     /// → 422 NGUYEN_LIEU_NGUNG_DUNG (cùng mã với khi lưu công thức), phải thay nguyên liệu trong công thức trước.
     /// Đi cùng P7 (không cho ngừng dùng nguyên liệu còn trong công thức đang bán), chặn đường vòng
     /// "ngừng bán món → ngừng dùng nguyên liệu → mở bán lại".
     /// </summary>
-    public async Task KiemTraMoBanLai(int? maTenMon, int? maTopping)
+    public async Task KiemTraMoBanLai(int maTenMon)
     {
         var ngung = await db.CongThucMons
-            .Where(ct => maTenMon != null
-                ? db.ChiTietMons.Any(c => c.MaChiTietMon == ct.MaChiTietMon && c.MaTenMon == maTenMon && c.DangApDung)
-                : ct.MaTopping == maTopping)
+            .Where(ct => db.ChiTietMons.Any(c => c.MaChiTietMon == ct.MaChiTietMon && c.MaTenMon == maTenMon && c.DangApDung))
             .Where(ct => !ct.NguyenLieu!.DangSuDung)
             .Select(ct => new { ct.MaNguyenLieu, ct.NguyenLieu!.TenNguyenLieu })
             .Distinct().ToListAsync();

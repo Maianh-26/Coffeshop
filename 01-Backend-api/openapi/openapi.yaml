@@ -337,7 +337,7 @@ paths:
     delete:
       tags: [Món]
       summary: Xóa món
-      description: "Món còn trong đơn chưa xong (chưa thu tiền, hoặc đã thu mà chưa phục vụ) → **409**. Bỏ công thức, gỡ khỏi khuyến mãi; món bán sẵn xóa luôn hàng kho riêng. Quy trình 08/12/2026: xóa xong bản ghi biến khỏi mọi danh sách — chưa từng dùng thì xóa hẳn, đã có trong đơn cũ / lịch sử kho thì đánh dấu `DaXoa` (đơn cũ, báo cáo, lịch sử kho giữ nguyên). Ngừng bán tạm thời: PATCH `ngungBan`."
+      description: "Món còn trong đơn chưa xong (chưa thu tiền, hoặc đã thu mà chưa phục vụ) → **409**. Bỏ công thức, gỡ khỏi khuyến mãi; món bán sẵn xóa luôn hàng kho riêng — hàng đó còn trong kho → **409** (xuất hủy hết trước). Quy trình 08/12/2026: xóa xong bản ghi biến khỏi mọi danh sách — chưa từng dùng thì xóa hẳn, đã có trong đơn cũ / lịch sử kho thì đánh dấu `DaXoa` (đơn cũ, báo cáo, lịch sử kho giữ nguyên). Ngừng bán tạm thời: PATCH `ngungBan`."
       responses:
         '204': { description: Đã xóa }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -437,13 +437,17 @@ paths:
     post:
       tags: [Topping]
       summary: Thêm topping
-      description: Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
+      description: |
+        Topping là một món hàng trong kho (chủ quán 29/12/2026): hệ thống tự gắn hàng pha chế **cùng tên** — kho đã có thì dùng hàng đó
+        (chưa topping nào dùng), chưa có thì tạo mới, tồn 0 (nhập hàng ở kho xong mới bán được). Hàng trùng tên là hàng bán sẵn, đã gắn
+        topping khác, hoặc đang tính theo đơn vị khác mà không đổi được → **409**.
+        Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/ToppingRequest' }
-            example: { tenTopping: 'Thạch cà phê', giaThem: 7000 }
+            example: { tenTopping: 'Thạch phô mai', giaThem: 7000, luongMotPhan: 50, donViCongThuc: gam }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -461,18 +465,20 @@ paths:
     put:
       tags: [Topping]
       summary: Sửa topping
-      description: Mở bán lại (`ngungBan` true → false) không kèm `congThuc` khi định lượng còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
+      description: |
+        Đổi tên → hàng kho của topping đổi tên theo (trùng tên hàng khác → **409**). Topping cũ đang gắn hàng khác tên → gắn lại hàng cùng tên như khi thêm.
+        Đổi `donViCongThuc` khi hàng còn tồn, đã có lịch sử kho hoặc công thức khác đang dùng → **409**. Topping đang bán thì hàng kho của nó
+        được bật lại "đang sử dụng". Tên trùng topping khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ToppingRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Topping' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
     delete:
       tags: [Topping]
       summary: Xóa topping
-      description: "Topping còn trong đơn chưa xong → **409**. Bỏ định lượng. Quy trình 08/12/2026: xóa xong bản ghi biến khỏi mọi danh sách — chưa từng dùng thì xóa hẳn, đã có trong đơn cũ / lịch sử kho thì đánh dấu `DaXoa` (đơn cũ, báo cáo, lịch sử kho giữ nguyên). Ngừng bán tạm thời: PUT `ngungBan`."
+      description: "Topping còn trong đơn chưa xong → **409**. Bỏ định lượng, hàng kho riêng của topping xóa theo (trừ khi công thức khác còn dùng) — hàng đó còn trong kho → **409** (xuất hủy hết trước). Quy trình 08/12/2026: xóa xong bản ghi biến khỏi mọi danh sách — chưa từng dùng thì xóa hẳn, đã có trong đơn cũ / lịch sử kho thì đánh dấu `DaXoa` (đơn cũ, báo cáo, lịch sử kho giữ nguyên). Ngừng bán tạm thời: PUT `ngungBan`."
       responses:
         '204': { description: Đã xóa }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -494,16 +500,6 @@ paths:
       summary: Định mức nguyên liệu của topping (NhanVien, QuanLy)
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
-    put:
-      tags: [Topping]
-      summary: Gắn topping với nguyên liệu kho
-      description: Topping là hàng nhập sẵn — gửi **đúng 1 dòng** (nguyên liệu kho + định lượng cố định mỗi lần khách thêm), khác → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**.
-      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDongRequest' } } } } }
-      responses:
-        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   # ================================================================ KHUYẾN MÃI
   /khuyen-mai:
@@ -920,7 +916,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin + ngày hết hạn — không sửa tồn / giá trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng, đã có lịch sử kho hoặc đang nằm trong bất kỳ công thức / định lượng topping nào (kể cả hàng riêng của món bánh) → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**.
+      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng, đã có lịch sử kho hoặc đang nằm trong bất kỳ công thức / định lượng topping nào (kể cả hàng riêng của món bánh) → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**. Hàng của topping (cùng tên) → đổi `tenNguyenLieu` / `donViTinh` ở đây bị chặn **409**, đổi ở topping.
       requestBody:
         required: true
         content:
@@ -935,7 +931,7 @@ paths:
     delete:
       tags: [Kho]
       summary: Xóa nguyên liệu
-      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
+      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh, của topping — xóa món / topping thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1098,7 +1094,7 @@ components:
     Unauthorized: { description: 'Chưa đăng nhập / token sai / hết hạn, hoặc tài khoản của token đã bị xóa, bị khóa, đổi vai trò hay đổi / đặt lại mật khẩu (phải đăng nhập lại)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Forbidden: { description: Không đủ quyền, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; NGUYEN_LIEU_SAI_LOAI — sai loại hàng (công thức đồ uống / định lượng topping chỉ dùng PHA_CHE, món bán sẵn chỉ gắn BAN_SAN); details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; NGUYEN_LIEU_SAI_LOAI — sai loại hàng (công thức đồ uống chỉ dùng PHA_CHE, món bán sẵn chỉ gắn BAN_SAN); details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Conflict: { description: Xung đột trạng thái / trùng dữ liệu, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     KhuyenMaiConflict:
       description: |
@@ -1308,13 +1304,14 @@ components:
         coCongThuc: { type: boolean, description: 'Topping đã gắn nguyên liệu kho (bắt buộc để bán được — chủ quán 07/12/2026)' }
     ToppingRequest:
       type: object
-      required: [tenTopping, giaThem]
+      required: [tenTopping, giaThem, luongMotPhan, donViCongThuc]
       properties:
         tenTopping: { type: string, maxLength: 100 }
         giaThem: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
         conHang: { type: boolean, default: true }
         ngungBan: { type: boolean, default: false }
-        congThuc: { type: array, maxItems: 50, description: 'Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu PHA_CHE + lượng cho 1 phần; sai số dòng → 400', items: { $ref: '#/components/schemas/CongThucDongRequest' } }
+        luongMotPhan: { type: number, minimum: 1, maximum: 99999999, description: 'Lượng dùng cho 1 phần khách thêm, số nguyên theo donViCongThuc; số lẻ → 400' }
+        donViCongThuc: { type: string, enum: [gam, ml], description: 'gam → kho tính kg, ml → kho tính lít' }
 
     # ---------------------------------------------------------- KhuyenMai
     KhuyenMai:

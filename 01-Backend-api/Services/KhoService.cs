@@ -88,7 +88,9 @@ public class KhoService(AppDbContext db)
         if (dangDung.Count > 0)
             throw ApiException.Conflict(
                 $"Nguyên liệu đang có trong công thức: {string.Join(", ", dangDung)}. " +
-                "Sửa công thức (thay hoặc bỏ nguyên liệu này) trước khi ngừng sử dụng.");
+                (toppings.Count == 0 ? "Sửa công thức (thay hoặc bỏ nguyên liệu này)"
+                    : monSize.Count == 0 ? "Ngừng bán topping đó"
+                    : "Sửa công thức món và ngừng bán topping đó") + " trước khi ngừng sử dụng.");
     }
 
     /// <summary>

@@ -37,7 +37,7 @@ public static class SeedData
         var da = NL("Đá viên", "kg", 50, 5);
         var traDen = NL("Trà đen", "kg", 2, 0.2m);
         var dao = NL("Đào ngâm", "kg", 3, 0.3m);
-        var tranChau = NL("Trân châu", "kg", 2, 0.3m);
+        var tranChau = NL("Trân châu đen", "kg", 2, 0.3m);
         var kem = NL("Kem cheese", "lít", 1.5m, 0.2m);
         var banhTiramisu = NL("Bánh Tiramisu", "cái", 20, 5);   // bánh nhập sẵn: 1 món = 1 cái trong kho
         banhTiramisu.LoaiHang = LoaiHangKhos.BanSan;
