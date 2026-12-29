@@ -670,6 +670,13 @@ Content-Type: application/json
   "hanSuDung": "2026-12-31"
 }
 
+### Hàng tính theo cái (bánh) nhập số lẻ → 400
+POST {{host}}/nguyen-lieu/20/nhap-kho
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "soLuong": 1.5, "hanSuDung": "2026-12-31" }
+
 ### Sửa ngày hết hạn của hàng đang có (nhập sai hạn)
 PATCH {{host}}/nguyen-lieu/1
 Authorization: Bearer {{tokenQL}}

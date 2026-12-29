@@ -1493,9 +1493,9 @@ components:
         tenNguyenLieu: { type: string, maxLength: 100 }
         donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Đơn vị kho; khác danh sách → 400 (không phân biệt hoa thường, bỏ khoảng trắng)' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN] }
-        soLuongTon: { type: number, minimum: 0, default: 0, description: 'Tối đa 3 chữ số lẻ' }
+        soLuongTon: { type: number, minimum: 0, default: 0, description: 'Tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0' }
-        mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ' }
+        mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         dangSuDung: { type: boolean, default: true }
     NguyenLieuCapNhatRequest:
       type: object
@@ -1503,7 +1503,7 @@ components:
         tenNguyenLieu: { type: string }
         donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Khác danh sách → 400; đổi khi còn hàng / đã có lịch sử → 409' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
-        mucCanhBaoToiThieu: { type: number, minimum: 0 }
+        mucCanhBaoToiThieu: { type: number, minimum: 0, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         dangSuDung: { type: boolean }
         hanSuDung: { type: string, format: date, nullable: true, description: 'Sửa ngày hết hạn của hàng đang có (nhập sai hạn); bỏ trống = giữ nguyên' }
     NhapKhoRequest:
@@ -1511,7 +1511,7 @@ components:
       additionalProperties: false
       required: [soLuong, hanSuDung]
       properties:
-        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
+        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; hàng tính theo cái phải là số nguyên (400)' }
         giaNhap: { type: number, minimum: 0, maximum: 9999999999, nullable: true, example: 300000, description: 'Tiền trả cho cả số hàng của phiếu (đồng, số nguyên); không bắt buộc' }
         hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
@@ -1520,7 +1520,7 @@ components:
       additionalProperties: false
       required: [soLuong, ghiChu]
       properties:
-        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ (400)' }
+        soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; hàng tính theo cái phải là số nguyên, trừ khi hủy hết số đang có (400)' }
         ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
     LichSuKho:
       type: object

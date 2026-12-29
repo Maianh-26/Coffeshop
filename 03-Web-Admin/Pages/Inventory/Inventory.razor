@@ -192,7 +192,7 @@
 
         @if (dialog == "form")
         {
-            <EditForm Model="model" OnValidSubmit="Save" OnInvalidSubmit="ClearError" novalidate>
+            <EditForm Model="model" Context="formContext" OnValidSubmit="Save" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
@@ -204,7 +204,7 @@
 
                     <div class="field">
                         <label class="form-label" for="i-unit">Đơn vị tính *</label>
-                        <InputSelect class="form-select" id="i-unit" @bind-Value="model.DonViTinh" disabled="@model.CoHang">
+                        <InputSelect class="form-select" id="i-unit" @bind-Value="model.DonViTinh" @bind-Value:after="() => Recheck(formContext, nameof(NguyenLieuForm.MucCanhBaoToiThieu))" disabled="@model.CoHang">
                             <option value="">Chọn đơn vị</option>
                             @foreach (var unit in DonViKho.TatCa)
                             {
@@ -220,7 +220,7 @@
 
                     <div class="field">
                         <label class="form-label" for="i-min">Mức cảnh báo</label>
-                        <InputNumber class="form-control" id="i-min" @bind-Value="model.MucCanhBaoToiThieu" min="0" step="0.001"
+                        <InputNumber class="form-control" id="i-min" @bind-Value="model.MucCanhBaoToiThieu" min="0" step="@DonViKho.BuocNhap(model.DonViTinh)"
                                      ParsingErrorMessage="Nhập mức cảnh báo bằng số (không cần cảnh báo thì nhập 0)." />
                         <ValidationMessage For="@(() => model.MucCanhBaoToiThieu)" />
                     </div>
@@ -253,13 +253,13 @@
         }
         else if (dialog == "transaction")
         {
-            <EditForm Model="transactionModel" OnValidSubmit="SaveTransaction" OnInvalidSubmit="ClearError" novalidate>
+            <EditForm Model="transactionModel" Context="formContext" OnValidSubmit="SaveTransaction" OnInvalidSubmit="ClearError" novalidate>
                 <DataAnnotationsValidator />
 
                 <div class="form-stack">
                     <div class="field">
                         <label class="form-label" for="t-type">Loại phiếu *</label>
-                        <InputSelect class="form-select" id="t-type" @bind-Value="transactionModel.Loai" @bind-Value:after="KeepValidTarget">
+                        <InputSelect class="form-select" id="t-type" @bind-Value="transactionModel.Loai" @bind-Value:after="() => ChangeTarget(formContext)">
                             <option value="@LoaiGiaoDichKho.NhapHang">@LoaiGiaoDichKho.Label(LoaiGiaoDichKho.NhapHang)</option>
                             <option value="@LoaiGiaoDichKho.XuatHuy">@LoaiGiaoDichKho.Label(LoaiGiaoDichKho.XuatHuy)</option>
                         </InputSelect>
@@ -267,7 +267,7 @@
 
                     <div class="field">
                         <label class="form-label" for="t-ingredient">Nguyên liệu *</label>
-                        <InputSelect class="form-select" id="t-ingredient" @bind-Value="transactionModel.MaNguyenLieu">
+                        <InputSelect class="form-select" id="t-ingredient" @bind-Value="transactionModel.MaNguyenLieu" @bind-Value:after="() => ChangeTarget(formContext)">
                             <option value="0">Chọn nguyên liệu</option>
                             @* @key: danh sách thêm / bớt dòng thì ô vẫn hiện đúng nguyên liệu đang chọn *@
                             @foreach (var item in TransactionChoices)
@@ -288,8 +288,8 @@
                     }
 
                     <div class="field">
-                        <label class="form-label" for="t-qty">Số lượng@(UnitOf(transactionModel.MaNguyenLieu) is { Length: > 0 } unit ? $" ({unit})" : "") *</label>
-                        <InputNumber class="form-control" id="t-qty" @bind-Value="transactionModel.SoLuong" min="0" step="0.001"
+                        <label class="form-label" for="t-qty">Số lượng@(transactionModel.Hang is { } item ? $" ({item.DonViTinh})" : "") *</label>
+                        <InputNumber class="form-control" id="t-qty" @bind-Value="transactionModel.SoLuong" min="0" step="@DonViKho.BuocNhap(transactionModel.Hang?.DonViTinh)"
                                      ParsingErrorMessage="Nhập số lượng bằng số." />
                         <ValidationMessage For="@(() => transactionModel.SoLuong)" />
                     </div>

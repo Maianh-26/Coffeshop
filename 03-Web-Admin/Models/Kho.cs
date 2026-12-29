@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using CoffeeShop.Admin.Utilities;
 
 namespace CoffeeShop.Admin.Models;
@@ -68,6 +69,14 @@ public static class DonViKho
     public const string SoToiDaHienThi = "999.999.999";
 
     public static bool QuaBaSoLe(decimal? soLuong) => soLuong is { } s && decimal.Round(s, 3) != s;
+
+    public const string LoiSoNguyen = "Chỉ nhập số nguyên.";
+
+    /// <summary>Hàng tính theo cái (bánh) chỉ có số nguyên.</summary>
+    public static bool LeCai(string? donViTinh, decimal? soLuong) => donViTinh == "cái" && soLuong is { } s && s % 1 != 0;
+
+    /// <summary>Bước tăng giảm của ô nhập số lượng.</summary>
+    public static string BuocNhap(string? donViTinh) => donViTinh == "cái" ? "1" : "0.001";
 }
 
 /// <summary>Tình trạng hạn sử dụng (backend tính, sắp hết hạn = còn ≤ 3 ngày).</summary>
@@ -260,6 +269,7 @@ public class NguyenLieuForm : IKiemTraTruong
         nameof(HanSuDung) when CoHang && HanCu is not null && HanSuDung is null => "Nhập hết hạn ngày.",
         nameof(DonViTinh) when DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(DonViTinh) => "Chọn đơn vị tính.",
         nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu < 0 => "Mức cảnh báo không được âm.",
+        nameof(MucCanhBaoToiThieu) when DonViKho.LeCai(DonViTinh, MucCanhBaoToiThieu) => DonViKho.LoiSoNguyen,
         nameof(MucCanhBaoToiThieu) when DonViKho.QuaBaSoLe(MucCanhBaoToiThieu) => DonViKho.LoiBaSoLe,
         nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu > DonViKho.SoToiDa => $"Mức cảnh báo tối đa {DonViKho.SoToiDaHienThi}.",
         _ => null
@@ -277,6 +287,10 @@ public class GiaoDichKhoForm : IKiemTraTruong
 
     [Range(1, int.MaxValue, ErrorMessage = "Chọn nguyên liệu.")]
     public int MaNguyenLieu { get; set; }
+
+    /// <summary>Hàng đang chọn (đơn vị tính, số trong kho); không phải dữ liệu người dùng nhập.</summary>
+    [JsonIgnore]
+    public NguyenLieu? Hang { get; set; }
 
     [Required(ErrorMessage = "Nhập số lượng.")]
     [KiemTraTruong]
@@ -304,6 +318,8 @@ public class GiaoDichKhoForm : IKiemTraTruong
         nameof(GiaNhap) when !XuatHuy && GiaNhap is < 0 or > 9_999_999_999 => "Giá nhập từ 0 đến 9.999.999.999 đ.",
         nameof(GiaNhap) when !XuatHuy && GiaNhap is { } gia && gia % 1 != 0 => "Giá nhập là số tiền nguyên (đồng).",
         nameof(SoLuong) when SoLuong <= 0 => "Số lượng phải lớn hơn 0.",
+        // Tồn lẻ nhập từ trước vẫn xuất hủy hết được
+        nameof(SoLuong) when DonViKho.LeCai(Hang?.DonViTinh, SoLuong) && !(XuatHuy && SoLuong == Hang?.SoLuongTon) => DonViKho.LoiSoNguyen,
         nameof(SoLuong) when DonViKho.QuaBaSoLe(SoLuong) => DonViKho.LoiBaSoLe,
         nameof(SoLuong) when SoLuong > DonViKho.SoToiDa => $"Số lượng tối đa {DonViKho.SoToiDaHienThi}.",
         nameof(GhiChu) when XuatHuy && string.IsNullOrWhiteSpace(GhiChu) => "Nhập lý do xuất hủy.",

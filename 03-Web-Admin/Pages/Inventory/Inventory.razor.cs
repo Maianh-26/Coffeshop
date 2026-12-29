@@ -3,6 +3,7 @@ using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
 using CoffeeShop.Admin.Utilities;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 using Radzen;
 using static CoffeeShop.Admin.Utilities.DinhDang;
 
@@ -58,8 +59,6 @@ public partial class Inventory : CrudPage
     };
 
     private static string Number(decimal value) => value.ToString("#,##0.###", Vi);
-
-    private string UnitOf(int id) => ingredients.Find(i => i.MaNguyenLieu == id)?.DonViTinh ?? "";
 
     // ---------------------------------------------------------------- Tải dữ liệu
 
@@ -273,11 +272,21 @@ public partial class Inventory : CrudPage
         OpenDialog("transaction");
     }
 
-    /// <summary>Nguyên liệu của phiếu không còn trong danh sách chọn được (đổi loại phiếu, vừa bị xóa) → bỏ chọn.</summary>
+    /// <summary>Hàng của phiếu theo danh sách mới nhất; không còn chọn được (đổi loại phiếu, vừa bị xóa) → bỏ chọn.</summary>
     private void KeepValidTarget()
     {
-        if (!TransactionChoices.Any(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu)) transactionModel.MaNguyenLieu = 0;
+        transactionModel.Hang = TransactionChoices.FirstOrDefault(i => i.MaNguyenLieu == transactionModel.MaNguyenLieu);
+        if (transactionModel.Hang is null) transactionModel.MaNguyenLieu = 0;
     }
+
+    /// <summary>Đổi loại phiếu / nguyên liệu: luật số nguyên của ô Số lượng đổi theo đơn vị tính.</summary>
+    private void ChangeTarget(EditContext context)
+    {
+        KeepValidTarget();
+        if (transactionModel.SoLuong is not null) Recheck(context, nameof(GiaoDichKhoForm.SoLuong));
+    }
+
+    private static void Recheck(EditContext context, string field) => context.NotifyFieldChanged(context.Field(field));
 
     private Task SaveTransaction() => Execute(async () =>
     {
