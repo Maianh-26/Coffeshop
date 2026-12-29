@@ -535,8 +535,9 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     /// <summary>
     /// Quản lý hủy đơn (ghi LyDoHuy).
     /// - Đơn đã thu tiền: đánh dấu DaHoanTien + GioHoanTien.
-    /// - Kho (chủ quán Q3, Q4): đơn đã bắt đầu pha thì nguyên liệu coi như đã tiêu hao (không cộng lại). Đơn Chờ phục vụ mà
-    ///   đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → tự trả lại kho, ghi LichSuKho "HoanKhoHuyDon" (P14).
+    /// - Kho (chủ quán Q3, Q4; 29/12/2026): đơn đã bắt đầu pha thì chỉ bánh (hàng bán sẵn) cộng lại kho, nguyên liệu pha chế và
+    ///   topping coi như đã tiêu hao. Đơn Chờ phục vụ mà đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → trả lại hết (P14).
+    ///   Mỗi hàng trả lại ghi một dòng LichSuKho "HoanKhoHuyDon".
     /// - Đơn đã phục vụ: không hủy được (chủ quán Q5) → 409.
     /// Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: thu tiền / bắt đầu pha xen giữa lúc đọc và lúc ghi
     /// → 409 (không thành đơn "Đã hủy" mà đã thu tiền nhưng thiếu cờ hoàn tiền, không trả kho của đơn vừa bắt đầu pha).
@@ -563,7 +564,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
                 .SetProperty(d => d.GioHoanTien, gioHoanTien),
             DonVuaDoi);
 
-        if (phucVuDaDoc == TrangThaiPhucVus.Waiting) await HoanKho(id, now);
+        await HoanKho(id, now, daPha: phucVuDaDoc == TrangThaiPhucVus.Preparing);
         await tx.CommitAsync();
 
         db.ChangeTracker.Clear();
@@ -571,14 +572,17 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     }
 
     /// <summary>
-    /// Trả lại kho lượng đã trừ theo đơn (đơn chưa bắt đầu pha nhưng đã bị trừ lúc thu tiền theo luật cũ), ghi LichSuKho
-    /// "HoanKhoHuyDon" cùng số tiền đã trừ; giá 1 đơn vị tính lại bình quân như một lần nhập (KhoService.GiaBinhQuan).
+    /// Trả lại kho lượng đã trừ theo đơn, ghi LichSuKho "HoanKhoHuyDon" cùng số tiền đã trừ; giá 1 đơn vị tính lại bình quân
+    /// như một lần nhập (KhoService.GiaBinhQuan). <paramref name="daPha"/>: đơn đã bắt đầu pha → chỉ trả hàng bán sẵn (bánh).
     /// Đơn chưa bị trừ (luật mới: chưa pha thì chưa trừ) → không làm gì. Gọi trong transaction của Huy.
     /// </summary>
-    private async Task HoanKho(int id, DateTime now)
+    private async Task HoanKho(int id, DateTime now, bool daPha)
     {
-        var daTru = await db.LichSuKhos
-            .Where(l => l.MaDonHang == id && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon)
+        var dongTru = db.LichSuKhos.Where(l => l.MaDonHang == id && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon);
+        if (daPha)
+            dongTru = dongTru.Where(l => db.NguyenLieus.IgnoreQueryFilters()
+                .Any(n => n.MaNguyenLieu == l.MaNguyenLieu && n.LoaiHang == LoaiHangKhos.BanSan));
+        var daTru = await dongTru
             .GroupBy(l => l.MaNguyenLieu)
             .Select(g => new
             {
@@ -602,7 +606,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
             db.LichSuKhos.Add(new LichSuKho
             {
                 MaNguyenLieu = tru.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
-                SoLuongThayDoi = tru.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} (chưa pha)", ThanhTien = tien,
+                SoLuongThayDoi = tru.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} ({(daPha ? "hàng bán sẵn" : "chưa pha")})", ThanhTien = tien,
             });
         }
         await db.SaveChangesAsync();

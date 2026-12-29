@@ -289,7 +289,7 @@ paths:
     post:
       tags: [Món]
       summary: Thêm món kèm giá và công thức từng size — ghi TenMon + ChiTietMon + CongThucMon trong một lần
-      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có và không rẻ hơn size M (400); **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
+      description: '`kichThuoc` theo `kieuMon` của danh mục (xem schema KieuMon) — **THEO_SIZE**: mỗi size bắt buộc có công thức (≥ 1 dòng), bắt buộc có size M đang áp dụng, size L thêm nếu món có và không rẻ hơn size M (400); **CONG_THUC_CO_DINH**: đúng 1 phần tử M kèm công thức; **BAN_SAN**: đúng 1 phần tử M, không gửi `congThuc` — hệ thống tự tạo hàng bán sẵn trong kho cùng tên món (đơn vị "cái") và gắn định lượng 1 (quy trình 08/12/2026). Sai → **400**. Tên món bán sẵn dài hơn 100 ký tự → **400**. Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. PATCH: món bán sẵn đổi tên → hàng kho đổi tên theo; chuyển món giữa danh mục bán sẵn và danh mục pha chế → **409**. Tên trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn mà kho đã có hàng khác cùng tên → **409**.'
       requestBody:
         required: true
         content:
@@ -321,7 +321,7 @@ paths:
     patch:
       tags: [Món]
       summary: Sửa món / ngừng bán / còn hàng / giá + công thức từng size
-      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (theo `kieuMon` của danh mục — danh mục mới nếu đổi `maDanhMuc`; size không gửi bị tắt). Đổi `maDanhMuc` mà không gửi `kichThuoc`: giá / công thức đang có phải hợp kiểu món của danh mục mới, không thì **400**. Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG**. Đổi `tenMon` trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn đổi tên mà kho đã có hàng khác cùng tên → **409**."
+      description: "Trường không gửi thì giữ nguyên. Món được chọn vào khuyến mãi ở `/khuyen-mai` (không gắn ở đây). Gửi `kichThuoc` → như PUT `/mon/{id}/kich-thuoc` (theo `kieuMon` của danh mục — danh mục mới nếu đổi `maDanhMuc`; size không gửi bị tắt). Đổi `maDanhMuc` mà không gửi `kichThuoc`: giá / công thức đang có phải hợp kiểu món của danh mục mới, không thì **400**. Mọi thay đổi lưu trong một lần. Mở bán lại (`ngungBan: false`) không kèm `kichThuoc` khi công thức các size đang bán còn nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG** (món bán sẵn: hàng kho tự về đang sử dụng). Món đang / chuyển sang ngừng bán thì công thức gửi lên được còn nguyên liệu đã ngừng sử dụng, kiểm khi mở bán lại; hàng kho của bánh giữ nguyên trạng thái. Đổi `tenMon` trùng món khác chưa xóa (không phân biệt hoa thường) → **409**; món bán sẵn đổi tên mà kho đã có hàng khác cùng tên → **409**, tên dài hơn 100 ký tự → **400**."
       requestBody:
         required: true
         content:
@@ -385,7 +385,7 @@ paths:
     put:
       tags: [Món]
       summary: Cập nhật giá + công thức theo size
-      description: Danh sách theo `kieuMon` của danh mục (như POST /mon; sai → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu). Món bán sẵn vẫn giữ hàng kho riêng của món.
+      description: Danh sách theo `kieuMon` của danh mục (như POST /mon; sai → 400). Size có trong danh sách → thêm mới hoặc sửa giá và thay công thức. Size không gửi lên → `dangApDung = false` (không xóa vì đơn cũ tham chiếu). Món bán sẵn vẫn giữ hàng kho riêng của món. Món đang ngừng bán thì chưa kiểm nguyên liệu đã ngừng sử dụng, kiểm khi mở bán lại.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
         required: true
@@ -411,7 +411,7 @@ paths:
     put:
       tags: [Món]
       summary: Thay toàn bộ định mức của 1 món-size (bắt buộc ≥ 1 dòng)
-      description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG** (`details` = các nguyên liệu bị từ chối).
+      description: Nguyên liệu đã ngừng sử dụng → **422 NGUYEN_LIEU_NGUNG_DUNG** (`details` = các nguyên liệu bị từ chối); món đang ngừng bán thì chưa kiểm, kiểm khi mở bán lại.
       requestBody:
         required: true
         content:
@@ -514,6 +514,7 @@ paths:
     post:
       tags: [Khuyến mãi]
       summary: Tạo khuyến mãi & gắn vào món
+      description: 'Không gửi `maTenMons`, hoặc danh sách không có món nào đang bán → **400**. `ngayKetThuc` trước hôm nay → **400 KHUYEN_MAI_NGAY_DA_QUA**.'
       requestBody:
         required: true
         content:
@@ -522,8 +523,8 @@ paths:
             example:
               code: SALE2010
               phanTramGiam: 20
-              ngayBatDau: '2026-10-20T00:00:00'
-              ngayKetThuc: '2026-10-20T23:59:59'
+              ngayBatDau: '2027-10-20T00:00:00'
+              ngayKetThuc: '2027-10-20T23:59:59'
               maTenMons: [4, 5]
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/KhuyenMai' } } } }
@@ -542,6 +543,7 @@ paths:
     put:
       tags: [Khuyến mãi]
       summary: Sửa khuyến mãi — gửi maTenMons để thay danh sách món áp dụng
+      description: 'Đổi danh sách món mà không còn món nào đang bán → **400**. Đổi ngày mà `ngayKetThuc` trước hôm nay → **400 KHUYEN_MAI_NGAY_DA_QUA**, trừ khi khuyến mãi đang áp dụng và chỉ rút ngày kết thúc (dừng khuyến mãi ngay). Không đổi ngày thì khuyến mãi đã kết thúc vẫn sửa được.'
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/KhuyenMaiRequest' } } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/KhuyenMai' } } } }
@@ -789,8 +791,9 @@ paths:
         Ghi `lyDoHuy`, chuyển **CANCELLED**. Nếu đơn đã PAID → `daHoanTien = true`, `gioHoanTien = now`.
         Cập nhật có điều kiện theo trạng thái thanh toán + phục vụ vừa đọc: đơn vừa được thu tiền / bắt đầu pha / hủy ở máy khác giữa chừng → **409**
         "Đơn vừa được cập nhật ở máy khác, hãy tải lại". Đơn đã hủy trước đó → **409**.
-        Kho: đơn đã bắt đầu pha → không cộng lại kho. Đơn Chờ phục vụ mà đã bị trừ kho (thu tiền trước khi pha theo luật cũ)
-        → tự trả lại kho, ghi LichSuKho `HoanKhoHuyDon` (chủ quán Q4). Đơn đã phục vụ (SERVED) → **409**
+        Kho: đơn đã bắt đầu pha → bánh (hàng `BAN_SAN`) cộng lại kho, nguyên liệu pha chế và topping không cộng lại (29/12/2026).
+        Đơn Chờ phục vụ mà đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → trả lại hết (chủ quán Q4).
+        Mỗi hàng trả lại ghi một dòng LichSuKho `HoanKhoHuyDon` cùng số tiền đã trừ. Đơn đã phục vụ (SERVED) → **409**
         "Đơn đã phục vụ, không hủy được" (chủ quán Q5).
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -916,7 +919,7 @@ paths:
     patch:
       tags: [Kho]
       summary: Sửa thông tin + ngày hết hạn — không sửa tồn / giá trực tiếp, dùng nhap-kho/xuat-huy
-      description: Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping. Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng, đã có lịch sử kho hoặc đang nằm trong bất kỳ công thức / định lượng topping nào (kể cả hàng riêng của món bánh) → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**. Hàng của topping (cùng tên) → đổi `tenNguyenLieu` / `donViTinh` ở đây bị chặn **409**, đổi ở topping.
+      description: 'Đổi `dangSuDung` sang false khi nguyên liệu còn trong công thức của món-size đang bán / topping chưa ngừng bán → **409**, câu báo nêu tên món – size / topping (hàng của bánh: nêu tên món, phải ngừng bán món trước). Đổi `loaiHang` khi nguyên liệu đang nằm trong bất kỳ công thức / định lượng topping nào → **409**. Đổi `loaiHang` / `donViTinh` thành `PHA_CHE` + "phần" → **400**. Đổi `donViTinh` khi nguyên liệu còn hàng, đã có lịch sử kho hoặc đang nằm trong bất kỳ công thức / định lượng topping nào (kể cả hàng riêng của món bánh) → **409**. `hanSuDung` sửa ngày hết hạn của hàng đang có (nhập sai hạn); hết hàng thì bỏ qua. Đổi `tenNguyenLieu` trùng hàng kho khác chưa xóa → **409**. Hàng của topping (cùng tên) → đổi `tenNguyenLieu` / `donViTinh` ở đây bị chặn **409**, đổi ở topping. Hàng của bánh (cùng tên món) → đổi `tenNguyenLieu` ở đây bị chặn **409**, đổi ở món.'
       requestBody:
         required: true
         content:
@@ -931,7 +934,7 @@ paths:
     delete:
       tags: [Kho]
       summary: Xóa nguyên liệu
-      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh, của topping — xóa món / topping thì hàng xóa theo) → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
+      description: "Còn trong công thức của món / topping chưa xóa (kể cả hàng riêng của món bánh, của topping — xóa món / topping thì hàng xóa theo) → **409**. Size đã tắt không chặn, công thức của size đó bỏ theo (bật lại thì nhập lại); còn đơn chưa xong gọi size đó → **409**. Còn hàng trong kho (`soLuongTon` > 0) → **409** (xuất hủy hết trước). Chưa có lịch sử kho → xóa hẳn, có rồi → đánh dấu `DaXoa` (lịch sử kho giữ nguyên). Ngừng dùng tạm thời: PATCH `dangSuDung`."
       responses:
         '204': { description: OK }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1249,7 +1252,7 @@ components:
       description: 'THEO_SIZE: mỗi size bắt buộc có congThuc (≥ 1 dòng), bắt buộc có size M. Món một giá: gửi đúng 1 phần tử maKichThuoc M — CONG_THUC_CO_DINH bắt buộc congThuc, BAN_SAN không gửi congThuc (hoặc mảng rỗng). Sai → 400'
       properties:
         maKichThuoc: { type: string }
-        giaBan: { type: number, minimum: 0, maximum: 1000000000, description: 'Số tiền nguyên (đồng); số lẻ → 400' }
+        giaBan: { type: number, minimum: 1, maximum: 1000000000, description: 'Số tiền nguyên (đồng), lớn hơn 0; số lẻ hoặc 0 → 400' }
         dangApDung: { type: boolean, default: true }
         congThuc: { type: array, maxItems: 50, description: Thay toàn bộ định mức của size này, items: { $ref: '#/components/schemas/CongThucDongRequest' } }
     MonTaoRequest:
@@ -1290,6 +1293,7 @@ components:
         tenNguyenLieu: { type: string, example: Cà phê hạt }
         donViTinh: { type: string, example: gam, description: 'Đơn vị của luongSuDung = đơn vị công thức (kg → gam, lít → ml), không phải đơn vị kho' }
         luongSuDung: { type: number, example: 20 }
+        duNguyenLieu: { type: boolean, description: 'Kho còn đủ nguyên liệu này cho 1 phần (cùng cách tính với duNguyenLieu của món / topping)' }
 
     # ---------------------------------------------------------- Topping
     Topping:
@@ -1333,7 +1337,7 @@ components:
         phanTramGiam: { type: number, minimum: 0.01, maximum: 100 }
         ngayBatDau: { type: string, format: date-time, description: 'Gửi giờ Việt Nam không kèm múi giờ (kèm múi thì được đổi về giờ Việt Nam). Chỉ lấy phần ngày — backend lưu 00:00:00 của ngày này' }
         ngayKetThuc: { type: string, format: date-time, description: 'Chỉ lấy phần ngày — backend lưu 23:59:59 của ngày này (áp hết ngày). Ngày kết thúc trước ngày bắt đầu → 400' }
-        maTenMons: { type: array, items: { type: integer }, description: 'Danh sách món áp dụng (bảng nối KhuyenMai_Mon); một món nằm được trong nhiều khuyến mãi khác ngày. Không gửi = giữ nguyên' }
+        maTenMons: { type: array, items: { type: integer }, description: 'Danh sách món áp dụng (bảng nối KhuyenMai_Mon); ít nhất 1 món đang bán; một món nằm được trong nhiều khuyến mãi khác ngày. PUT không gửi = giữ nguyên' }
 
     # ---------------------------------------------------------- DonHang
     DatMonRequest:
@@ -1524,6 +1528,7 @@ components:
         maLichSu: { type: integer }
         maNguyenLieu: { type: integer }
         tenNguyenLieu: { type: string }
+        donViTinh: { type: string, example: kg, description: 'Đơn vị kho của soLuongThayDoi (có cả khi nguyên liệu đã xóa)' }
         maDonHang: { type: integer, nullable: true }
         maNguoiDung: { type: integer, nullable: true }
         tenNguoiDung: { type: string, nullable: true, example: Chủ quán, description: 'Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi' }

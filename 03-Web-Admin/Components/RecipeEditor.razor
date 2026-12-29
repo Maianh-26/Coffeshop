@@ -79,10 +79,13 @@
 
     [Parameter] public bool Disabled { get; set; }
 
+    /// <summary>Món Ngừng bán: không báo lỗi ở dòng nguyên liệu đã ngừng sử dụng.</summary>
+    [Parameter] public bool AllowStopped { get; set; }
+
     private readonly string idPrefix = "recipe-" + Guid.NewGuid().ToString("N")[..8];
 
     private string? ProblemOf(RecipeRow row) =>
-        RecipeRules.IsStopped(row, Ingredients) ? "Đã ngừng sử dụng — chọn nguyên liệu khác"
+        !AllowStopped && RecipeRules.IsStopped(row, Ingredients) ? "Đã ngừng sử dụng — chọn nguyên liệu khác"
         : RecipeRules.IsWrongKind(row, Ingredients) ? "Hàng bán sẵn — chọn nguyên liệu pha chế"
         : null;
 

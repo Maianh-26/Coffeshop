@@ -186,6 +186,7 @@ public class LichSuKho
     public int MaLichSu { get; set; }
     public int MaNguyenLieu { get; set; }
     public string TenNguyenLieu { get; set; } = "";
+    public string DonViTinh { get; set; } = "";
     public int? MaDonHang { get; set; }
 
     /// <summary>Một trong <see cref="LoaiGiaoDichKho"/>.</summary>

@@ -880,12 +880,11 @@ public partial class Orders : IAsyncDisposable
 
         try
         {
-            var menu = MenuApi.GetSellableProductsAsync(pageCts.Token);
-            var toppings = MenuApi.GetToppingsAsync(ct: pageCts.Token);
+            // Sửa đơn: tải cả món / topping tạm hết, ngừng bán để giữ lại những thứ đơn này đang có
+            var menu = order is null ? MenuApi.GetSellableProductsAsync(pageCts.Token) : MenuApi.GetProductsAsync(pageCts.Token);
+            var toppings = MenuApi.GetToppingsAsync(includeStopped: order is not null, pageCts.Token);
 
-            form.Menu = (await menu).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
-            form.AvailableToppings = (await toppings).Where(t => t.ConHang && !t.NgungBan && t.DuNguyenLieu).ToList();
-            form.KeepOrderedPrices();
+            form.SetMenu(await menu, await toppings);
             if (form.Menu.Count == 0) form.MenuError = "Hiện không có món nào bán được (hết hàng hoặc thiếu nguyên liệu).";
             form.ResetBuilder();
         }
@@ -1253,8 +1252,8 @@ public partial class Orders : IAsyncDisposable
 
         public bool MenuLoading { get; set; }
         public string? MenuError { get; set; }
-        public List<Mon> Menu { get; set; } = [];
-        public List<Topping> AvailableToppings { get; set; } = [];
+        public List<Mon> Menu { get; private set; } = [];
+        public List<Topping> AvailableToppings { get; private set; } = [];
 
         public int ProductId { get; set; }
         public int SizeId { get; set; }
@@ -1265,7 +1264,9 @@ public partial class Orders : IAsyncDisposable
         public bool ToppingsFull => SelectedToppingIds.Count >= ToppingToiDa;
 
         public Mon? Product => Menu.Find(m => m.MaTenMon == ProductId);
-        public List<GiaTheoSize> Sizes => Product?.SizeDangBan.Where(s => s.DuNguyenLieu).ToList() ?? [];
+        public List<GiaTheoSize> Sizes => Product is { } p
+            ? p.KichThuoc.Where(s => InOrder(s) || (p.CoTheBan && s.DangApDung && s.DuNguyenLieu)).ToList()
+            : [];
         public GiaTheoSize? Size => Sizes.Find(s => s.MaChiTietMon == SizeId);
 
         /// <summary>Cà phê, trà, bánh chỉ có một giá → không hiện ô Kích cỡ.</summary>
@@ -1275,8 +1276,24 @@ public partial class Orders : IAsyncDisposable
             : size.GiaSauGiam < size.GiaBan ? $"{Money(size.GiaSauGiam)} (gốc {Money(size.GiaBan)})"
             : Money(size.GiaSauGiam);
 
+        /// <summary>
+        /// Món và topping để chọn: thứ đang bán được, cộng thứ đơn đang sửa đã có — backend không kiểm lại phần đã có, và chính
+        /// đơn này có thể đang giữ phần hàng cuối nên thực đơn báo hết.
+        /// </summary>
+        public void SetMenu(List<Mon> products, List<Topping> toppings)
+        {
+            Menu = products.Where(m => m.CoTheBan || m.KichThuoc.Any(InOrder)).OrderBy(m => m.TenDanhMuc).ThenBy(m => m.TenMon).ToList();
+            AvailableToppings = toppings.Where(t => InOrder(t) || (t.ConHang && !t.NgungBan && t.DuNguyenLieu)).ToList();
+            KeepOrderedPrices();
+        }
+
+        private bool InOrder(GiaTheoSize size) => EditOrder?.ChiTiet?.Any(l => l.MaChiTietMon == size.MaChiTietMon) == true;
+
+        private bool InOrder(Topping topping) =>
+            EditOrder?.ChiTiet?.Any(l => l.Toppings.Any(t => t.MaTopping == topping.MaTopping)) == true;
+
         /// <summary>Món và topping đơn đang sửa đã có thì giữ giá lúc đặt như backend, không lấy giá thực đơn hiện tại.</summary>
-        public void KeepOrderedPrices()
+        private void KeepOrderedPrices()
         {
             foreach (var line in EditOrder?.ChiTiet ?? [])
             {

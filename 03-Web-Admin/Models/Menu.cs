@@ -164,6 +164,9 @@ public class CongThucDong
     public string TenNguyenLieu { get; set; } = "";
     public string DonViTinh { get; set; } = "";
     public decimal LuongSuDung { get; set; }
+
+    /// <summary>Kho còn đủ nguyên liệu này cho 1 phần.</summary>
+    public bool DuNguyenLieu { get; set; } = true;
 }
 
 public class CongThucDongRequest
@@ -226,7 +229,7 @@ public class ProductForm
     public List<SizePrice> Prices { get; set; } = [];
 }
 
-/// <summary>Luật giá món và topping, như backend: từ 0 đến 1 tỷ, số tiền nguyên.</summary>
+/// <summary>Luật giá món và topping, như backend: từ 0 (món: lớn hơn 0) đến 1 tỷ, số tiền nguyên.</summary>
 public static class GiaTien
 {
     /// <summary>Câu lỗi của giá đang nhập; null = hợp lệ (hoặc chưa nhập).</summary>

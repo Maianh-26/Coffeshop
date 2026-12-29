@@ -44,17 +44,24 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>Mỗi ngày tối đa 1 khuyến mãi (chủ quán, Q2): khoảng ngày chồng lên khuyến mãi khác → 409 KHUYEN_MAI_TRUNG_NGAY.
-    /// <paramref name="boQua"/> = khuyến mãi đang sửa (0 khi tạo mới).</summary>
-    private async Task KiemTraTrungNgay(KhuyenMaiRequest r, int boQua)
+    /// <paramref name="boQua"/> = khuyến mãi đang sửa (null khi tạo mới; không dùng 0 vì dữ liệu mẫu có khuyến mãi mang mã 0).</summary>
+    private async Task KiemTraTrungNgay(KhuyenMaiRequest r, int? boQua)
     {
         var trung = await db.KhuyenMais
-            .Where(k => k.MaKhuyenMai != boQua && k.NgayBatDau <= r.NgayKetThuc && k.NgayKetThuc >= r.NgayBatDau)
+            .Where(k => (boQua == null || k.MaKhuyenMai != boQua) && k.NgayBatDau <= r.NgayKetThuc && k.NgayKetThuc >= r.NgayBatDau)
             .OrderBy(k => k.NgayBatDau)
             .Select(k => new { k.MaKhuyenMai, k.Code, k.NgayBatDau, k.NgayKetThuc })
             .ToListAsync();
         if (trung.Count == 0) return;
         var ds = string.Join(", ", trung.Select(k => $"{k.Code} ({k.NgayBatDau:dd/MM/yyyy} – {k.NgayKetThuc:dd/MM/yyyy})"));
         throw new ApiException(409, "KHUYEN_MAI_TRUNG_NGAY", $"Mỗi ngày chỉ có một khuyến mãi — khoảng ngày này trùng với {ds}", trung);
+    }
+
+    /// <summary>Khuyến mãi đã hết hạn thì không bao giờ áp dụng (chỉ kiểm khi tạo mới / đổi ngày).</summary>
+    private static void KiemTraNgayDaQua(KhuyenMaiRequest r)
+    {
+        if (r.NgayKetThuc < GioViet.Now)
+            throw new ApiException(400, "KHUYEN_MAI_NGAY_DA_QUA", "Ngày kết thúc đã qua — chọn từ hôm nay trở đi");
     }
 
     /// <summary>Thay danh sách món của khuyến mãi (cần Include Mons); null = giữ nguyên. Chưa SaveChanges.</summary>
@@ -69,20 +76,28 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         k.Mons.AddRange(mons);
     }
 
-    /// <summary>Tạo khuyến mãi và (tùy chọn) gắn luôn vào danh sách món</summary>
+    /// <summary>Khuyến mãi chỉ có món ngừng bán thì không giảm cho ai mà vẫn giữ chỗ ngày.</summary>
+    private static void KiemTraCoMonDangBan(KhuyenMai k)
+    {
+        if (k.Mons.All(m => m.NgungBan)) throw ApiException.BadRequest("Chọn ít nhất 1 món đang bán để áp dụng khuyến mãi");
+    }
+
+    /// <summary>Tạo khuyến mãi và gắn luôn vào danh sách món (ít nhất 1 món đang bán)</summary>
     [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Tao(KhuyenMaiRequest req)
     {
         ChuanHoaVaKiemTra(req);
+        KiemTraNgayDaQua(req);
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(k => k.Code == code)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
-        await KiemTraTrungNgay(req, 0);
+        await KiemTraTrungNgay(req, null);
         var k = new KhuyenMai
         {
             Code = code, PhanTramGiam = req.PhanTramGiam!.Value, NgayBatDau = req.NgayBatDau!.Value,
             NgayKetThuc = req.NgayKetThuc!.Value,
         };
         await GanMon(k, req.MaTenMons);
+        KiemTraCoMonDangBan(k);
         db.KhuyenMais.Add(k);
         await db.SaveChangesAsync();   // khuyến mãi + dòng nối trong một lần lưu
         return StatusCode(201, k.ToDto(GioViet.Now));
@@ -97,10 +112,19 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
         var code = req.Code.ToUpperInvariant();
         if (await db.KhuyenMais.AnyAsync(x => x.Code == code && x.MaKhuyenMai != id)) throw ApiException.Conflict("Mã khuyến mãi đã tồn tại");
         // Chỉ kiểm trùng khi đổi ngày (chủ quán 29/11, P12): khuyến mãi cũ lỡ trùng ngày từ trước luật 4.2 vẫn sửa được % / món
-        if (req.NgayBatDau != k.NgayBatDau || req.NgayKetThuc != k.NgayKetThuc) await KiemTraTrungNgay(req, id);
+        if (req.NgayBatDau != k.NgayBatDau || req.NgayKetThuc != k.NgayKetThuc)
+        {
+            // Đang áp dụng mà chỉ rút ngày kết thúc về trước hôm nay = dừng khuyến mãi ngay, vẫn cho
+            var dungNgay = req.NgayBatDau == k.NgayBatDau && k.NgayBatDau <= GioViet.Now && k.NgayKetThuc >= GioViet.Now;
+            if (!dungNgay) KiemTraNgayDaQua(req);
+            await KiemTraTrungNgay(req, id);
+        }
         (k.Code, k.PhanTramGiam, k.NgayBatDau, k.NgayKetThuc) =
             (code, req.PhanTramGiam!.Value, req.NgayBatDau!.Value, req.NgayKetThuc!.Value);
+        var monCu = k.Mons.Select(m => m.MaTenMon).ToHashSet();
         await GanMon(k, req.MaTenMons);
+        // Chỉ kiểm khi đổi danh sách món: món của khuyến mãi bị ngừng bán / xóa hết sau này thì vẫn sửa được % và dừng được
+        if (!monCu.SetEquals(k.Mons.Select(m => m.MaTenMon))) KiemTraCoMonDangBan(k);
         await db.SaveChangesAsync();
         return k.ToDto(GioViet.Now);
     }

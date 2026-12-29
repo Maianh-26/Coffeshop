@@ -273,7 +273,7 @@ Content-Type: application/json
   "conHang": false
 }
 
-### Xem công thức (định mức) của 1 món-size
+### Xem công thức (định mức) của 1 món-size — duNguyenLieu = false: kho không đủ nguyên liệu đó cho 1 phần
 GET {{host}}/chi-tiet-mon/1/cong-thuc
 Authorization: Bearer {{tokenNV}}
 
@@ -339,8 +339,8 @@ Content-Type: application/json
 {
   "code": "SALE2010",
   "phanTramGiam": 20,
-  "ngayBatDau": "2026-10-20T00:00:00",
-  "ngayKetThuc": "2026-10-20T23:59:59",
+  "ngayBatDau": "2027-10-20T00:00:00",
+  "ngayKetThuc": "2027-10-20T23:59:59",
   "maTenMons": [4, 5]
 }
 
@@ -352,8 +352,9 @@ Content-Type: application/json
 {
   "code": "SALE2010B",
   "phanTramGiam": 10,
-  "ngayBatDau": "2026-10-20T00:00:00",
-  "ngayKetThuc": "2026-10-21T23:59:59"
+  "ngayBatDau": "2027-10-20T00:00:00",
+  "ngayKetThuc": "2027-10-21T23:59:59",
+  "maTenMons": [4]
 }
 
 ### Gửi giờ bất kỳ → backend lưu ngày bắt đầu 00:00:00, ngày kết thúc 23:59:59 (áp cả ngày)
@@ -364,8 +365,35 @@ Content-Type: application/json
 {
   "code": "SALE1111",
   "phanTramGiam": 11,
-  "ngayBatDau": "2026-11-11T09:30:00",
-  "ngayKetThuc": "2026-11-11T09:30:00"
+  "ngayBatDau": "2027-11-11T09:30:00",
+  "ngayKetThuc": "2027-11-11T09:30:00",
+  "maTenMons": [4]
+}
+
+### Không chọn món nào → 400
+POST {{host}}/khuyen-mai
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "code": "SALE1213",
+  "phanTramGiam": 12,
+  "ngayBatDau": "2027-12-12T00:00:00",
+  "ngayKetThuc": "2027-12-12T23:59:59",
+  "maTenMons": []
+}
+
+### Ngày kết thúc đã qua → 400 KHUYEN_MAI_NGAY_DA_QUA
+POST {{host}}/khuyen-mai
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{
+  "code": "SALE2026",
+  "phanTramGiam": 10,
+  "ngayBatDau": "2026-10-20T00:00:00",
+  "ngayKetThuc": "2026-10-20T23:59:59",
+  "maTenMons": [4]
 }
 
 ### ============================================================ 8. ĐẶT MÓN → THANH TOÁN
@@ -462,7 +490,7 @@ Content-Type: application/json
   "phuongThucThanhToan": "CASH"
 }
 
-### 8.7 Quản lý hủy đơn (đơn đã PAID → ghi nhận hoàn tiền)
+### 8.7 Quản lý hủy đơn (đơn đã PAID → ghi nhận hoàn tiền; đơn đã bắt đầu pha → bánh cộng lại kho)
 POST {{host}}/don-hang/2/huy
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
@@ -656,7 +684,14 @@ Content-Type: application/json
 
 { "donViTinh": "cái" }
 
-### Xóa nguyên liệu (còn trong công thức hoặc còn hàng trong kho → 409)
+### Đổi tên hàng của bánh / topping ở kho → 409 (đổi ở món / topping thì hàng kho đổi theo)
+PATCH {{host}}/nguyen-lieu/20
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "tenNguyenLieu": "Tên khác" }
+
+### Xóa nguyên liệu (còn trong công thức của size chưa tắt / đơn chưa xong, hoặc còn hàng trong kho → 409)
 DELETE {{host}}/nguyen-lieu/12
 Authorization: Bearer {{tokenQL}}
 
