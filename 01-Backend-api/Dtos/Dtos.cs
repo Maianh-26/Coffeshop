@@ -208,7 +208,7 @@ public class ConHangRequest
 }
 
 // ================================================================== TOPPING
-/// CoCongThuc = topping đã có định lượng nguyên liệu (không bắt buộc với topping)
+/// CoCongThuc = topping đã gắn hàng kho (chưa gắn thì không bán được)
 public record ToppingDto(int MaTopping, string TenTopping, decimal GiaThem, bool ConHang, bool NgungBan, bool DuNguyenLieu, bool CoCongThuc);
 
 public class ToppingRequest
@@ -217,8 +217,10 @@ public class ToppingRequest
     [Required, Range(0d, 1_000_000_000d)] public decimal? GiaThem { get; set; }
     public bool ConHang { get; set; } = true;
     public bool NgungBan { get; set; }
-    /// <summary>Định lượng (tùy chọn, lưu cùng lần): đúng 1 nguyên liệu pha chế + lượng cho 1 phần, như PUT topping/{id}/cong-thuc</summary>
-    [MaxLength(50), KhongDongRong] public List<CongThucDongRequest>? CongThuc { get; set; }
+    /// <summary>Lượng dùng cho 1 phần khách thêm (số nguyên), theo DonViCongThuc. Hàng kho cùng tên do hệ thống tự gắn.</summary>
+    [Required, Range(1d, 99_999_999d)] public decimal? LuongMotPhan { get; set; }
+    /// gam (kho tính kg) | ml (kho tính lít)
+    [Required] public string? DonViCongThuc { get; set; }
 }
 
 // ================================================================== CÔNG THỨC

@@ -57,6 +57,12 @@ public static class DonViKho
 {
     public static readonly string[] TatCa = ["kg", "lít", "cái", "quả"];
 
+    /// <summary>Đơn vị của lượng cho 1 phần topping: gam (kho tính kg), ml (kho tính lít).</summary>
+    public static readonly string[] Topping = ["gam", "ml"];
+
+    /// <summary>Lượng lớn nhất của một dòng công thức / một phần topping (gam, ml).</summary>
+    public const decimal LuongToiDa = 99_999_999m;
+
     public const string LoiBaSoLe = "Chỉ nhập tối đa 3 chữ số sau dấu phẩy.";
     public const decimal SoToiDa = 999_999_999m;
     public const string SoToiDaHienThi = "999.999.999";

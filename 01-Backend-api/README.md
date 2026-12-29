@@ -132,7 +132,7 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 | | `POST /mon/anh` (multipart `file`: JPG/PNG/WEBP ≤ 2 MB → `{ hinhAnh: "/images/mon/<guid>.jpg" }`; ảnh xem ở `GET /images/mon/…`, không cần token, lưu trong `wwwroot/images/mon/`) | 👑 | (file) |
 | Công thức | `GET /chi-tiet-mon/{id}/cong-thuc` 👤 · `PUT …` 👑 | | CongThucMon |
 | Topping | `GET /topping` · `GET /topping/{id}` | 🌐 | Topping |
-| | `POST /topping` · `PUT, DELETE /topping/{id}` · `PUT /topping/{id}/cong-thuc` | 👑 | |
+| | `POST /topping` · `PUT, DELETE /topping/{id}` | 👑 | Topping, NguyenLieu, CongThucMon |
 | | `PATCH /topping/{id}/con-hang` · `GET /topping/{id}/cong-thuc` | 👤 | |
 | Khuyến mãi | `GET /khuyen-mai` · `GET /khuyen-mai/{id}` 🌐 · `POST`, `PUT`, `DELETE` 👑 | | KhuyenMai, KhuyenMai_Mon |
 | Đơn hàng | `POST /don-hang` | 🌐 | DonHang, ChiTietDonHang, ChiTietDonHang_Topping |
@@ -231,11 +231,12 @@ Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 1` và `"maDoiD
 |---|---|
 | **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng; mỗi ngày tối đa 1 khuyến mãi — tạo / sửa trùng ngày → 409 `KHUYEN_MAI_TRUNG_NGAY`) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
 | **Kiểu món theo danh mục** | `DanhMuc.KieuMon` (03/12/2026): `THEO_SIZE` (trà sữa — Size M bắt buộc + L tùy món, công thức theo size, **chỉ kiểu này được chọn topping**), `CONG_THUC_CO_DINH` (cà phê, trà — 1 giá, 1 công thức), `BAN_SAN` (bánh — chỉ giá, không công thức, không trừ kho). Món một giá lưu 1 dòng `ChiTietMon` size M, `GET /mon` chỉ trả dòng đó, tên món lưu trên đơn không kèm size. Topping cho món khác `THEO_SIZE` → 422 `TOPPING_KHONG_AP_DUNG`. |
+| **Topping = một hàng trong kho** | Thêm topping chỉ nhập tên, giá, lượng cho 1 phần + đơn vị (gam / ml); hàng kho cùng tên tự gắn hoặc tự tạo, đổi tên / xóa theo topping; còn hàng trong kho thì chưa xóa được topping (409, xuất hủy trước), bánh cũng vậy (29/12/2026). |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
 | **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
 | **Bắt đầu pha tự trừ kho** | `PUT /trang-thai-phuc-vu` → PREPARING gọi `EXEC sp_BatDauPhaVaTruKho` → trừ kho có điều kiện (thiếu → 422, tồn không âm, `CHECK (SoLuongTon >= 0)`) + ghi `LichSuKho (TieuHaoTheoDon)`. Thu tiền (`sp_ThanhToan`) không trừ kho, trả về cảnh báo nguyên liệu dưới mức tối thiểu. |
 | **Dự báo kho** | Tiêu hao TB/ngày = tổng `TieuHaoTheoDon` (trừ phần `HoanKhoHuyDon` trả lại) 7 ngày / 7; `soNgayConLai = soLuongTon / TB`. Sắp hết khi ≤ mức cảnh báo hoặc còn ≤ 2 ngày. |
-| **Xóa mềm** | Xóa món/topping → `NgungBan = 1`; xóa nguyên liệu → `DangSuDung = 0` (giữ lịch sử đơn). |
+| **Xóa** | Chưa từng dùng → xóa hẳn; đã có trong đơn cũ / lịch sử kho → `DaXoa = 1` (ẩn khỏi mọi danh sách, giữ lịch sử). Ngừng bán / ngừng dùng tạm thời: `NgungBan`, `DangSuDung`. |
 | **Hủy đơn** | Chỉ QuanLy. Đơn PAID bị hủy → `DaHoanTien = 1`, `GioHoanTien = now`. Đơn đã bắt đầu pha: nguyên liệu không cộng lại kho. Đơn Chờ phục vụ đã bị trừ kho (thu tiền trước khi pha theo luật cũ) → tự trả kho, ghi `LichSuKho (HoanKhoHuyDon)`. Đơn **SERVED không hủy được** (409). |
 
 ---

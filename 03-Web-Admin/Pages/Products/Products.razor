@@ -328,28 +328,34 @@
                                      ParsingErrorMessage="Nhập giá thêm bằng số (miễn phí thì nhập 0)." />
                         <ValidationMessage For="@(() => toppingModel.GiaThem)" />
                     </div>
-                </div>
 
-                <fieldset class="field">
-                    <legend class="form-label">Định lượng *</legend>
-                    @if (dialogLoading)
-                    {
-                        <p class="text-muted small mb-0">Đang tải nguyên liệu và định lượng…</p>
-                    }
-                    else
-                    {
-                        <RecipeEditor Rows="toppingModel.Recipe" Ingredients="ingredients" Label="topping" MaxRows="1"
-                                      AmountHeader="Lượng cho 1 phần" Disabled="saving" RowsChanged="StateHasChanged" />
-                    }
-                </fieldset>
-
-                @if (editing)
-                {
                     <div class="field">
-                        <label class="form-label" for="t-status">Trạng thái</label>
-                        <InputSelect class="form-select" id="t-status" @bind-Value="toppingModel.TrangThai">@StatusOptions</InputSelect>
+                        <label class="form-label" for="t-amount">Lượng cho 1 phần *</label>
+                        <InputNumber class="form-control" id="t-amount" @bind-Value="toppingModel.LuongMotPhan" min="1" step="1" disabled="@dialogLoading"
+                                     ParsingErrorMessage="Nhập lượng cho 1 phần bằng số." />
+                        <ValidationMessage For="@(() => toppingModel.LuongMotPhan)" />
                     </div>
-                }
+
+                    <div class="field">
+                        <label class="form-label" for="t-unit">Đơn vị *</label>
+                        <InputSelect class="form-select" id="t-unit" @bind-Value="toppingModel.DonViCongThuc" disabled="@dialogLoading">
+                            <option value="">Chọn đơn vị</option>
+                            @foreach (var unit in DonViKho.Topping)
+                            {
+                                <option value="@unit">@unit</option>
+                            }
+                        </InputSelect>
+                        <ValidationMessage For="@(() => toppingModel.DonViCongThuc)" />
+                    </div>
+
+                    @if (editing)
+                    {
+                        <div class="field field-wide">
+                            <label class="form-label" for="t-status">Trạng thái</label>
+                            <InputSelect class="form-select" id="t-status" @bind-Value="toppingModel.TrangThai">@StatusOptions</InputSelect>
+                        </div>
+                    }
+                </div>
 
                 <DialogFooter Error="@(formLoadError ?? error)" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@(saving || dialogLoading || formLoadError is not null)">@SaveText</button>

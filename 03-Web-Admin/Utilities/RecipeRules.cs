@@ -2,11 +2,9 @@ using CoffeeShop.Admin.Models;
 
 namespace CoffeeShop.Admin.Utilities;
 
-/// <summary>Kiểm tra công thức đang nhập (của món theo size, hoặc định lượng topping) — cùng luật với backend.</summary>
+/// <summary>Kiểm tra công thức đang nhập của món — cùng luật với backend.</summary>
 public static class RecipeRules
 {
-    private const decimal MaxAmount = 99_999_999m;
-
     /// <summary>Câu lỗi đầu tiên của công thức, null = hợp lệ.</summary>
     public static string? Validate(IReadOnlyList<RecipeRow> rows, IReadOnlyCollection<NguyenLieu> ingredients)
     {
@@ -22,7 +20,7 @@ public static class RecipeRules
         if (rows.Any(r => r.LuongSuDung % 1 != 0))
             return "Định lượng nhập số nguyên (gam, ml, cái…).";
 
-        if (rows.Any(r => r.LuongSuDung > MaxAmount))
+        if (rows.Any(r => r.LuongSuDung > DonViKho.LuongToiDa))
             return "Định lượng quá lớn.";
 
         if (rows.DistinctBy(r => r.MaNguyenLieu).Count() != rows.Count)

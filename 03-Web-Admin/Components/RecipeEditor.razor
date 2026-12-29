@@ -1,11 +1,11 @@
-﻿@* Bảng nhập công thức của món (mỗi size một bảng) và định lượng của topping.
+﻿@* Bảng nhập công thức của món (mỗi size một bảng).
    Sửa thẳng danh sách Rows của trang cha; trang cha kiểm tra bằng RecipeRules khi lưu. *@
 <div class="table-responsive">
     <table class="table table-sm align-middle mb-0">
         <thead>
             <tr>
                 <th class="recipe-ingredient-col">Nguyên liệu</th>
-                <th>@AmountHeader</th>
+                <th>Định lượng</th>
                 <th class="text-nowrap">Đơn vị</th>
                 <th><span class="visually-hidden">Xóa dòng</span></th>
             </tr>
@@ -38,7 +38,7 @@
                     </td>
                     <td>
                         <input class="form-control form-control-sm" type="number" min="1" step="1"
-                               aria-label="@($"{AmountHeader} {Label}")" disabled="@Disabled"
+                               aria-label="@($"Định lượng {Label}")" disabled="@Disabled"
                                @bind="row.LuongSuDung" @bind:after="RowsChanged.InvokeAsync" />
                     </td>
                     <td>@Ingredients.FirstOrDefault(i => i.MaNguyenLieu == row.MaNguyenLieu)?.DonViCongThuc</td>
@@ -60,13 +60,10 @@
     </table>
 </div>
 
-@if (Rows.Count < MaxRows)
-{
-    <button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
-        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-        Thêm nguyên liệu
-    </button>
-}
+<button type="button" class="btn btn-outline-secondary btn-sm mt-2" disabled="@Disabled" aria-label="@($"Thêm nguyên liệu {Label}")" @onclick="AddRow">
+    <i class="bi bi-plus-lg" aria-hidden="true"></i>
+    Thêm nguyên liệu
+</button>
 
 @code {
     [Parameter, EditorRequired] public List<RecipeRow> Rows { get; set; } = [];
@@ -77,13 +74,8 @@
     /// <summary>Có dòng vừa thêm / xóa / sửa → trang cha vẽ lại và biết form đã đổi.</summary>
     [Parameter] public EventCallback RowsChanged { get; set; }
 
-    [Parameter] public string AmountHeader { get; set; } = "Định lượng";
-
-    /// <summary>Phần đuôi nhãn cho trình đọc màn hình: "size M", "topping".</summary>
+    /// <summary>Phần đuôi nhãn cho trình đọc màn hình: "size M".</summary>
     [Parameter] public string Label { get; set; } = "";
-
-    /// <summary>Đủ số dòng thì ẩn nút Thêm nguyên liệu (topping: 1).</summary>
-    [Parameter] public int MaxRows { get; set; } = int.MaxValue;
 
     [Parameter] public bool Disabled { get; set; }
 

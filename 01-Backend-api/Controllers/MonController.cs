@@ -173,7 +173,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
         else if (req.MaDanhMuc is { } dm && dm != m.MaDanhMuc) KiemTraMonHienCo(m, kieuMon);
         // Mở bán lại mà không gửi kèm công thức mới → công thức đang có không được còn nguyên liệu ngừng dùng (P8);
         // gửi kèm kichThuoc thì công thức mới đã được KiemTraCongThuc kiểm ở trên
-        if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id, null);
+        if (req.NgungBan == false && m.NgungBan && req.KichThuoc is null) await menu.KiemTraMoBanLai(id);
         if (req.TenMon is not null && req.TenMon != m.TenMon) await KiemTraTrungTen(req.TenMon, id);
         m.MaDanhMuc = req.MaDanhMuc ?? m.MaDanhMuc;
         m.TenMon = req.TenMon ?? m.TenMon;
@@ -235,7 +235,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     /// <summary>
     /// DELETE /mon/{id} — món biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong đơn chưa xong; chưa từng bán
     /// → xóa hẳn, đã bán → DaXoa = 1 (đơn cũ, báo cáo giữ nguyên). Bỏ công thức, bỏ khỏi khuyến mãi; món bán sẵn xóa luôn
-    /// hàng kho riêng của nó.
+    /// hàng kho riêng của nó (hàng còn trong kho → 409, xuất hủy hết trước).
     /// </summary>
     [HttpDelete("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
     public async Task<IActionResult> Xoa(int id)

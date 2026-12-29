@@ -216,12 +216,12 @@ public partial class Products : CrudPage
             : Task.CompletedTask;
     }
 
-    /// <summary>Tải nguyên liệu và công thức đang lưu vào form vừa mở.</summary>
-    private async Task LoadForm(Func<CancellationToken, Task> loadRecipe)
+    /// <summary>Tải dữ liệu cho form món / topping vừa mở.</summary>
+    private async Task LoadForm(Func<CancellationToken, Task> load)
     {
         formLoadError = null;
 
-        if (await LoadDialog(ct => Task.WhenAll(LoadIngredients(ct), loadRecipe(ct))) is { } problem)
+        if (await LoadDialog(load) is { } problem)
             formLoadError = $"{problem} Đóng và mở lại form để thử lại.";
     }
 
@@ -273,12 +273,19 @@ public partial class Products : CrudPage
                 TrangThai = TrangThaiMon.Of(topping.NgungBan, topping.ConHang)
             };
 
+        formLoadError = null;
         OpenDialog("form");
 
-        return LoadForm(async ct =>
+        return topping is null ? Task.CompletedTask : LoadForm(async ct =>
         {
-            var lines = topping is null ? [] : await MenuApi.GetToppingRecipeAsync(topping.MaTopping, ct);
-            FillForm(() => toppingModel.Recipe = RecipeRows(lines));
+            var line = (await MenuApi.GetToppingRecipeAsync(topping.MaTopping, ct)).FirstOrDefault();
+            if (line is null) return;
+
+            FillForm(() =>
+            {
+                toppingModel.LuongMotPhan = DinhDang.Gon(line.LuongSuDung);
+                toppingModel.DonViCongThuc = DonViKho.Topping.Contains(line.DonViTinh) ? line.DonViTinh : "";
+            });
         });
     }
 
@@ -286,36 +293,25 @@ public partial class Products : CrudPage
     private static List<RecipeRow> RecipeRows(List<CongThucDong> lines) =>
         lines.Count == 0 ? [new()] : RecipeRules.FromLines(lines);
 
-    private async Task SaveTopping()
+    private Task SaveTopping() => Execute(async () =>
     {
-        // Topping gắn đúng một nguyên liệu pha chế
-        error = toppingModel.Recipe switch
+        var current = toppings.Find(t => t.MaTopping == toppingModel.MaTopping);
+        var request = new ToppingRequest
         {
-            { Count: > 1 } => "Topping chỉ gắn 1 nguyên liệu pha chế — xóa bớt dòng.",
-            [] or [{ MaNguyenLieu: 0 }] => "Chọn nguyên liệu pha chế của topping.",
-            var recipe => RecipeRules.Validate(recipe, ingredients)
+            TenTopping = toppingModel.TenTopping.Trim(),
+            GiaThem = toppingModel.GiaThem,
+            ConHang = TrangThaiMon.ConHang(toppingModel.TrangThai) ?? current?.ConHang ?? true,
+            NgungBan = toppingModel.TrangThai == TrangThaiMon.NgungBan,
+            LuongMotPhan = toppingModel.LuongMotPhan,
+            DonViCongThuc = toppingModel.DonViCongThuc
         };
-        if (error is not null) return;
+        var saved = editing
+            ? await MenuApi.UpdateToppingAsync(toppingModel.MaTopping, request, pageCts.Token)
+            : await MenuApi.CreateToppingAsync(request, pageCts.Token);
 
-        await Execute(async () =>
-        {
-            var current = toppings.Find(t => t.MaTopping == toppingModel.MaTopping);
-            var request = new ToppingRequest
-            {
-                TenTopping = toppingModel.TenTopping.Trim(),
-                GiaThem = toppingModel.GiaThem,
-                ConHang = TrangThaiMon.ConHang(toppingModel.TrangThai) ?? current?.ConHang ?? true,
-                NgungBan = toppingModel.TrangThai == TrangThaiMon.NgungBan,
-                CongThuc = RecipeRules.ToRequest(toppingModel.Recipe)
-            };
-            var saved = editing
-                ? await MenuApi.UpdateToppingAsync(toppingModel.MaTopping, request, pageCts.Token)
-                : await MenuApi.CreateToppingAsync(request, pageCts.Token);
-
-            selected = saved.MaTopping;
-            return SavedMessage(saved.TenTopping);
-        });
-    }
+        selected = saved.MaTopping;
+        return SavedMessage(saved.TenTopping);
+    });
 
     // ---- Món ----
 
@@ -362,7 +358,8 @@ public partial class Products : CrudPage
         OpenDialog("form");
 
         // Tải cả công thức của size đang tắt, để bật lại thì công thức cũ hiện sẵn
-        return LoadForm(ct => Task.WhenAll(productModel.Prices.Select(p => LoadPriceRecipe(p, PriceOf(p.MaKichThuoc), ct))));
+        return LoadForm(ct => Task.WhenAll(
+            productModel.Prices.Select(p => LoadPriceRecipe(p, PriceOf(p.MaKichThuoc), ct)).Prepend(LoadIngredients(ct))));
     }
 
     /// <summary>Điền công thức của một size vào form, <paramref name="saved"/> = null khi món chưa có size này.</summary>

@@ -1,3 +1,4 @@
+using System.Globalization;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using Microsoft.EntityFrameworkCore;
@@ -27,9 +28,14 @@ public static class XoaDuLieu
     /// <summary>
     /// Xóa một hàng trong kho (đã kiểm không còn trong công thức đang dùng): bỏ các dòng công thức cũ còn trỏ tới
     /// (của món / topping đã xóa), rồi xóa hẳn nếu chưa có lịch sử kho, không thì DaXoa = 1. Chưa SaveChanges.
+    /// Còn hàng → 409, kể cả khi hàng xóa theo bánh / topping (chủ quán 29/12/2026): phải xuất hủy hết trước, để mọi lượng
+    /// hàng rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3).
     /// </summary>
     public static async Task XoaNguyenLieu(this AppDbContext db, NguyenLieu nl)
     {
+        if (nl.SoLuongTon > 0)
+            throw ApiException.Conflict(
+                $"Còn {nl.SoLuongTon.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
         db.CongThucMons.RemoveRange(await db.CongThucMons.Where(c => c.MaNguyenLieu == nl.MaNguyenLieu).ToListAsync());
         bool coLichSu = await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == nl.MaNguyenLieu);
         if (coLichSu) nl.DaXoa = true;

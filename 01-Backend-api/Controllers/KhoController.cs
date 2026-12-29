@@ -1,4 +1,3 @@
-using System.Globalization;
 using CoffeeShop.Api.Common;
 using CoffeeShop.Api.Data;
 using CoffeeShop.Api.Dtos;
@@ -74,6 +73,10 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (donViTinh != nl.DonViTinh
             && (nl.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã có hàng nhập / lịch sử kho tính theo \"{nl.DonViTinh}\" — không đổi được đơn vị tính");
+        // Hàng riêng của topping luôn cùng tên với topping (29/12/2026): đổi ở topping thì hàng kho đổi theo, không đổi lẻ ở kho
+        if (((req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu) || donViTinh != nl.DonViTinh)
+            && await db.Toppings.AnyAsync(t => t.TenTopping == nl.TenNguyenLieu && t.CongThucs.Any(c => c.MaNguyenLieu == id)))
+            throw ApiException.Conflict($"{nl.TenNguyenLieu} là hàng của topping cùng tên — đổi tên, đơn vị tính ở trang Món, tab Topping");
         // Công thức ghi theo gam / ml / cái của đơn vị kho: "kg" thành "cái" thì 20 gam thành 20 cái
         if (donViTinh != nl.DonViTinh && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
@@ -112,9 +115,8 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
 
     /// <summary>
     /// DELETE /nguyen-lieu/{id} — hàng biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong công thức của món /
-    /// topping chưa xóa (kể cả hàng riêng của món bánh — xóa món thì hàng xóa theo); chưa có lịch sử kho → xóa hẳn,
-    /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409: phải xuất hủy hết trước, để mọi lượng hàng
-    /// rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3).
+    /// topping chưa xóa (kể cả hàng riêng của món bánh, của topping — xóa món / topping thì hàng xóa theo); chưa có lịch sử kho → xóa hẳn,
+    /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409 (XoaNguyenLieu).
     /// </summary>
     [HttpDelete("nguyen-lieu/{id:int}")]
     public async Task<IActionResult> Xoa(int id)
@@ -128,15 +130,18 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var toppings = await (from ct in db.CongThucMons
                               join t in db.Toppings on ct.MaTopping equals t.MaTopping
                               where ct.MaNguyenLieu == id
-                              select "topping " + t.TenTopping).Distinct().ToListAsync();
-        var dangDung = mons.Order().Concat(toppings.Order()).ToList();
+                              select t.TenTopping).Distinct().ToListAsync();
+        var cuaTopping = toppings.Exists(t => string.Equals(t, nl.TenNguyenLieu, StringComparison.OrdinalIgnoreCase));
+        if (cuaTopping && mons.Count == 0 && toppings.Count == 1)
+            throw ApiException.Conflict($"Hàng của topping {toppings[0]} — xóa topping đó thì hàng xóa theo");
+        var dangDung = mons.Order().Concat(toppings.Order().Select(t => "topping " + t)).ToList();
+        List<string> cachGo = [];
+        if (mons.Count > 0) cachGo.Add("bỏ nguyên liệu khỏi công thức món");
+        if (toppings.Count > 0) cachGo.Add(cuaTopping ? "xóa topping" : "sửa hoặc xóa topping");
         if (dangDung.Count > 0)
             throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
                 ? $"Hàng của món {string.Join(", ", mons)} — xóa món đó thì hàng xóa theo"
-                : $"Đang dùng trong công thức: {string.Join(", ", dangDung)}. Bỏ nguyên liệu khỏi các công thức đó trước khi xóa.");
-        if (nl.SoLuongTon > 0)
-            throw ApiException.Conflict(
-                $"Còn {nl.SoLuongTon.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
+                : $"Đang dùng trong công thức: {string.Join(", ", dangDung)} — {string.Join(", ", cachGo)} trước khi xóa");
         await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
         return NoContent();

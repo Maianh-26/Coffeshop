@@ -181,6 +181,9 @@ public static class DonViKhos
     public static string? ChuanHoa(string donViTinh) =>
         TatCa.FirstOrDefault(d => string.Equals(d, donViTinh.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Đơn vị kho ứng với đơn vị đo trong công thức: gam → kg, ml → lít; null nếu không phải hai đơn vị đó.</summary>
+    public static string? TuDonViCongThuc(string donViCongThuc) => donViCongThuc switch { "gam" => "kg", "ml" => "lít", _ => null };
+
     /// <summary>Số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg).</summary>
     public static bool QuaBaSoLe(decimal soLuong) => decimal.Round(soLuong, 3) != soLuong;
 
