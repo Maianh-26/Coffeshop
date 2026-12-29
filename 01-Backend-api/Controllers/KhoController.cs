@@ -31,8 +31,8 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
         KiemTraLoaiHang(req.LoaiHang!);
         var donVi = DonViHoac400(req.DonViTinh);
-        KiemTraSoLuong(req.SoLuongTon, "Tồn ban đầu");
-        KiemTraSoLuong(req.MucCanhBaoToiThieu, "Mức cảnh báo");
+        KiemTraSoLuong(req.SoLuongTon, "Tồn ban đầu", donVi);
+        KiemTraSoLuong(req.MucCanhBaoToiThieu, "Mức cảnh báo", donVi);
         await KiemTraTrungTen(req.TenNguyenLieu, null);
         await using var tx = await db.Database.BeginTransactionAsync();
         var nl = new NguyenLieu
@@ -68,7 +68,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var loaiHang = req.LoaiHang ?? nl.LoaiHang;
         if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
         var donViTinh = req.DonViTinh is null ? nl.DonViTinh : DonViHoac400(req.DonViTinh);
-        if (req.MucCanhBaoToiThieu is { } muc) KiemTraSoLuong(muc, "Mức cảnh báo");
+        KiemTraSoLuong(req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu, "Mức cảnh báo", donViTinh);
         // Đơn vị cố định khi đã có hàng / lịch sử kho (quy trình kho N5, Đ1-4): đổi "kg" thành "cái" làm sai nghĩa mọi số cũ
         if (donViTinh != nl.DonViTinh
             && (nl.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == id)))
@@ -112,8 +112,9 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         DonViKhos.ChuanHoa(donViTinh)
         ?? throw ApiException.BadRequest($"Đơn vị tính phải là một trong: {string.Join(", ", DonViKhos.TatCa)}");
 
-    private static void KiemTraSoLuong(decimal soLuong, string ten)
+    private static void KiemTraSoLuong(decimal soLuong, string ten, string donViTinh)
     {
+        if (DonViKhos.LeCai(donViTinh, soLuong)) throw ApiException.BadRequest($"{ten} (cái) phải là số nguyên");
         if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest($"{ten} chỉ được tối đa 3 chữ số sau dấu phẩy");
     }
 

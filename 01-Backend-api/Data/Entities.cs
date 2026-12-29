@@ -187,6 +187,9 @@ public static class DonViKhos
     /// <summary>Số lượng kho tối đa 3 chữ số lẻ (1 gam = 0,001 kg).</summary>
     public static bool QuaBaSoLe(decimal soLuong) => decimal.Round(soLuong, 3) != soLuong;
 
+    /// <summary>Hàng tính theo cái (bánh) chỉ có số nguyên (chủ quán chốt 29/12/2026).</summary>
+    public static bool LeCai(string donViTinh, decimal soLuong) => donViTinh == "cái" && decimal.Truncate(soLuong) != soLuong;
+
     /// <summary>Trong kho lớn nhất lưu được: NguyenLieu.SoLuongTon DECIMAL(12,3).</summary>
     public const decimal TonToiDa = 999_999_999.999m;
 }

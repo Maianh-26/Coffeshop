@@ -101,7 +101,7 @@ public class KhoService(AppDbContext db)
     /// <summary>
     /// Nhập kho (quy trình kho 3.2, không lô): cộng Trong kho + ghi LichSuKho 'NhapHang' (ThanhTien = giá nhập cả phiếu).
     /// Hạn: kho đang hết → hạn của phiếu; còn hàng → giữ ngày sớm hơn. Giá 1 đơn vị: bình quân (GiaBinhQuan).
-    /// Còn hàng quá hạn → 409 (xuất hủy trước, không thì hàng mới cũng bị tính quá hạn).
+    /// Hàng tính theo cái: số lượng phải nguyên (400). Còn hàng quá hạn → 409 (xuất hủy trước, không thì hàng mới cũng bị tính quá hạn).
     /// Gọi trong transaction của người gọi khi cần (tạo nguyên liệu kèm tồn ban đầu) — tự mở transaction nếu chưa có.
     /// </summary>
     public async Task<NguyenLieuDto> NhapKho(int id, decimal soLuong, DateTime hanSuDung, decimal? giaNhap, string? ghiChu, int? maNguoiDung)
@@ -113,6 +113,7 @@ public class KhoService(AppDbContext db)
         if (hanSuDung < homNay) throw ApiException.BadRequest("Hạn sử dụng không được trước hôm nay");
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync() : null;
         var nl = await KhoaNguyenLieu(id);
+        if (DonViKhos.LeCai(nl.DonViTinh, soLuong)) throw ApiException.BadRequest($"Số lượng {nl.TenNguyenLieu} (cái) phải là số nguyên");
         if (!nl.DangSuDung)
             throw ApiException.Conflict($"{nl.TenNguyenLieu} đã ngừng sử dụng — chọn Sửa → Trạng thái \"Đang sử dụng\" trước khi nhập kho");
         if (nl.SoLuongTon > 0 && nl.HanSuDung < homNay)
@@ -166,6 +167,7 @@ public class KhoService(AppDbContext db)
     /// <summary>
     /// Xuất hủy (hỏng, đổ vỡ, quá hạn, nhập dư…), bắt buộc lý do: trừ Trong kho, ghi một dòng 'XuatHuy' kèm tiền.
     /// Được cả khi nguyên liệu đã ngừng sử dụng (Đ1-2): hàng quá hạn của nó vẫn phải đem bỏ được.
+    /// Hàng tính theo cái: số lượng phải nguyên (400), trừ khi hủy hết số đang có (tồn lẻ nhập từ trước 29/12/2026).
     /// </summary>
     public async Task<NguyenLieuDto> XuatHuy(int id, decimal soLuong, string ghiChu, int? maNguoiDung)
     {
@@ -176,6 +178,8 @@ public class KhoService(AppDbContext db)
         if (nl.SoLuongTon < soLuong)
             throw ApiException.Unprocessable("KHONG_DU_TON",
                 $"Trong kho chỉ còn {SoVn(nl.SoLuongTon)} {nl.DonViTinh} {nl.TenNguyenLieu}, không thể xuất hủy {SoVn(soLuong)} {nl.DonViTinh}");
+        if (DonViKhos.LeCai(nl.DonViTinh, soLuong) && soLuong != nl.SoLuongTon)
+            throw ApiException.BadRequest($"Số lượng {nl.TenNguyenLieu} (cái) phải là số nguyên");
 
         nl.SoLuongTon -= soLuong;
         db.LichSuKhos.Add(new LichSuKho
