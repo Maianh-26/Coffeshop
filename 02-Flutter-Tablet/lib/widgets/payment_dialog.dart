@@ -16,6 +16,7 @@ import 'common.dart';
 /// Popup "Thanh toán đơn hàng": tạo đơn trên server rồi hiện mã VietQR có sẵn số tiền + mã đơn.
 /// Khách quét QR để chuyển khoản, hoặc ra quầy trả tiền mặt (đọc mã đơn) để nhân viên
 /// xác nhận trên web admin. Popup tự hỏi server đến khi đơn PAID.
+/// Khách sửa giỏ sau khi đã đặt: hỏi đã chuyển khoản cho đơn cũ chưa trước khi thay đơn đó.
 /// Trả về đơn đã thanh toán (phuongThuc = cách quán thực sự đã thu), hoặc null nếu khách đóng popup / đơn bị hủy.
 Future<DonHang?> showPaymentDialog(BuildContext context) =>
     _showPopup<DonHang>(context, const _PaymentDialog());
@@ -77,6 +78,15 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   bool _checking = false;
   bool _cancelled = false;
 
+  /// Đơn cũ đang hỏi khách "đã chuyển khoản chưa" (null = không hỏi)
+  DonHang? _hoiDonCu;
+
+  /// Khách trả lời: true = đã chuyển khoản cho đơn cũ -> giữ đơn đó, chờ nhân viên xác nhận
+  final _traLoi = Completer<bool>();
+
+  /// Đang chờ nhân viên xác nhận đơn cũ khách đã chuyển khoản: không hiện lại mã QR
+  bool _daChuyenKhoan = false;
+
   @override
   void initState() {
     super.initState();
@@ -91,10 +101,33 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   }
 
   Future<DonHang> _create() {
-    final f = context.read<CartStore>().checkout(context.read<OrderApi>());
+    final f = _layDon();
     // Có đơn rồi -> bắt đầu hỏi trạng thái
     f.then(_startPolling, onError: (_) {});
     return f;
+  }
+
+  Future<DonHang> _layDon() async {
+    final cart = context.read<CartStore>();
+    final api = context.read<OrderApi>();
+    if (!_traLoi.isCompleted) {
+      final cu = await cart.donCuChuaThu(api);
+      // Khách đã đóng popup trong lúc hỏi server -> không đặt ngầm
+      if (!mounted) throw const ApiException('DA_DONG', 'Đã đóng popup.');
+      if (cu != null) {
+        setState(() => _hoiDonCu = cu);
+        if (await _traLoi.future) return cu;
+      }
+    }
+    return cart.checkout(api);
+  }
+
+  void _tra(bool daChuyenKhoan) {
+    _traLoi.complete(daChuyenKhoan);
+    setState(() {
+      _hoiDonCu = null;
+      _daChuyenKhoan = daChuyenKhoan;
+    });
   }
 
   void _retry() {
@@ -162,8 +195,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
               child: FutureBuilder<DonHang>(
+                // Thử lại = lần gửi mới: bỏ lỗi cũ ngay, không để khách bấm Thử lại lần nữa khi đang gửi
+                key: ObjectKey(_order),
                 future: _order,
                 builder: (context, snap) {
+                  if (_hoiDonCu case final cu?) return _hoi(cu);
                   if (snap.hasError) return _error(snap.error!);
                   if (!snap.hasData) return _loading();
                   if (_cancelled) {
@@ -177,7 +213,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   if (snap.data!.trangThaiThanhToan == 'PAID') {
                     return _loading();
                   }
-                  return _qr(_updated ?? snap.data!);
+                  return _choThu(_updated ?? snap.data!);
                 },
               ),
             ),
@@ -264,12 +300,38 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     );
   }
 
-  Widget _qr(DonHang order) {
-    final payload = buildVietQr(
-      amount: order.tongTien,
-      addInfo: order.maHienThi,
-    );
-    final priceChanged = order.tongTien != _cartTotal;
+  Widget _hoi(DonHang cu) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      _header(),
+      Text(
+        'Bạn đã chuyển khoản ${formatVnd(cu.tongTien)} '
+        'cho đơn ${cu.maHienThi} chưa?',
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 14, color: AppColors.text),
+      ),
+      const SizedBox(height: 16),
+      DarkButton(
+        expand: true,
+        label: 'Đã chuyển khoản',
+        onPressed: () => _tra(true),
+      ),
+      const SizedBox(height: 8),
+      DarkButton(
+        expand: true,
+        label: 'Chưa chuyển khoản',
+        onPressed: () => _tra(false),
+      ),
+      const SizedBox(height: 8),
+      _back(),
+    ],
+  );
+
+  /// Đơn đang chờ thu tiền. Đơn 0đ (khuyến mãi 100%) và đơn khách đã chuyển khoản thì không có mã QR.
+  Widget _choThu(DonHang order) {
+    final coQr = order.tongTien > 0 && !_daChuyenKhoan;
+    // Đơn cũ khác giỏ hiện tại nên không so tiền
+    final priceChanged = !_daChuyenKhoan && order.tongTien != _cartTotal;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -284,31 +346,38 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           ),
           child: Column(
             children: [
-              const Text(
-                'Quét mã bằng app ngân hàng',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
+              if (coQr) ...[
+                const Text(
+                  'Quét mã bằng app ngân hàng',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 8),
+              ],
               _chip('Mã đơn', order.maHienThi),
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(10),
+              if (coQr) ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  // Đen trên nền trắng (style mặc định) — app ngân hàng quét ổn định nhất
+                  child: QrImageView(
+                    data: buildVietQr(
+                      amount: order.tongTien,
+                      addInfo: order.maHienThi,
+                    ),
+                    size: 220,
+                    padding: EdgeInsets.zero,
+                    backgroundColor: Colors.white,
+                  ),
                 ),
-                // Đen trên nền trắng (style mặc định) — app ngân hàng quét ổn định nhất
-                child: QrImageView(
-                  data: payload,
-                  size: 220,
-                  padding: EdgeInsets.zero,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Số tiền cần chuyển',
-                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                coQr ? 'Số tiền cần chuyển' : 'Số tiền',
+                style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
               ),
               Text(
                 formatVnd(order.tongTien),
@@ -317,12 +386,14 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
-                'Số tiền và nội dung đã được điền sẵn trong mã QR',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: AppColors.muted),
-              ),
+              if (coQr) ...[
+                const SizedBox(height: 4),
+                const Text(
+                  'Số tiền và nội dung đã được điền sẵn trong mã QR',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11.5, color: AppColors.muted),
+                ),
+              ],
             ],
           ),
         ),
@@ -406,7 +477,7 @@ class _SuccessDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cash = order.phuongThuc == PhuongThuc.cash;
+    final cash = order.phuongThuc == PhuongThuc.cash && order.tongTien > 0;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -445,25 +516,28 @@ class _SuccessDialog extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: serif(size: 21, weight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            cash ? Icons.payments_outlined : Icons.qr_code_2,
-                            size: 15,
-                            color: AppColors.muted,
-                          ),
-                          const SizedBox(width: 5),
-                          Text(
-                            cash ? 'Tiền mặt tại quầy' : 'Chuyển khoản QR',
-                            style: const TextStyle(
-                              fontSize: 12.5,
+                      // Đơn 0đ: khách không trả gì nên không ghi cách trả
+                      if (order.tongTien > 0) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              cash ? Icons.payments_outlined : Icons.qr_code_2,
+                              size: 15,
                               color: AppColors.muted,
                             ),
-                          ),
-                        ],
-                      ),
+                            const SizedBox(width: 5),
+                            Text(
+                              cash ? 'Tiền mặt tại quầy' : 'Chuyển khoản QR',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       Text(
                         'Đơn ${order.maHienThi} · ${formatVnd(order.tongTien)}',
