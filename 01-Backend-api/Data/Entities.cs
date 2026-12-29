@@ -292,7 +292,7 @@ public static class LoaiGiaoDichs
     public const string NhapHang = "NhapHang";
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
-    /// <summary>Trả lại kho khi hủy đơn đã bị trừ mà chưa pha (chủ quán Q4, P14).</summary>
+    /// <summary>Trả lại kho khi hủy đơn đã bị trừ: đơn chưa pha trả hết (Q4, P14), đơn đang chuẩn bị chỉ trả bánh (29/12/2026).</summary>
     public const string HoanKhoHuyDon = "HoanKhoHuyDon";
 }
 

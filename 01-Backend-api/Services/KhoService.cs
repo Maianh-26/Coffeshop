@@ -63,10 +63,12 @@ public class KhoService(AppDbContext db)
 
     /// <summary>
     /// Chủ quán chốt P7: không cho ngừng sử dụng nguyên liệu còn nằm trong công thức của món-size đang bán
-    /// hoặc topping chưa ngừng bán (kho vẫn bị trừ theo dòng đó) → 409, câu báo nêu tên để sửa công thức trước.
+    /// hoặc topping chưa ngừng bán (kho vẫn bị trừ theo dòng đó) → 409, câu báo nêu tên để sửa công thức trước
+    /// (hàng của bánh: ngừng bán món, vì bánh không có công thức để sửa).
     /// </summary>
-    public async Task KiemTraCoTheNgungDung(int id)
+    public async Task KiemTraCoTheNgungDung(NguyenLieu nl)
     {
+        var id = nl.MaNguyenLieu;
         var monSize = await (
             from ct in db.CongThucMons
             join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
@@ -74,6 +76,9 @@ public class KhoService(AppDbContext db)
             where ct.MaNguyenLieu == id && c.DangApDung && !m.NgungBan
             orderby m.TenMon, c.GiaBan   // size nhỏ (rẻ) trước: M rồi L
             select new { m.TenMon, c.MaKichThuoc }).ToListAsync();
+        if (nl.LoaiHang == LoaiHangKhos.BanSan && monSize.Count > 0)
+            throw ApiException.Conflict(
+                $"Hàng của món đang bán: {string.Join(", ", monSize.Select(x => x.TenMon).Distinct())}. Ngừng bán món đó trước khi ngừng sử dụng.");
         // Gom size theo món cho câu báo ngắn: "Bạc xỉu (M, L)"
         var mons = monSize.GroupBy(x => x.TenMon)
             .Select(g => $"{g.Key} ({string.Join(", ", g.Select(x => x.MaKichThuoc))})");

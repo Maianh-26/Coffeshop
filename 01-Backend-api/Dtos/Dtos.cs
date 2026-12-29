@@ -126,7 +126,7 @@ public class KhuyenMaiRequest
     [Required, Range(0.01, 100)] public decimal? PhanTramGiam { get; set; }
     [Required] public DateTime? NgayBatDau { get; set; }
     [Required] public DateTime? NgayKetThuc { get; set; }
-    /// <summary>Danh sách món áp dụng (bảng nối KhuyenMai_Mon); null = giữ nguyên</summary>
+    /// <summary>Danh sách món áp dụng (bảng nối KhuyenMai_Mon), ít nhất 1 món đang bán; null khi sửa = giữ nguyên</summary>
     public List<int>? MaTenMons { get; set; }
 }
 
@@ -229,8 +229,9 @@ public class CongThucDongRequest
     [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
     [Required, Range(1d, 99_999_999d)] public decimal? LuongSuDung { get; set; }
 }
-/// DonViTinh: đơn vị của LuongSuDung — đơn vị công thức (gam / ml), không phải đơn vị kho
-public record CongThucDongDto(int MaCongThuc, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, decimal LuongSuDung);
+/// DonViTinh: đơn vị của LuongSuDung — đơn vị công thức (gam / ml), không phải đơn vị kho.
+/// DuNguyenLieu: tồn dùng được đủ cho 1 phần, cùng cách tính với duNguyenLieu của món / topping
+public record CongThucDongDto(int MaCongThuc, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, decimal LuongSuDung, bool DuNguyenLieu);
 
 // ================================================================== KHO
 public record NguyenLieuDto(
@@ -295,7 +296,7 @@ public class XuatHuyRequest
 }
 
 public record LichSuKhoDto(
-    int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, int? MaDonHang, int? MaNguoiDung,
+    int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, int? MaDonHang, int? MaNguoiDung,
     string? TenNguoiDung, // Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi
     string LoaiGiaoDich, decimal SoLuongThayDoi, DateTime ThoiGian, string? GhiChu,
     decimal? ThanhTien); // Tiền của dòng (≥ 0); null: chưa có giá

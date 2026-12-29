@@ -64,7 +64,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     public async Task<NguyenLieuDto> Sua(int id, NguyenLieuCapNhatRequest req)
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
-        if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(id);
+        if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(nl);
         var loaiHang = req.LoaiHang ?? nl.LoaiHang;
         if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
         var donViTinh = req.DonViTinh is null ? nl.DonViTinh : DonViHoac400(req.DonViTinh);
@@ -77,6 +77,10 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         if (((req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu) || donViTinh != nl.DonViTinh)
             && await db.Toppings.AnyAsync(t => t.TenTopping == nl.TenNguyenLieu && t.CongThucs.Any(c => c.MaNguyenLieu == id)))
             throw ApiException.Conflict($"{nl.TenNguyenLieu} là hàng của topping cùng tên — đổi tên, đơn vị tính ở trang Món, tab Topping");
+        // Hàng riêng của bánh cũng luôn cùng tên với món (quy trình 08/12/2026): đổi tên món thì hàng kho đổi theo
+        if (req.TenNguyenLieu is not null && req.TenNguyenLieu != nl.TenNguyenLieu && nl.LoaiHang == LoaiHangKhos.BanSan
+            && await db.Mons.AnyAsync(m => m.TenMon == nl.TenNguyenLieu && m.ChiTietMons.Any(c => c.CongThucs.Any(ct => ct.MaNguyenLieu == id))))
+            throw ApiException.Conflict($"{nl.TenNguyenLieu} là hàng của món cùng tên — đổi tên ở trang Món");
         // Công thức ghi theo gam / ml / cái của đơn vị kho: "kg" thành "cái" thì 20 gam thành 20 cái
         if (donViTinh != nl.DonViTinh && await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == id))
             throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
@@ -117,6 +121,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// DELETE /nguyen-lieu/{id} — hàng biến khỏi mọi danh sách (quy trình 08/12/2026): chặn khi còn trong công thức của món /
     /// topping chưa xóa (kể cả hàng riêng của món bánh, của topping — xóa món / topping thì hàng xóa theo); chưa có lịch sử kho → xóa hẳn,
     /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409 (XoaNguyenLieu).
+    /// Size đã tắt không chặn, công thức của nó bỏ theo; trừ khi còn đơn chưa xong gọi size đó (đơn chờ lúc pha vẫn trừ kho theo công thức ấy).
     /// </summary>
     [HttpDelete("nguyen-lieu/{id:int}")]
     public async Task<IActionResult> Xoa(int id)
@@ -125,7 +130,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         var mons = await (from ct in db.CongThucMons
                           join c in db.ChiTietMons on ct.MaChiTietMon equals c.MaChiTietMon
                           join m in db.Mons on c.MaTenMon equals m.MaTenMon
-                          where ct.MaNguyenLieu == id
+                          where ct.MaNguyenLieu == id && c.DangApDung
                           select m.TenMon).Distinct().ToListAsync();
         var toppings = await (from ct in db.CongThucMons
                               join t in db.Toppings on ct.MaTopping equals t.MaTopping
@@ -142,6 +147,9 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.Conflict(nl.LoaiHang == LoaiHangKhos.BanSan
                 ? $"Hàng của món {string.Join(", ", mons)} — xóa món đó thì hàng xóa theo"
                 : $"Đang dùng trong công thức: {string.Join(", ", dangDung)} — {string.Join(", ", cachGo)} trước khi xóa");
+        await XoaDuLieu.ChanNeuCoDonChuaXong(
+            db.DonChuaXong().Where(d => d.ChiTiets.Any(c => db.CongThucMons.Any(ct => ct.MaNguyenLieu == id && ct.MaChiTietMon == c.MaChiTietMon))),
+            "Nguyên liệu");
         await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
         return NoContent();

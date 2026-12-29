@@ -167,6 +167,9 @@ public class ToppingController(AppDbContext db) : ControllerBase
     }
 
     [HttpGet("{id:int}/cong-thuc"), Authorize(Roles = VaiTros.TatCa)]
-    public async Task<List<CongThucDongDto>> CongThuc(int id) =>
-        (await Tim(id)).CongThucs.OrderBy(c => c.MaCongThuc).Select(c => c.ToDto()).ToList();
+    public async Task<List<CongThucDongDto>> CongThuc(int id)
+    {
+        var congThuc = (await Tim(id)).CongThucs.OrderBy(c => c.MaCongThuc).ToList();
+        return congThuc.ToDto(await db.TinhTonDungDuoc(congThuc.Select(c => c.MaNguyenLieu).ToList()));
+    }
 }

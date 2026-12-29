@@ -27,7 +27,10 @@ public static class Mapping
     /// <see cref="Services.TonDungDuoc.TinhTonDungDuoc"/> (hàng còn hạn trừ phần giữ cho đơn chờ).
     /// </summary>
     public static bool DuNguyenLieu(ICollection<CongThucMon> congThuc, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
-        congThuc.Count > 0 && congThuc.All(c => tonDungDuoc.GetValueOrDefault(c.MaNguyenLieu) >= c.LuongSuDung);
+        congThuc.Count > 0 && congThuc.All(c => DuCho1Phan(c, tonDungDuoc));
+
+    private static bool DuCho1Phan(CongThucMon c, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
+        tonDungDuoc.GetValueOrDefault(c.MaNguyenLieu) >= c.LuongSuDung;
 
     /// <summary>Cần Include: DanhMuc, KhuyenMais, ChiTietMons.KichThuoc, ChiTietMons.CongThucs.</summary>
     public static MonDto ToDto(this Mon m, DateTime now, IReadOnlyDictionary<int, decimal> tonDungDuoc)
@@ -54,12 +57,14 @@ public static class Mapping
     public static ToppingDto ToDto(this Topping t, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
         new(t.MaTopping, t.TenTopping, t.GiaThem, t.ConHang, t.NgungBan, DuNguyenLieu(t.CongThucs, tonDungDuoc), t.CongThucs.Count > 0);
 
-    public static CongThucDongDto ToDto(this CongThucMon c) =>
-        new(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "", c.NguyenLieu?.DonViCongThuc ?? "", c.LuongSuDung);
+    /// <summary>Cần Include: NguyenLieu. <paramref name="tonDungDuoc"/> như <see cref="DuNguyenLieu"/>.</summary>
+    public static List<CongThucDongDto> ToDto(this IEnumerable<CongThucMon> congThuc, IReadOnlyDictionary<int, decimal> tonDungDuoc) =>
+        congThuc.Select(c => new CongThucDongDto(c.MaCongThuc, c.MaNguyenLieu, c.NguyenLieu?.TenNguyenLieu ?? "",
+            c.NguyenLieu?.DonViCongThuc ?? "", c.LuongSuDung, DuCho1Phan(c, tonDungDuoc))).ToList();
 
     /// <summary>Cần Include: NguyenLieu, NguoiDung.</summary>
     public static LichSuKhoDto ToDto(this LichSuKho l) =>
-        new(l.MaLichSu, l.MaNguyenLieu, l.NguyenLieu?.TenNguyenLieu ?? "", l.MaDonHang, l.MaNguoiDung,
+        new(l.MaLichSu, l.MaNguyenLieu, l.NguyenLieu?.TenNguyenLieu ?? "", l.NguyenLieu?.DonViTinh ?? "", l.MaDonHang, l.MaNguoiDung,
             l.NguoiDung?.HoTen,
             l.LoaiGiaoDich, l.SoLuongThayDoi, l.ThoiGian, l.GhiChu, l.ThanhTien);
 
