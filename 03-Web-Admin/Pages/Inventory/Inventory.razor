@@ -135,7 +135,7 @@
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Number" Title="Thay đổi" Sortable="false">
                         <Template Context="item">
-                            @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @UnitOf(item.MaNguyenLieu)
+                            @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @item.DonViTinh
                         </Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!historyCompact)" Sortable="false">

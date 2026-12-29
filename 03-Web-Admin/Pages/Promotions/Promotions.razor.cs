@@ -28,7 +28,7 @@ public partial class Promotions : CrudPage
     private List<int> stoppedProducts = [];   // món ngừng bán đang gắn khuyến mãi: không hiện để chọn nhưng vẫn giữ khi lưu
     private string? productsError;
 
-    // Trùng ngày với khuyến mãi khác (409): báo dưới ô ngày và đưa focus về đó
+    // Máy chủ từ chối ngày (trùng khuyến mãi khác, đã qua): báo dưới ô ngày và đưa focus về đó
     private string? dateError;
     private bool focusDateError;
     private DateInput? endDateInput;
@@ -164,7 +164,7 @@ public partial class Promotions : CrudPage
 
     protected override Task OnWriteError(ApiException ex)
     {
-        if (ex.Code != ApiErrorCodes.PromotionDateOverlap) return base.OnWriteError(ex);
+        if (ex.Code is not (ApiErrorCodes.PromotionDateOverlap or ApiErrorCodes.PromotionDatePassed)) return base.OnWriteError(ex);
 
         dateError = ex.Message;
         focusDateError = true;

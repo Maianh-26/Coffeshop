@@ -43,6 +43,9 @@ public static class ApiErrorCodes
     /// <summary>409: trùng ngày với khuyến mãi khác.</summary>
     public const string PromotionDateOverlap = "KHUYEN_MAI_TRUNG_NGAY";
 
+    /// <summary>400: khuyến mãi mới / đổi ngày có ngày kết thúc trước hôm nay.</summary>
+    public const string PromotionDatePassed = "KHUYEN_MAI_NGAY_DA_QUA";
+
     /// <summary>409: số nhận món đang thuộc một đơn chưa phục vụ xong.</summary>
     public const string PickupNumberInUse = "SO_NHAN_MON_DANG_DUNG";
 }

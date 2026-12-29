@@ -5,8 +5,11 @@ namespace CoffeeShop.Admin.Utilities;
 /// <summary>Kiểm tra công thức đang nhập của món — cùng luật với backend.</summary>
 public static class RecipeRules
 {
-    /// <summary>Câu lỗi đầu tiên của công thức, null = hợp lệ.</summary>
-    public static string? Validate(IReadOnlyList<RecipeRow> rows, IReadOnlyCollection<NguyenLieu> ingredients)
+    /// <summary>
+    /// Câu lỗi đầu tiên của công thức, null = hợp lệ. <paramref name="allowStopped"/>: món Ngừng bán được giữ nguyên liệu
+    /// đã ngừng sử dụng, thay khi mở bán lại.
+    /// </summary>
+    public static string? Validate(IReadOnlyList<RecipeRow> rows, IReadOnlyCollection<NguyenLieu> ingredients, bool allowStopped)
     {
         if (rows.Count == 0)
             return "Thêm ít nhất một nguyên liệu.";
@@ -27,7 +30,7 @@ public static class RecipeRules
             return "Mỗi nguyên liệu chỉ xuất hiện một lần.";
 
         string stopped = Names(rows.Where(r => IsStopped(r, ingredients)), ingredients);
-        if (stopped != "")
+        if (stopped != "" && !allowStopped)
             return $"Nguyên liệu đã ngừng sử dụng: {stopped} — thay bằng nguyên liệu đang dùng.";
 
         string wrongKind = Names(rows.Where(r => IsWrongKind(r, ingredients)), ingredients);

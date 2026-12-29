@@ -318,6 +318,9 @@ public partial class Products : CrudPage
     /// <summary>Kiểu món của danh mục đang chọn trong form, null khi chưa chọn.</summary>
     private string? ProductKind => categories.Find(c => c.MaDanhMuc == productModel.MaDanhMuc)?.KieuMon;
 
+    /// <summary>Form món đang chọn trạng thái Ngừng bán.</summary>
+    private bool Stopping => productModel.TrangThai == TrangThaiMon.NgungBan;
+
     /// <summary>Món một giá: giá và công thức nằm ở dòng size M.</summary>
     private SizePrice? SinglePrice => productModel.Prices.Find(p => p.BatBuoc);
 
@@ -389,8 +392,8 @@ public partial class Products : CrudPage
                 : "Món phải có giá size M (size cố định của quán); size L thêm nếu món có.";
         }
 
-        if (prices.Find(p => p.GiaBan is null or < 0) is { } noPrice)
-            return onePrice ? "Nhập giá bán (không âm)." : $"Nhập giá bán (không âm) cho {noPrice.TenKichThuoc}.";
+        if (prices.Find(p => p.GiaBan is null or <= 0) is { } noPrice)
+            return onePrice ? "Nhập giá bán lớn hơn 0 đ." : $"Nhập giá bán lớn hơn 0 đ cho {noPrice.TenKichThuoc}.";
 
         foreach (var price in prices)
         {
@@ -407,7 +410,7 @@ public partial class Products : CrudPage
 
         foreach (var price in prices)
         {
-            if (RecipeRules.Validate(price.Recipe, ingredients) is { } problem)
+            if (RecipeRules.Validate(price.Recipe, ingredients, Stopping) is { } problem)
                 return onePrice ? $"Công thức: {problem}" : $"Công thức {price.TenKichThuoc}: {problem}";
         }
 
@@ -440,7 +443,7 @@ public partial class Products : CrudPage
                     TenMon = name,
                     // null = giữ ảnh cũ, chuỗi rỗng = bỏ ảnh
                     HinhAnh = image == NullIfBlank(productModel.HinhAnhCu) ? null : image ?? "",
-                    NgungBan = productModel.TrangThai == TrangThaiMon.NgungBan,
+                    NgungBan = Stopping,
                     ConHang = TrangThaiMon.ConHang(productModel.TrangThai),
                     KichThuoc = priceRequests
                 }, pageCts.Token)

@@ -404,7 +404,13 @@
                                     @foreach (var line in lines)
                                     {
                                         <tr>
-                                            <td>@line.TenNguyenLieu</td>
+                                            <td>
+                                                <span class="me-1">@line.TenNguyenLieu</span>
+                                                @if (!line.DuNguyenLieu)
+                                                {
+                                                    <StatusBadge Text="Thiếu" Tone="yellow" />
+                                                }
+                                            </td>
                                             <td>@line.LuongSuDung.ToString("0.##", Vi)</td>
                                             <td>@line.DonViTinh</td>
                                         </tr>
@@ -448,6 +454,6 @@
     private RenderFragment RecipeBlock(SizePrice price, string title, string label) =>
         @<div class="mt-2">
             <p class="small fw-semibold mb-1">@title</p>
-            <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@label" Disabled="saving" RowsChanged="StateHasChanged" />
+            <RecipeEditor Rows="price.Recipe" Ingredients="ingredients" Label="@label" Disabled="saving" AllowStopped="Stopping" RowsChanged="StateHasChanged" />
         </div>;
 }
