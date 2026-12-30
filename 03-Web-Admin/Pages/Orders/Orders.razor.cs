@@ -840,6 +840,7 @@ public partial class Orders : IAsyncDisposable
         if (payConfirm is not { Saving: false } dialog || selectedOrder is not { } order) return;
 
         dialog.Error = null;
+        dialog.Shortages = [];
         await Send(order.MaDonHang, busy => dialog.Saving = busy, async ct =>
         {
             // Món có thể vừa được sửa ở máy khác, còn máy chủ thu theo tổng tiền mới → khác số trong hộp thì không thu
@@ -848,7 +849,11 @@ public partial class Orders : IAsyncDisposable
             else OnPaid(await OrderApi.PayAsync(order.MaDonHang, dialog.Method, ct));
         }, ex =>
         {
-            if (payConfirm == dialog) dialog.Error = ex.Message;
+            if (payConfirm == dialog)
+            {
+                dialog.Error = ex.Message;
+                dialog.Shortages = ReadShortages(ex);
+            }
             else ShowAlert(order.MaDonHang, ex.Message, isError: true);   // hộp đã đóng vì đơn vừa đổi
         });
     }
@@ -1151,6 +1156,7 @@ public partial class Orders : IAsyncDisposable
         public bool TienMat => method == PhuongThucThanhToans.Cash;
         public bool Saving { get; set; }
         public string? Error { get; set; }
+        public List<ThieuNguyenLieu> Shortages { get; set; } = [];
     }
 
     private sealed class CancelForm

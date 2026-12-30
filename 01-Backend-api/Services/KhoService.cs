@@ -195,11 +195,193 @@ public class KhoService(AppDbContext db)
     }
 
     /// <summary>
+    /// Sửa phiếu nhập hàng / xuất hủy gõ nhầm (chủ quán 30/12/2026): thay số đúng vào phiếu, giữ nguyên ngày, rồi tính lại Trong kho,
+    /// giá 1 đơn vị và tiền của mọi dòng phía sau (tiêu hao, xuất hủy, hoàn kho) như thể đã ghi đúng từ đầu — báo cáo từng ngày tự đúng.
+    /// Số cũ → số mới và lý do ghi vào dòng 'SuaPhieu' (lượng 0, tiền 0). Không có gì đổi → không ghi.
+    /// </summary>
+    public async Task<LichSuKhoDto> SuaPhieu(int maLichSu, SuaPhieuKhoRequest req, int? maNguoiDung)
+    {
+        var soLuong = req.SoLuong!.Value;
+        if (string.IsNullOrWhiteSpace(req.LyDo)) throw ApiException.BadRequest("Ghi lý do sửa phiếu");
+        if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest("Số lượng chỉ được tối đa 3 chữ số sau dấu phẩy");
+
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var maCu = await db.LichSuKhos.Where(l => l.MaLichSu == maLichSu).Select(l => (int?)l.MaNguyenLieu).FirstOrDefaultAsync()
+            ?? throw ApiException.NotFound("Phiếu kho");
+        var maMoi = req.MaNguyenLieu!.Value;
+
+        // Khóa theo mã tăng dần (như HoanKho) rồi mới đọc lịch sử: từ đây không máy nào nhập / hủy / pha hai hàng này được
+        var hang = new Dictionary<int, NguyenLieu>();
+        foreach (var ma in new[] { maCu, maMoi }.Distinct().Order())
+            hang[ma] = await KhoaNguyenLieu(ma, ma == maCu ? ApiException.Conflict("Nguyên liệu của phiếu đã bị xóa, không sửa được phiếu") : null);
+        // MaLichSu tăng theo đúng thứ tự kho thay đổi (ghi khi đang giữ khóa); ThoiGian thì có thể lệch vài mili giây
+        var dong = await db.LichSuKhos
+            .Where(l => (l.MaNguyenLieu == maCu || l.MaNguyenLieu == maMoi) && l.MaLichSu >= maLichSu)
+            .OrderBy(l => l.MaLichSu).ToListAsync();
+        var phieu = dong.Find(l => l.MaLichSu == maLichSu && l.MaNguyenLieu == maCu)
+            ?? throw ApiException.Conflict("Phiếu vừa được sửa ở máy khác, hãy tải lại");
+
+        var laNhap = phieu.LoaiGiaoDich == LoaiGiaoDichs.NhapHang;
+        if (!laNhap && phieu.LoaiGiaoDich != LoaiGiaoDichs.XuatHuy)
+            throw ApiException.Conflict("Chỉ sửa được phiếu nhập hàng và phiếu xuất hủy");
+        var (cu, moi) = (hang[maCu], hang[maMoi]);
+        KiemTraPhieuSua(req, phieu, laNhap, moi, doiHang: maCu != maMoi);
+
+        var (soLuongCu, tienCu) = (Math.Abs(phieu.SoLuongThayDoi), phieu.ThanhTien);
+        if (maCu == maMoi && soLuong == soLuongCu && (!laNhap || req.GiaNhap == tienCu)) return await MotDong(maLichSu);
+
+        foreach (var nl in hang.Values) await KiemTraGiaTruocPhieu(nl, maLichSu);
+        var truocPhieu = hang.ToDictionary(h => h.Key, h => LuiVeTruocPhieu(h.Value, dong.Where(l => l.MaNguyenLieu == h.Key)));
+        phieu.MaNguyenLieu = maMoi;
+        phieu.SoLuongThayDoi = laNhap ? soLuong : -soLuong;
+        phieu.ThanhTien = laNhap ? req.GiaNhap : 0;   // xuất hủy: TinhLaiTuPhieu tính theo giá vốn lúc hủy
+        if (laNhap && maCu != maMoi && soLuong > 0)
+        {
+            var han = GioViet.TuClient(req.HanSuDung!.Value).Date;
+            moi.HanSuDung = moi.SoLuongTon > 0 && moi.HanSuDung < han ? moi.HanSuDung : han;
+        }
+        foreach (var (ma, nl) in hang)
+        {
+            var thieu = TinhLaiTuPhieu(nl, truocPhieu[ma], dong.Where(l => l.MaNguyenLieu == ma));
+            if (thieu > 0) throw ApiException.Unprocessable("KHONG_DU_TON", CauThieu(nl, laNhap, soLuong, thieu, conPhieu: ma == maMoi));
+        }
+
+        // Đổi nguyên liệu: ghi vết ở cả hai hàng, lọc lịch sử theo hàng nào cũng thấy vì sao số trong kho đổi
+        var ghiChu = $"Phiếu {maLichSu}: {MoTaPhieu(cu, soLuongCu, laNhap ? tienCu : null, maCu != maMoi)} → "
+            + $"{MoTaPhieu(moi, soLuong, laNhap ? req.GiaNhap : null, maCu != maMoi)}. {req.LyDo.Trim()}";
+        var bayGio = GioViet.Now;
+        db.LichSuKhos.AddRange(hang.Keys.Select(ma => new LichSuKho
+        {
+            MaNguyenLieu = ma, MaNguoiDung = maNguoiDung, LoaiGiaoDich = LoaiGiaoDichs.SuaPhieu, ThoiGian = bayGio, ThanhTien = 0, GhiChu = ghiChu,
+        }));
+        await db.SaveChangesAsync();
+        var kq = await MotDong(maLichSu);   // trước khi commit, như NhapKho
+        await tx.CommitAsync();
+        return kq;
+    }
+
+    /// <summary>Số đúng của phiếu phải qua cùng luật như lúc nhập kho / xuất hủy; số lượng 0 = phiếu gõ thừa.</summary>
+    private static void KiemTraPhieuSua(SuaPhieuKhoRequest req, LichSuKho phieu, bool laNhap, NguyenLieu moi, bool doiHang)
+    {
+        var soLuong = req.SoLuong!.Value;
+        if (DonViKhos.LeCai(moi.DonViTinh, soLuong)) throw ApiException.BadRequest($"Số lượng {moi.TenNguyenLieu} (cái) phải là số nguyên");
+        if (doiHang && !moi.DangSuDung) throw ApiException.Conflict($"{moi.TenNguyenLieu} đã ngừng sử dụng, không đổi phiếu sang được");
+        if (!laNhap)
+        {
+            if (req.GiaNhap is not null || req.HanSuDung is not null) throw ApiException.BadRequest("Phiếu xuất hủy không có tổng tiền nhập và hạn sử dụng");
+            return;
+        }
+
+        if (req.GiaNhap is not { } gia) throw ApiException.BadRequest("Nhập tổng tiền nhập");
+        if (gia != decimal.Truncate(gia)) throw ApiException.BadRequest("Tổng tiền nhập là số tiền nguyên (đồng)");
+        if (soLuong > 0 != gia > 0)
+            throw ApiException.BadRequest(soLuong > 0 ? "Tổng tiền nhập phải lớn hơn 0" : "Số lượng bằng 0 thì tổng tiền nhập cũng bằng 0");
+        if (!doiHang)
+        {
+            if (req.HanSuDung is not null) throw ApiException.BadRequest("Sửa ngày hết hạn ở nguyên liệu, không sửa ở phiếu");
+            return;
+        }
+        if (soLuong == 0) throw ApiException.BadRequest("Số lượng bằng 0 thì giữ nguyên nguyên liệu của phiếu");
+        if (req.HanSuDung is not { } han) throw ApiException.BadRequest($"Nhập hạn sử dụng của {moi.TenNguyenLieu}");
+        if (GioViet.TuClient(han).Date < phieu.ThoiGian.Date) throw ApiException.BadRequest("Hạn sử dụng không được trước ngày của phiếu");
+        if (moi.SoLuongTon > 0 && GioViet.TuClient(han).Date < GioViet.Today)
+            throw ApiException.Conflict($"{moi.TenNguyenLieu} đang còn hàng, không đổi phiếu đã quá hạn sang được");
+        if (moi.SoLuongTon > 0 && moi.HanSuDung < GioViet.Today)
+            throw ApiException.Conflict($"Còn {SoVn(moi.SoLuongTon)} {moi.DonViTinh} {moi.TenNguyenLieu} đã quá hạn — xuất hủy trước khi đổi phiếu sang");
+    }
+
+    /// <summary>
+    /// Dòng ngay trước phiếu thiếu tiền = lúc đó hàng còn lại chưa có giá, phiếu nhập kế tiếp đã lấy giá của nó cho cả kho
+    /// (GiaBinhQuan) → trị giá kho không còn trừ ngược lại được.
+    /// </summary>
+    private async Task KiemTraGiaTruocPhieu(NguyenLieu nl, int maLichSu)
+    {
+        var truoc = await db.LichSuKhos.AsNoTracking()
+            .Where(l => l.MaNguyenLieu == nl.MaNguyenLieu && l.MaLichSu < maLichSu && l.SoLuongThayDoi != 0)
+            .OrderByDescending(l => l.MaLichSu).FirstOrDefaultAsync();
+        if (truoc is { ThanhTien: null }) throw ThieuGia(nl);
+    }
+
+    private static ApiException ThieuGia(NguyenLieu nl) =>
+        ApiException.Conflict($"{nl.TenNguyenLieu} có giao dịch thiếu giá nhập, không tính lại được giá vốn");
+
+    /// <summary>
+    /// Số trong kho và trị giá hàng ngay trước phiếu: lấy số hiện tại trừ ngược các dòng đã ghi từ phiếu tới nay. Không cần lịch sử
+    /// từ đầu — hàng mẫu có tồn mà không có phiếu nhập vẫn tính được.
+    /// </summary>
+    private static (decimal Ton, decimal TriGia) LuiVeTruocPhieu(NguyenLieu nl, IEnumerable<LichSuKho> dong)
+    {
+        var ds = dong.Where(l => l.SoLuongThayDoi != 0).ToList();
+        if ((nl.SoLuongTon > 0 && nl.DonGiaNhap is null) || ds.Exists(l => l.ThanhTien is null))
+            throw ThieuGia(nl);
+        var ton = nl.SoLuongTon - ds.Sum(l => l.SoLuongThayDoi);
+        var triGia = nl.SoLuongTon * (nl.DonGiaNhap ?? 0) - ds.Sum(l => Math.Sign(l.SoLuongThayDoi) * l.ThanhTien!.Value);
+        if (ton < 0) throw ApiException.Conflict($"Lịch sử kho của {nl.TenNguyenLieu} không khớp số trong kho, không sửa được phiếu");
+        return (ton, Math.Max(0, triGia));   // âm vài đồng do làm tròn giá 1 đơn vị
+    }
+
+    /// <summary>
+    /// Ghi lại Trong kho, giá 1 đơn vị và tiền từng dòng từ phiếu tới nay, cùng công thức với lúc nhập / pha / hủy / hoàn kho.
+    /// Trả về số lượng thiếu ở lúc kho thấp nhất (0 = không lúc nào âm).
+    /// </summary>
+    private static decimal TinhLaiTuPhieu(NguyenLieu nl, (decimal Ton, decimal TriGia) truoc, IEnumerable<LichSuKho> dong)
+    {
+        var ton = truoc.Ton;
+        decimal? gia = ton > 0 ? Tron(truoc.TriGia / ton) : null;
+        decimal thapNhat = 0, caoNhat = 0;
+        var tienTheoDon = new Dictionary<int, decimal>();   // tiền vừa tính lại của đơn, để hoàn kho đúng bằng số đã trừ
+        foreach (var l in dong.Where(l => l.SoLuongThayDoi != 0))
+        {
+            if (l.SoLuongThayDoi < 0)
+            {
+                l.ThanhTien = TienCua(-l.SoLuongThayDoi, gia) ?? l.ThanhTien;
+                if (l.MaDonHang is { } don) tienTheoDon[don] = tienTheoDon.GetValueOrDefault(don) + l.ThanhTien!.Value;
+            }
+            else
+            {
+                if (l.LoaiGiaoDich == LoaiGiaoDichs.HoanKhoHuyDon && l.MaDonHang is { } don && tienTheoDon.TryGetValue(don, out var tien))
+                    l.ThanhTien = tien;
+                gia = GiaBinhQuan(ton, gia, l.SoLuongThayDoi, l.ThanhTien);
+                if (gia > GiaToiDa) throw ApiException.BadRequest("Tổng tiền nhập quá lớn so với số lượng nhập");
+            }
+            ton += l.SoLuongThayDoi;
+            thapNhat = Math.Min(thapNhat, ton);
+            caoNhat = Math.Max(caoNhat, ton);
+        }
+        if (caoNhat > DonViKhos.TonToiDa)
+            throw ApiException.BadRequest($"Trong kho tối đa {SoVn(DonViKhos.TonToiDa)} {nl.DonViTinh}");
+        if (thapNhat < 0) return -thapNhat;
+        nl.SoLuongTon = ton;
+        nl.DonGiaNhap = gia;
+        return 0;
+    }
+
+    /// <summary>Câu báo khi số mới làm kho âm. <paramref name="conPhieu"/> = false: nguyên liệu cũ, phiếu đã chuyển sang hàng khác.</summary>
+    private static string CauThieu(NguyenLieu nl, bool laNhap, decimal soLuong, decimal thieu, bool conPhieu)
+    {
+        if (!conPhieu) return $"{nl.TenNguyenLieu} của phiếu này đã được dùng, không đổi sang nguyên liệu khác được";
+        if (laNhap) return $"{nl.TenNguyenLieu} của phiếu này đã được dùng, số lượng phải từ {SoVn(soLuong + thieu)} {nl.DonViTinh} trở lên";
+        return soLuong > thieu
+            ? $"Không đủ {nl.TenNguyenLieu} trong kho, phiếu này chỉ xuất hủy được tối đa {SoVn(soLuong - thieu)} {nl.DonViTinh}"
+            : $"Không đủ {nl.TenNguyenLieu} trong kho để xuất hủy";
+    }
+
+    /// <summary>"20 kg, 4.000.000 đ"; đổi nguyên liệu thì kèm tên (cắt còn 28 ký tự để cả câu vừa cột GhiChu 255).</summary>
+    private static string MoTaPhieu(NguyenLieu nl, decimal soLuong, decimal? tien, bool kemTen)
+    {
+        var ten = !kemTen ? "" : (nl.TenNguyenLieu.Length > 28 ? nl.TenNguyenLieu[..27] + "…" : nl.TenNguyenLieu) + " ";
+        return $"{ten}{SoVn(soLuong)} {nl.DonViTinh}{(tien is { } t ? $", {SoVn(t)} đ" : "")}";
+    }
+
+    private async Task<LichSuKhoDto> MotDong(int maLichSu) =>
+        (await db.LichSuKhos.AsNoTracking().Include(l => l.NguyenLieu).Include(l => l.NguoiDung).FirstAsync(l => l.MaLichSu == maLichSu)).ToDto();
+
+    /// <summary>
     /// Đọc nguyên liệu và khóa dòng tới hết transaction (UPDLOCK, HOLDLOCK — cùng cách sp_BatDauPhaVaTruKho khóa): máy khác
     /// nhập / hủy / pha cùng nguyên liệu phải chờ, không đọc số cũ rồi ghi đè.
     /// </summary>
-    private async Task<NguyenLieu> KhoaNguyenLieu(int id) =>
+    public async Task<NguyenLieu> KhoaNguyenLieu(int id, ApiException? khongCo = null) =>
         await db.NguyenLieus
             .FromSqlInterpolated($"SELECT * FROM NguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {id}")
-            .FirstOrDefaultAsync() ?? throw ApiException.NotFound("Nguyên liệu");
+            .FirstOrDefaultAsync() ?? throw khongCo ?? ApiException.NotFound("Nguyên liệu");
 }

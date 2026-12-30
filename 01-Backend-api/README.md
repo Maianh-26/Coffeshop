@@ -144,7 +144,7 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 | Nhóm | Method & đường dẫn | Quyền | Bảng DB |
 |---|---|---|---|
 | Hệ thống | `GET /health` | 🌐 | |
-| Xác thực | `POST /auth/dang-nhap` · `GET /auth/toi` · `POST /auth/doi-mat-khau` | 🌐/👤 | NguoiDung |
+| Xác thực | `POST /auth/dang-nhap` · `GET /auth/toi` | 🌐/👤 | NguoiDung |
 | Người dùng | `GET, POST /nguoi-dung` · `GET, PATCH, DELETE /nguoi-dung/{id}` (DELETE = xóa mềm, giải phóng tên đăng nhập) | 👑 | NguoiDung |
 | Danh mục | `GET /danh-muc` · `GET /danh-muc/{id}` | 🌐 | DanhMuc |
 | | `POST /danh-muc` · `PUT, DELETE /danh-muc/{id}` | 👑 | |
@@ -166,7 +166,7 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 | | `PUT /don-hang/{id}/so-nhan-mon` | 👤 | DonHang.SoNhanMon |
 | | `GET /don-hang/{id}/trang-thai` (tablet hỏi đơn đã thu tiền chưa) · `PUT /don-hang/{id}/phuong-thuc-thanh-toan` | 🌐 | DonHang |
 | | `POST /don-hang/{id}/huy` | 👑 | |
-| Kho | `GET /nguyen-lieu` · `GET /nguyen-lieu/{id}` · `POST …/nhap-kho` · `POST …/xuat-huy` · `GET /lich-su-kho` | 👑 | NguyenLieu, LichSuKho |
+| Kho | `GET /nguyen-lieu` · `GET /nguyen-lieu/{id}` · `POST …/nhap-kho` · `POST …/xuat-huy` · `GET /lich-su-kho` · `PUT /lich-su-kho/{id}` | 👑 | NguyenLieu, LichSuKho |
 | | `POST /nguyen-lieu` · `PATCH, DELETE /nguyen-lieu/{id}` | 👑 | |
 | Báo cáo | `GET /bao-cao/doanh-thu` · `/bao-cao/mon-ban-chay` · `/bao-cao/gio-cao-diem` | 👑 | DonHang |
 
@@ -267,9 +267,10 @@ Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 3` và `"maDoiD
 | **Kiểu món theo danh mục** | `DanhMuc.KieuMon` (03/12/2026): `THEO_SIZE` (trà sữa, trà trái cây — Size M bắt buộc + L tùy món, công thức theo size, **chỉ kiểu này được chọn topping**), `CONG_THUC_CO_DINH` (cà phê — 1 giá, 1 công thức), `BAN_SAN` (bánh — chỉ giá, không nhập công thức; có hàng kho riêng cùng tên, trừ 1 cái khi bắt đầu pha). Món một giá lưu 1 dòng `ChiTietMon` size M, `GET /mon` chỉ trả dòng đó, tên món lưu trên đơn không kèm size. Topping cho món khác `THEO_SIZE` → 422 `TOPPING_KHONG_AP_DUNG`. |
 | **Topping = một hàng trong kho** | Thêm topping chỉ nhập tên, giá, lượng cho 1 phần + đơn vị (gam / ml); hàng kho cùng tên tự gắn hoặc tự tạo, đổi tên / xóa theo topping; còn hàng trong kho thì chưa xóa được topping (409, xuất hủy trước), bánh cũng vậy (29/12/2026). |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
-| **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với lượng còn dùng được (tồn chưa quá hạn, trừ phần các đơn đang chờ trong ngày đã giữ) → thiếu trả 422 kèm chi tiết. |
+| **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với lượng còn dùng được (tồn chưa quá hạn, trừ phần các đơn đang chờ đã giữ) → thiếu trả 422 kèm chi tiết. Đơn đã thu tiền giữ nguyên liệu tới khi pha hoặc hủy; đơn chưa thu chỉ giữ trong ngày, thu tiền hoặc bắt đầu pha đơn chưa thu từ ngày trước thì kiểm lại phần còn dùng được, thiếu → 422. |
 | **Đơn vị kho** | Kho tính theo kg · lít · cái · quả, công thức ghi gam / ml. Hàng tính theo "cái" chỉ nhận số nguyên khi nhập, xuất hủy, tồn ban đầu, mức cảnh báo (400). Quá hạn sử dụng → cả phần tồn không dùng được, phải xuất hủy trước khi nhập mới. |
 | **Lợi nhuận gộp** | Doanh thu thuần − giá vốn; giá vốn = nguyên liệu đã dùng + hàng xuất hủy (chưa trừ lương, mặt bằng, điện nước). Mỗi phiếu nhập bắt buộc tổng tiền nhập, giá vốn 1 đơn vị tính bình quân sau mỗi lần nhập. Kỳ có giao dịch kho cũ thiếu giá → các số này trả `null`. |
+| **Sửa phiếu kho gõ nhầm** | `PUT /lich-su-kho/{id}` chỉ cho phiếu nhập hàng, xuất hủy: thay số đúng vào phiếu (giữ ngày), tính lại trong kho, giá vốn 1 đơn vị và tiền các dòng sau phiếu đó; kho bị âm → 422. Số cũ, số mới, lý do lưu ở dòng `SuaPhieu`. Đổi ngày hết hạn đã có phải ghi lý do, lưu dòng `SuaHan`. |
 | **Bắt đầu pha tự trừ kho** | `PUT /trang-thai-phuc-vu` → PREPARING gọi `EXEC sp_BatDauPhaVaTruKho` → trừ kho có điều kiện (thiếu → 422, tồn không âm, `CHECK (SoLuongTon >= 0)`) + ghi `LichSuKho (TieuHaoTheoDon)`. Thu tiền (`sp_ThanhToan`) không trừ kho, trả về cảnh báo nguyên liệu dưới mức tối thiểu. |
 | **Dự báo kho** | Tiêu hao TB/ngày = tổng `TieuHaoTheoDon` (trừ phần `HoanKhoHuyDon` trả lại) 7 ngày / 7; `soNgayConLai = soLuongTon / TB`. Sắp hết khi ≤ mức cảnh báo hoặc còn ≤ 2 ngày. |
 | **Xóa** | Chưa từng dùng → xóa hẳn; đã có trong đơn cũ / lịch sử kho → `DaXoa = 1` (ẩn khỏi mọi danh sách, giữ lịch sử). Ngừng bán / ngừng dùng tạm thời: `NgungBan`, `DangSuDung`. |

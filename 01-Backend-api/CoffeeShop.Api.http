@@ -33,16 +33,6 @@ Content-Type: application/json
 GET {{host}}/auth/toi
 Authorization: Bearer {{tokenNV}}
 
-### 1.4 Đổi mật khẩu
-POST {{host}}/auth/doi-mat-khau
-Authorization: Bearer {{tokenNV}}
-Content-Type: application/json
-
-{
-  "matKhauCu": "NhanVien@123",
-  "matKhauMoi": "NhanVien@123"
-}
-
 ### ============================================================ 2. NGƯỜI DÙNG (QuanLy)
 GET {{host}}/nguoi-dung?vaiTro=NhanVien
 Authorization: Bearer {{tokenQL}}
@@ -461,6 +451,7 @@ Authorization: Bearer {{tokenNV}}
 ### 8.6 Thanh toán → gọi sp_ThanhToan (PAID + hình thức + giờ/người thu; KHÔNG trừ kho — kho trừ lúc bắt đầu pha)
 ###     Kết quả donHang có thoiGianThanhToan (lúc thu), maNguoiThu / tenNguoiThu (= tài khoản nhân viên đang đăng nhập).
 ###     Gọi lại lần 2 trên cùng đơn → 409 CONFLICT (đơn không còn PENDING).
+###     Đơn chờ từ ngày trước mà kho không còn đủ → 422 HET_NGUYEN_LIEU, chưa thu.
 POST {{host}}/don-hang/1/thanh-toan
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
@@ -720,6 +711,20 @@ Content-Type: application/json
   "soLuong": 0.5,
   "ghiChu": "Sữa hết hạn"
 }
+
+### Sửa phiếu nhập gõ nhầm (số đúng của phiếu) → tính lại trong kho, giá vốn; lưu vết dòng SuaPhieu
+PUT {{host}}/lich-su-kho/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "maNguyenLieu": 1, "soLuong": 2, "giaNhap": 400000, "lyDo": "Gõ nhầm số lượng" }
+
+### Sửa phiếu nhập sai mặt hàng → kèm hạn sử dụng của mặt hàng đúng
+PUT {{host}}/lich-su-kho/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "maNguyenLieu": 2, "soLuong": 2, "giaNhap": 400000, "hanSuDung": "2027-12-31", "lyDo": "Chọn nhầm nguyên liệu" }
 
 ### Nhật ký kho — dòng TieuHaoTheoDon có tenNguoiDung = null (hệ thống ghi)
 GET {{host}}/lich-su-kho?loaiGiaoDich=TieuHaoTheoDon&limit=20

@@ -11,7 +11,7 @@ using static CoffeeShop.Admin.Utilities.DinhDang;
 namespace CoffeeShop.Admin.Pages.Inventory;
 
 /// <summary>
-/// Trang Kho nguyên liệu, hai tab: Nguyên liệu (thêm / sửa / xóa, phiếu nhập hàng / xuất hủy) và Lịch sử kho (chỉ xem).
+/// Trang Kho nguyên liệu, hai tab: Nguyên liệu (thêm / sửa / xóa, phiếu nhập hàng / xuất hủy) và Lịch sử kho (sửa phiếu gõ nhầm).
 /// API nguyen-lieu, lich-su-kho.
 /// </summary>
 public partial class Inventory : CrudPage
@@ -33,7 +33,8 @@ public partial class Inventory : CrudPage
     // Tab Lịch sử kho: lọc và phân trang ở máy chủ
     private const int PageSize = 10;
     private static readonly string[] HistoryTypes =
-        [LoaiGiaoDichKho.NhapHang, LoaiGiaoDichKho.XuatHuy, LoaiGiaoDichKho.TieuHaoTheoDon, LoaiGiaoDichKho.HoanKhoHuyDon];
+        [LoaiGiaoDichKho.NhapHang, LoaiGiaoDichKho.XuatHuy, LoaiGiaoDichKho.TieuHaoTheoDon, LoaiGiaoDichKho.HoanKhoHuyDon,
+         LoaiGiaoDichKho.SuaPhieu, LoaiGiaoDichKho.SuaHan];
     private readonly DateRange historyDates = new();
     private DataTable<LichSuKho> historyTable = default!;
     private List<LichSuKho> history = [];
@@ -43,28 +44,35 @@ public partial class Inventory : CrudPage
     private int historyIngredient;
     private string historyType = "";
 
-    // Hộp thoại: "form" | "transaction" | "delete"
+    // Hộp thoại: "form" | "transaction" | "slip" | "delete"
     private NguyenLieuForm model = new();
     private GiaoDichKhoForm transactionModel = new();
+    private SuaPhieuKhoForm slipModel = new();
     private decimal? typedTotal;   // Tổng tiền nhập đang gõ, để hiện giá 1 đơn vị trước khi lưu
     private NguyenLieu? deleting;
     private bool deleteBlocked;   // máy chủ không cho xóa (409): khóa nút, bấm lại vẫn ra lỗi đó
 
     protected override string Noun => historyTab ? "giao dịch" : "nguyên liệu";
 
-    protected override string DialogTitle => dialog == "transaction" ? "Phiếu nhập hàng / xuất hủy" : base.DialogTitle;
+    protected override string DialogTitle => dialog switch
+    {
+        "transaction" => "Phiếu nhập hàng / xuất hủy",
+        "slip" => $"Sửa phiếu {(slipModel.NhapHang ? "nhập hàng" : "xuất hủy")} {slipModel.Phieu.MaLichSu}",
+        _ => base.DialogTitle
+    };
 
     protected override object? FormState => dialog switch
     {
         "form" => model,
         "transaction" => transactionModel,
+        "slip" => slipModel,
         _ => null
     };
 
     private static string Number(decimal value) => value.ToString("#,##0.###", Vi);
 
     /// <summary>"200.000 đ/kg"</summary>
-    private static string UnitCost(decimal cost, NguyenLieu item) => $"{Money(cost)}/{item.DonViTinh}";
+    private static string UnitCost(decimal cost, string unit) => $"{Money(cost)}/{unit}";
 
     // ---------------------------------------------------------------- Tải dữ liệu
 
@@ -245,7 +253,8 @@ public partial class Inventory : CrudPage
                 DonViTinh = model.DonViTinh.Trim(),
                 MucCanhBaoToiThieu = model.MucCanhBaoToiThieu,
                 DangSuDung = model.DangSuDung,
-                HanSuDung = model.HanSuDungDaDoi
+                HanSuDung = model.HanSuDungDaDoi,
+                LyDoSuaHan = model.CanLyDo ? model.LyDoSuaHan!.Trim() : null
             }, pageCts.Token)
             : await InventoryApi.CreateAsync(new NguyenLieuRequest
             {
@@ -297,9 +306,10 @@ public partial class Inventory : CrudPage
         typedTotal = decimal.TryParse(e.Value?.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var total) ? total : null;
 
     /// <summary>Giá 1 đơn vị của phiếu đang nhập: thấy ngay khi gõ nhầm giá 1 kg vào ô tổng tiền.</summary>
-    private string? ImportCost => typedTotal is > 0 and <= 9_999_999_999 && transactionModel is { SoLuong: >= 0.001m and var quantity, Hang: { } item }
-        ? UnitCost(typedTotal.Value / quantity, item)
-        : null;
+    private string? ImportCost(decimal? quantity, string? unit) =>
+        typedTotal is > 0 and <= 9_999_999_999 && quantity >= 0.001m && !string.IsNullOrEmpty(unit)
+            ? UnitCost(typedTotal.Value / quantity.Value, unit)
+            : null;
 
     private static void Recheck(EditContext context, string field) => context.NotifyFieldChanged(context.Field(field));
 
@@ -317,6 +327,87 @@ public partial class Inventory : CrudPage
         return $"Đã {(form.XuatHuy ? "xuất hủy" : "nhập")} {Number(form.SoLuong ?? 0)} {saved.DonViTinh} {saved.TenNguyenLieu}. "
             + $"Trong kho: {Number(saved.SoLuongTon)} {saved.DonViTinh}.";
     });
+
+    // ---------------------------------------------------------------- Sửa phiếu nhập hàng / xuất hủy đã lưu
+
+    /// <summary>Dòng lịch sử đang chọn.</summary>
+    private LichSuKho? SelectedSlip => historyTab ? history.Find(h => h.MaLichSu == selected) : null;
+
+    /// <summary>Chỉ phiếu nhập hàng / xuất hủy do người nhập mới sửa được, dòng hệ thống ghi thì không.</summary>
+    private string? SlipBlockedReason => SelectedSlip switch
+    {
+        null => null,
+        { MaDonHang: { } order } => $"dòng tự sinh từ đơn hàng DH{order}",
+        { LoaiGiaoDich: var type } when LoaiGiaoDichKho.LuuVet(type) => "dòng lưu vết lần sửa",
+        { MaNguyenLieu: var id } when !ingredients.Exists(i => i.MaNguyenLieu == id) => "nguyên liệu đã xóa",
+        _ => null
+    };
+
+    /// <summary>Nguyên liệu của phiếu và các nguyên liệu đang sử dụng.</summary>
+    private IEnumerable<NguyenLieu> SlipChoices => ingredients.Where(i => i.DangSuDung || i.MaNguyenLieu == slipModel.Phieu.MaNguyenLieu);
+
+    private void EditSlip()
+    {
+        if (SelectedSlip is not { } slip || SlipBlockedReason is not null) return;
+
+        bool import = slip.LoaiGiaoDich == LoaiGiaoDichKho.NhapHang;
+        slipModel = new SuaPhieuKhoForm
+        {
+            Phieu = slip,
+            MaNguyenLieu = slip.MaNguyenLieu,
+            DonViTinh = slip.DonViTinh,
+            SoLuong = Gon(Math.Abs(slip.SoLuongThayDoi)),
+            GiaNhap = import && slip.ThanhTien is { } total ? Gon(total) : null
+        };
+        typedTotal = slipModel.GiaNhap;
+        OpenDialog("slip");
+    }
+
+    private void ChangeSlipTarget(EditContext context)
+    {
+        slipModel.DonViTinh = ingredients.Find(i => i.MaNguyenLieu == slipModel.MaNguyenLieu)?.DonViTinh ?? "";
+        if (slipModel.SoLuong is not null) Recheck(context, nameof(SuaPhieuKhoForm.SoLuong));
+    }
+
+    private async Task SaveSlip()
+    {
+        if (!slipModel.DaDoi)
+        {
+            error = "Phiếu chưa có gì thay đổi.";
+            return;
+        }
+
+        await Execute(async () =>
+        {
+            var form = slipModel;
+            var saved = await InventoryApi.UpdateSlipAsync(form.Phieu.MaLichSu, new SuaPhieuKhoRequest
+            {
+                MaNguyenLieu = form.MaNguyenLieu,
+                SoLuong = form.SoLuong,
+                GiaNhap = !form.NhapHang ? null : form.CoTien ? form.GiaNhap : 0,
+                HanSuDung = form.CoHan ? form.HanSuDung?.Date : null,
+                LyDo = form.LyDo.Trim()
+            }, pageCts.Token);
+
+            return $"Đã sửa phiếu {saved.MaLichSu}: {(form.NhapHang ? "nhập" : "xuất hủy")} "
+                + $"{Number(Math.Abs(saved.SoLuongThayDoi))} {saved.DonViTinh} {saved.TenNguyenLieu}."
+                + await LeftoverExpiry(form);
+        });
+    }
+
+    /// <summary>
+    /// Phiếu nhập rời khỏi nguyên liệu (đổi hàng, hoặc số lượng về 0): hạn của phiếu đó có thể còn nằm lại ở số hàng đang có,
+    /// nên câu kết quả nêu hạn hiện tại để kiểm tra.
+    /// </summary>
+    private async Task<string> LeftoverExpiry(SuaPhieuKhoForm form)
+    {
+        if (!form.NhapHang || (!form.DoiNguyenLieu && form.SoLuong != 0)) return "";
+
+        await TryLoad(LoadIngredients);
+        return ingredients.Find(i => i.MaNguyenLieu == form.Phieu.MaNguyenLieu) is { SoLuongTon: > 0, HanSuDung: not null } old
+            ? $" {old.TenNguyenLieu} còn {Number(old.SoLuongTon)} {old.DonViTinh}, hết hạn {TinhTrangHan.Ngay(old.HanSuDung)}."
+            : "";
+    }
 
     protected override async Task OnWriteError(ApiException ex)
     {

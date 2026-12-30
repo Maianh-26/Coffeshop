@@ -27,6 +27,10 @@ public class InventoryService(ApiClient api)
     public Task<NguyenLieu> DisposeAsync(int id, XuatHuyRequest request, string maGui, CancellationToken ct = default) =>
         api.PostAsync<NguyenLieu>($"api/v1/nguyen-lieu/{id}/xuat-huy", request, ct, maGui);
 
+    /// <summary>Sửa phiếu nhập hàng / xuất hủy gõ nhầm: máy chủ tính lại kho và giá vốn từ phiếu đó. 422 khi số mới làm kho âm.</summary>
+    public Task<LichSuKho> UpdateSlipAsync(int maLichSu, SuaPhieuKhoRequest request, CancellationToken ct = default) =>
+        api.PutAsync<LichSuKho>($"api/v1/lich-su-kho/{maLichSu}", request, ct);
+
     /// <summary>Lịch sử kho, mới nhất trước. <paramref name="denNgay"/> tính trọn ngày.</summary>
     public Task<PagedResult<LichSuKho>> GetHistoryAsync(
         int page,

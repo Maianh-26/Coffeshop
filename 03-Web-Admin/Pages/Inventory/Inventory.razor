@@ -49,6 +49,20 @@
             {
                 <p class="small text-muted mt-2 mb-0">@rangeText</p>
             }
+
+            <div class="action-bar toolbar-actions crud-actions">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(SelectedSlip is null || SlipBlockedReason is not null)"
+                        title="@(SelectedSlip is null ? "Chọn một phiếu trong bảng để sửa" : null)"
+                        aria-describedby="@(SlipBlockedReason is null ? null : "slip-reason")" @onclick="EditSlip">
+                    <i class="bi bi-pencil-square" aria-hidden="true"></i>
+                    Sửa phiếu
+                </button>
+
+                @if (SlipBlockedReason is { } slipReason)
+                {
+                    <p id="slip-reason" class="crud-reason text-muted small mb-0">Không sửa được: @slipReason</p>
+                }
+            </div>
         }
         else
         {
@@ -122,7 +136,8 @@
         @if (historyTab)
         {
             <DataTable @ref="historyTable" TItem="LichSuKho" Data="history" Count="historyTotal" LoadData="OnHistoryPage" IsLoading="loading"
-                       ItemName="@Noun" EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll" Selectable="false">
+                       ItemName="@Noun" EmptyText="@EmptyText" ShowClear="FiltersActive" OnClear="RefreshAll"
+                       Selected="SelectedSlip" SelectedChanged="i => selected = i?.MaLichSu">
                 <Columns>
                     <DataColumn Kind="ColumnKind.Id" Property="@nameof(LichSuKho.MaLichSu)" Title="Mã" Visible="@(!historyCompact)" Sortable="false" />
                     <DataColumn Kind="ColumnKind.DateTime" Title="Thời gian" Sortable="false">
@@ -136,11 +151,18 @@
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Number" Title="Thay đổi" Sortable="false">
                         <Template Context="item">
-                            @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @item.DonViTinh
+                            @if (LoaiGiaoDichKho.LuuVet(item.LoaiGiaoDich))
+                            {
+                                @("—")
+                            }
+                            else
+                            {
+                                @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi)@(" ")@item.DonViTinh
+                            }
                         </Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Money" Title="Thành tiền" Visible="@(!hideMoney)" Sortable="false">
-                        <Template Context="item">@(item.ThanhTien is { } amount ? Money(amount) : "—")</Template>
+                        <Template Context="item">@(item.ThanhTien is { } amount && !LoaiGiaoDichKho.LuuVet(item.LoaiGiaoDich) ? Money(amount) : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!historyCompact)" Sortable="false">
                         <Template Context="item">@(item.MaDonHang is { } order ? $"DH{order}" : "—")</Template>
@@ -168,7 +190,7 @@
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Money" Title="Giá vốn" Visible="@(!hideMoney)" Sortable="false">
-                        <Template Context="item">@(item.DonGiaNhap is { } cost ? UnitCost(cost, item) : "—")</Template>
+                        <Template Context="item">@(item.DonGiaNhap is { } cost ? UnitCost(cost, item.DonViTinh) : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Date" Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)">
                         <Template Context="item">@TinhTrangHan.Ngay(item.HanSuDung)</Template>
@@ -251,6 +273,15 @@
                             <ValidationMessage For="@(() => model.HanSuDung)" />
                         </div>
                     }
+
+                    @if (model.CanLyDo)
+                    {
+                        <div class="field">
+                            <label class="form-label" for="i-reason">Lý do sửa ngày hết hạn *</label>
+                            <InputText class="form-control" id="i-reason" @bind-Value="model.LyDoSuaHan" />
+                            <ValidationMessage For="@(() => model.LyDoSuaHan)" />
+                        </div>
+                    }
                 </div>
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
@@ -308,7 +339,7 @@
                             <InputNumber class="form-control" id="t-price" @bind-Value="transactionModel.GiaNhap" min="0" step="1000"
                                          ParsingErrorMessage="Nhập tổng tiền nhập bằng số." @oninput="PreviewCost" />
                             <ValidationMessage For="@(() => transactionModel.GiaNhap)" />
-                            @if (ImportCost is { } cost)
+                            @if (ImportCost(transactionModel.SoLuong, transactionModel.Hang?.DonViTinh) is { } cost)
                             {
                                 <div class="form-text" role="status">@cost</div>
                             }
@@ -325,6 +356,64 @@
 
                 <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
                     <button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Đang lưu…" : "Lưu phiếu")</button>
+                </DialogFooter>
+            </EditForm>
+        }
+        else if (dialog == "slip")
+        {
+            <EditForm Model="slipModel" Context="formContext" OnValidSubmit="SaveSlip" OnInvalidSubmit="ClearError" novalidate>
+                <DataAnnotationsValidator />
+
+                <div class="form-stack">
+                    <div class="field">
+                        <label class="form-label" for="s-ingredient">Nguyên liệu *</label>
+                        <InputSelect class="form-select" id="s-ingredient" @bind-Value="slipModel.MaNguyenLieu" @bind-Value:after="() => ChangeSlipTarget(formContext)">
+                            @foreach (var item in SlipChoices)
+                            {
+                                <option @key="item.MaNguyenLieu" value="@item.MaNguyenLieu">@item.TenNguyenLieu</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    @if (slipModel.CoHan)
+                    {
+                        <div class="field">
+                            <label class="form-label" for="s-expiry">Hết hạn ngày *</label>
+                            <DateInput Id="s-expiry" @bind-Value="slipModel.HanSuDung" Min="slipModel.Phieu.ThoiGian.Date" />
+                            <ValidationMessage For="@(() => slipModel.HanSuDung)" />
+                        </div>
+                    }
+
+                    <div class="field">
+                        <label class="form-label" for="s-qty">Số lượng (@slipModel.DonViTinh) *</label>
+                        <InputNumber class="form-control" id="s-qty" @bind-Value="slipModel.SoLuong" min="0" step="@DonViKho.BuocNhap(slipModel.DonViTinh)"
+                                     ParsingErrorMessage="Nhập số lượng bằng số." />
+                        <ValidationMessage For="@(() => slipModel.SoLuong)" />
+                    </div>
+
+                    @if (slipModel.CoTien)
+                    {
+                        <div class="field">
+                            <label class="form-label" for="s-price">Tổng tiền nhập (đ) *</label>
+                            <InputNumber class="form-control" id="s-price" @bind-Value="slipModel.GiaNhap" min="0" step="1000"
+                                         ParsingErrorMessage="Nhập tổng tiền nhập bằng số." @oninput="PreviewCost" />
+                            <ValidationMessage For="@(() => slipModel.GiaNhap)" />
+                            @if (ImportCost(slipModel.SoLuong, slipModel.DonViTinh) is { } cost)
+                            {
+                                <div class="form-text" role="status">@cost</div>
+                            }
+                        </div>
+                    }
+
+                    <div class="field">
+                        <label class="form-label" for="s-reason">Lý do sửa *</label>
+                        <InputText class="form-control" id="s-reason" @bind-Value="slipModel.LyDo" />
+                        <ValidationMessage For="@(() => slipModel.LyDo)" />
+                    </div>
+                </div>
+
+                <DialogFooter Error="@error" Saving="saving" OnCancel="CancelDialog">
+                    <button type="submit" class="btn btn-primary" disabled="@saving">@(saving ? "Đang lưu…" : "Lưu thay đổi")</button>
                 </DialogFooter>
             </EditForm>
         }

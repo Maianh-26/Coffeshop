@@ -68,12 +68,6 @@ public sealed class KhongDongRongAttribute : ValidationAttribute
 
 public record DangNhapResponse(string Token, DateTime HetHan, NguoiDungDto NguoiDung);
 
-public class DoiMatKhauRequest
-{
-    [Required] public string MatKhauCu { get; set; } = "";
-    [Required, StringLength(100, MinimumLength = 6)] public string MatKhauMoi { get; set; } = "";
-}
-
 public class NguoiDungTaoRequest
 {
     [Required, RegularExpression("^[a-zA-Z0-9_.]{3,50}$")] public string TenDangNhap { get; set; } = "";
@@ -279,6 +273,8 @@ public class NguyenLieuCapNhatRequest
     public bool? DangSuDung { get; set; }
     /// Sửa ngày hết hạn của hàng đang có (nhập sai hạn); null = giữ nguyên
     public DateTime? HanSuDung { get; set; }
+    /// Bắt buộc khi đổi một ngày hết hạn đã có
+    [StringLength(100)] public string? LyDoSuaHan { get; set; }
 }
 
 /// Nhập kho, bắt buộc hạn sử dụng (không trước hôm nay) và giá nhập = tổng tiền trả cho cả phiếu
@@ -297,6 +293,19 @@ public class XuatHuyRequest
     [Required, StringLength(255, MinimumLength = 1)] public string? GhiChu { get; set; }
 }
 
+/// Sửa phiếu nhập hàng / xuất hủy gõ nhầm: gửi số ĐÚNG của phiếu
+public class SuaPhieuKhoRequest
+{
+    [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
+    /// Luôn dương, kể cả xuất hủy; 0 = phiếu gõ thừa
+    [Required, Range(0, 999_999_999)] public decimal? SoLuong { get; set; }
+    /// Tổng tiền của phiếu nhập; phiếu xuất hủy không gửi
+    [Range(0, 9_999_999_999)] public decimal? GiaNhap { get; set; }
+    /// Bắt buộc khi đổi phiếu nhập sang nguyên liệu khác
+    public DateTime? HanSuDung { get; set; }
+    [Required, StringLength(100, MinimumLength = 1)] public string? LyDo { get; set; }
+}
+
 public record LichSuKhoDto(
     int MaLichSu, int MaNguyenLieu, string TenNguyenLieu, string DonViTinh, int? MaDonHang, int? MaNguoiDung,
     string? TenNguoiDung, // Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi
@@ -306,7 +315,7 @@ public record LichSuKhoDto(
 public class LichSuKhoQuery : PageQuery
 {
     [Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
-    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", "HoanKhoHuyDon", null)] public string? LoaiGiaoDich { get; set; }
+    [AllowedValues("NhapHang", "XuatHuy", "TieuHaoTheoDon", "HoanKhoHuyDon", "SuaPhieu", "SuaHan", null)] public string? LoaiGiaoDich { get; set; }
     public DateTime? TuNgay { get; set; }
     public DateTime? DenNgay { get; set; }
 }

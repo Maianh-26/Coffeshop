@@ -226,7 +226,7 @@ public class LichSuKho
     public int MaNguyenLieu { get; set; }
     public int? MaDonHang { get; set; }
     public int? MaNguoiDung { get; set; }
-    public string LoaiGiaoDich { get; set; } = "";       // NhapHang | XuatHuy | TieuHaoTheoDon | HoanKhoHuyDon
+    public string LoaiGiaoDich { get; set; } = "";       // LoaiGiaoDichs
     public decimal SoLuongThayDoi { get; set; }          // (+) nhập, (-) tiêu hao / hủy
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
@@ -297,6 +297,9 @@ public static class LoaiGiaoDichs
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
     /// <summary>Trả lại kho khi hủy đơn đã bị trừ: đơn chưa pha trả hết (Q4, P14), đơn đang chuẩn bị chỉ trả bánh (29/12/2026).</summary>
     public const string HoanKhoHuyDon = "HoanKhoHuyDon";
+    /// <summary>Lưu vết sửa phiếu nhập / xuất hủy và sửa ngày hết hạn (30/12/2026): lượng 0, tiền 0, ghi chú nêu số cũ → số mới, lý do.</summary>
+    public const string SuaPhieu = "SuaPhieu";
+    public const string SuaHan = "SuaHan";
 }
 
 /// <summary>Tình trạng hạn của nguyên liệu (null = còn hạn hoặc không có hạn).</summary>
