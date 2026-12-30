@@ -165,7 +165,7 @@ public class NguyenLieu
     /// Nhập thêm khi còn hàng giữ ngày sớm hơn. null: hàng có từ trước khi quản lý hạn (coi là dùng được).
     /// </summary>
     public DateTime? HanSuDung { get; set; }
-    /// <summary>Giá 1 đơn vị kho (đ / kg, lít, cái…) của hàng đang có — bình quân khi nhập thêm. null: chưa đủ giá.</summary>
+    /// <summary>Giá vốn 1 đơn vị kho (đ / kg, lít, cái…) của hàng đang có — bình quân khi nhập thêm. null: thiếu giá nhập.</summary>
     public decimal? DonGiaNhap { get; set; }
 }
 

@@ -22,13 +22,15 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     public Task<NguyenLieuDto> ChiTiet(int id) => kho.Mot(id);
 
     /// <summary>
-    /// Tạo nguyên liệu. soLuongTon &gt; 0 (bắt buộc hanSuDung) → như một lần nhập kho, ghi LichSuKho NhapHang.
+    /// Tạo nguyên liệu. soLuongTon &gt; 0 (bắt buộc hanSuDung, giaNhap) → như một lần nhập kho, ghi LichSuKho NhapHang.
     /// </summary>
     [HttpPost("nguyen-lieu")]
     public async Task<IActionResult> Tao(NguyenLieuRequest req)
     {
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
             throw ApiException.BadRequest("Nhập hạn sử dụng cho tồn kho ban đầu");
+        if (req.SoLuongTon > 0 && req.GiaNhap is null)
+            throw ApiException.BadRequest("Nhập tổng tiền nhập cho tồn kho ban đầu");
         KiemTraLoaiHang(req.LoaiHang!);
         var donVi = DonViHoac400(req.DonViTinh);
         KiemTraSoLuong(req.SoLuongTon, "Tồn ban đầu", donVi);
@@ -44,7 +46,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         await db.SaveChangesAsync();
         db.Entry(nl).State = EntityState.Detached;   // tồn do NhapKho cộng thẳng trong CSDL
         if (req.SoLuongTon > 0)
-            await kho.NhapKho(nl.MaNguyenLieu, req.SoLuongTon, req.HanSuDung!.Value, null, "Tồn kho ban đầu", User.MaNguoiDung());
+            await kho.NhapKho(nl.MaNguyenLieu, req.SoLuongTon, req.HanSuDung!.Value, req.GiaNhap!.Value, "Tồn kho ban đầu", User.MaNguoiDung());
         if (!req.DangSuDung)
             await db.NguyenLieus.Where(n => n.MaNguyenLieu == nl.MaNguyenLieu)
                 .ExecuteUpdateAsync(u => u.SetProperty(n => n.DangSuDung, false));
@@ -159,7 +161,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// <summary>POST /nguyen-lieu/{id}/nhap-kho — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (quy trình kho 3.2)</summary>
     [HttpPost("nguyen-lieu/{id:int}/nhap-kho"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> NhapKho(int id, NhapKhoRequest req) =>
-        kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GiaNhap, req.GhiChu, User.MaNguoiDung());
+        kho.NhapKho(id, req.SoLuong!.Value, req.HanSuDung!.Value, req.GiaNhap!.Value, req.GhiChu, User.MaNguoiDung());
 
     /// <summary>POST /nguyen-lieu/{id}/xuat-huy — trừ Trong kho (hỏng, đổ vỡ, quá hạn), bắt buộc lý do, ghi một dòng LichSuKho 'XuatHuy' kèm tiền</summary>
     [HttpPost("nguyen-lieu/{id:int}/xuat-huy"), ServiceFilter<ChongGuiLap>]

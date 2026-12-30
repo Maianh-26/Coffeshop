@@ -895,14 +895,14 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/NguyenLieu' } } } } }
     post:
       tags: [Kho]
-      summary: Thêm nguyên liệu — tồn ban đầu > 0 như một lần nhập (bắt buộc hanSuDung), ghi LichSuKho NhapHang
+      summary: Thêm nguyên liệu — tồn ban đầu > 0 như một lần nhập (bắt buộc hanSuDung, giaNhap), ghi LichSuKho NhapHang
       description: Tên trùng hàng kho khác chưa xóa (không phân biệt hoa thường) → **409**.
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: '#/components/schemas/NguyenLieuRequest' }
-            example: { tenNguyenLieu: 'Muối biển', donViTinh: kg, loaiHang: PHA_CHE, soLuongTon: 1, hanSuDung: '2027-06-30', mucCanhBaoToiThieu: 0.1 }
+            example: { tenNguyenLieu: 'Muối biển', donViTinh: kg, loaiHang: PHA_CHE, soLuongTon: 1, hanSuDung: '2027-06-30', giaNhap: 20000, mucCanhBaoToiThieu: 0.1 }
       responses:
         '201': { description: Đã tạo, content: { application/json: { schema: { $ref: '#/components/schemas/NguyenLieu' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -946,7 +946,7 @@ paths:
       summary: Nhập hàng — cộng tồn, cập nhật hạn + giá 1 đơn vị, ghi LichSuKho 'NhapHang' (thanhTien = giaNhap)
       description: |
         Không lô (BoLoGiaNhap_20261210). `hanSuDung` bắt buộc, không trước hôm nay (400). Kho đang hết → hạn và giá của phiếu;
-        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (hàng đang còn chưa có giá → cả kho lấy giá của phiếu). Phiếu không có `giaNhap` → giữ `donGiaNhap` cũ.
+        còn hàng → giữ ngày hết hạn **sớm hơn**, giá 1 đơn vị **bình quân** (hàng đang còn chưa có giá → cả kho lấy giá của phiếu). `giaNhap` (tổng tiền trả cho cả phiếu) bắt buộc, từ 1 đồng (400).
         Giá 1 đơn vị vượt giới hạn lưu (giá nhập quá lớn so với số lượng) → **400**. Trong kho sau khi nhập vượt 999.999.999,999 (giới hạn lưu) → **400**, câu báo nêu số còn nhập thêm được.
         Nguyên liệu đã ngừng sử dụng → **409**. Còn hàng đã quá hạn → **409** (xuất hủy trước).
       parameters: [{ $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/MaGui' }]
@@ -1485,7 +1485,7 @@ components:
         tinhTrangHan: { type: string, nullable: true, enum: [HET_HAN, SAP_HET_HAN, null], description: 'HET_HAN: còn hàng đã quá hạn; SAP_HET_HAN: còn ≤ 3 ngày' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'PHA_CHE: nguyên liệu pha chế (công thức đồ uống, định lượng topping); BAN_SAN: hàng bán sẵn (gắn cho món bán sẵn)' }
         donViCongThuc: { type: string, example: gam, description: 'Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh. Lượng trừ kho = lượng công thức ÷ 1000 (kg, lít)' }
-        donGiaNhap: { type: number, nullable: true, example: 32500, description: 'Giá 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: chưa đủ giá' }
+        donGiaNhap: { type: number, nullable: true, example: 32500, description: 'Giá vốn 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: thiếu giá nhập' }
     NguyenLieuRequest:
       type: object
       required: [tenNguyenLieu, donViTinh, loaiHang]
@@ -1495,6 +1495,7 @@ components:
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN] }
         soLuongTon: { type: number, minimum: 0, default: 0, description: 'Tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi soLuongTon > 0' }
+        giaNhap: { type: number, minimum: 1, maximum: 9999999999, nullable: true, description: 'Tổng tiền nhập của tồn ban đầu (đồng, số nguyên); bắt buộc khi soLuongTon > 0' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, default: 10, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         dangSuDung: { type: boolean, default: true }
     NguyenLieuCapNhatRequest:
@@ -1509,10 +1510,10 @@ components:
     NhapKhoRequest:
       type: object
       additionalProperties: false
-      required: [soLuong, hanSuDung]
+      required: [soLuong, giaNhap, hanSuDung]
       properties:
         soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; hàng tính theo cái phải là số nguyên (400)' }
-        giaNhap: { type: number, minimum: 0, maximum: 9999999999, nullable: true, example: 300000, description: 'Tiền trả cho cả số hàng của phiếu (đồng, số nguyên); không bắt buộc' }
+        giaNhap: { type: number, minimum: 1, maximum: 9999999999, example: 300000, description: 'Tổng tiền trả cho cả số hàng của phiếu (đồng, số nguyên), không phải giá 1 đơn vị' }
         hanSuDung: { type: string, format: date, description: 'Không trước hôm nay' }
         ghiChu: { type: string, maxLength: 255 }
     XuatHuyRequest:
@@ -1563,5 +1564,6 @@ components:
               doanhThu: { type: number, description: 'Tiền đã thu trong ngày theo giờ thu (chưa trừ hoàn tiền)' }
         tienNguyenLieu: { type: number, nullable: true, description: 'Σ thanhTien TieuHaoTheoDon − Σ thanhTien HoanKhoHuyDon trong khoảng; null: có dòng chưa có giá' }
         tienXuatHuy: { type: number, nullable: true, description: 'Σ thanhTien XuatHuy trong khoảng; null: có dòng chưa có giá' }
-        laiGop: { type: number, nullable: true, description: 'doanhThu − tienNguyenLieu − tienXuatHuy; null khi một trong hai null' }
-        tienNhapHang: { type: number, nullable: true, description: 'Σ giá nhập các phiếu nhập trong khoảng (tiền đã chi, không dùng tính lãi); null: có phiếu không có giá' }
+        giaVon: { type: number, nullable: true, description: 'tienNguyenLieu + tienXuatHuy; null khi một trong hai null' }
+        loiNhuanGop: { type: number, nullable: true, description: 'doanhThu − giaVon (chưa trừ lương, mặt bằng, điện nước); null khi giaVon null' }
+        tienNhapHang: { type: number, nullable: true, description: 'Σ giá nhập các phiếu nhập trong khoảng (tiền đã chi, chưa phải giá vốn); null: có phiếu không có giá' }

@@ -251,7 +251,7 @@ public record NguyenLieuDto(
     string LoaiHang,
     /// Đơn vị của lượng trong công thức món / topping: kg → gam, lít → ml, còn lại = donViTinh
     string DonViCongThuc,
-    /// Giá 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: chưa đủ giá
+    /// Giá vốn 1 đơn vị kho của hàng đang có (bình quân khi nhập thêm); null: thiếu giá nhập
     decimal? DonGiaNhap);
 
 public class NguyenLieuRequest
@@ -263,6 +263,8 @@ public class NguyenLieuRequest
     [Range(0d, 999_999_999d)] public decimal SoLuongTon { get; set; }
     /// Hạn sử dụng của tồn ban đầu — bắt buộc khi soLuongTon &gt; 0
     public DateTime? HanSuDung { get; set; }
+    /// Tổng tiền nhập của tồn ban đầu (đồng, số nguyên) — bắt buộc khi soLuongTon &gt; 0
+    [Range(1, 9_999_999_999)] public decimal? GiaNhap { get; set; }
     [Range(0d, 999_999_999d)] public decimal MucCanhBaoToiThieu { get; set; } = 10;
     public bool DangSuDung { get; set; } = true;
 }
@@ -279,11 +281,11 @@ public class NguyenLieuCapNhatRequest
     public DateTime? HanSuDung { get; set; }
 }
 
-/// Nhập kho, bắt buộc hạn sử dụng (không trước hôm nay); giá nhập = tiền cả phiếu, không bắt buộc
+/// Nhập kho, bắt buộc hạn sử dụng (không trước hôm nay) và giá nhập = tổng tiền trả cho cả phiếu
 public class NhapKhoRequest
 {
     [Required, Range(0.001, 999_999_999)] public decimal? SoLuong { get; set; }
-    [Range(0, 9_999_999_999)] public decimal? GiaNhap { get; set; }
+    [Required, Range(1, 9_999_999_999)] public decimal? GiaNhap { get; set; }
     [Required] public DateTime? HanSuDung { get; set; }
     [StringLength(255)] public string? GhiChu { get; set; }
 }
@@ -427,10 +429,10 @@ public record BaoCaoDoanhThuDto(
     DateTime? TuNgay, DateTime? DenNgay, int TongSoDon, int SoDonDaThanhToan, int SoDonChoThanhToan, int SoDonHuy,
     int SoDonHoanTien, decimal DoanhThu, decimal TienHoan, decimal GiaTriDonTrungBinh,
     Dictionary<string, decimal> TheoPhuongThuc, IReadOnlyList<DoanhThuNgayDto> TheoNgay,
-    /// Tiền kho trong khoảng, theo LichSuKho.ThanhTien (quy trình kho 3.8); null = có dòng chưa có giá ("Chưa đủ giá").
-    /// TienNguyenLieu = tiêu hao theo đơn − hoàn kho; LaiGop = DoanhThu − TienNguyenLieu − TienXuatHuy;
-    /// TienNhapHang = tổng giá nhập các phiếu nhập (tiền đã chi, không dùng để tính lãi)
-    decimal? TienNguyenLieu, decimal? TienXuatHuy, decimal? LaiGop, decimal? TienNhapHang);
+    /// Tiền kho trong khoảng, theo LichSuKho.ThanhTien (quy trình kho 3.8); null = có dòng thiếu giá nhập.
+    /// TienNguyenLieu = tiêu hao theo đơn − hoàn kho; GiaVon = TienNguyenLieu + TienXuatHuy; LoiNhuanGop = DoanhThu − GiaVon;
+    /// TienNhapHang = tổng giá nhập các phiếu nhập (tiền đã chi, chưa phải giá vốn)
+    decimal? TienNguyenLieu, decimal? TienXuatHuy, decimal? GiaVon, decimal? LoiNhuanGop, decimal? TienNhapHang);
 
 /// <summary>DoanhThu = tiền món (không gồm topping); TongDoanhThu = DoanhThu + DoanhThuTopping.</summary>
 public record MonBanChayDto(int MaTenMon, string TenMon, int SoLuong, decimal DoanhThu, decimal DoanhThuTopping, decimal TongDoanhThu);
