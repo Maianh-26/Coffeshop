@@ -582,31 +582,24 @@ public class DonHangService(AppDbContext db, TokenService tokens)
         if (daPha)
             dongTru = dongTru.Where(l => db.NguyenLieus.IgnoreQueryFilters()
                 .Any(n => n.MaNguyenLieu == l.MaNguyenLieu && n.LoaiHang == LoaiHangKhos.BanSan));
-        var daTru = await dongTru
-            .GroupBy(l => l.MaNguyenLieu)
-            .Select(g => new
-            {
-                MaNguyenLieu = g.Key,
-                SoLuong = -g.Sum(l => l.SoLuongThayDoi),
-                ThieuGia = g.Any(l => l.ThanhTien == null),
-                Tien = g.Sum(l => l.ThanhTien),
-            })
-            .ToListAsync();
-
         // Thứ tự khóa theo mã tăng dần (như thủ tục pha khóa NguyenLieu) để tránh deadlock
-        foreach (var tru in daTru.OrderBy(t => t.MaNguyenLieu))
+        foreach (var maNguyenLieu in await dongTru.Select(l => l.MaNguyenLieu).Distinct().OrderBy(ma => ma).ToListAsync())
         {
             var nl = await db.NguyenLieus
-                .FromSqlInterpolated($"SELECT * FROM NguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {tru.MaNguyenLieu}")
+                .FromSqlInterpolated($"SELECT * FROM NguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {maNguyenLieu}")
                 .IgnoreQueryFilters()
                 .FirstAsync();
-            var tien = tru.ThieuGia ? null : tru.Tien;
-            nl.DonGiaNhap = KhoService.GiaBinhQuan(nl.SoLuongTon, nl.DonGiaNhap, tru.SoLuong, tien);
-            nl.SoLuongTon += tru.SoLuong;
+            // Đọc số đã trừ sau khi khóa: máy khác có thể vừa sửa phiếu nhập, tiền của dòng tiêu hao đã tính lại (KhoService.SuaPhieu)
+            var daTru = await dongTru.AsNoTracking().Where(l => l.MaNguyenLieu == maNguyenLieu)
+                .Select(l => new { l.SoLuongThayDoi, l.ThanhTien }).ToListAsync();
+            var soLuong = -daTru.Sum(l => l.SoLuongThayDoi);
+            var tien = daTru.Exists(l => l.ThanhTien is null) ? null : daTru.Sum(l => l.ThanhTien);
+            nl.DonGiaNhap = KhoService.GiaBinhQuan(nl.SoLuongTon, nl.DonGiaNhap, soLuong, tien);
+            nl.SoLuongTon += soLuong;
             db.LichSuKhos.Add(new LichSuKho
             {
-                MaNguyenLieu = tru.MaNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
-                SoLuongThayDoi = tru.SoLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} ({(daPha ? "hàng bán sẵn" : "chưa pha")})", ThanhTien = tien,
+                MaNguyenLieu = maNguyenLieu, MaDonHang = id, LoaiGiaoDich = LoaiGiaoDichs.HoanKhoHuyDon,
+                SoLuongThayDoi = soLuong, ThoiGian = now, GhiChu = $"Hoàn kho do hủy đơn hàng #{id} ({(daPha ? "hàng bán sẵn" : "chưa pha")})", ThanhTien = tien,
             });
         }
         await db.SaveChangesAsync();

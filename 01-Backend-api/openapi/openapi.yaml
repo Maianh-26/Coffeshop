@@ -991,7 +991,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
         - { name: maNguyenLieu, in: query, schema: { type: integer } }
-        - { name: loaiGiaoDich, in: query, schema: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon] } }
+        - { name: loaiGiaoDich, in: query, schema: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon, SuaPhieu, SuaHan] } }
         - $ref: '#/components/parameters/TuNgay'
         - $ref: '#/components/parameters/DenNgay'
       responses:
@@ -1006,6 +1006,31 @@ paths:
                   meta: { $ref: '#/components/schemas/PhanTrang' }
 
         '400': { $ref: '#/components/responses/BadRequest' }
+
+  /lich-su-kho/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      tags: [Kho]
+      summary: Sửa phiếu nhập hàng / xuất hủy gõ nhầm — tính lại trong kho, giá vốn từ phiếu đó tới nay
+      description: |
+        Chỉ dòng `NhapHang`, `XuatHuy`; dòng do hệ thống ghi (`TieuHaoTheoDon`, `HoanKhoHuyDon`, `SuaPhieu`, `SuaHan`) → **409**.
+        Phiếu giữ nguyên ngày; `thanhTien` của các dòng tiêu hao, xuất hủy, hoàn kho phía sau được tính lại nên báo cáo từng ngày theo số đúng.
+        Số cũ, số mới và lý do ghi vào một dòng `SuaPhieu` (lượng 0, tiền 0); đổi nguyên liệu thì mỗi nguyên liệu một dòng. Gửi lại đúng số đang có → 200, không ghi gì.
+        Số mới làm kho âm ở một thời điểm nào đó → **422 KHONG_DU_TON**, câu báo nêu số được phép. Phiếu gõ thừa → `soLuong` 0.
+        Nguyên liệu của phiếu đã xóa, đổi sang nguyên liệu ngừng sử dụng / còn hàng quá hạn, hạn của phiếu đã qua mà nguyên liệu mới đang còn hàng, hoặc có giao dịch thiếu giá nhập → **409**.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SuaPhieuKhoRequest' }
+            example: { maNguyenLieu: 1, soLuong: 2, giaNhap: 400000, lyDo: 'Gõ nhầm số lượng' }
+      responses:
+        '200': { description: Phiếu sau khi sửa, content: { application/json: { schema: { $ref: '#/components/schemas/LichSuKho' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { description: 'KHONG_DU_TON — số mới làm kho bị âm', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   # ================================================================ BÁO CÁO
   /bao-cao/doanh-thu:
     get:
@@ -1506,7 +1531,8 @@ components:
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
         dangSuDung: { type: boolean }
-        hanSuDung: { type: string, format: date, nullable: true, description: 'Sửa ngày hết hạn của hàng đang có (nhập sai hạn); bỏ trống = giữ nguyên' }
+        hanSuDung: { type: string, format: date, nullable: true, description: 'Sửa ngày hết hạn của hàng đang có (nhập sai hạn); bỏ trống = giữ nguyên. Ngày thay đổi → ghi một dòng `SuaHan` vào lịch sử kho' }
+        lyDoSuaHan: { type: string, maxLength: 100, nullable: true, description: 'Bắt buộc khi đổi một ngày hết hạn đã có (400)' }
     NhapKhoRequest:
       type: object
       additionalProperties: false
@@ -1523,6 +1549,16 @@ components:
       properties:
         soLuong: { type: number, minimum: 0.001, maximum: 999999999, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; hàng tính theo cái phải là số nguyên, trừ khi hủy hết số đang có (400)' }
         ghiChu: { type: string, minLength: 1, maxLength: 255, description: Lý do xuất hủy }
+    SuaPhieuKhoRequest:
+      type: object
+      additionalProperties: false
+      required: [maNguyenLieu, soLuong, lyDo]
+      properties:
+        maNguyenLieu: { type: integer }
+        soLuong: { type: number, minimum: 0, maximum: 999999999, description: 'Số đúng của phiếu, luôn dương kể cả xuất hủy; 0 = phiếu gõ thừa. Tối đa 3 chữ số lẻ, hàng tính theo cái phải là số nguyên (400)' }
+        giaNhap: { type: number, minimum: 0, maximum: 9999999999, nullable: true, description: 'Tổng tiền đúng của phiếu nhập (bắt buộc, từ 1 đồng; soLuong 0 thì 0). Phiếu xuất hủy không gửi' }
+        hanSuDung: { type: string, format: date, nullable: true, description: 'Bắt buộc khi đổi phiếu nhập sang nguyên liệu khác; không trước ngày của phiếu' }
+        lyDo: { type: string, minLength: 1, maxLength: 100 }
     LichSuKho:
       type: object
       properties:
@@ -1533,7 +1569,7 @@ components:
         maDonHang: { type: integer, nullable: true }
         maNguoiDung: { type: integer, nullable: true }
         tenNguoiDung: { type: string, nullable: true, example: Chủ quán, description: 'Họ tên người thực hiện; null với dòng TieuHaoTheoDon do hệ thống ghi' }
-        loaiGiaoDich: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon] }
+        loaiGiaoDich: { type: string, enum: [NhapHang, XuatHuy, TieuHaoTheoDon, HoanKhoHuyDon, SuaPhieu, SuaHan], description: 'SuaPhieu, SuaHan chỉ để lưu vết: soLuongThayDoi = 0, thanhTien = 0, ghiChu nêu số cũ → số mới và lý do' }
         soLuongThayDoi: { type: number, example: -0.04 }
         thoiGian: { type: string, format: date-time }
         ghiChu: { type: string, nullable: true }

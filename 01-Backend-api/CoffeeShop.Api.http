@@ -721,6 +721,20 @@ Content-Type: application/json
   "ghiChu": "Sữa hết hạn"
 }
 
+### Sửa phiếu nhập gõ nhầm (số đúng của phiếu) → tính lại trong kho, giá vốn; lưu vết dòng SuaPhieu
+PUT {{host}}/lich-su-kho/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "maNguyenLieu": 1, "soLuong": 2, "giaNhap": 400000, "lyDo": "Gõ nhầm số lượng" }
+
+### Sửa phiếu nhập sai mặt hàng → kèm hạn sử dụng của mặt hàng đúng
+PUT {{host}}/lich-su-kho/1
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "maNguyenLieu": 2, "soLuong": 2, "giaNhap": 400000, "hanSuDung": "2027-12-31", "lyDo": "Chọn nhầm nguyên liệu" }
+
 ### Nhật ký kho — dòng TieuHaoTheoDon có tenNguoiDung = null (hệ thống ghi)
 GET {{host}}/lich-su-kho?loaiGiaoDich=TieuHaoTheoDon&limit=20
 Authorization: Bearer {{tokenQL}}

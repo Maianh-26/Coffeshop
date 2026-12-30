@@ -61,11 +61,17 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
             throw ApiException.Conflict($"Kho đã có hàng tên \"{ten}\"");
     }
 
-    /// <summary>Sửa thông tin + ngày hết hạn (nhập sai hạn). Không sửa trực tiếp SoLuongTon / giá — dùng nhap-kho / xuat-huy để có lịch sử.</summary>
+    /// <summary>
+    /// Sửa thông tin + ngày hết hạn (đổi ngày đã có phải ghi lý do, lưu vết dòng 'SuaHan'). Không sửa trực tiếp SoLuongTon / giá —
+    /// dùng nhap-kho / xuat-huy, phiếu gõ nhầm thì PUT lich-su-kho/{id}.
+    /// </summary>
     [HttpPatch("nguyen-lieu/{id:int}")]
     public async Task<NguyenLieuDto> Sua(int id, NguyenLieuCapNhatRequest req)
     {
-        var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
+        // Sửa hạn ghi cả LichSuKho: khóa nguyên liệu trước như mọi lần ghi kho khác
+        await using var tx = req.HanSuDung is null ? null : await db.Database.BeginTransactionAsync();
+        var nl = tx is not null ? await kho.KhoaNguyenLieu(id)
+            : await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
         if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(nl);
         var loaiHang = req.LoaiHang ?? nl.LoaiHang;
         if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
@@ -98,9 +104,21 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         nl.MucCanhBaoToiThieu = req.MucCanhBaoToiThieu ?? nl.MucCanhBaoToiThieu;
         nl.DangSuDung = req.DangSuDung ?? nl.DangSuDung;
         // Hạn chỉ sửa khi còn hàng (quy trình kho 3.1); hết hàng thì lần nhập sau đặt hạn mới
-        if (req.HanSuDung is { } han && nl.SoLuongTon > 0) nl.HanSuDung = GioViet.TuClient(han).Date;
+        if (req.HanSuDung is { } han && nl.SoLuongTon > 0 && GioViet.TuClient(han).Date is var hanMoi && hanMoi != nl.HanSuDung?.Date)
+        {
+            var lyDo = req.LyDoSuaHan?.Trim() ?? "";
+            if (nl.HanSuDung is not null && lyDo == "") throw ApiException.BadRequest("Ghi lý do sửa ngày hết hạn");
+            db.LichSuKhos.Add(new LichSuKho
+            {
+                MaNguyenLieu = id, MaNguoiDung = User.MaNguoiDung(), LoaiGiaoDich = LoaiGiaoDichs.SuaHan, ThoiGian = GioViet.Now, ThanhTien = 0,
+                GhiChu = $"Hết hạn: {(nl.HanSuDung is { } hanCu ? $"{hanCu:dd'/'MM'/'yyyy}" : "chưa có")} → {hanMoi:dd'/'MM'/'yyyy}{(lyDo == "" ? "" : $". {lyDo}")}",
+            });
+            nl.HanSuDung = hanMoi;
+        }
         await db.SaveChangesAsync();
-        return await kho.Mot(id);
+        var kq = await kho.Mot(id);
+        if (tx is not null) await tx.CommitAsync();
+        return kq;
     }
 
     private static void KiemTraLoaiHang(string loaiHang)
@@ -167,6 +185,10 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     [HttpPost("nguyen-lieu/{id:int}/xuat-huy"), ServiceFilter<ChongGuiLap>]
     public Task<NguyenLieuDto> XuatHuy(int id, XuatHuyRequest req) =>
         kho.XuatHuy(id, req.SoLuong!.Value, req.GhiChu!, User.MaNguoiDung());
+
+    /// <summary>PUT /lich-su-kho/{id} — sửa phiếu nhập hàng / xuất hủy gõ nhầm, tính lại kho và giá vốn từ phiếu đó; lưu vết dòng 'SuaPhieu'</summary>
+    [HttpPut("lich-su-kho/{id:int}")]
+    public Task<LichSuKhoDto> SuaPhieu(int id, SuaPhieuKhoRequest req) => kho.SuaPhieu(id, req, User.MaNguoiDung());
 
     /// <summary>GET /lich-su-kho — nhật ký nhập/xuất/tiêu hao</summary>
     [HttpGet("lich-su-kho")]
