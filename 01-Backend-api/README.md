@@ -45,7 +45,7 @@ Dùng SQL Server bản đầy đủ (không phải Express) → đổi `.\SQLEXP
 ```powershell
 sqlcmd -S .\SQLEXPRESS -E -C -I -b -f 65001 -d QuanCaPheDB -i database\<TenScript>.sql
 ```
-DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 chạy đủ 10 script, **đúng thứ tự này**:
+DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 chạy đủ 11 script, **đúng thứ tự này**:
 
 1. `DoiMDSangM_20261207`
 2. `LoaiMonTheoDanhMuc_20261203`
@@ -57,9 +57,10 @@ DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 chạy đủ 10 script, 
 8. `BoBangTongHop_20261209`
 9. `KhoKgLit_20261210`
 10. `BoLoGiaNhap_20261210`
+11. `GiaNhapMau_20261230` (giá nhập mẫu để demo)
 
 - DB đã chạy đến script nào thì chỉ chạy tiếp từ script sau nó, không chạy lại script cũ: `LoHangHanDung` và `KhoKgLit` dựa trên bảng lô mà `BoLoGiaNhap` đã bỏ.
-- Phải có `-d QuanCaPheDB`: hai script cuối không tự chọn DB, thiếu là chạy nhầm vào `master`.
+- Phải có `-d QuanCaPheDB`: ba script cuối không tự chọn DB, thiếu là chạy nhầm vào `master`.
 - DB tạo từ `CoffeeShopDB_Final.sql` bản hiện tại đã có đủ, không cần chạy script vá.
 - DB tạo từ script cũ `QuanCaPheDB.sql` (trước 07/12/2026): chạy những script trong danh sách mà DB chưa chạy, thêm `BoSizeS_20261203` lên đầu nếu còn size S.
 
