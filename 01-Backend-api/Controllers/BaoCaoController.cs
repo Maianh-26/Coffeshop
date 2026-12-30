@@ -122,6 +122,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
         decimal? Tien(string loai) => kho.TryGetValue(loai, out var t) ? t : 0;
         var tienNguyenLieu = Tien(LoaiGiaoDichs.TieuHaoTheoDon) - Tien(LoaiGiaoDichs.HoanKhoHuyDon);
         var tienXuatHuy = Tien(LoaiGiaoDichs.XuatHuy);
+        var giaVon = tienNguyenLieu + tienXuatHuy;
         return new BaoCaoDoanhThuDto(
             r.TuNgay, r.DenNgay, tao.Values.Sum(), soDonDaThu,
             tao.GetValueOrDefault(TrangThais.Pending),
@@ -134,7 +135,7 @@ public class BaoCaoController(AppDbContext db) : ControllerBase
             daThuTheoGio.GroupBy(x => x.PhuongThuc!).ToDictionary(g => g.Key, g => g.Sum(x => x.TongTien)),
             daThuTheoGio.GroupBy(x => DateOnly.FromDateTime(x.Ngay)).OrderBy(g => g.Key)
                 .Select(g => new DoanhThuNgayDto(g.Key, g.Sum(x => x.SoDon), g.Sum(x => x.TongTien))).ToList(),
-            tienNguyenLieu, tienXuatHuy, doanhThu - tienNguyenLieu - tienXuatHuy, Tien(LoaiGiaoDichs.NhapHang));
+            tienNguyenLieu, tienXuatHuy, giaVon, doanhThu - giaVon, Tien(LoaiGiaoDichs.NhapHang));
     }
 
     // ------------------------------------------------------------ Món bán chạy: gom thẳng từ chi tiết đơn

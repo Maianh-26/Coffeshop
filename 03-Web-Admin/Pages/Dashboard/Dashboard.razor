@@ -65,15 +65,15 @@
     </div>
 
     <div>
-        <p class="small text-muted mb-1">Lãi gộp</p>
-        <div class="fs-4 fw-bold">@Figure(r => MoneyOrMissing(r.LaiGop))</div>
+        <p class="small text-muted mb-1">Lợi nhuận gộp</p>
+        <div class="fs-4 fw-bold">@Figure(r => MoneyOrMissing(r.LoiNhuanGop))</div>
 
         @if (report is not null)
         {
             <dl class="mt-2 mb-0">
-                @FigureLine("Tiền nguyên liệu", MoneyOrMissing(report.TienNguyenLieu))
-                @FigureLine("Xuất hủy", MoneyOrMissing(report.TienXuatHuy))
-                @FigureLine("Tiền nhập hàng", MoneyOrMissing(report.TienNhapHang))
+                @FigureLine("Giá vốn", MoneyOrMissing(report.GiaVon), "fw-semibold")
+                @FigureLine("Nguyên liệu đã dùng", MoneyOrMissing(report.TienNguyenLieu))
+                @FigureLine("Hàng xuất hủy", MoneyOrMissing(report.TienXuatHuy))
             </dl>
         }
     </div>
@@ -159,9 +159,9 @@
 
 @code {
     /// <summary>Dòng phụ dưới mỗi số liệu: tên bên trái, số bên phải.</summary>
-    private static RenderFragment FigureLine(string label, string value) =>
-        @<div class="d-flex justify-content-between gap-2 small text-muted">
-            <dt class="fw-normal">@label</dt>
-            <dd class="mb-0 text-nowrap">@value</dd>
+    private static RenderFragment FigureLine(string label, string value, string style = "fw-normal text-muted") =>
+        @<div class="d-flex justify-content-between gap-2 small">
+            <dt class="@style">@label</dt>
+            <dd class="mb-0 text-nowrap @style">@value</dd>
         </div>;
 }

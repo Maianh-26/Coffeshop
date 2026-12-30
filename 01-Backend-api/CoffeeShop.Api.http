@@ -637,6 +637,7 @@ Content-Type: application/json
   "donViTinh": "kg",
   "loaiHang": "PHA_CHE",
   "soLuongTon": 1,
+  "giaNhap": 20000,
   "hanSuDung": "2027-06-30",
   "mucCanhBaoToiThieu": 0.1
 }
@@ -667,6 +668,7 @@ Content-Type: application/json
 
 {
   "soLuong": 999999999,
+  "giaNhap": 75000,
   "hanSuDung": "2026-12-31"
 }
 
@@ -675,7 +677,14 @@ POST {{host}}/nguyen-lieu/20/nhap-kho
 Authorization: Bearer {{tokenQL}}
 Content-Type: application/json
 
-{ "soLuong": 1.5, "hanSuDung": "2026-12-31" }
+{ "soLuong": 1.5, "giaNhap": 30000, "hanSuDung": "2026-12-31" }
+
+### Phiếu nhập thiếu tổng tiền nhập → 400
+POST {{host}}/nguyen-lieu/1/nhap-kho
+Authorization: Bearer {{tokenQL}}
+Content-Type: application/json
+
+{ "soLuong": 1, "hanSuDung": "2026-12-31" }
 
 ### Sửa ngày hết hạn của hàng đang có (nhập sai hạn)
 PATCH {{host}}/nguyen-lieu/1

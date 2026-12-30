@@ -3,7 +3,7 @@
 **C# · ASP.NET Core 8 · SQL Server (QuanCaPheDB) · Kiến trúc API-first**
 
 ```
-CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư mục này trong VS Code)
+01-Backend-api/                   ← Thư mục của project này (mở thư mục này trong VS Code)
 ├── Program.cs                    ← Cấu hình: SQL Server, JWT, Swagger UI đọc openapi.yaml
 ├── appsettings.json              ← Connection string, khóa JWT
 ├── CoffeeShop.Api.http           ← Mọi request mẫu (JSON vào) — bấm Send để chạy
@@ -13,8 +13,10 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 │   └── <NoiDung>_<yyyyMMdd>.sql  ← Script vá cho DB đã tạo trước đó (chạy lại nhiều lần không hỏng) — thứ tự ở Bước 2
 ├── Data/                         ← Entity ánh xạ 1-1 với các bảng + DbContext + dữ liệu mẫu
 ├── Dtos/                         ← JSON đầu vào / đầu ra (khớp openapi.yaml)
-├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, gợi ý
+├── Services/                     ← Nghiệp vụ: đặt món, thanh toán (gọi stored procedure), kho, menu
 ├── Controllers/                  ← Endpoint
+├── Hubs/                         ← Kênh SignalR báo đơn vừa đổi
+├── wwwroot/images/               ← Ảnh món
 └── Common/                       ← JWT, BCrypt, xử lý lỗi, mapper
 ```
 
@@ -30,27 +32,44 @@ CoffeeShop.Api/                   ← Thư mục gốc của project (mở thư 
 ### Bước 2. Tạo database `QuanCaPheDB`
 **Cách A – SSMS:** mở `database/CoffeeShopDB_Final.sql` → bấm **Execute (F5)**.
 
-**Cách B – dòng lệnh** (mở PowerShell tại thư mục dự án):
+**Cách B – dòng lệnh** (mở PowerShell tại thư mục `01-Backend-api`):
 ```powershell
 sqlcmd -S .\SQLEXPRESS -E -C -I -i database\CoffeeShopDB_Final.sql
 ```
+Dùng SQL Server bản đầy đủ (không phải Express) → đổi `.\SQLEXPRESS` thành `.` ở mọi lệnh `sqlcmd`.
+
 > ⚠️ Script **xóa và tạo lại** `QuanCaPheDB` nếu đã tồn tại. Có dữ liệu thật thì sao lưu trước.
-> Script có sẵn dữ liệu mẫu: 2 tài khoản, 4 danh mục, 40 món, 12 topping, 61 hàng kho (có hạn sử dụng), 2 khuyến mãi, vài đơn mẫu.
->
-> **DB đã có dữ liệu, không muốn xóa** → chạy các script vá (giữ dữ liệu, chạy lại nhiều lần không sao), mỗi lệnh dạng
-> `sqlcmd -S .\SQLEXPRESS -E -C -I -f 65001 -i database\<TenScript>.sql`:
-> - DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 (món một giá còn size "MD - Mặc định"), lần lượt:
->   `DoiMDSangM_20261207` → `LoaiMonTheoDanhMuc_20261203` → `MotQuanLy_20261206` → `LoHangHanDung_20261206`
->   → `GanKhoBanhTopping_20261207` → `PhanLoaiKho_20261207`.
-> - DB tạo từ script cũ `QuanCaPheDB.sql` (trước 07/12/2026): chạy những script trong danh sách trên mà DB chưa chạy
->   (`BoSizeS_20261203` nếu còn size S), theo đúng thứ tự ngày.
->
+> Script có sẵn dữ liệu mẫu: 2 tài khoản, 4 danh mục, 40 món, 12 topping, 61 hàng kho, 2 khuyến mãi (đã hết hạn), 3 đơn mẫu.
+
+**DB đã có dữ liệu, không muốn xóa** → sao lưu rồi chạy các script vá (giữ dữ liệu), mỗi lệnh dạng:
+```powershell
+sqlcmd -S .\SQLEXPRESS -E -C -I -b -f 65001 -d QuanCaPheDB -i database\<TenScript>.sql
+```
+DB tạo từ `CoffeeShopDB_Final.sql` bản 04/12/2026 chạy đủ 11 script, **đúng thứ tự này**:
+
+1. `DoiMDSangM_20261207`
+2. `LoaiMonTheoDanhMuc_20261203`
+3. `MotQuanLy_20261206`
+4. `LoHangHanDung_20261206`
+5. `GanKhoBanhTopping_20261207`
+6. `PhanLoaiKho_20261207`
+7. `XoaDuLieu_20261208`
+8. `BoBangTongHop_20261209`
+9. `KhoKgLit_20261210`
+10. `BoLoGiaNhap_20261210`
+11. `GiaNhapMau_20261230` (giá nhập mẫu để demo)
+
+- DB đã chạy đến script nào thì chỉ chạy tiếp từ script sau nó, không chạy lại script cũ: `LoHangHanDung` và `KhoKgLit` dựa trên bảng lô mà `BoLoGiaNhap` đã bỏ.
+- Phải có `-d QuanCaPheDB`: ba script cuối không tự chọn DB, thiếu là chạy nhầm vào `master`.
+- DB tạo từ `CoffeeShopDB_Final.sql` bản hiện tại đã có đủ, không cần chạy script vá.
+- DB tạo từ script cũ `QuanCaPheDB.sql` (trước 07/12/2026): chạy những script trong danh sách mà DB chưa chạy, thêm `BoSizeS_20261203` lên đầu nếu còn size S.
+
 > ⚠️ Bảng `DonHang` có **index lọc**: mọi lệnh SQL tay ghi vào `DonHang` (UPDATE/INSERT/DELETE) phải chạy với
 > `SET QUOTED_IDENTIFIER ON`. `sqlcmd` mặc định là OFF → luôn thêm `-I`; SSMS mặc định ON nên không cần.
 > Thiếu thiết lập này lệnh sẽ báo lỗi *"UPDATE failed because the following SET options have incorrect settings: 'QUOTED_IDENTIFIER'"*.
 
 ### Bước 3. Kiểm tra chuỗi kết nối
-Mở `CoffeeShop.Api/appsettings.json`:
+Mở `appsettings.json`:
 ```json
 "ConnectionStrings": {
   "QuanCaPheDB": "Server=.\\SQLEXPRESS;Database=QuanCaPheDB;Trusted_Connection=True;TrustServerCertificate=True"
@@ -58,16 +77,20 @@ Mở `CoffeeShop.Api/appsettings.json`:
 ```
 - Dùng SQL Server bản đầy đủ (không phải Express) → đổi `.\\SQLEXPRESS` thành `.` hoặc `localhost`.
 - Đăng nhập bằng tài khoản `sa` → thay `Trusted_Connection=True` bằng `User Id=sa;Password=matkhau`.
+- Chuỗi kết nối riêng của máy mình thì lưu bằng user-secrets, không sửa `appsettings.json` (tránh commit nhầm):
+```powershell
+dotnet user-secrets set "ConnectionStrings:QuanCaPheDB" "Server=.;Database=QuanCaPheDB;Trusted_Connection=True;TrustServerCertificate=True"
+```
 
 ### Bước 4. Chạy API
+Tại thư mục `01-Backend-api`:
 ```powershell
-cd CoffeeShop.Api
 dotnet run
 ```
-Hoặc mở `CoffeeShop.Api/CoffeeShop.Api.csproj` bằng Visual Studio → nhấn **F5**.
+Hoặc mở `CoffeeShop.Api.csproj` bằng Visual Studio → nhấn **F5**.
 
 DB tạo từ `CoffeeShopDB_Final.sql` đã có sẵn dữ liệu mẫu (Bước 2). Nếu bảng `NguoiDung` trống (DB tự tạo không có dữ liệu),
-lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài khoản, 2 kích thước, 4 danh mục, 6 món, 2 topping, 8 nguyên liệu, 2 khuyến mãi.
+lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài khoản, 2 kích thước, 4 danh mục, 6 món, 2 topping, 9 hàng kho, 2 khuyến mãi.
 (Tắt bằng `"SeedSampleData": false` trong appsettings.json.)
 
 | Tài khoản | Mật khẩu | Vai trò |
@@ -82,13 +105,13 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 **Test trong Swagger:** `POST /auth/dang-nhap` → *Try it out* → Execute → copy `token`
 → bấm nút **Authorize** 🔒 góc trên → dán token → giờ gọi được các API cần quyền.
 
-**Test bằng file .http:** mở `CoffeeShop.Api/CoffeeShop.Api.http` → bấm *Send Request* trên từng request
+**Test bằng file .http:** mở `CoffeeShop.Api.http` → bấm *Send Request* trên từng request
 (dán token vào `@tokenQL`, `@tokenNV`).
 
 ### Bước 6. Kịch bản demo (bảo vệ đồ án)
 1. `GET /mon?coTheBan=true` – menu, giá từng size, **giá sau khuyến mãi tự tính**
 2. `POST /don-hang` (không token) – khách tự đặt món, có topping
-3. `POST /don-hang` với `soLuong` lớn món Trà sữa → **422 HET_NGUYEN_LIEU** (hệ thống chặn đơn không pha được)
+3. `POST /don-hang` với một món Trà sữa, hai dòng size M và L, mỗi dòng `soLuong` 50 (mức tối đa) → **422 HET_NGUYEN_LIEU** (hệ thống chặn đơn không pha được)
 4. `PUT /don-hang/{id}/trang-thai-phuc-vu` → `PREPARING` – gọi **sp_BatDauPhaVaTruKho** (bắt đầu pha = trừ kho; thiếu → 422)
 5. `POST /don-hang/{id}/thanh-toan` – gọi **sp_ThanhToan** (không trừ kho) → xem `canhBaoKho`; `GET /lich-su-kho` – thấy các dòng `TieuHaoTheoDon` do stored procedure ghi
 6. `GET /nguyen-lieu?sapHet=true` – nguyên liệu cần nhập + **dự báo số ngày còn dùng**
@@ -109,7 +132,7 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 - Mọi lỗi cùng 1 định dạng:
 ```json
 { "error": { "code": "HET_NGUYEN_LIEU", "message": "Không đủ nguyên liệu để pha chế đơn này",
-             "details": [ { "tenNguyenLieu": "Trà đen", "canDung": 2400, "conTon": 2000, "donViTinh": "gram" } ] } }
+             "details": [ { "tenNguyenLieu": "Trà đen", "canDung": 2400, "conTon": 2000, "donViTinh": "gam" } ] } }
 ```
 
 ---
@@ -137,10 +160,12 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 | Khuyến mãi | `GET /khuyen-mai` · `GET /khuyen-mai/{id}` 🌐 · `POST`, `PUT`, `DELETE` 👑 | | KhuyenMai, KhuyenMai_Mon |
 | Đơn hàng | `POST /don-hang` | 🌐 | DonHang, ChiTietDonHang, ChiTietDonHang_Topping |
 | | `GET /don-hang` · `GET /don-hang/{id}` · `POST /don-hang/{id}/thanh-toan` | 👤 | + **sp_ThanhToan** (không trừ kho) |
-| | `PUT /don-hang/{id}/trang-thai-phuc-vu` (→ PREPARING trừ kho, → SERVED cần đã thu) | 👤 | + **sp_BatDauPhaVaTruKho** |
-| | `POST /don-hang/{id}/huy` | 👑 | |
-| | `PUT /don-hang/{id}/so-nhan-mon` · `PUT /don-hang/{id}/trang-thai-phuc-vu` | 👤 | DonHang.SoNhanMon, DonHang.TrangThaiPhucVu |
 | | `PUT /don-hang/{id}` (sửa món đơn chưa thu tiền) · `GET /don-hang?sapXep=&timKiem=` | 👤 | DonHang, ChiTietDonHang, ChiTietDonHang_Topping |
+| | `POST /don-hang/{id}/xac-nhan-tien-mat` (thanh toán rút gọn với `CASH`, không cần body) | 👤 | + **sp_ThanhToan** |
+| | `PUT /don-hang/{id}/trang-thai-phuc-vu` (→ PREPARING trừ kho, → SERVED cần đã thu) | 👤 | + **sp_BatDauPhaVaTruKho** |
+| | `PUT /don-hang/{id}/so-nhan-mon` | 👤 | DonHang.SoNhanMon |
+| | `GET /don-hang/{id}/trang-thai` (tablet hỏi đơn đã thu tiền chưa) · `PUT /don-hang/{id}/phuong-thuc-thanh-toan` | 🌐 | DonHang |
+| | `POST /don-hang/{id}/huy` | 👑 | |
 | Kho | `GET /nguyen-lieu` · `GET /nguyen-lieu/{id}` · `POST …/nhap-kho` · `POST …/xuat-huy` · `GET /lich-su-kho` | 👑 | NguyenLieu, LichSuKho |
 | | `POST /nguyen-lieu` · `PATCH, DELETE /nguyen-lieu/{id}` | 👑 | |
 | Báo cáo | `GET /bao-cao/doanh-thu` · `/bao-cao/mon-ban-chay` · `/bao-cao/gio-cao-diem` | 👑 | DonHang |
@@ -166,62 +191,71 @@ Web admin gửi token qua `?access_token=` (chỉ nhận ở đường dẫn hub
 // Vào
 { "tenDangNhap": "quanly", "matKhau": "QuanLy@123" }
 // Ra 200
-{ "token": "eyJhbGciOi...", "hetHan": "2026-11-08T12:00:00+07:00",
+{ "token": "eyJhbGciOi...", "hetHan": "2026-12-30T03:55:05",
   "nguoiDung": { "maNguoiDung": 1, "tenDangNhap": "quanly", "hoTen": "Chủ quán",
-                 "email": "quanly@coffee.vn", "vaiTro": "QuanLy", "trangThai": true } }
+                 "email": "quanly@gmail.com", "vaiTro": "QuanLy", "trangThai": true } }
 ```
 
 ### Menu — `GET /mon?coTheBan=true`
 ```json
 { "data": [ {
-    "maTenMon": 3, "maDanhMuc": 1, "tenDanhMuc": "Cà phê", "tenMon": "Bạc xỉu", "hinhAnh": null,
-    "conHang": true, "ngungBan": false, "coTheBan": true,
-    "khuyenMai": { "maKhuyenMai": 2, "code": "KHAITRUONG10", "phanTramGiam": 10, "dangApDung": true },
+    "maTenMon": 24, "maDanhMuc": 3, "tenDanhMuc": "Trà trái cây", "kieuMon": "THEO_SIZE",
+    "tenMon": "Trà chanh leo nhiệt đới", "hinhAnh": "images/trachanhleonhietdoi.jpg",
+    "conHang": true, "ngungBan": false, "coTheBan": true, "khuyenMai": null,
     "kichThuoc": [
-      { "maChiTietMon": 6, "maKichThuoc": "M", "tenKichThuoc": "Size M", "giaBan": 32000, "giaSauGiam": 28800,
+      { "maChiTietMon": 34, "maKichThuoc": "M", "tenKichThuoc": "Size M", "giaBan": 29000, "giaSauGiam": 29000,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true },
-      { "maChiTietMon": 7, "maKichThuoc": "L", "tenKichThuoc": "Lớn", "giaBan": 38000, "giaSauGiam": 34200,
+      { "maChiTietMon": 44, "maKichThuoc": "L", "tenKichThuoc": "Size L", "giaBan": 35000, "giaSauGiam": 35000,
         "dangApDung": true, "duNguyenLieu": true, "coCongThuc": true } ] } ],
-  "meta": { "page": 1, "limit": 20, "total": 6, "totalPages": 1 } }
+  "meta": { "page": 1, "limit": 20, "total": 40, "totalPages": 2 } }
 ```
+Đang có khuyến mãi thì `khuyenMai` = `{ "maKhuyenMai", "code", "phanTramGiam", "dangApDung" }` và `giaSauGiam` là giá đã giảm.
 
 ### Đặt món — `POST /don-hang`
 ```json
 // Vào (không cần token nếu khách tự order trên tablet)
-{ "phuongThucThanhToan": "CASH",
-  "chiTiet": [ { "maChiTietMon": 7, "soLuong": 2, "ghiChu": "Ít đá", "toppings": [3] },
-               { "maChiTietMon": 2, "soLuong": 1 } ] }
+{ "phuongThucThanhToan": "QR_TRANSFER",
+  "chiTiet": [ { "maChiTietMon": 44, "soLuong": 2, "ghiChu": "Đá 50%, đường 50%", "toppings": [9] },
+               { "maChiTietMon": 1, "soLuong": 1 } ] }
 // Ra 201
-{ "maDonHang": 1, "maNguoiDung": null, "tenNhanVien": null, "tongTien": 117400,
-  "phuongThucThanhToan": "CASH", "trangThaiThanhToan": "PENDING", "thoiGianTao": "2026-11-08T00:03:51",
-  "lyDoHuy": null, "daHoanTien": false, "gioHoanTien": null,
+{ "maDonHang": 3, "maNguoiDung": null, "tenNhanVien": null, "tongTien": 122000,
+  "phuongThucThanhToan": "QR_TRANSFER", "trangThaiThanhToan": "PENDING", "thoiGianTao": "2026-12-29T15:55:06",
+  "lyDoHuy": null, "daHoanTien": false, "gioHoanTien": null, "soNhanMon": null, "trangThaiPhucVu": "WAITING",
+  "thoiGianThanhToan": null, "maNguoiThu": null, "tenNguoiThu": null,
   "chiTiet": [
-    { "maChiTietDon": 1, "maChiTietMon": 7, "tenMonLuu": "Trà sữa - Size L", "donGiaBan": 34200, "soLuong": 2,
-      "ghiChu": "Ít đá", "toppings": [ { "maTopping": 3, "tenToppingLuu": "Kem cheese", "donGiaTopping": 10000 } ],
-      "thanhTien": 88400 },
-    { "maChiTietDon": 2, "maChiTietMon": 2, "tenMonLuu": "Cà phê sữa đá", "donGiaBan": 29000, "soLuong": 1,
-      "ghiChu": null, "toppings": [], "thanhTien": 29000 } ] }
+    { "maChiTietDon": 4, "maChiTietMon": 44, "tenMonLuu": "Trà chanh leo nhiệt đới - Size L", "donGiaBan": 35000, "soLuong": 2,
+      "ghiChu": "Đá 50%, đường 50%",
+      "toppings": [ { "maTopping": 9, "tenToppingLuu": "Kem cheese mặn", "donGiaTopping": 10000 } ],
+      "thanhTien": 90000 },
+    { "maChiTietDon": 5, "maChiTietMon": 1, "tenMonLuu": "Cà phê đen đá", "donGiaBan": 32000, "soLuong": 1,
+      "ghiChu": null, "toppings": [], "thanhTien": 32000 } ],
+  "maDoiDon": "59D54242CA06DE39768EF0D5B849A8F5" }
 ```
+Gửi lại vì mất mạng: giữ nguyên header `Idempotency-Key` và nội dung → trả lại đúng đơn đã tạo, không tạo đơn thứ hai (áp dụng cả cho nhập kho, xuất hủy).
 
-Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 1` và `"maDoiDon"` (mã riêng trong phản hồi lúc đặt đơn đó; thiếu / sai → **403 SAI_MA_DOI_DON**) → đơn cũ chưa thu tiền bị hủy cùng lúc tạo đơn mới. Đơn cũ đã thu → **409 DON_CU_DA_THU**, đang pha → **409 DON_CU_DANG_PHA** (không tạo đơn mới).
+Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 3` và `"maDoiDon"` (mã riêng trong phản hồi lúc đặt đơn đó; thiếu / sai → **403 SAI_MA_DOI_DON**) → đơn cũ chưa thu tiền bị hủy cùng lúc tạo đơn mới. Đơn cũ đã thu → **409 DON_CU_DA_THU**, đang pha → **409 DON_CU_DANG_PHA** (không tạo đơn mới).
 
-### Thanh toán — `POST /don-hang/1/thanh-toan`
+### Thanh toán — `POST /don-hang/3/thanh-toan`
 ```json
 // Vào
 { "phuongThucThanhToan": "CASH", "tienKhachDua": 200000 }
 // Ra 200
-{ "donHang": { "maDonHang": 1, "trangThaiThanhToan": "PAID", "tongTien": 117400, "...": "..." },
-  "tienThua": 82600,
-  "canhBaoKho": [ { "maNguyenLieu": 5, "tenNguyenLieu": "Trà đen", "soLuongTon": 150,
-                    "mucCanhBaoToiThieu": 200, "donViTinh": "gram" } ] }
+{ "donHang": { "maDonHang": 3, "trangThaiThanhToan": "PAID", "tongTien": 122000, "...": "..." },
+  "tienThua": 78000,
+  "canhBaoKho": [ { "maNguyenLieu": 19, "tenNguyenLieu": "Đá viên", "soLuongTon": 0.9,
+                    "mucCanhBaoToiThieu": 1, "donViTinh": "kg" } ] }
 ```
+`canhBaoKho` rỗng khi không có nguyên liệu nào dưới mức cảnh báo.
 
-### Tồn kho — `GET /nguyen-lieu?sapHet=true`
+### Tồn kho — `GET /nguyen-lieu`
 ```json
-[ { "maNguyenLieu": 1, "tenNguyenLieu": "Cà phê hạt", "donViTinh": "gram", "soLuongTon": 900,
-    "mucCanhBaoToiThieu": 500, "dangSuDung": true, "sapHet": true,
-    "tieuHaoTrungBinhNgay": 650.5, "soNgayConLai": 1.4 } ]
+[ { "maNguyenLieu": 19, "tenNguyenLieu": "Đá viên", "donViTinh": "kg", "soLuongTon": 9.29,
+    "mucCanhBaoToiThieu": 1, "dangSuDung": true, "sapHet": false,
+    "tieuHaoTrungBinhNgay": 0.08, "soNgayConLai": 116.1,
+    "hanSuDung": null, "soLuongHetHan": 0, "tinhTrangHan": null,
+    "loaiHang": "PHA_CHE", "donViCongThuc": "gam", "donGiaNhap": null } ]
 ```
+`GET /nguyen-lieu?sapHet=true` chỉ trả nguyên liệu sắp hết.
 
 ---
 
@@ -230,10 +264,12 @@ Khách đổi giỏ sau khi đã đặt: gửi thêm `"maDonCu": 1` và `"maDoiD
 | Tính năng | Cách hoạt động |
 |---|---|
 | **Giá khuyến mãi tự động** | Món được chọn vào khuyến mãi (bảng nối `KhuyenMai_Mon`, một món nằm được trong nhiều khuyến mãi khác ngày); nếu hôm nay nằm trong `NgayBatDau–NgayKetThuc` của một khuyến mãi có món (áp cả ngày, không có giờ vàng; mỗi ngày tối đa 1 khuyến mãi — tạo / sửa trùng ngày → 409 `KHUYEN_MAI_TRUNG_NGAY`; phải chọn ít nhất 1 món đang bán, ngày kết thúc không ở quá khứ) → `donGiaBan = giaBan × (100 − phanTramGiam)%`, lưu cố định vào `ChiTietDonHang`. |
-| **Kiểu món theo danh mục** | `DanhMuc.KieuMon` (03/12/2026): `THEO_SIZE` (trà sữa — Size M bắt buộc + L tùy món, công thức theo size, **chỉ kiểu này được chọn topping**), `CONG_THUC_CO_DINH` (cà phê, trà — 1 giá, 1 công thức), `BAN_SAN` (bánh — chỉ giá, không nhập công thức; có hàng kho riêng cùng tên, trừ 1 cái khi bắt đầu pha). Món một giá lưu 1 dòng `ChiTietMon` size M, `GET /mon` chỉ trả dòng đó, tên món lưu trên đơn không kèm size. Topping cho món khác `THEO_SIZE` → 422 `TOPPING_KHONG_AP_DUNG`. |
+| **Kiểu món theo danh mục** | `DanhMuc.KieuMon` (03/12/2026): `THEO_SIZE` (trà sữa, trà trái cây — Size M bắt buộc + L tùy món, công thức theo size, **chỉ kiểu này được chọn topping**), `CONG_THUC_CO_DINH` (cà phê — 1 giá, 1 công thức), `BAN_SAN` (bánh — chỉ giá, không nhập công thức; có hàng kho riêng cùng tên, trừ 1 cái khi bắt đầu pha). Món một giá lưu 1 dòng `ChiTietMon` size M, `GET /mon` chỉ trả dòng đó, tên món lưu trên đơn không kèm size. Topping cho món khác `THEO_SIZE` → 422 `TOPPING_KHONG_AP_DUNG`. |
 | **Topping = một hàng trong kho** | Thêm topping chỉ nhập tên, giá, lượng cho 1 phần + đơn vị (gam / ml); hàng kho cùng tên tự gắn hoặc tự tạo, đổi tên / xóa theo topping; còn hàng trong kho thì chưa xóa được topping (409, xuất hủy trước), bánh cũng vậy (29/12/2026). |
 | **Món tự ẩn khi hết nguyên liệu** | `coTheBan = ConHang && !NgungBan && có size DangApDung đủ nguyên liệu theo CongThucMon`. |
-| **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với `SoLuongTon` → thiếu trả 422 kèm chi tiết. |
+| **Chặn đơn thiếu nguyên liệu** | Khi đặt: cộng định mức (món-size + topping) × số lượng, so với lượng còn dùng được (tồn chưa quá hạn, trừ phần các đơn đang chờ trong ngày đã giữ) → thiếu trả 422 kèm chi tiết. |
+| **Đơn vị kho** | Kho tính theo kg · lít · cái · quả, công thức ghi gam / ml. Hàng tính theo "cái" chỉ nhận số nguyên khi nhập, xuất hủy, tồn ban đầu, mức cảnh báo (400). Quá hạn sử dụng → cả phần tồn không dùng được, phải xuất hủy trước khi nhập mới. |
+| **Lợi nhuận gộp** | Doanh thu thuần − giá vốn; giá vốn = nguyên liệu đã dùng + hàng xuất hủy (chưa trừ lương, mặt bằng, điện nước). Mỗi phiếu nhập bắt buộc tổng tiền nhập, giá vốn 1 đơn vị tính bình quân sau mỗi lần nhập. Kỳ có giao dịch kho cũ thiếu giá → các số này trả `null`. |
 | **Bắt đầu pha tự trừ kho** | `PUT /trang-thai-phuc-vu` → PREPARING gọi `EXEC sp_BatDauPhaVaTruKho` → trừ kho có điều kiện (thiếu → 422, tồn không âm, `CHECK (SoLuongTon >= 0)`) + ghi `LichSuKho (TieuHaoTheoDon)`. Thu tiền (`sp_ThanhToan`) không trừ kho, trả về cảnh báo nguyên liệu dưới mức tối thiểu. |
 | **Dự báo kho** | Tiêu hao TB/ngày = tổng `TieuHaoTheoDon` (trừ phần `HoanKhoHuyDon` trả lại) 7 ngày / 7; `soNgayConLai = soLuongTon / TB`. Sắp hết khi ≤ mức cảnh báo hoặc còn ≤ 2 ngày. |
 | **Xóa** | Chưa từng dùng → xóa hẳn; đã có trong đơn cũ / lịch sử kho → `DaXoa = 1` (ẩn khỏi mọi danh sách, giữ lịch sử). Ngừng bán / ngừng dùng tạm thời: `NgungBan`, `DangSuDung`. |
@@ -269,4 +305,4 @@ CREATE UNIQUE INDEX UQ_CongThuc_Topping    ON CongThucMon(MaTopping, MaNguyenLie
 | `CREATE INDEX failed ... QUOTED_IDENTIFIER` | Chạy sqlcmd thiếu cờ `-I`. |
 | 401 khi gọi API | Chưa bấm Authorize / token hết hạn (12 giờ) → đăng nhập lại. |
 | 403 | Đúng token nhưng sai vai trò (ví dụ NhanVien gọi API của QuanLy). |
-| Cổng 3000 bị chiếm | Đổi `applicationUrl` trong `Properties/launchSettings.json` và `servers.url` trong `openapi.yaml`. |
+| Cổng 3000 bị chiếm | Đổi `Urls` trong `appsettings.json`, `applicationUrl` trong `Properties/launchSettings.json` và `servers.url` trong `openapi.yaml`. |

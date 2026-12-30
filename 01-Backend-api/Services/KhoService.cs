@@ -99,15 +99,15 @@ public class KhoService(AppDbContext db)
     }
 
     /// <summary>
-    /// Nhập kho (quy trình kho 3.2, không lô): cộng Trong kho + ghi LichSuKho 'NhapHang' (ThanhTien = giá nhập cả phiếu).
+    /// Nhập kho (quy trình kho 3.2, không lô): cộng Trong kho + ghi LichSuKho 'NhapHang' (ThanhTien = giaNhap = tổng tiền nhập của phiếu).
     /// Hạn: kho đang hết → hạn của phiếu; còn hàng → giữ ngày sớm hơn. Giá 1 đơn vị: bình quân (GiaBinhQuan).
     /// Hàng tính theo cái: số lượng phải nguyên (400). Còn hàng quá hạn → 409 (xuất hủy trước, không thì hàng mới cũng bị tính quá hạn).
     /// Gọi trong transaction của người gọi khi cần (tạo nguyên liệu kèm tồn ban đầu) — tự mở transaction nếu chưa có.
     /// </summary>
-    public async Task<NguyenLieuDto> NhapKho(int id, decimal soLuong, DateTime hanSuDung, decimal? giaNhap, string? ghiChu, int? maNguoiDung)
+    public async Task<NguyenLieuDto> NhapKho(int id, decimal soLuong, DateTime hanSuDung, decimal giaNhap, string? ghiChu, int? maNguoiDung)
     {
         if (DonViKhos.QuaBaSoLe(soLuong)) throw ApiException.BadRequest("Số lượng chỉ được tối đa 3 chữ số sau dấu phẩy");
-        if (giaNhap is { } g && g != decimal.Truncate(g)) throw ApiException.BadRequest("Giá nhập là số tiền nguyên (đồng)");
+        if (giaNhap != decimal.Truncate(giaNhap)) throw ApiException.BadRequest("Tổng tiền nhập là số tiền nguyên (đồng)");
         hanSuDung = GioViet.TuClient(hanSuDung).Date;
         var homNay = GioViet.Today;
         if (hanSuDung < homNay) throw ApiException.BadRequest("Hạn sử dụng không được trước hôm nay");
@@ -128,7 +128,7 @@ public class KhoService(AppDbContext db)
         }
 
         var donGia = GiaBinhQuan(nl.SoLuongTon, nl.DonGiaNhap, soLuong, giaNhap);
-        if (donGia > GiaToiDa) throw ApiException.BadRequest("Giá nhập quá lớn so với số lượng nhập");
+        if (donGia > GiaToiDa) throw ApiException.BadRequest("Tổng tiền nhập quá lớn so với số lượng nhập");
         nl.HanSuDung = nl.SoLuongTon > 0 && nl.HanSuDung is { } cu && cu < hanSuDung ? cu : hanSuDung;
         nl.DonGiaNhap = donGia;
         nl.SoLuongTon += soLuong;
@@ -147,7 +147,8 @@ public class KhoService(AppDbContext db)
     /// <summary>
     /// Giá 1 đơn vị sau khi thêm <paramref name="soLuongThem"/> trị giá <paramref name="tienThem"/> vào kho đang còn
     /// <paramref name="ton"/> giá <paramref name="giaCu"/> (quy trình kho 3.2): kho hết → tiền ÷ số lượng; còn hàng → bình quân.
-    /// Chủ quán chốt 28/12/2026: phiếu không ghi giá → giữ giá cũ; hàng đang còn chưa có giá → cả kho lấy giá của phiếu.
+    /// Hàng đang còn chưa có giá → cả kho lấy giá của phần thêm (chủ quán chốt 28/12/2026).
+    /// <paramref name="tienThem"/> null (hoàn kho của đơn bị trừ lúc chưa có giá) → giữ giá cũ.
     /// null chỉ khi chưa từng có giá nào.
     /// </summary>
     public static decimal? GiaBinhQuan(decimal ton, decimal? giaCu, decimal soLuongThem, decimal? tienThem) =>

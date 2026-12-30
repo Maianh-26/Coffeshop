@@ -1,3 +1,4 @@
+using System.Globalization;
 using CoffeeShop.Admin.Components;
 using CoffeeShop.Admin.Models;
 using CoffeeShop.Admin.Services;
@@ -18,6 +19,7 @@ public partial class Inventory : CrudPage
     [Inject] private InventoryService InventoryApi { get; set; } = default!;
 
     private bool historyTab;
+    private bool hideMoney;        // màn hình hẹp: bớt cột Giá vốn, Thành tiền
 
     // Tab Nguyên liệu: tải hết một lần, lọc và phân trang tại chỗ
     private readonly FilteredView<NguyenLieu> ingredientView = new();
@@ -36,7 +38,7 @@ public partial class Inventory : CrudPage
     private DataTable<LichSuKho> historyTable = default!;
     private List<LichSuKho> history = [];
     private int historyTotal;
-    private bool historyCompact;
+    private bool historyCompact;   // bớt cột Mã, Đơn hàng
     private int page = 1;
     private int historyIngredient;
     private string historyType = "";
@@ -44,6 +46,7 @@ public partial class Inventory : CrudPage
     // Hộp thoại: "form" | "transaction" | "delete"
     private NguyenLieuForm model = new();
     private GiaoDichKhoForm transactionModel = new();
+    private decimal? typedTotal;   // Tổng tiền nhập đang gõ, để hiện giá 1 đơn vị trước khi lưu
     private NguyenLieu? deleting;
     private bool deleteBlocked;   // máy chủ không cho xóa (409): khóa nút, bấm lại vẫn ra lỗi đó
 
@@ -59,6 +62,9 @@ public partial class Inventory : CrudPage
     };
 
     private static string Number(decimal value) => value.ToString("#,##0.###", Vi);
+
+    /// <summary>"200.000 đ/kg"</summary>
+    private static string UnitCost(decimal cost, NguyenLieu item) => $"{Money(cost)}/{item.DonViTinh}";
 
     // ---------------------------------------------------------------- Tải dữ liệu
 
@@ -268,6 +274,7 @@ public partial class Inventory : CrudPage
             Loai = stopped ? LoaiGiaoDichKho.XuatHuy : LoaiGiaoDichKho.NhapHang,
             MaNguyenLieu = Selected?.MaNguyenLieu ?? 0
         };
+        typedTotal = null;
         KeepValidTarget();
         OpenDialog("transaction");
     }
@@ -285,6 +292,14 @@ public partial class Inventory : CrudPage
         KeepValidTarget();
         if (transactionModel.SoLuong is not null) Recheck(context, nameof(GiaoDichKhoForm.SoLuong));
     }
+
+    private void PreviewCost(ChangeEventArgs e) =>
+        typedTotal = decimal.TryParse(e.Value?.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var total) ? total : null;
+
+    /// <summary>Giá 1 đơn vị của phiếu đang nhập: thấy ngay khi gõ nhầm giá 1 kg vào ô tổng tiền.</summary>
+    private string? ImportCost => typedTotal is > 0 and <= 9_999_999_999 && transactionModel is { SoLuong: >= 0.001m and var quantity, Hang: { } item }
+        ? UnitCost(typedTotal.Value / quantity, item)
+        : null;
 
     private static void Recheck(EditContext context, string field) => context.NotifyFieldChanged(context.Field(field));
 

@@ -288,7 +288,7 @@ public partial class Dashboard : IDisposable
     private static string Money(decimal value) => value.ToString("N0", Vi) + "\u00A0đ";
 
     /// <summary>Tiền kho, null khi có dòng lịch sử kho chưa có giá.</summary>
-    private static string MoneyOrMissing(decimal? value) => value is { } v ? Money(v) : BaoCaoDoanhThu.ChuaDuGia;
+    private static string MoneyOrMissing(decimal? value) => value is { } v ? Money(v) : BaoCaoDoanhThu.ThieuGiaNhap;
 
     private static string AxisLabel(object value) => AxisScale.Label(Convert.ToDecimal(value));
 

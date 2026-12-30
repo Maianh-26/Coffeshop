@@ -25,17 +25,20 @@ public class BaoCaoDoanhThu
 
     public List<DoanhThuNgay> TheoNgay { get; set; } = [];
 
-    // Tiền kho: null khi có dòng lịch sử kho chưa có giá → hiện "Chưa đủ giá"
+    // Tiền kho: null khi có dòng lịch sử kho chưa có giá → hiện "Thiếu giá nhập"
     public decimal? TienNguyenLieu { get; set; }
     public decimal? TienXuatHuy { get; set; }
 
-    /// <summary>Doanh thu thuần − tiền nguyên liệu − tiền xuất hủy.</summary>
-    public decimal? LaiGop { get; set; }
+    /// <summary>Nguyên liệu đã dùng + hàng xuất hủy.</summary>
+    public decimal? GiaVon { get; set; }
 
-    /// <summary>Tiền đã chi nhập hàng, không dùng để tính lãi.</summary>
+    /// <summary>Doanh thu thuần − giá vốn (chưa trừ lương, mặt bằng, điện nước).</summary>
+    public decimal? LoiNhuanGop { get; set; }
+
+    /// <summary>Tiền đã chi nhập hàng, chưa phải giá vốn.</summary>
     public decimal? TienNhapHang { get; set; }
 
-    public const string ChuaDuGia = "Chưa đủ giá";
+    public const string ThieuGiaNhap = "Thiếu giá nhập";
 }
 
 public class DoanhThuNgay
