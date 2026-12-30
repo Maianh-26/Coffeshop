@@ -175,6 +175,7 @@ public class NguyenLieuCapNhatRequest
     public decimal? MucCanhBaoToiThieu { get; set; }
     public bool? DangSuDung { get; set; }
     public DateTime? HanSuDung { get; set; }
+    public string? LyDoSuaHan { get; set; }
 }
 
 /// <summary>POST api/v1/nguyen-lieu/{id}/nhap-kho. GiaNhap = tổng tiền của cả phiếu.</summary>
@@ -191,6 +192,16 @@ public class XuatHuyRequest
 {
     public decimal? SoLuong { get; set; }
     public string GhiChu { get; set; } = "";
+}
+
+/// <summary>PUT api/v1/lich-su-kho/{id}: số đúng của phiếu. GiaNhap chỉ có ở phiếu nhập, HanSuDung chỉ khi đổi nguyên liệu.</summary>
+public class SuaPhieuKhoRequest
+{
+    public int MaNguyenLieu { get; set; }
+    public decimal? SoLuong { get; set; }
+    public decimal? GiaNhap { get; set; }
+    public DateTime? HanSuDung { get; set; }
+    public string LyDo { get; set; } = "";
 }
 
 public class LichSuKho
@@ -221,6 +232,11 @@ public static class LoaiGiaoDichKho
     public const string XuatHuy = "XuatHuy";
     public const string TieuHaoTheoDon = "TieuHaoTheoDon";
     public const string HoanKhoHuyDon = "HoanKhoHuyDon";
+    public const string SuaPhieu = "SuaPhieu";
+    public const string SuaHan = "SuaHan";
+
+    /// <summary>Dòng lưu vết: không có lượng và tiền, nội dung ở ghi chú.</summary>
+    public static bool LuuVet(string? loai) => loai is SuaPhieu or SuaHan;
 
     public static string Label(string? loai) => loai switch
     {
@@ -228,6 +244,8 @@ public static class LoaiGiaoDichKho
         XuatHuy => "Xuất hủy",
         TieuHaoTheoDon => "Tiêu hao theo đơn",
         HoanKhoHuyDon => "Hoàn kho do hủy đơn",
+        SuaPhieu => "Sửa phiếu",
+        SuaHan => "Sửa hạn sử dụng",
         _ => loai ?? ""
     };
 
@@ -236,6 +254,7 @@ public static class LoaiGiaoDichKho
         NhapHang => "green",
         XuatHuy => "red",
         HoanKhoHuyDon => "blue",
+        SuaPhieu or SuaHan => "gray",
         _ => "yellow"
     };
 }
@@ -270,14 +289,71 @@ public class NguyenLieuForm : IKiemTraTruong
     /// <summary>Hạn gửi đi: null = không đổi.</summary>
     public DateTime? HanSuDungDaDoi => CoHang && HanSuDung?.Date != HanCu?.Date ? HanSuDung?.Date : null;
 
+    /// <summary>Đổi một ngày hết hạn đã có → phải ghi lý do; điền ngày lần đầu thì không.</summary>
+    public bool CanLyDo => HanCu is not null && HanSuDungDaDoi is not null;
+
+    [StringLength(100, ErrorMessage = "Lý do không được vượt quá 100 ký tự.")]
+    [KiemTraTruong]
+    public string? LyDoSuaHan { get; set; }
+
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when CoHang && HanCu is not null && HanSuDung is null => "Nhập hết hạn ngày.",
+        nameof(LyDoSuaHan) when CanLyDo && string.IsNullOrWhiteSpace(LyDoSuaHan) => "Nhập lý do sửa ngày hết hạn.",
         nameof(DonViTinh) when DonViTinh.Length > 0 && !DonViKho.TatCa.Contains(DonViTinh) => "Chọn đơn vị tính.",
         nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu < 0 => "Mức cảnh báo không được âm.",
         nameof(MucCanhBaoToiThieu) when DonViKho.LeCai(DonViTinh, MucCanhBaoToiThieu) => DonViKho.LoiSoNguyen,
         nameof(MucCanhBaoToiThieu) when DonViKho.QuaBaSoLe(MucCanhBaoToiThieu) => DonViKho.LoiBaSoLe,
         nameof(MucCanhBaoToiThieu) when MucCanhBaoToiThieu > DonViKho.SoToiDa => $"Mức cảnh báo tối đa {DonViKho.SoToiDaHienThi}.",
+        _ => null
+    };
+}
+
+/// <summary>Form sửa phiếu nhập hàng / xuất hủy đã lưu.</summary>
+public class SuaPhieuKhoForm : IKiemTraTruong
+{
+    /// <summary>Phiếu đang sửa, số đang lưu.</summary>
+    [JsonIgnore]
+    public LichSuKho Phieu { get; init; } = new();
+
+    public int MaNguyenLieu { get; set; }
+
+    /// <summary>Đơn vị tính của nguyên liệu đang chọn.</summary>
+    [JsonIgnore]
+    public string DonViTinh { get; set; } = "";
+
+    /// <summary>Luôn dương, kể cả xuất hủy. 0 = phiếu gõ thừa.</summary>
+    [Required(ErrorMessage = "Nhập số lượng.")]
+    [KiemTraTruong]
+    public decimal? SoLuong { get; set; }
+
+    [KiemTraTruong]
+    public decimal? GiaNhap { get; set; }
+
+    [KiemTraTruong]
+    public DateTime? HanSuDung { get; set; }
+
+    [Required(ErrorMessage = "Nhập lý do sửa.")]
+    [StringLength(100, ErrorMessage = "Lý do không được vượt quá 100 ký tự.")]
+    public string LyDo { get; set; } = "";
+
+    public bool NhapHang => Phieu.LoaiGiaoDich == LoaiGiaoDichKho.NhapHang;
+    public bool DoiNguyenLieu => MaNguyenLieu != Phieu.MaNguyenLieu;
+    public bool CoTien => NhapHang && SoLuong != 0;
+    public bool CoHan => NhapHang && DoiNguyenLieu;
+
+    public bool DaDoi => DoiNguyenLieu || SoLuong != Math.Abs(Phieu.SoLuongThayDoi) || (CoTien && GiaNhap != Phieu.ThanhTien);
+
+    public string? Loi(string truong) => truong switch
+    {
+        nameof(SoLuong) when SoLuong < 0 => "Số lượng không được âm.",
+        nameof(SoLuong) when SoLuong == 0 && DoiNguyenLieu => "Đổi nguyên liệu thì số lượng phải lớn hơn 0.",
+        nameof(SoLuong) when DonViKho.LeCai(DonViTinh, SoLuong) => DonViKho.LoiSoNguyen,
+        nameof(SoLuong) when DonViKho.QuaBaSoLe(SoLuong) => DonViKho.LoiBaSoLe,
+        nameof(SoLuong) when SoLuong > DonViKho.SoToiDa => $"Số lượng tối đa {DonViKho.SoToiDaHienThi}.",
+        nameof(GiaNhap) when CoTien => GiaoDichKhoForm.LoiGiaNhap(GiaNhap),
+        nameof(HanSuDung) when CoHan && HanSuDung is null => "Nhập hết hạn ngày.",
+        nameof(HanSuDung) when CoHan && HanSuDung?.Date < Phieu.ThoiGian.Date => "Hết hạn ngày không được trước ngày của phiếu.",
         _ => null
     };
 }
@@ -317,14 +393,20 @@ public class GiaoDichKhoForm : IKiemTraTruong
 
     public bool XuatHuy => Loai == LoaiGiaoDichKho.XuatHuy;
 
+    public static string? LoiGiaNhap(decimal? gia) => gia switch
+    {
+        null => "Nhập tổng tiền nhập.",
+        <= 0 => "Tổng tiền nhập phải lớn hơn 0.",
+        > 9_999_999_999 => "Tổng tiền nhập tối đa 9.999.999.999 đ.",
+        _ when gia % 1 != 0 => "Tổng tiền nhập là số tiền nguyên (đồng).",
+        _ => null
+    };
+
     public string? Loi(string truong) => truong switch
     {
         nameof(HanSuDung) when !XuatHuy && HanSuDung is null => "Nhập hết hạn ngày.",
         nameof(HanSuDung) when !XuatHuy && HanSuDung?.Date < GioViet.Today => "Hết hạn ngày không được trước hôm nay.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap is null => "Nhập tổng tiền nhập.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap <= 0 => "Tổng tiền nhập phải lớn hơn 0.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap > 9_999_999_999 => "Tổng tiền nhập tối đa 9.999.999.999 đ.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap % 1 != 0 => "Tổng tiền nhập là số tiền nguyên (đồng).",
+        nameof(GiaNhap) when !XuatHuy => LoiGiaNhap(GiaNhap),
         nameof(SoLuong) when SoLuong <= 0 => "Số lượng phải lớn hơn 0.",
         // Tồn lẻ nhập từ trước vẫn xuất hủy hết được
         nameof(SoLuong) when DonViKho.LeCai(Hang?.DonViTinh, SoLuong) && !(XuatHuy && SoLuong == Hang?.SoLuongTon) => DonViKho.LoiSoNguyen,
