@@ -30,13 +30,15 @@ public static class XoaDuLieu
     /// (của món / topping đã xóa, và cả công thức của size đã tắt có dùng hàng này: chỉ bỏ một dòng thì bật lại size sẽ pha thiếu mà
     /// không ai báo; bỏ hết thì phải nhập lại công thức), rồi xóa hẳn nếu chưa có lịch sử kho, không thì DaXoa = 1. Chưa SaveChanges.
     /// Còn hàng → 409, kể cả khi hàng xóa theo bánh / topping (chủ quán 29/12/2026): phải xuất hủy hết trước, để mọi lượng
-    /// hàng rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3).
+    /// hàng rời kho đều có dòng lịch sử (quy trình kho N2, Đ1-3). Gọi trong transaction: khóa dòng rồi mới đọc số còn, để lần nhập
+    /// kho cùng lúc phải chờ và báo hàng không tồn tại.
     /// </summary>
     public static async Task XoaNguyenLieu(this AppDbContext db, NguyenLieu nl)
     {
-        if (nl.SoLuongTon > 0)
+        var ton = await KhoService.KhoaVaDocTon(db, nl.MaNguyenLieu);
+        if (ton > 0)
             throw ApiException.Conflict(
-                $"Còn {nl.SoLuongTon.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
+                $"Còn {ton.ToString("#,##0.###", CultureInfo.GetCultureInfo("vi-VN"))} {nl.DonViTinh} {nl.TenNguyenLieu} trong kho — xuất hủy hết trước khi xóa");
         db.CongThucMons.RemoveRange(await db.CongThucMons.Where(c => c.MaNguyenLieu == nl.MaNguyenLieu
             || (c.MaChiTietMon != null && db.CongThucMons.Any(x => x.MaNguyenLieu == nl.MaNguyenLieu && x.MaChiTietMon == c.MaChiTietMon))).ToListAsync());
         bool coLichSu = await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == nl.MaNguyenLieu);

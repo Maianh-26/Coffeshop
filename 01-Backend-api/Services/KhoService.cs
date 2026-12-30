@@ -384,4 +384,12 @@ public class KhoService(AppDbContext db)
         await db.NguyenLieus
             .FromSqlInterpolated($"SELECT * FROM NguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {id}")
             .FirstOrDefaultAsync() ?? throw khongCo ?? ApiException.NotFound("Nguyên liệu");
+
+    /// <summary>
+    /// Khóa dòng như <see cref="KhoaNguyenLieu"/> rồi đọc riêng số Trong kho. Dùng khi nguyên liệu đã được nạp trước lúc khóa: đọc lại
+    /// cả dòng thì EF vẫn giữ số cũ.
+    /// </summary>
+    public static Task<decimal> KhoaVaDocTon(AppDbContext db, int id) => db.NguyenLieus
+        .FromSql($"SELECT * FROM NguyenLieu WITH (UPDLOCK, HOLDLOCK) WHERE MaNguyenLieu = {id}")
+        .Select(n => n.SoLuongTon).FirstOrDefaultAsync();
 }

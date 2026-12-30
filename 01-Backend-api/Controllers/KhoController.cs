@@ -24,7 +24,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// <summary>
     /// Tạo nguyên liệu. soLuongTon &gt; 0 (bắt buộc hanSuDung, giaNhap) → như một lần nhập kho, ghi LichSuKho NhapHang.
     /// </summary>
-    [HttpPost("nguyen-lieu")]
+    [HttpPost("nguyen-lieu"), XepHangNhanDon]
     public async Task<IActionResult> Tao(NguyenLieuRequest req)
     {
         if (req.SoLuongTon > 0 && req.HanSuDung is null)
@@ -65,13 +65,12 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// Sửa thông tin + ngày hết hạn (đổi ngày đã có phải ghi lý do, lưu vết dòng 'SuaHan'). Không sửa trực tiếp SoLuongTon / giá —
     /// dùng nhap-kho / xuat-huy, phiếu gõ nhầm thì PUT lich-su-kho/{id}.
     /// </summary>
-    [HttpPatch("nguyen-lieu/{id:int}")]
+    [HttpPatch("nguyen-lieu/{id:int}"), XepHangNhanDon]
     public async Task<NguyenLieuDto> Sua(int id, NguyenLieuCapNhatRequest req)
     {
-        // Sửa hạn ghi cả LichSuKho: khóa nguyên liệu trước như mọi lần ghi kho khác
-        await using var tx = req.HanSuDung is null ? null : await db.Database.BeginTransactionAsync();
-        var nl = tx is not null ? await kho.KhoaNguyenLieu(id)
-            : await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
+        // Khóa nguyên liệu trước như mọi lần ghi kho khác: đang kiểm "chưa có hàng" để đổi đơn vị thì không phiếu nhập nào xen vào
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var nl = await kho.KhoaNguyenLieu(id);
         if (req.DangSuDung == false && nl.DangSuDung) await kho.KiemTraCoTheNgungDung(nl);
         var loaiHang = req.LoaiHang ?? nl.LoaiHang;
         if (loaiHang != nl.LoaiHang) KiemTraLoaiHang(loaiHang);
@@ -117,7 +116,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         }
         await db.SaveChangesAsync();
         var kq = await kho.Mot(id);
-        if (tx is not null) await tx.CommitAsync();
+        await tx.CommitAsync();
         return kq;
     }
 
@@ -144,7 +143,7 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
     /// có rồi → DaXoa = 1 (lịch sử kho giữ nguyên). Còn hàng trong kho → 409 (XoaNguyenLieu).
     /// Size đã tắt không chặn, công thức của nó bỏ theo; trừ khi còn đơn chưa xong gọi size đó (đơn chờ lúc pha vẫn trừ kho theo công thức ấy).
     /// </summary>
-    [HttpDelete("nguyen-lieu/{id:int}")]
+    [HttpDelete("nguyen-lieu/{id:int}"), XepHangNhanDon]
     public async Task<IActionResult> Xoa(int id)
     {
         var nl = await db.NguyenLieus.FindAsync(id) ?? throw ApiException.NotFound("Nguyên liệu");
@@ -171,8 +170,10 @@ public class KhoController(AppDbContext db, KhoService kho) : ControllerBase
         await XoaDuLieu.ChanNeuCoDonChuaXong(
             db.DonChuaXong().Where(d => d.ChiTiets.Any(c => db.CongThucMons.Any(ct => ct.MaNguyenLieu == id && ct.MaChiTietMon == c.MaChiTietMon))),
             "Nguyên liệu");
+        await using var tx = await db.Database.BeginTransactionAsync();
         await db.XoaNguyenLieu(nl);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return NoContent();
     }
 

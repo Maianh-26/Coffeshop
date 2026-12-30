@@ -83,7 +83,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>Tạo khuyến mãi và gắn luôn vào danh sách món (ít nhất 1 món đang bán)</summary>
-    [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPost, Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Tao(KhuyenMaiRequest req)
     {
         ChuanHoaVaKiemTra(req);
@@ -104,7 +104,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>Sửa toàn bộ khuyến mãi. Nếu gửi maTenMons thì danh sách món áp dụng được thay thế.</summary>
-    [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<KhuyenMaiDto> Sua(int id, KhuyenMaiRequest req)
     {
         var k = await Tim(id);
@@ -130,7 +130,7 @@ public class KhuyenMaiController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>Xóa khuyến mãi: các dòng nối với món bị xóa theo, món về giá gốc</summary>
-    [HttpDelete("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpDelete("{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Xoa(int id)
     {
         var k = await Tim(id);

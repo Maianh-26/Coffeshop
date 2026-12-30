@@ -381,6 +381,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Mon' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   /chi-tiet-mon/{maChiTietMon}/cong-thuc:
@@ -406,6 +407,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CongThucDong' } } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/NguyenLieuNgungDung' }
 
   # ================================================================ TOPPING
@@ -540,6 +542,7 @@ paths:
       responses:
         '204': { description: Đã xóa }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ================================================================ ĐƠN HÀNG
   /don-hang:
@@ -1129,10 +1132,10 @@ components:
     Forbidden: { description: Không đủ quyền, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: Không tìm thấy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NguyenLieuNgungDung: { description: 'NGUYEN_LIEU_NGUNG_DUNG — công thức dùng nguyên liệu đã ngừng sử dụng; NGUYEN_LIEU_SAI_LOAI — sai loại hàng (công thức đồ uống chỉ dùng PHA_CHE, món bán sẵn chỉ gắn BAN_SAN); details = [{ maNguyenLieu, tenNguyenLieu }]', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    Conflict: { description: Xung đột trạng thái / trùng dữ liệu, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    Conflict: { description: 'Xung đột trạng thái / trùng dữ liệu; hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (gửi lại được)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     KhuyenMaiConflict:
       description: |
-        - `CONFLICT`: trùng mã khuyến mãi.
+        - `CONFLICT`: trùng mã khuyến mãi; hoặc chờ quá 5 giây vì quán đang nhận nhiều đơn cùng lúc (gửi lại được).
         - `KHUYEN_MAI_TRUNG_NGAY`: khoảng ngày chồng lên khuyến mãi khác (mỗi ngày tối đa 1 khuyến mãi; khi sửa chỉ kiểm nếu đổi ngày bắt đầu / kết thúc); `details` = các khuyến mãi bị trùng `[{ maKhuyenMai, code, ngayBatDau, ngayKetThuc }]`.
       content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
 
