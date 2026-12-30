@@ -566,7 +566,7 @@ paths:
         Hệ thống tự động:
         1. Kiểm tra món còn bán (ConHang, NgungBan), size đang áp dụng, topping còn phục vụ. Chỉ món thuộc danh mục `THEO_SIZE` được chọn topping — món khác gửi `toppings` → **422 TOPPING_KHONG_AP_DUNG**.
         2. Áp khuyến mãi đang áp dụng hôm nay của món → lưu `donGiaBan` đã giảm.
-        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (Trong kho còn hạn − phần đơn chờ hôm nay đang giữ) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được; `canDung` / `conTon` / `donViTinh` theo đơn vị công thức — gam / ml / cái).
+        3. Món-size / topping chưa có công thức (chưa gắn kho) → **422 MON_HET_HANG / TOPPING_HET_HANG**. Kiểm tra đủ nguyên liệu theo CongThucMon (món + topping) trên **tồn dùng được** (Trong kho còn hạn − phần các đơn chờ đang giữ: đơn đã thu tiền, và đơn chưa thu tạo hôm nay) → thiếu thì trả **422 HET_NGUYEN_LIEU** (`conTon` = tồn dùng được; `canDung` / `conTon` / `donViTinh` theo đơn vị công thức — gam / ml / cái).
         4. Lưu snapshot `tenMonLuu` ("Tên món - Size"; món một giá chỉ "Tên món"), `tenToppingLuu`, `donGiaTopping`.
         5. `tongTien = Σ (donGiaBan + Σ donGiaTopping) × soLuong`. Đơn ở trạng thái **PENDING** (chưa trừ kho — kho trừ lúc bắt đầu pha).
         6. Không gửi `phuongThucThanhToan` → lưu **null** (khách chưa chọn), không tự điền CASH. Hình thức thực thu ghi khi thu tiền.
@@ -708,6 +708,7 @@ paths:
         (cập nhật có điều kiện — hai lần thu cùng lúc chỉ một lần thành công, lần kia **409**),
         ghi `phuongThucThanhToan` = hình thức thực thu, `thoiGianThanhToan` = lúc thu và `maNguoiThu` = người đang đăng nhập.
         **Không trừ kho** (chủ quán Q3: kho trừ lúc bắt đầu pha — `PUT /trang-thai-phuc-vu` → PREPARING).
+        Đơn còn WAITING từ ngày trước: kiểm lại kho, thiếu → **422 HET_NGUYEN_LIEU**, không thu (chủ quán 30/12/2026).
         Response kèm `canhBaoKho` = các nguyên liệu đang ở / dưới mức cảnh báo.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -721,13 +722,23 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: Đơn chờ từ ngày trước không còn đủ nguyên liệu (chưa thu tiền, đơn giữ nguyên)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: HET_NGUYEN_LIEU
+                  message: Không đủ nguyên liệu để pha chế đơn này
+                  details: [{ tenNguyenLieu: Bánh tiramisu, canDung: 4, conTon: 3, donViTinh: cái }]
 
   /don-hang/{id}/xac-nhan-tien-mat:
     post:
       tags: [Đơn hàng]
       summary: Xác nhận khách đã trả tiền mặt (NhanVien, QuanLy) — nút trên web admin
       description: |
-        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền; không trừ kho).
+        Rút gọn của `POST /thanh-toan` với `phuongThucThanhToan = CASH` (PAID + giờ/người thu tiền; không trừ kho; cùng luật 422 với đơn chờ từ ngày trước).
         Body không bắt buộc. Tablet đang chờ sẽ thấy `PAID` + `CASH` qua `GET /trang-thai`
         và hiện "Đã thanh toán bằng tiền mặt".
       parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -742,6 +753,16 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: Đơn chờ từ ngày trước không còn đủ nguyên liệu (chưa thu tiền, đơn giữ nguyên)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example:
+                error:
+                  code: HET_NGUYEN_LIEU
+                  message: Không đủ nguyên liệu để pha chế đơn này
+                  details: [{ tenNguyenLieu: Bánh tiramisu, canDung: 4, conTon: 3, donViTinh: cái }]
 
   /don-hang/{id}/trang-thai:
     get:
@@ -850,6 +871,7 @@ paths:
         **PREPARING = bắt đầu pha: trừ kho** theo công thức món + topping (`sp_BatDauPhaVaTruKho`, cùng transaction với đổi trạng thái,
         ghi LichSuKho `TieuHaoTheoDon`; đơn đã bị trừ theo luật cũ thì không trừ lần hai). Thiếu nguyên liệu → **422 HET_NGUYEN_LIEU**
         (`details` = từng nguyên liệu thiếu như khi đặt món), đơn giữ nguyên Chờ phục vụ, kho không đổi.
+        Đơn chưa thu tiền từ ngày trước không được lấy phần các đơn chờ khác đang giữ → cũng **422** (chủ quán 30/12/2026).
         **SERVED chỉ khi đơn đã thu tiền (PAID)** — chưa thu → 409 "Đơn chưa thu tiền: hãy thu tiền trước khi xác nhận đã phục vụ" (chủ quán Q5). Đơn đã hủy → 409.
       parameters: [{ $ref: '#/components/parameters/Id' }]
       requestBody:
@@ -1269,7 +1291,7 @@ components:
         giaBan: { type: number, example: 32000 }
         giaSauGiam: { type: number, example: 28800 }
         dangApDung: { type: boolean }
-        duNguyenLieu: { type: boolean, description: 'Đủ hàng cho 1 phần: có công thức (gắn kho) và mọi nguyên liệu có tồn dùng được ≥ định mức. Tồn dùng được = Trong kho còn hạn − phần giữ cho đơn chờ (đơn tạo hôm nay, chưa hủy, còn WAITING, chưa trừ kho). Chưa có công thức → false (chưa bán được — chủ quán 07/12/2026)' }
+        duNguyenLieu: { type: boolean, description: 'Đủ hàng cho 1 phần: có công thức (gắn kho) và mọi nguyên liệu có tồn dùng được ≥ định mức. Tồn dùng được = Trong kho còn hạn − phần giữ cho đơn chờ (đơn chưa hủy, còn WAITING, chưa trừ kho: đã thu tiền thì giữ tới khi pha hoặc hủy, chưa thu thì chỉ giữ trong ngày tạo). Chưa có công thức → false (chưa bán được — chủ quán 07/12/2026)' }
         coCongThuc: { type: boolean, description: 'Size đã có ít nhất 1 dòng định mức nguyên liệu (bánh: đã gắn nguyên liệu kho). false = chưa bán được' }
     GiaSizeRequest:
       type: object

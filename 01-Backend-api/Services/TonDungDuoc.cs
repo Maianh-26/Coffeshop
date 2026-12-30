@@ -6,9 +6,10 @@ namespace CoffeeShop.Api.Services;
 
 /// <summary>
 /// Tồn dùng được của nguyên liệu (chủ quán chốt 07/12/2026): Trong kho của nguyên liệu CÒN HẠN (quá hạn → 0, giống
-/// sp_BatDauPhaVaTruKho; không lô — BoLoGiaNhap_20261210) trừ đi phần GIỮ cho đơn đang chờ — đơn tạo hôm nay, chưa hủy, còn WAITING, chưa bị trừ kho.
+/// sp_BatDauPhaVaTruKho; không lô — BoLoGiaNhap_20261210) trừ đi phần GIỮ cho đơn đang chờ — chưa hủy, còn WAITING, chưa bị trừ kho.
 /// Dùng chung cho thực đơn (coTheBan / duNguyenLieu) và kiểm tra khi đặt / sửa món, để khách sau không đặt được phần
-/// hàng đã có đơn trước giữ. Đơn chờ từ ngày trước không giữ hàng nữa (qua ngày tự nhả).
+/// hàng đã có đơn trước giữ. Đơn đã thu tiền giữ hàng tới khi pha hoặc hủy; đơn chưa thu chỉ giữ trong ngày tạo, qua ngày tự nhả
+/// (chủ quán 30/12/2026).
 /// Kết quả tính theo ĐƠN VỊ CÔNG THỨC (gam / ml — quy trình kho 3.10): Trong kho (kg / lít) × NguyenLieu.HeSoCongThuc, để so thẳng
 /// với lượng công thức và phần đơn chờ giữ. Đổi đơn vị chỉ ở đây và trong sp_BatDauPhaVaTruKho.
 /// </summary>
@@ -35,17 +36,28 @@ public static class TonDungDuoc
         return ton;
     }
 
-    /// <summary>Lượng đang giữ cho đơn chờ hôm nay (MaNguyenLieu → lượng): công thức món-size và topping × số lượng.</summary>
+    /// <summary>Lượng đang giữ cho đơn chờ (MaNguyenLieu → lượng): công thức món-size và topping × số lượng.</summary>
     private static async Task<List<(int MaNguyenLieu, decimal Luong)>> DangGiu(AppDbContext db, ICollection<int>? maNls, DateTime homNay, int? boQuaDon)
     {
         var ngayMai = homNay.AddDays(1);
-        var donCho = db.DonHangs
-            .Where(d => d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting && d.TrangThaiThanhToan != TrangThais.Cancelled
-                        && d.ThoiGianTao >= homNay && d.ThoiGianTao < ngayMai && d.MaDonHang != boQuaDon
-                        // đơn đã bị trừ kho theo luật cũ (trừ lúc thu tiền) thì hàng đã ra khỏi tồn, không giữ thêm
-                        && !db.LichSuKhos.Any(l => l.MaDonHang == d.MaDonHang && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon))
-            .Select(d => d.MaDonHang);
-        var dong = db.ChiTietDonHangs.Where(c => donCho.Contains(c.MaDonHang));
+        // Lấy mã đơn trước rồi mới đọc món và lịch sử kho theo mã: gộp một câu thì SQL Server quét cả LichSuKho (đo 1 triệu đơn)
+        var donCho = await db.DonHangs
+            .Where(d => d.TrangThaiPhucVu == TrangThaiPhucVus.Waiting && d.MaDonHang != boQuaDon
+                        && (d.TrangThaiThanhToan == TrangThais.Paid
+                            || (d.TrangThaiThanhToan == TrangThais.Pending && d.ThoiGianTao >= homNay && d.ThoiGianTao < ngayMai)))
+            .Select(d => d.MaDonHang)
+            .ToListAsync();
+        if (donCho.Count == 0) return [];
+
+        // Đơn đã bị trừ kho theo luật cũ (trừ lúc thu tiền) thì hàng đã ra khỏi tồn, không giữ thêm
+        var daTru = await db.LichSuKhos
+            .Where(l => l.MaDonHang != null && donCho.Contains(l.MaDonHang.Value) && l.LoaiGiaoDich == LoaiGiaoDichs.TieuHaoTheoDon)
+            .Select(l => l.MaDonHang!.Value)
+            .Distinct()
+            .ToListAsync();
+        var donGiu = donCho.Except(daTru).ToList();
+        if (donGiu.Count == 0) return [];
+        var dong = db.ChiTietDonHangs.Where(c => donGiu.Contains(c.MaDonHang));
 
         var congThuc = db.CongThucMons.AsQueryable();
         if (maNls is not null) congThuc = congThuc.Where(ct => maNls.Contains(ct.MaNguyenLieu));

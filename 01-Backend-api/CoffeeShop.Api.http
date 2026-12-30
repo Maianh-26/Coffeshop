@@ -461,6 +461,7 @@ Authorization: Bearer {{tokenNV}}
 ### 8.6 Thanh toán → gọi sp_ThanhToan (PAID + hình thức + giờ/người thu; KHÔNG trừ kho — kho trừ lúc bắt đầu pha)
 ###     Kết quả donHang có thoiGianThanhToan (lúc thu), maNguoiThu / tenNguoiThu (= tài khoản nhân viên đang đăng nhập).
 ###     Gọi lại lần 2 trên cùng đơn → 409 CONFLICT (đơn không còn PENDING).
+###     Đơn chờ từ ngày trước mà kho không còn đủ → 422 HET_NGUYEN_LIEU, chưa thu.
 POST {{host}}/don-hang/1/thanh-toan
 Authorization: Bearer {{tokenNV}}
 Content-Type: application/json
