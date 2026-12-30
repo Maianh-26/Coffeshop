@@ -2021,9 +2021,26 @@ fieldset.field > legend.form-label {
     }
 }
 
+.inventory-page .data-table > * {
+    --col-money: 136px;                                          /* giá vốn một dòng: "200.000 đ/kg" */
+}
+
+@container (width > 668px) {
+    .history-list .data-table > * {
+        --col-number: 112px;                                     /* số và đơn vị một dòng: "-0,018 kg" */
+    }
+}
+
+@container (668px < width <= 936px) {
+    .inventory-page .data-table > * {
+        --col-money: 116px;
+    }
+}
+
 @container (440px < width <= 668px) {
     .inventory-page .data-table > * {
         --col-id: 60px;
+        --col-money: 106px;
     }
 
     .history-list .data-table > * {

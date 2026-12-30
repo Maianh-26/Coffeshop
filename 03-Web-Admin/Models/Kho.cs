@@ -26,6 +26,9 @@ public class NguyenLieu
     /// <summary>null = hết hàng hoặc chưa có hạn.</summary>
     public DateTime? HanSuDung { get; set; }
 
+    /// <summary>Giá vốn 1 đơn vị kho, bình quân sau mỗi lần nhập. null = thiếu giá nhập.</summary>
+    public decimal? DonGiaNhap { get; set; }
+
     /// <summary>Phần đã quá hạn: còn trong kho nhưng không dùng được, cần xuất hủy.</summary>
     public decimal SoLuongHetHan { get; set; }
 
@@ -174,7 +177,7 @@ public class NguyenLieuCapNhatRequest
     public DateTime? HanSuDung { get; set; }
 }
 
-/// <summary>POST api/v1/nguyen-lieu/{id}/nhap-kho. GiaNhap = tiền của cả phiếu, không bắt buộc.</summary>
+/// <summary>POST api/v1/nguyen-lieu/{id}/nhap-kho. GiaNhap = tổng tiền của cả phiếu.</summary>
 public class NhapKhoRequest
 {
     public decimal? SoLuong { get; set; }
@@ -203,6 +206,9 @@ public class LichSuKho
 
     /// <summary>Dương khi nhập, âm khi xuất / tiêu hao.</summary>
     public decimal SoLuongThayDoi { get; set; }
+
+    /// <summary>Tiền của giao dịch. null = thiếu giá nhập.</summary>
+    public decimal? ThanhTien { get; set; }
 
     public DateTime ThoiGian { get; set; }
     public string? GhiChu { get; set; }
@@ -300,7 +306,7 @@ public class GiaoDichKhoForm : IKiemTraTruong
     [KiemTraTruong]
     public DateTime? HanSuDung { get; set; }
 
-    /// <summary>Chỉ có ở phiếu nhập: tiền của cả phiếu, không bắt buộc.</summary>
+    /// <summary>Chỉ có ở phiếu nhập: tổng tiền của cả phiếu.</summary>
     [KiemTraTruong]
     public decimal? GiaNhap { get; set; }
 
@@ -315,8 +321,10 @@ public class GiaoDichKhoForm : IKiemTraTruong
     {
         nameof(HanSuDung) when !XuatHuy && HanSuDung is null => "Nhập hết hạn ngày.",
         nameof(HanSuDung) when !XuatHuy && HanSuDung?.Date < GioViet.Today => "Hết hạn ngày không được trước hôm nay.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap is < 0 or > 9_999_999_999 => "Giá nhập từ 0 đến 9.999.999.999 đ.",
-        nameof(GiaNhap) when !XuatHuy && GiaNhap is { } gia && gia % 1 != 0 => "Giá nhập là số tiền nguyên (đồng).",
+        nameof(GiaNhap) when !XuatHuy && GiaNhap is null => "Nhập tổng tiền nhập.",
+        nameof(GiaNhap) when !XuatHuy && GiaNhap <= 0 => "Tổng tiền nhập phải lớn hơn 0.",
+        nameof(GiaNhap) when !XuatHuy && GiaNhap > 9_999_999_999 => "Tổng tiền nhập tối đa 9.999.999.999 đ.",
+        nameof(GiaNhap) when !XuatHuy && GiaNhap % 1 != 0 => "Tổng tiền nhập là số tiền nguyên (đồng).",
         nameof(SoLuong) when SoLuong <= 0 => "Số lượng phải lớn hơn 0.",
         // Tồn lẻ nhập từ trước vẫn xuất hủy hết được
         nameof(SoLuong) when DonViKho.LeCai(Hang?.DonViTinh, SoLuong) && !(XuatHuy && SoLuong == Hang?.SoLuongTon) => DonViKho.LoiSoNguyen,

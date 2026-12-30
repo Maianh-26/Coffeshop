@@ -97,15 +97,22 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
         sheet.Row(Str("Giá trị trung bình / đơn"), Num(r.GiaTriDonTrungBinh, XlsxStyle.Money), Empty());
         sheet.Row();
 
-        sheet.Row(Str("2. LÃI GỘP", XlsxStyle.Section));
+        sheet.Row(Str("2. LỢI NHUẬN GỘP", XlsxStyle.Section));
         HeaderRow(sheet, "Khoản mục", "Số tiền");
-        sheet.Row(Str("Trừ: tiền nguyên liệu đã dùng"), StockMoney(r.TienNguyenLieu));
-        sheet.Row(Str("Trừ: tiền hàng xuất hủy"), StockMoney(r.TienXuatHuy));
-        sheet.Row(Str("Lãi gộp", XlsxStyle.TotalText), StockMoney(r.LaiGop, XlsxStyle.TotalMoney, XlsxStyle.TotalText));
-        sheet.Row(Str("Tiền nhập hàng"), StockMoney(r.TienNhapHang));
+        int used = sheet.RowCount + 1;
+        sheet.Row(Str("Nguyên liệu đã dùng"), StockMoney(r.TienNguyenLieu));
+        sheet.Row(Str("Hàng xuất hủy"), StockMoney(r.TienXuatHuy));
+        sheet.Row(Str("Giá vốn", XlsxStyle.TotalText), StockTotal($"B{used}+B{used + 1}", r.GiaVon));
+        sheet.Row(Str("Doanh thu thuần"), Calc($"B{total + 2}", r.DoanhThu, XlsxStyle.Money));
+        sheet.Row(Str("Lợi nhuận gộp", XlsxStyle.TotalText), StockTotal($"B{used + 3}-B{used + 2}", r.LoiNhuanGop));
         sheet.Row();
 
-        sheet.Row(Str("3. ĐƠN HÀNG", XlsxStyle.Section));
+        sheet.Row(Str("3. NHẬP HÀNG", XlsxStyle.Section));
+        HeaderRow(sheet, "Khoản mục", "Số tiền");
+        sheet.Row(Str("Tổng tiền nhập"), StockMoney(r.TienNhapHang));
+        sheet.Row();
+
+        sheet.Row(Str("4. ĐƠN HÀNG", XlsxStyle.Section));
         HeaderRow(sheet, "Chỉ tiêu", "Số đơn");
         sheet.Row(Str("Đơn đã thanh toán"), Num(r.SoDonDaThanhToan));
         sheet.Row(Str("Đơn chờ thanh toán (tạo trong kỳ)"), Num(r.SoDonChoThanhToan));
@@ -113,9 +120,13 @@ public class ReportExporter(IJSRuntime js, ThongTinQuan shop)
         sheet.Row(Str("Đơn hoàn tiền trong kỳ"), Num(r.SoDonHoanTien));
     }
 
-    /// <summary>Tiền kho; thiếu giá nhập thì ghi "Chưa đủ giá" thay vì 0.</summary>
-    private static XlsxCell StockMoney(decimal? amount, XlsxStyle money = XlsxStyle.Money, XlsxStyle text = XlsxStyle.Text) =>
-        amount is { } value ? Num(value, money) : Str(BaoCaoDoanhThu.ChuaDuGia, text);
+    /// <summary>Tiền kho; thiếu giá nhập thì ghi chữ thay vì 0.</summary>
+    private static XlsxCell StockMoney(decimal? amount) =>
+        amount is { } value ? Num(value, XlsxStyle.Money) : Str(BaoCaoDoanhThu.ThieuGiaNhap);
+
+    /// <summary>Dòng cộng / trừ tiền kho; thiếu giá nhập thì ghi chữ, không đặt công thức.</summary>
+    private static XlsxCell StockTotal(string formula, decimal? amount) =>
+        amount is { } value ? Calc(formula, value, XlsxStyle.TotalMoney) : Str(BaoCaoDoanhThu.ThieuGiaNhap, XlsxStyle.TotalText);
 
     // ---- Trang 2: Doanh thu theo giờ / ngày / tháng ----
 

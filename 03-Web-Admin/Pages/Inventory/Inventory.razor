@@ -4,8 +4,9 @@
 
 <PageTitle>Kho nguyên liệu - Coffee Shop</PageTitle>
 
-@* Máy tính bảng: Lịch sử kho ẩn cột Mã và Đơn hàng (ghi chú đã có số đơn) *@
-<RadzenMediaQuery Query="(max-width: 1000px)" Change="v => historyCompact = v" />
+@* Màn hình hẹp: Lịch sử kho ẩn cột Mã và Đơn hàng (ghi chú đã có số đơn), hẹp nữa thì ẩn cột tiền *@
+<RadzenMediaQuery Query="(max-width: 1250px)" Change="v => historyCompact = v" />
+<RadzenMediaQuery Query="(max-width: 1020px)" Change="v => hideMoney = v" />
 
 <div class="inventory-page">
 
@@ -138,6 +139,9 @@
                             @(item.SoLuongThayDoi > 0 ? "+" : "")@Number(item.SoLuongThayDoi) @item.DonViTinh
                         </Template>
                     </DataColumn>
+                    <DataColumn Kind="ColumnKind.Money" Title="Thành tiền" Visible="@(!hideMoney)" Sortable="false">
+                        <Template Context="item">@(item.ThanhTien is { } amount ? Money(amount) : "—")</Template>
+                    </DataColumn>
                     <DataColumn Kind="ColumnKind.Id" Title="Đơn hàng" Visible="@(!historyCompact)" Sortable="false">
                         <Template Context="item">@(item.MaDonHang is { } order ? $"DH{order}" : "—")</Template>
                     </DataColumn>
@@ -162,6 +166,9 @@
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Number" Property="@nameof(NguyenLieu.SoLuongTon)" Title="Trong kho">
                         <Template Context="item">@Number(item.SoLuongTon) @item.DonViTinh</Template>
+                    </DataColumn>
+                    <DataColumn Kind="ColumnKind.Money" Title="Giá vốn" Visible="@(!hideMoney)" Sortable="false">
+                        <Template Context="item">@(item.DonGiaNhap is { } cost ? UnitCost(cost, item) : "—")</Template>
                     </DataColumn>
                     <DataColumn Kind="ColumnKind.Date" Property="@nameof(NguyenLieu.HanSuDung)" Title="Ngày hết hạn" Visible="@(!Narrow)">
                         <Template Context="item">@TinhTrangHan.Ngay(item.HanSuDung)</Template>
@@ -297,10 +304,14 @@
                     @if (!transactionModel.XuatHuy)
                     {
                         <div class="field">
-                            <label class="form-label" for="t-price">Giá nhập (đ)</label>
+                            <label class="form-label" for="t-price">Tổng tiền nhập (đ) *</label>
                             <InputNumber class="form-control" id="t-price" @bind-Value="transactionModel.GiaNhap" min="0" step="1000"
-                                         ParsingErrorMessage="Nhập giá nhập bằng số." />
+                                         ParsingErrorMessage="Nhập tổng tiền nhập bằng số." @oninput="PreviewCost" />
                             <ValidationMessage For="@(() => transactionModel.GiaNhap)" />
+                            @if (ImportCost is { } cost)
+                            {
+                                <div class="form-text" role="status">@cost</div>
+                            }
                         </div>
                     }
 
