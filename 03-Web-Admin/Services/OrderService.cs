@@ -38,6 +38,7 @@ public class OrderService(ApiClient api)
         api.PutAsync<DonHang>($"api/v1/don-hang/{id}/trang-thai-phuc-vu",
             new TrangThaiPhucVuRequest { TrangThaiPhucVu = trangThaiPhucVu }, ct);
 
+    /// <summary>Thu tiền; đơn chờ từ ngày trước mà kho không còn đủ → 422.</summary>
     public async Task<DonHang> PayAsync(int id, string phuongThuc, CancellationToken ct = default) =>
         (await api.PostAsync<ThanhToanResponse>($"api/v1/don-hang/{id}/thanh-toan",
             new ThanhToanRequest { PhuongThucThanhToan = phuongThuc }, ct)).DonHang;

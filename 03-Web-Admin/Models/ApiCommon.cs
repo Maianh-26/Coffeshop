@@ -33,7 +33,7 @@ public class ApiErrorInfo
 /// <summary>Các mã lỗi (error.code) web xử lý riêng; mã khác chỉ hiện error.message.</summary>
 public static class ApiErrorCodes
 {
-    /// <summary>422: không đủ nguyên liệu để đặt món / bắt đầu pha.</summary>
+    /// <summary>422: không đủ nguyên liệu để đặt món / bắt đầu pha / thu tiền đơn từ ngày trước.</summary>
     public const string OutOfIngredients = "HET_NGUYEN_LIEU";
 
     /// <summary>422: công thức có nguyên liệu vừa ngừng dùng / vừa đổi loại.</summary>

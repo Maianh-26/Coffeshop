@@ -653,7 +653,15 @@
             }
         </p>
 
-        <DialogFooter Error="@pay.Error" Saving="pay.Saving" OnCancel="ClosePayConfirm" CancelLabel="Đóng">
+        @if (pay.Shortages.Count > 0)
+        {
+            <div class="alert alert-danger modal-error" role="alert">
+                <span>@pay.Error</span>
+                @ShortageList(pay.Shortages)
+            </div>
+        }
+
+        <DialogFooter Error="@(pay.Shortages.Count > 0 ? null : pay.Error)" Saving="pay.Saving" OnCancel="ClosePayConfirm" CancelLabel="Đóng">
             <button type="button" class="btn btn-success" disabled="@pay.Saving" @onclick="ConfirmPay">
                 @(pay.Saving ? "Đang xác nhận…" : pay.TienMat ? "Đã thu tiền mặt" : "Đã nhận chuyển khoản")
             </button>
