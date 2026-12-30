@@ -33,16 +33,6 @@ Content-Type: application/json
 GET {{host}}/auth/toi
 Authorization: Bearer {{tokenNV}}
 
-### 1.4 Đổi mật khẩu
-POST {{host}}/auth/doi-mat-khau
-Authorization: Bearer {{tokenNV}}
-Content-Type: application/json
-
-{
-  "matKhauCu": "NhanVien@123",
-  "matKhauMoi": "NhanVien@123"
-}
-
 ### ============================================================ 2. NGƯỜI DÙNG (QuanLy)
 GET {{host}}/nguoi-dung?vaiTro=NhanVien
 Authorization: Bearer {{tokenQL}}

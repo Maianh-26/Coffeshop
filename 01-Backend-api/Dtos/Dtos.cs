@@ -68,12 +68,6 @@ public sealed class KhongDongRongAttribute : ValidationAttribute
 
 public record DangNhapResponse(string Token, DateTime HetHan, NguoiDungDto NguoiDung);
 
-public class DoiMatKhauRequest
-{
-    [Required] public string MatKhauCu { get; set; } = "";
-    [Required, StringLength(100, MinimumLength = 6)] public string MatKhauMoi { get; set; } = "";
-}
-
 public class NguoiDungTaoRequest
 {
     [Required, RegularExpression("^[a-zA-Z0-9_.]{3,50}$")] public string TenDangNhap { get; set; } = "";

@@ -144,7 +144,7 @@ lần chạy đầu API tự thêm một bộ dữ liệu mẫu nhỏ: 2 tài kh
 | Nhóm | Method & đường dẫn | Quyền | Bảng DB |
 |---|---|---|---|
 | Hệ thống | `GET /health` | 🌐 | |
-| Xác thực | `POST /auth/dang-nhap` · `GET /auth/toi` · `POST /auth/doi-mat-khau` | 🌐/👤 | NguoiDung |
+| Xác thực | `POST /auth/dang-nhap` · `GET /auth/toi` | 🌐/👤 | NguoiDung |
 | Người dùng | `GET, POST /nguoi-dung` · `GET, PATCH, DELETE /nguoi-dung/{id}` (DELETE = xóa mềm, giải phóng tên đăng nhập) | 👑 | NguoiDung |
 | Danh mục | `GET /danh-muc` · `GET /danh-muc/{id}` | 🌐 | DanhMuc |
 | | `POST /danh-muc` · `PUT, DELETE /danh-muc/{id}` | 👑 | |

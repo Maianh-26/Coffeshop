@@ -33,23 +33,10 @@ public class AuthController(AppDbContext db, TokenService tokens) : ControllerBa
 
     /// <summary>GET /auth/toi — thông tin tài khoản đang đăng nhập</summary>
     [HttpGet("auth/toi"), Authorize]
-    public async Task<NguoiDungDto> Toi() => (await HienTai()).ToDto();
-
-    /// <summary>POST /auth/doi-mat-khau</summary>
-    [HttpPost("auth/doi-mat-khau"), Authorize]
-    public async Task<IActionResult> DoiMatKhau(DoiMatKhauRequest req)
-    {
-        var user = await HienTai();
-        if (!Passwords.Verify(req.MatKhauCu, user.MatKhau)) throw ApiException.BadRequest("Mật khẩu cũ không đúng");
-        user.MatKhau = Passwords.Hash(req.MatKhauMoi);
-        await db.SaveChangesAsync();
-        return NoContent();
-    }
-
-    private async Task<NguoiDung> HienTai()
+    public async Task<NguoiDungDto> Toi()
     {
         var user = await db.NguoiDungs.FindAsync(User.MaNguoiDung());
         if (user is null || user.DaXoa || !user.TrangThai) throw new ApiException(401, "UNAUTHORIZED", "Tài khoản không còn hoạt động");
-        return user;
+        return user.ToDto();
     }
 }
