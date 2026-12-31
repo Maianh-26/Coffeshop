@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace CoffeeShop.Admin.Models;
@@ -248,7 +249,11 @@ public static class SoNhanMons
     public const int Min = 1;
     public const int Max = 50;
 
-    /// <summary>Câu lỗi khi số nằm ngoài bảng gỗ, null = hợp lệ (bỏ trống cũng hợp lệ).</summary>
-    public static string? KiemTra(int? so) =>
-        so is < Min or > Max ? $"Số nhận món phải từ {Min} đến {Max}." : null;
+    /// <summary>Đọc chữ trong ô nhập, null khi trống hoặc không phải số nguyên.</summary>
+    public static int? Doc(string chu) =>
+        int.TryParse(chu, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out int so) ? so : null;
+
+    /// <summary>Câu lỗi của chữ trong ô nhập, null = hợp lệ (bỏ trống cũng hợp lệ).</summary>
+    public static string? KiemTra(string chu) =>
+        chu == "" || Doc(chu) is >= Min and <= Max ? null : $"Số nhận món phải là số nguyên từ {Min} đến {Max}.";
 }

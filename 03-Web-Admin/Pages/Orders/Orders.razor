@@ -286,18 +286,18 @@
                     {
                         bool invalid = serving.PickupError is not null;
 
-                        @* Đang lưu thì readonly, không disabled, để ô giữ con trỏ *@
+                        @* Đang lưu thì readonly, không disabled, để ô giữ con trỏ.
+                           Không dùng type="number": gõ dở "-" hoặc "1e" trình duyệt trả về trống, tưởng là bỏ số *@
                         <div class="input-group">
-                            <input id="pickup-number" type="number" inputmode="numeric" placeholder="Nhập số"
-                                   min="@SoNhanMons.Min" max="@SoNhanMons.Max"
+                            <input id="pickup-number" type="text" inputmode="numeric" autocomplete="off" placeholder="Nhập số"
                                    class="form-control @(invalid ? "is-invalid" : null)"
                                    aria-invalid="@(invalid ? "true" : null)"
                                    aria-describedby="@(invalid ? "serving-error" : null)"
-                                   readonly="@servingBusy" value="@serving.PickupInput" @ref="pickupInputRef"
+                                   readonly="@servingBusy" value="@serving.PickupText" @ref="pickupInputRef"
                                    @oninput="OnPickupInput" @onkeydown="PickupKeyDown" />
 
                             <button type="button" class="btn btn-outline-secondary"
-                                    disabled="@(servingBusy || serving.PickupInput == detail.SoNhanMon)"
+                                    disabled="@(servingBusy || !serving.PickupChanged(detail.SoNhanMon))"
                                     @onclick="() => SavePickupNumber(detail)">
                                 @(detail.SoNhanMon is null ? "Lưu số" : "Đổi số")
                             </button>

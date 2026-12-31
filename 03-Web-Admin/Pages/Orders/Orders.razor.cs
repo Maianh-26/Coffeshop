@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using CoffeeShop.Admin.Components;
 using CoffeeShop.Admin.Models;
@@ -703,7 +702,7 @@ public partial class Orders : IAsyncDisposable
     {
         serving.ConfirmNoPickup = false;
         serving.PickupError = null;
-        serving.PickupInput = int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int so) ? so : null;
+        serving.PickupText = e.Value?.ToString() ?? "";
         serving.PickupDirty = true;
     }
 
@@ -728,15 +727,15 @@ public partial class Orders : IAsyncDisposable
     private async Task<DonHang?> SavePickupNumber(DonHang order)
     {
         var state = serving;   // người dùng có thể bấm sang đơn khác trong lúc chờ
-        if (servingBusy || state.PickupInput == order.SoNhanMon) return null;
+        if (servingBusy || !state.PickupChanged(order.SoNhanMon)) return null;
 
-        state.PickupError = SoNhanMons.KiemTra(state.PickupInput);
+        state.PickupError = SoNhanMons.KiemTra(state.PickupText);
         if (state.PickupError is not null) return null;
 
         DonHang? saved = null;
         await Send(order.MaDonHang, busy => servingBusy = busy, async ct =>
         {
-            saved = await OrderApi.SetPickupNumberAsync(order.MaDonHang, state.PickupInput, ct);
+            saved = await OrderApi.SetPickupNumberAsync(order.MaDonHang, SoNhanMons.Doc(state.PickupText), ct);
             state.PickupDirty = false;
             Replace(saved);
             ShowAlert(saved.MaDonHang, saved.SoNhanMon is { } so
@@ -755,11 +754,11 @@ public partial class Orders : IAsyncDisposable
         var state = serving;
         bool numberSaved = false;
 
-        if (state.PickupDirty && state.PickupInput != order.SoNhanMon)
+        if (state.PickupDirty && state.PickupChanged(order.SoNhanMon))
         {
-            if (state.PickupInput is null)
+            if (state.PickupText == "")
             {
-                state.PickupError = "Ô số nhận món đang trống hoặc không hợp lệ. Nhập lại số, hoặc bấm Lưu số để bỏ số.";
+                state.PickupError = "Ô số nhận món đang trống. Nhập lại số, hoặc bấm Đổi số để bỏ số.";
                 return;
             }
 
@@ -1125,12 +1124,16 @@ public partial class Orders : IAsyncDisposable
     {
         private int? serverNumber = soNhanMon;
 
-        public int? PickupInput { get; set; } = soNhanMon;
+        /// <summary>Chữ đang có trong ô, giữ nguyên cả khi gõ sai để ô không bị xóa trắng.</summary>
+        public string PickupText { get; set; } = soNhanMon.ToString() ?? "";
         public bool PickupDirty { get; set; }       // đã gõ mà chưa lưu
         public string? PickupError { get; set; }
         public bool ConfirmNoPickup { get; set; }   // đang hỏi lại vì chưa có số nhận món
         public string? StepError { get; set; }
         public List<ThieuNguyenLieu> Shortages { get; set; } = [];
+
+        /// <summary>Ô đang khác số đã lưu của đơn, kể cả khi gõ sai.</summary>
+        public bool PickupChanged(int? saved) => SoNhanMons.KiemTra(PickupText) is not null || SoNhanMons.Doc(PickupText) != saved;
 
         /// <summary>Nhận số mới nhất từ máy chủ. Giữ số đang gõ dở, trừ khi máy khác vừa đổi số của chính đơn này.</summary>
         public void Sync(int? latest)
@@ -1143,7 +1146,7 @@ public partial class Orders : IAsyncDisposable
                     : "Số nhận món của đơn này vừa được bỏ ở máy khác. Kiểm tra lại trước khi nhập.";
             }
 
-            if (!PickupDirty) PickupInput = latest;
+            if (!PickupDirty) PickupText = latest.ToString() ?? "";
             serverNumber = latest;
         }
     }
