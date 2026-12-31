@@ -57,6 +57,17 @@ public sealed class EmailHoacTrongAttribute : ValidationAttribute
         value is null || value is string s && (string.IsNullOrWhiteSpace(s) || Email.IsValid(s.Trim()));
 }
 
+/// <summary>
+/// Tên, mật khẩu trong lệnh PATCH: null = giữ nguyên, có gửi thì không được toàn khoảng trắng
+/// (MinimumLength vẫn nhận "   ", còn [Required] thì chặn luôn cả null).
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class KhongDeTrongAttribute : ValidationAttribute
+{
+    public KhongDeTrongAttribute() : base("Tên không được để trống") { }
+    public override bool IsValid(object? value) => value is not string s || !string.IsNullOrWhiteSpace(s);
+}
+
 /// <summary>Danh sách gửi lên không được có dòng null (<c>"chiTiet": [null]</c>): [Required] trên từng trường không bắt được dòng null.</summary>
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Parameter)]
 public sealed class KhongDongRongAttribute : ValidationAttribute
@@ -80,13 +91,13 @@ public class NguoiDungTaoRequest
 
 public class NguoiDungCapNhatRequest
 {
-    [StringLength(100, MinimumLength = 1)] public string? HoTen { get; set; }
+    [KhongDeTrong, StringLength(100)] public string? HoTen { get; set; }
     [EmailAddress, StringLength(100)] public string? Email { get; set; }
     [AllowedValues("QuanLy", "NhanVien", null)] public string? VaiTro { get; set; }
     /// <summary>false = khóa tài khoản</summary>
     public bool? TrangThai { get; set; }
     /// <summary>Quản lý đặt lại mật khẩu cho nhân viên</summary>
-    [StringLength(100, MinimumLength = 6)] public string? MatKhauMoi { get; set; }
+    [KhongDeTrong(ErrorMessage = "Mật khẩu không được toàn khoảng trắng"), StringLength(100, MinimumLength = 6)] public string? MatKhauMoi { get; set; }
 }
 
 // ================================================================== DANH MỤC, KÍCH THƯỚC
@@ -187,7 +198,7 @@ public class MonTaoRequest
 public class MonCapNhatRequest
 {
     [Range(1, int.MaxValue)] public int? MaDanhMuc { get; set; }
-    [StringLength(150, MinimumLength = 1)] public string? TenMon { get; set; }
+    [KhongDeTrong, StringLength(150)] public string? TenMon { get; set; }
     [StringLength(255), RegularExpression(AnhMonRules.MauDuongDan, ErrorMessage = AnhMonRules.LoiDuongDan)] public string? HinhAnh { get; set; }
     public bool? NgungBan { get; set; }
     /// <summary>Báo tạm hết (false) / có hàng (true) — như PATCH mon/{id}/con-hang</summary>
@@ -265,7 +276,7 @@ public class NguyenLieuRequest
 
 public class NguyenLieuCapNhatRequest
 {
-    [StringLength(100, MinimumLength = 1)] public string? TenNguyenLieu { get; set; }
+    [KhongDeTrong, StringLength(100)] public string? TenNguyenLieu { get; set; }
     [StringLength(20, MinimumLength = 1)] public string? DonViTinh { get; set; }
     /// PHA_CHE | BAN_SAN — chỉ đổi được khi nguyên liệu chưa nằm trong công thức món / topping nào
     public string? LoaiHang { get; set; }
@@ -298,7 +309,7 @@ public class SuaPhieuKhoRequest
 {
     [Required, Range(1, int.MaxValue)] public int? MaNguyenLieu { get; set; }
     /// Luôn dương, kể cả xuất hủy; 0 = phiếu gõ thừa
-    [Required, Range(0, 999_999_999)] public decimal? SoLuong { get; set; }
+    [Required, Range(0d, 999_999_999d)] public decimal? SoLuong { get; set; }
     /// Tổng tiền của phiếu nhập; phiếu xuất hủy không gửi
     [Range(0, 9_999_999_999)] public decimal? GiaNhap { get; set; }
     /// Bắt buộc khi đổi phiếu nhập sang nguyên liệu khác

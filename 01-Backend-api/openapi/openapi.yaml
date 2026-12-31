@@ -1196,11 +1196,11 @@ components:
     NguoiDungCapNhatRequest:
       type: object
       properties:
-        hoTen: { type: string }
+        hoTen: { type: string, maxLength: 100, pattern: '\S', description: 'Không được toàn khoảng trắng (400)' }
         email: { type: string, format: email }
         vaiTro: { $ref: '#/components/schemas/VaiTro' }
         trangThai: { type: boolean }
-        matKhauMoi: { type: string, minLength: 6, description: Quản lý đặt lại mật khẩu }
+        matKhauMoi: { type: string, minLength: 6, maxLength: 100, pattern: '\S', description: Quản lý đặt lại mật khẩu; không được toàn khoảng trắng (400) }
 
     # ---------------------------------------------------------- DanhMuc, KichThuoc
     DanhMuc:
@@ -1295,7 +1295,7 @@ components:
       type: object
       properties:
         maDanhMuc: { type: integer }
-        tenMon: { type: string }
+        tenMon: { type: string, maxLength: 150, pattern: '\S', description: 'Không được toàn khoảng trắng (400)' }
         hinhAnh: { type: string, maxLength: 255, pattern: '^(https?://\S+|/images/\S+)?$', description: 'Như MonTaoRequest; chuỗi rỗng = xóa ảnh' }
         ngungBan: { type: boolean }
         conHang: { type: boolean, description: 'false = tạm hết (như PATCH /mon/{id}/con-hang)' }
@@ -1529,7 +1529,7 @@ components:
     NguyenLieuCapNhatRequest:
       type: object
       properties:
-        tenNguyenLieu: { type: string }
+        tenNguyenLieu: { type: string, maxLength: 100, pattern: '\S', description: 'Không được toàn khoảng trắng (400)' }
         donViTinh: { type: string, enum: [kg, lít, cái, quả], description: 'Khác danh sách → 400; đổi khi còn hàng / đã có lịch sử → 409' }
         loaiHang: { type: string, enum: [PHA_CHE, BAN_SAN], description: 'Đổi loại khi nguyên liệu đang nằm trong công thức món / định lượng topping → 409' }
         mucCanhBaoToiThieu: { type: number, minimum: 0, description: 'Theo đơn vị kho, tối đa 3 chữ số lẻ; đơn vị cái phải là số nguyên (400)' }
