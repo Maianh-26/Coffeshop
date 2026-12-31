@@ -45,26 +45,30 @@ public class ToppingController(AppDbContext db) : ControllerBase
             throw ApiException.Conflict($"Đã có topping tên \"{ten}\"");
     }
 
-    [HttpPost, Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPost, Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Tao(ToppingRequest req)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
         var t = new Topping();
         await Ghi(t, req);
         db.Toppings.Add(t);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return StatusCode(201, await Dto(t));
     }
 
-    [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPut("{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<ToppingDto> Sua(int id, ToppingRequest req)
     {
+        await using var tx = await db.Database.BeginTransactionAsync();
         var t = await Tim(id);
         await Ghi(t, req);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return await Dto(t);
     }
 
-    /// <summary>Kiểm tra rồi ghi topping cùng hàng kho và định lượng của nó. Chưa SaveChanges.</summary>
+    /// <summary>Kiểm tra rồi ghi topping cùng hàng kho và định lượng của nó. Gọi trong transaction. Chưa SaveChanges.</summary>
     private async Task Ghi(Topping t, ToppingRequest req)
     {
         MenuService.KiemTraGia("Giá thêm", req.GiaThem!.Value);
@@ -118,7 +122,7 @@ public class ToppingController(AppDbContext db) : ControllerBase
 
         // Đơn vị cố định khi đã có hàng / lịch sử kho / công thức khác dùng, như khi sửa ở trang Kho
         if (hang.DonViTinh != donViTinh
-            && (hang.SoLuongTon > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == hang.MaNguyenLieu)
+            && (await KhoService.KhoaVaDocTon(db, hang.MaNguyenLieu) > 0 || await db.LichSuKhos.AnyAsync(l => l.MaNguyenLieu == hang.MaNguyenLieu)
                 || await db.CongThucMons.AnyAsync(c => c.MaNguyenLieu == hang.MaNguyenLieu && c.MaTopping != t.MaTopping)))
             throw ApiException.Conflict($"Kho đang tính {hang.TenNguyenLieu} theo {hang.DonViTinh} — không đổi sang {donViCongThuc} được");
         (hang.TenNguyenLieu, hang.DonViTinh) = (ten, donViTinh);
@@ -143,7 +147,7 @@ public class ToppingController(AppDbContext db) : ControllerBase
     /// chưa từng bán → xóa hẳn, đã bán → DaXoa = 1 (đơn cũ, báo cáo giữ nguyên). Bỏ định lượng; hàng kho riêng xóa theo
     /// (còn hàng trong kho → 409, xuất hủy hết trước), trừ khi công thức khác còn dùng.
     /// </summary>
-    [HttpDelete("{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpDelete("{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Xoa(int id)
     {
         var t = await Tim(id);

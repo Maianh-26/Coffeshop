@@ -97,6 +97,7 @@ public class NguoiDungForm : IKiemTraTruong
     public string? Loi(string truong) => truong switch
     {
         nameof(MatKhau) when IsNew && string.IsNullOrEmpty(MatKhau) => "Nhập mật khẩu (tối thiểu 6 ký tự).",
+        nameof(MatKhau) when !string.IsNullOrEmpty(MatKhau) && string.IsNullOrWhiteSpace(MatKhau) => "Mật khẩu không được toàn dấu cách.",
         nameof(NhapLaiMatKhau) when (MatKhau ?? "") != (NhapLaiMatKhau ?? "") =>
             "Hai ô mật khẩu chưa giống nhau — gõ lại cho khớp.",
         _ => null

@@ -37,7 +37,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
         var now = GioViet.Now;
         var maDonCu = await DonCuCanHuy(req.MaDonCu, req.MaDoiDon);
         await using var tx = await db.Database.BeginTransactionAsync();
-        await XepHangNhanDon();
+        await db.XepHangNhanDon();
         // Tồn kho: không tính phần đơn cũ đang giữ, vì đơn đó sắp hủy
         var chiTiets = await DungChiTiet(req, now, maDonSua: maDonCu);
         var donHang = new DonHang
@@ -94,28 +94,6 @@ public class DonHangService(AppDbContext db, TokenService tokens)
         if (!tokens.DungMaDoiDon(don.MaDonHang, maDoiDon))
             throw new ApiException(403, "SAI_MA_DOI_DON", $"Không đổi được đơn DH{maDonCu} từ máy này. Vui lòng gọi nhân viên.");
         return maDonCu;
-    }
-
-    /// <summary>
-    /// Nhận đơn lần lượt: đặt món / sửa món giữ khóa này từ lúc kiểm tồn tới khi transaction kết thúc, để hai máy đặt cùng lúc
-    /// không cùng lấy phần hàng cuối. Gọi trong transaction, trước khi đọc tồn.
-    /// Khóa riêng chứ không khóa dòng NguyenLieu: sp_BatDauPhaVaTruKho giữ DonHang rồi mới khóa NguyenLieu, còn kiểm tồn thì đọc
-    /// DonHang — khóa NguyenLieu trước ở đây sẽ khóa chéo với thủ tục.
-    /// </summary>
-    private async Task XepHangNhanDon()
-    {
-        try
-        {
-            await db.Database.ExecuteSqlRawAsync("""
-                DECLARE @KetQua INT;
-                EXEC @KetQua = sp_getapplock @Resource = N'NhanDon', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 5000;
-                IF @KetQua < 0 THROW 50000, N'Quán đang nhận nhiều đơn cùng lúc, hãy thử lại', 1;
-                """);
-        }
-        catch (SqlException ex) when (ex.Number == DbErrors.LoiNghiepVu)
-        {
-            throw ApiException.Conflict(ex.Message);
-        }
     }
 
     private static decimal TinhTongTien(IEnumerable<ChiTietDonHang> chiTiets) =>
@@ -273,7 +251,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     /// </summary>
     private async Task KiemKhoDonDaNhaHang(int id, Action<DonHang>? kiemTra = null)
     {
-        await XepHangNhanDon();
+        await db.XepHangNhanDon();
         db.ChangeTracker.Clear();
         var don = await Tim(id);
         kiemTra?.Invoke(don);
@@ -314,7 +292,7 @@ public class DonHangService(AppDbContext db, TokenService tokens)
     public async Task<DonHang> SuaMon(int id, SuaMonRequest req)
     {
         await using var tx = await db.Database.BeginTransactionAsync();
-        await XepHangNhanDon();
+        await db.XepHangNhanDon();
         var don = await Tim(id);
         // Chỉ đơn Chờ phục vụ (chủ quán P15): đơn đã bắt đầu pha đã bị trừ kho theo món cũ
         if (don.TrangThaiThanhToan != TrangThais.Pending || don.TrangThaiPhucVu != TrangThaiPhucVus.Waiting)

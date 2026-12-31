@@ -148,7 +148,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     }
 
     /// <summary>POST /mon — tạo món kèm giá (và công thức) theo kiểu món của danh mục, một lần lưu</summary>
-    [HttpPost("mon"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPost("mon"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Tao(MonTaoRequest req)
     {
         var kieuMon = await KieuMonCua(req.MaDanhMuc!.Value);
@@ -166,7 +166,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
 
     /// <summary>PATCH /mon/{id} — sửa thông tin, ngừng/mở bán, còn hàng,
     /// giá + công thức từng size — tất cả trong một lần lưu</summary>
-    [HttpPatch("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPatch("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<MonDto> Sua(int id, MonCapNhatRequest req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
@@ -245,7 +245,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     /// → xóa hẳn, đã bán → DaXoa = 1 (đơn cũ, báo cáo giữ nguyên). Bỏ công thức, bỏ khỏi khuyến mãi; món bán sẵn xóa luôn
     /// hàng kho riêng của nó (hàng còn trong kho → 409, xuất hủy hết trước).
     /// </summary>
-    [HttpDelete("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpDelete("mon/{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Xoa(int id)
     {
         var m = await db.Mons.Include(x => x.KhuyenMais).Include(x => x.DanhMuc)
@@ -281,7 +281,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     // ============================================================ GIÁ THEO SIZE (ChiTietMon)
     /// <summary>PUT /mon/{id}/kich-thuoc — thêm/sửa giá + công thức từng size (theo kiểu món của danh mục). Size không gửi lên sẽ bị tắt (DangApDung = 0),
     /// không xóa vật lý vì ChiTietDonHang tham chiếu tới.</summary>
-    [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPut("mon/{id:int}/kich-thuoc"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<MonDto> CapNhatGia(int id, [MinLength(1), MaxLength(10), KhongDongRong] List<GiaSizeRequest> req)
     {
         var m = await menu.TimMonDeGhi(id) ?? throw ApiException.NotFound("Món");
@@ -306,7 +306,7 @@ public class MonController(AppDbContext db, MenuService menu) : ControllerBase
     }
 
     /// <summary>PUT /chi-tiet-mon/{id}/cong-thuc — thay toàn bộ định mức của 1 món-size</summary>
-    [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPut("chi-tiet-mon/{maChiTietMon:int}/cong-thuc"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<List<CongThucDongDto>> LuuCongThuc(int maChiTietMon, [MinLength(1), MaxLength(50), KhongDongRong] List<CongThucDongRequest> req)
     {
         var ct = await db.ChiTietMons.Include(c => c.CongThucs).Include(c => c.Mon!.DanhMuc)

@@ -34,7 +34,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
             throw ApiException.Conflict($"Đã có danh mục tên \"{ten}\"");
     }
 
-    [HttpPost("danh-muc"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPost("danh-muc"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Tao(DanhMucRequest req)
     {
         await KiemTraTrungTen(req.TenDanhMuc, null);
@@ -44,7 +44,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
         return StatusCode(201, await Dto(d));
     }
 
-    [HttpPut("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpPut("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<DanhMucDto> Sua(int id, DanhMucRequest req)
     {
         var d = await Tim(id);
@@ -59,7 +59,7 @@ public class DanhMucController(AppDbContext db) : ControllerBase
     }
 
     /// <summary>DELETE /danh-muc/{id} — chặn khi còn món; xóa hẳn hoặc DaXoa = 1 (quy trình 08/12/2026)</summary>
-    [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy)]
+    [HttpDelete("danh-muc/{id:int}"), Authorize(Roles = VaiTros.QuanLy), XepHangNhanDon]
     public async Task<IActionResult> Xoa(int id)
     {
         var d = await Tim(id);
