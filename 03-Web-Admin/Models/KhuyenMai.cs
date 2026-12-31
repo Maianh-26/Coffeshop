@@ -53,7 +53,7 @@ public class KhuyenMaiRequest
 }
 
 /// <summary>Form thêm / sửa khuyến mãi.</summary>
-public class KhuyenMaiForm : IValidatableObject
+public class KhuyenMaiForm : IKiemTraTruong, IValidatableObject
 {
     public int MaKhuyenMai { get; set; }
 
@@ -63,7 +63,7 @@ public class KhuyenMaiForm : IValidatableObject
     public string Code { get; set; } = "";
 
     [Required(ErrorMessage = "Nhập phần trăm giảm.")]
-    [Range(0.01, 100, ErrorMessage = "Giảm giá từ 0,01 đến 100%.")]
+    [KiemTraTruong]
     public decimal? PhanTramGiam { get; set; }
 
     [Required(ErrorMessage = "Chọn ngày bắt đầu.")]
@@ -73,6 +73,13 @@ public class KhuyenMaiForm : IValidatableObject
     public DateTime? NgayKetThuc { get; set; }
 
     public HashSet<int> MaTenMons { get; set; } = [];
+
+    public string? Loi(string truong) => truong switch
+    {
+        nameof(PhanTramGiam) when PhanTramGiam is < 0.01m or > 100 => "Giảm giá từ 0,01 đến 100%.",
+        nameof(PhanTramGiam) when PhanTramGiam is { } so && decimal.Round(so, 2) != so => "Chỉ nhập tối đa 2 chữ số sau dấu phẩy.",
+        _ => null
+    };
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
