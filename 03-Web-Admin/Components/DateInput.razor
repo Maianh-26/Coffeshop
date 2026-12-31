@@ -2,11 +2,11 @@
 @using System.Linq.Expressions
 @implements IDisposable
 
-@* Ô chọn ngày: luôn hiện dd/MM/yyyy (ô date của trình duyệt hiện theo ngôn ngữ máy). Dùng được trong EditForm. *@
+@* Ô chọn ngày: luôn hiện dd/MM/yyyy và lịch tiếng Việt (ô date của trình duyệt hiện theo ngôn ngữ máy). Dùng được trong EditForm. *@
 <RadzenDatePicker TValue="DateTime?" @ref="picker"
                   class="@(Invalid ? "date-input is-invalid" : "date-input")"
                   Value="Value" ValueChanged="OnValueChanged" ValueExpression="ValueExpression"
-                  DateFormat="dd/MM/yyyy" ParseInput="ParseTyped"
+                  DateFormat="dd/MM/yyyy" Culture="Vi" ParseInput="ParseTyped"
                   DateRender="DisableOutOfRange" Name="@Id"
                   InputAttributes="InputAttributes" />
 

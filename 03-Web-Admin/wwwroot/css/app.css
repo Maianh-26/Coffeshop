@@ -119,6 +119,7 @@
     --rz-outline-color: var(--ink-soft);
     --rz-outline-focus: none;            /* không viền quanh nút, ô phân trang khi focus */
     --rz-button-focus-outline: none;
+    --rz-datepicker-year-dropdown-width: 5rem;   /* lịch chọn ngày: đủ chỗ hiện 4 chữ số năm */
 
     /* Nhãn trạng thái (RadzenBadge) */
     --rz-badge-text-transform: none;
